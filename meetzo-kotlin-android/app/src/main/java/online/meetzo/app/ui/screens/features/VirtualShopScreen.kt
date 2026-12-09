@@ -1,61 +1,30 @@
 package online.meetzo.app.ui.screens.features
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.*
-import androidx.compose.ui.text.style.*
-import androidx.compose.ui.unit.*
-
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import online.meetzo.app.networking.apis.VirtualCurrencyDto
 import online.meetzo.app.networking.apis.VirtualItemDto
+import online.meetzo.app.ui.components.*
+import online.meetzo.app.ui.theme.*
 import online.meetzo.app.viewmodel.VirtualShopViewModel
 
 private val virtualShopCategories = listOf(
@@ -75,6 +44,8 @@ fun VirtualShopScreen(
     viewModel: VirtualShopViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    var confirmItem by remember { mutableStateOf<VirtualItemDto?>(null) }
+
     LaunchedEffect(Unit) { viewModel.load() }
 
     Scaffold(
@@ -94,55 +65,88 @@ fun VirtualShopScreen(
             )
         },
     ) { insets ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 16.dp),
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(insets),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                "Use your Meetzo balance for gifts, boosts, themes and collectibles.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                virtualShopCategories.forEach { (label, category) ->
-                    FilterChip(
-                        selected = state.category == category,
-                        onClick = { if (state.category != category) viewModel.load(category) },
-                        label = { Text(label) },
-                    )
-                }
-            }
-            state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp)) }
-            state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp))
-                OutlinedButton(onClick = { viewModel.load() }, enabled = !state.loading) { Text("Try again") }
-            }
-            when {
-                state.loading && state.items.isEmpty() -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
-                !state.loading && state.error == null && state.items.isEmpty() -> Text(
-                    "No shop items are available yet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp),
+            item {
+                PremiumHeroBanner(
+                    title = "Meetzo Virtual Boutique",
+                    subtitle = "Unlock luxury gifts, boosts, profile themes, and limited collectibles.",
+                    badgeText = "Official Store",
+                    icon = Icons.Default.ShoppingBag,
+                    stats = state.currencies.take(3).map { c ->
+                        HeroStat(c.name.ifBlank { c.symbol }, "${c.symbol}${c.balance}")
+                    }.ifEmpty { listOf(HeroStat("Items", "${state.items.size}")) }
                 )
-                else -> LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(state.items, key = { it.id }) { item ->
-                        ShopItemCard(
-                            item = item,
-                            currency = state.currencies.firstOrNull { it.id == item.currencyId },
-                            purchasing = state.purchasingId == item.id,
-                            onPurchase = { viewModel.purchase(item) },
+                    virtualShopCategories.forEach { (label, category) ->
+                        FilterChip(
+                            selected = state.category == category,
+                            onClick = { if (state.category != category) viewModel.load(category) },
+                            label = { Text(label) },
                         )
                     }
                 }
             }
+
+            state.message?.let { msg -> item { PremiumNoticeBanner(message = msg, isError = false) } }
+            state.error?.let { err ->
+                item {
+                    PremiumNoticeBanner(message = err, isError = true)
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = { viewModel.load() }, enabled = !state.loading) { Text("Try again") }
+                }
+            }
+
+            when {
+                state.loading && state.items.isEmpty() -> item {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                !state.loading && state.error == null && state.items.isEmpty() -> item {
+                    PremiumEmptyState(
+                        icon = Icons.Default.ShoppingBag,
+                        title = "No Items in This Category",
+                        subtitle = "Check back soon or switch categories above."
+                    )
+                }
+                else -> items(state.items, key = { it.id }) { item ->
+                    ShopItemCard(
+                        item = item,
+                        currency = state.currencies.firstOrNull { it.id == item.currencyId },
+                        purchasing = state.purchasingId == item.id,
+                        onPurchase = { confirmItem = item },
+                    )
+                }
+            }
         }
+    }
+
+    confirmItem?.let { item ->
+        val currency = state.currencies.firstOrNull { it.id == item.currencyId }
+        AlertDialog(
+            onDismissRequest = { confirmItem = null },
+            title = { Text("Purchase ${item.name}?") },
+            text = { Text("Confirm spending ${formatPrice(item.price, currency)} for this item.") },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.purchase(item)
+                    confirmItem = null
+                }) { Text("Confirm") }
+            },
+            dismissButton = { TextButton(onClick = { confirmItem = null }) { Text("Cancel") } }
+        )
     }
 }
 
@@ -153,38 +157,69 @@ private fun ShopItemCard(
     purchasing: Boolean,
     onPurchase: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    val icon = when (item.category.lowercase()) {
+        "gift" -> Icons.Default.CardGiftcard
+        "badge" -> Icons.Default.Verified
+        "theme" -> Icons.Default.Palette
+        "effect" -> Icons.Default.AutoAwesome
+        "boost" -> Icons.Default.Bolt
+        else -> Icons.Default.ShoppingBag
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(item.category.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MeetzoGoldLight),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = MeetzoGoldDark)
                 }
-                Text(formatPrice(item.price, currency), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(item.category.replaceFirstChar { it.uppercase() }, fontSize = 12.sp, color = MeetzoGoldDark, fontWeight = FontWeight.SemiBold)
+                }
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(999.dp)) {
+                    Text(
+                        formatPrice(item.price, currency),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
             if (item.description.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
                 Text(item.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (item.tags.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
                 Text(item.tags.take(4).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = onPurchase, enabled = !purchasing && item.isActive && item.inventory != 0) {
+            Button(
+                onClick = onPurchase,
+                enabled = !purchasing && item.isActive && item.inventory != 0,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
                 if (purchasing) {
-                    CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(if (purchasing) "Purchasing…" else "Buy")
+                Text(if (purchasing) "Purchasing…" else if (item.inventory == 0) "Sold Out" else "Buy Now")
             }
         }
     }
 }
 
 private fun formatPrice(price: Long, currency: VirtualCurrencyDto?): String {
-    if (currency == null) return price.toString()
-    return "${currency.symbol}$price"
+    if (currency == null) return "$price coins"
+    return "${currency.symbol}$price ${currency.name}".trim()
 }

@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "Date-Sicherheit ist vorübergehend nicht verfügbar. Versuch es bitte erneut.",
     "sharePlansWith": "Pläne teilen mit",
     "chooseAcceptedOption": "Angenommenen Kontakt wählen",
-    "escalationConsent": "Wenn ich den nächsten Plan teile: Benachrichtige diesen Kontakt, wenn ich nicht innerhalb von zwei Stunden nach dem geplanten Zeitpunkt eingecheckt habe. Ich kann das vor jedem Teilen ändern."
+    "escalationConsent": "Wenn ich den nächsten Plan teile: Benachrichtige diesen Kontakt, wenn ich nicht innerhalb von zwei Stunden nach dem geplanten Zeitpunkt eingecheckt habe. Ich kann das vor jedem Teilen ändern.",
+    "scheduleCheckin": "Ankunfts-Check-in planen",
+    "checkinHelp": "Ich brauche Hilfe"
   },
   "eventsHub": {
     "you": "Du",

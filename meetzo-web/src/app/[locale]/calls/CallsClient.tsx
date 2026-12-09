@@ -297,7 +297,7 @@ export default function CallsClient() {
 
   useEffect(() => {
     if (!user) {
-      router.push(`/auth?redirect=/calls`);
+      router.push(`/auth?returnUrl=/calls`);
       return;
     }
     loadData();
@@ -313,7 +313,7 @@ export default function CallsClient() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -329,7 +329,7 @@ export default function CallsClient() {
       <aside className="w-64 bg-white border-r border-gray-200 flex flex-col hidden lg:flex">
         <div className="p-4 border-b border-gray-200">
           <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Video className="w-6 h-6 text-primary-600" />
+            <Video className="w-6 h-6 text-primary" />
             {t("title")}
           </h1>
         </div>
@@ -347,13 +347,13 @@ export default function CallsClient() {
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   activeTab === tab.id
-                    ? "bg-primary-50 text-primary-700 shadow-sm"
+                    ? "bg-primary/5 text-primary shadow-sm"
                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                 }`}
               >
                 <Icon className="w-5 h-5 flex-shrink-0" />
                 <span className="flex-1 text-left">{tab.label}</span>
-                {tab.badge && tab.badge > 0 && (
+                {typeof tab.badge === "number" && tab.badge > 0 && (
                   <span className="w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
                     {tab.badge > 9 ? "9+" : tab.badge}
                   </span>
@@ -364,7 +364,7 @@ export default function CallsClient() {
         </nav>
 
         <div className="p-4 border-t border-gray-200">
-          <button onClick={() => setShowNewCallModal(true)} className="w-full px-4 py-2.5 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors flex items-center justify-center gap-2">
+          <button onClick={() => setShowNewCallModal(true)} className="w-full px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors flex items-center justify-center gap-2">
             <Plus className="w-5 h-5" />
             {t("newCall")}
           </button>
@@ -512,7 +512,7 @@ function CallCard({ call, onJoin, showActions }: { call: CallSession; onJoin: (c
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition-shadow">
       <div className="flex items-center gap-4">
-        <div className="w-12 h-12 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center flex-shrink-0">
+        <div className="w-12 h-12 rounded-xl bg-primary-100 text-primary flex items-center justify-center flex-shrink-0">
           <TypeIcon className="w-6 h-6" />
         </div>
         <div className="flex-1 min-w-0">
@@ -528,7 +528,7 @@ function CallCard({ call, onJoin, showActions }: { call: CallSession; onJoin: (c
           )}
         </div>
         {showActions && call.status === "ringing" && (
-          <button onClick={() => onJoin(call.id)} className="px-4 py-2 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors flex items-center gap-2">
+          <button onClick={() => onJoin(call.id)} className="px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors flex items-center gap-2">
             <Video className="w-4 h-4" />
             {t("join")}
           </button>
@@ -565,7 +565,7 @@ function ScheduledCallCard({ call, onCancel, onJoin }: { call: ScheduledCall; on
         </div>
         <div className="flex items-center gap-2">
           {canJoin && (
-            <button onClick={() => onJoin(call.id)} className="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+            <button onClick={() => onJoin(call.id)} className="px-3 py-1.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors">
               {t("join")}
             </button>
           )}
@@ -583,7 +583,7 @@ function HistoryCallCard({ call }: { call: CallSession }) {
   const t = useTranslations("calls");
   const TypeIcon = CALL_TYPE_ICONS[call.type];
   const statusColor = STATUS_COLORS[call.status];
-  const duration = call.durationSeconds ? formatDuration(call.durationSeconds) : "â€”";
+  const duration = call.durationSeconds ? formatDuration(call.durationSeconds) : "—";
   
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition-shadow">
@@ -596,11 +596,11 @@ function HistoryCallCard({ call }: { call: CallSession }) {
             <span className="font-medium text-gray-900">{CALL_TYPE_LABELS[call.type]}</span>
             <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${statusColor}`}>{call.status}</span>
           </div>
-          <p className="text-sm text-gray-500 mt-1">{call.participantUids.length} participant{call.participantUids.length !== 1 ? "s" : ""} â€¢ {duration}</p>
+          <p className="text-sm text-gray-500 mt-1">{call.participantUids.length} participant{call.participantUids.length !== 1 ? "s" : ""} • {duration}</p>
           <p className="text-xs text-gray-400 mt-1">{new Date(call.createdAt).toLocaleDateString()} at {new Date(call.createdAt).toLocaleTimeString()}</p>
         </div>
         {call.recordingUrl && (
-          <a href={call.recordingUrl} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 text-primary-600 hover:text-primary-700 text-sm font-medium flex items-center gap-1">
+          <a href={call.recordingUrl} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 text-primary hover:text-primary text-sm font-medium flex items-center gap-1">
             <Download className="w-4 h-4" />
             {t("recording")}
           </a>
@@ -726,7 +726,7 @@ function CallModal({
         <button onClick={onToggleVideo} className={`p-3 rounded-full transition-colors ${!callState.videoEnabled ? "bg-red-600 text-white" : "bg-white/10 text-white hover:bg-white/20"}`}>
           {callState.videoEnabled ? <VideoIcon className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
         </button>
-        <button onClick={onToggleScreenShare} className={`p-3 rounded-full transition-colors ${callState.screenSharing ? "bg-primary-600 text-white" : "bg-white/10 text-white hover:bg-white/20"}`}>
+        <button onClick={onToggleScreenShare} className={`p-3 rounded-full transition-colors ${callState.screenSharing ? "bg-primary text-white" : "bg-white/10 text-white hover:bg-white/20"}`}>
           <Monitor className="w-6 h-6" />
         </button>
         <button onClick={onToggleRecording} className={`p-3 rounded-full transition-colors ${callState.recording ? "bg-red-600 text-white animate-pulse" : "bg-white/10 text-white hover:bg-white/20"}`}>
@@ -787,7 +787,7 @@ function NewCallModal({ isOpen, onClose, onStart }: { isOpen: boolean; onClose: 
                 <button
                   key={type.id}
                   onClick={() => setCallType(type.id as CallType)}
-                  className={`p-3 rounded-xl border-2 text-center transition-colors ${callType === type.id ? "border-primary-500 bg-primary-50" : "border-gray-200 hover:border-primary-300"}`}
+                  className={`p-3 rounded-xl border-2 text-center transition-colors ${callType === type.id ? "border-primary-500 bg-primary/5" : "border-gray-200 hover:border-primary-300"}`}
                 >
                   <type.icon className="w-6 h-6 mx-auto mb-2" />
                   <span className="text-sm font-medium">{t(`types.${type.id}`)}</span>
@@ -807,7 +807,7 @@ function NewCallModal({ isOpen, onClose, onStart }: { isOpen: boolean; onClose: 
                 placeholder={t("participantPlaceholder")}
                 className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
-              <button onClick={handleAddParticipant} className="px-4 py-2.5 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700">
+              <button onClick={handleAddParticipant} className="px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90">
                 <Plus className="w-5 h-5" />
               </button>
             </div>
@@ -828,7 +828,7 @@ function NewCallModal({ isOpen, onClose, onStart }: { isOpen: boolean; onClose: 
             <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl font-medium text-gray-700 hover:bg-gray-50 transition-colors">
               {t("cancel")}
             </button>
-            <button onClick={() => onStart(callType, participants)} disabled={participants.length === 0} className="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <button onClick={() => onStart(callType, participants)} disabled={participants.length === 0} className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               {t("startCall")}
             </button>
           </div>
@@ -906,7 +906,7 @@ function ScheduleCallModal({ isOpen, onClose, onSchedule }: { isOpen: boolean; o
                 <button
                   key={type}
                   onClick={() => setCallType(type as CallType)}
-                  className={`p-3 rounded-xl border-2 text-center text-sm transition-colors ${callType === type ? "border-primary-500 bg-primary-50 text-primary-700" : "border-gray-200 hover:border-primary-300"}`}
+                  className={`p-3 rounded-xl border-2 text-center text-sm transition-colors ${callType === type ? "border-primary-500 bg-primary/5 text-primary" : "border-gray-200 hover:border-primary-300"}`}
                 >
                   {t(`types.${type}`)}
                 </button>
@@ -925,7 +925,7 @@ function ScheduleCallModal({ isOpen, onClose, onSchedule }: { isOpen: boolean; o
                 placeholder={t("participantPlaceholder")}
                 className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
-              <button onClick={handleAddParticipant} className="px-4 py-2.5 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700">
+              <button onClick={handleAddParticipant} className="px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90">
                 <Plus className="w-5 h-5" />
               </button>
             </div>
@@ -967,7 +967,7 @@ function ScheduleCallModal({ isOpen, onClose, onSchedule }: { isOpen: boolean; o
             <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl font-medium text-gray-700 hover:bg-gray-50 transition-colors">
               {t("cancel")}
             </button>
-            <button onClick={handleSchedule} disabled={!canSchedule} className="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <button onClick={handleSchedule} disabled={!canSchedule} className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               {t("schedule")}
             </button>
           </div>

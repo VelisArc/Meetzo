@@ -143,11 +143,11 @@ class CoupleSpaceRepository @Inject constructor() : BaseRepository() {
                 .map { body -> body.use { it.string() } }
         }
 
-    suspend fun getRanking(): Result<CoupleRankingResponse> =
-        safeApiCall("Failed to load couple rankings") { api.getRanking() }
+    suspend fun getRanking(period: String = "week", country: String = "", page: Int = 1): Result<CoupleRankingResponse> =
+        safeApiCall("Failed to load couple rankings") { api.getRanking(period, country, page) }
 
-    suspend fun updateRankingOptIn(optIn: Boolean): Result<CoupleRankingResponse> =
-        safeApiCall("Failed to update ranking opt-in") { api.updateRankingOptIn(CoupleRankingOptInRequest(optIn)) }
+    suspend fun updateRankingOptIn(spaceId: String, enabled: Boolean, shareProfile: Boolean? = null): Result<OkResponse> =
+        safeApiCall("Failed to update ranking opt-in") { api.updateRankingOptIn(CoupleRankingOptInRequest(spaceId, enabled, shareProfile)) }
 }
 
 /**
@@ -213,8 +213,8 @@ class MeetupConciergeRepository @Inject constructor() : BaseRepository() {
 class SafetyRepository @Inject constructor() : BaseRepository() {
     private val api: SafetyApiService = apiClient.safetyApi()
 
-    suspend fun getDatePlans(): Result<List<DatePlanDto>> =
-        safeApiCall("Failed to load date plans") { api.getDatePlans() }.map { it.plans }
+    suspend fun getDatePlans(matchId: String? = null): Result<List<DatePlanDto>> =
+        safeApiCall("Failed to load date plans") { api.getDatePlans(matchId) }
 
     suspend fun getSharedDatePlan(token: String): Result<SharedDatePlanResponse> =
         safeApiCall("Failed to load shared safety plan") { api.getSharedDatePlan(token) }
@@ -225,8 +225,14 @@ class SafetyRepository @Inject constructor() : BaseRepository() {
     suspend fun actOnDatePlan(id: String, action: String): Result<Unit> =
         safeUnitCall("Action failed") { api.actOnDatePlan(id, action) }
 
-    suspend fun shareDatePlanWithContact(id: String, contactId: String): Result<Unit> =
-        safeUnitCall("Failed to share date plan") { api.shareDatePlanWithContact(id, ShareDatePlanRequest(contactId)) }
+    suspend fun shareDatePlanWithContact(
+        id: String,
+        contactId: String,
+        enableEscalation: Boolean
+    ): Result<ShareDatePlanResponse> =
+        safeApiCall("Failed to share date plan") {
+            api.shareDatePlanWithContact(id, ShareDatePlanRequest(contactId, enableEscalation))
+        }
 
     suspend fun getTrustedContacts(): Result<List<TrustedContactDto>> =
         safeApiCall("Failed to load trusted contacts") { api.getTrustedContacts() }.map { it.contacts }
@@ -327,8 +333,16 @@ class SafetyRepository @Inject constructor() : BaseRepository() {
     suspend fun requestVideoVerification(): Result<kotlinx.serialization.json.JsonElement> =
         safeApiCall("Failed to request video verification") { api.requestVideoVerification() }
 
-    suspend fun createDateCheckin(request: CreateSafetyDateCheckinRequest): Result<kotlinx.serialization.json.JsonElement> =
-        safeApiCall("Failed to schedule date check-in") { api.createDateCheckin(request) }
+    suspend fun createDateCheckin(request: CreateSafetyDateCheckinRequest): Result<DateCheckinDto?> =
+        safeApiCall("Failed to schedule date check-in") { api.createDateCheckin(request) }.map { it.checkin }
+
+    suspend fun getDateCheckins(
+        planId: String? = null,
+        matchId: String? = null,
+        limit: Int = 50
+    ): Result<List<DateCheckinDto>> =
+        safeApiCall("Failed to load date check-ins") { api.getDateCheckins(planId, matchId, limit) }
+            .map { it.checkins }
 
     suspend fun respondToDateCheckin(checkinId: String, request: RespondSafetyDateCheckinRequest): Result<Unit> =
         safeUnitCall("Failed to submit date check-in") { api.respondToDateCheckin(checkinId, request) }

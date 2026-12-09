@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "La seguridad de citas no está disponible temporalmente. Inténtalo de nuevo.",
     "sharePlansWith": "Compartir planes con",
     "chooseAcceptedOption": "Elige un contacto que haya aceptado",
-    "escalationConsent": "Para el próximo plan que comparta, avisa a este contacto si no he hecho el check-in dentro de las dos horas siguientes a la hora prevista. Puedo cambiarlo antes de cada compartición."
+    "escalationConsent": "Para el próximo plan que comparta, avisa a este contacto si no he hecho el check-in dentro de las dos horas siguientes a la hora prevista. Puedo cambiarlo antes de cada compartición.",
+    "scheduleCheckin": "Programar un check-in al llegar",
+    "checkinHelp": "Necesito ayuda"
   },
   "eventsHub": {
     "you": "Tú",

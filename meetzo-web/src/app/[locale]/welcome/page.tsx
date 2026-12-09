@@ -9,9 +9,10 @@ import { useAuth } from "@/components/AuthProvider";
 import { saveLocale } from "@/lib/localePref";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import {
-  ArrowRight, BadgeCheck, CalendarDays, Check, ChevronDown, Globe, Heart,
+  ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Check, ChevronDown, Globe, Heart,
   LifeBuoy, Lock, MessageCircle, ShieldCheck, SlidersHorizontal, Sparkles, Star, Zap,
 } from "lucide-react";
+import { PLAY_STORE_URL } from "@/lib/appLinks";
 
 // The locale list is the app's real routing config, not a marketing wish: every
 // entry is a locale the product actually renders, and every link below goes to a
@@ -356,14 +357,25 @@ export default function WelcomePage() {
           <p className="mb-9 max-w-xl text-[15px] leading-relaxed text-primary-muted">{t("platformLead")}</p>
           <div className="grid gap-5 sm:grid-cols-2">
             {[
-              { icon: Globe, name: t("platformWebName"), body: t("platformWebBody") },
-              { icon: BadgeCheck, name: t("platformAndroidName"), body: t("platformAndroidBody") },
+              { icon: Globe, name: t("platformWebName"), body: t("platformWebBody"), href: null as string | null },
+              { icon: BadgeCheck, name: t("platformAndroidName"), body: t("platformAndroidBody"), href: PLAY_STORE_URL },
             ].map((p) => (
               <div key={p.name} className={CARD + " flex gap-4 p-5"}>
                 <p.icon size={20} className="mt-0.5 shrink-0 text-accent" />
                 <div>
                   <p className="text-[14px] font-semibold">{p.name}</p>
                   <p className="mt-1.5 text-[13px] leading-relaxed text-primary-muted">{p.body}</p>
+                  {p.href && (
+                    <a
+                      href={p.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-primary underline underline-offset-4 hover:text-accent"
+                    >
+                      Download on Google Play
+                      <ArrowUpRight size={13} />
+                    </a>
+                  )}
                 </div>
               </div>
             ))}

@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { ApiHealthMonitor } from "@/components/ApiHealthMonitor";
 import {
   getAdminAnalytics,
 } from "@/lib/adminApi";
@@ -17,6 +18,7 @@ import type { AdminAnalytics } from "@/lib/database";
 import {
   Btn,
   Chip,
+  MiniBars,
   Panel,
   Segmented,
   SkeletonPage,
@@ -124,75 +126,125 @@ export default function AdvancedAnalyticsPage() {
 
   const advancedMetrics: AdvancedMetric[] = useMemo(() => {
     if (!data) return [];
-    
+
+    const totalUsers = Math.max(1, data.users.total || 0);
+    const activePct = ((data.users.active7d / totalUsers) * 100).toFixed(1);
+    const matchRatePct = data.engagement.swipesTotal > 0
+      ? ((data.engagement.matchesTotal / data.engagement.swipesTotal) * 100).toFixed(1)
+      : "0.0";
+    const msgsPerMatch = data.engagement.matchesTotal > 0
+      ? (data.engagement.messages / data.engagement.matchesTotal).toFixed(1)
+      : "0.0";
+    const premiumPct = ((data.users.premium / totalUsers) * 100).toFixed(1);
+
     return [
       {
-        id: "retention_rate",
-        name: "User Retention Rate",
-        value: "78.3%",
-        change: 5.2,
-        trend: "up",
-        description: "30-day active user retention",
+        id: "active_ratio",
+        name: "7-Day Active Rate",
+        value: `${activePct}%`,
+        change: Number(((data.users.new7d / totalUsers) * 100).toFixed(1)),
+        trend: data.users.active7d > 0 ? "up" : "neutral",
+        description: `${data.users.active7d.toLocaleString()} of ${data.users.total.toLocaleString()} members active this week`,
       },
       {
-        id: "engagement_score",
-        name: "Engagement Score",
-        value: "84.7",
-        change: 3.1,
-        trend: "up",
-        description: "Composite engagement metric",
+        id: "engagement_depth",
+        name: "Messages / Match",
+        value: msgsPerMatch,
+        change: Number(data.engagement.matches7d || 0),
+        trend: Number(msgsPerMatch) >= 5 ? "up" : "neutral",
+        description: `${data.engagement.messages.toLocaleString()} total messages across matches`,
       },
       {
-        id: "match_success_rate",
-        name: "Match Success Rate",
-        value: "62.1%",
-        change: -2.3,
-        trend: "down",
-        description: "Percentage of matches leading to conversation",
+        id: "match_rate",
+        name: "Swipe-to-Match Rate",
+        value: `${matchRatePct}%`,
+        change: Number(data.engagement.swipes24h || 0),
+        trend: Number(matchRatePct) > 0 ? "up" : "neutral",
+        description: `${data.engagement.matchesTotal.toLocaleString()} matches from ${data.engagement.swipesTotal.toLocaleString()} swipes`,
       },
       {
         id: "premium_conversion",
-        name: "Premium Conversion",
-        value: "12.8%",
-        change: 1.7,
-        trend: "up",
-        description: "Free to premium conversion rate",
+        name: "Premium Share",
+        value: `${premiumPct}%`,
+        change: Number(data.users.verified || 0),
+        trend: data.users.premium > 0 ? "up" : "neutral",
+        description: `${data.users.premium.toLocaleString()} active subscribers · ${data.users.verified.toLocaleString()} verified`,
       },
     ];
   }, [data]);
 
-  const behavioralInsights: BehavioralInsight[] = [
-    {
-      id: "peak_hours",
-      title: "Peak Activity Hours",
-      insights: [
-        "User engagement peaks between 7-9 PM and 11 PM-1 AM",
-        "Weekend activity is 35% higher than weekdays",
-        "Morning messages have 23% higher response rates",
-      ],
-      recommendations: [
-        "Schedule important notifications for evening hours",
-        "Increase match recommendations during peak hours",
-        "Launch promotional campaigns on weekends",
-      ],
-      confidence: 0.94,
-    },
-    {
-      id: "message_patterns",
-      title: "Message Pattern Analysis",
-      insights: [
-        "Average message length has increased by 18% over 3 months",
-        "Voice messages account for 12% of all media sent",
-        "Icebreaker usage is 3x higher on first contact",
-      ],
-      recommendations: [
-        "Promote voice messaging features",
-        "Introduce AI-powered icebreakers",
-        "Implement message length optimization suggestions",
-      ],
-      confidence: 0.88,
-    },
-  ];
+  const chartSeries = useMemo(() => {
+    if (!data) return { values: [] as number[], labels: [] as string[], titles: [] as string[] };
+    if (timeRange === "24h" && data.traffic.hourly.length > 0) {
+      return {
+        values: data.traffic.hourly.map((h) => h.total),
+        labels: data.traffic.hourly.map((h) => h.hour),
+        titles: data.traffic.hourly.map((h) => `${h.hour}: ${h.total.toLocaleString()} requests`),
+      };
+    }
+    const sliceLen = timeRange === "7d" ? 7 : timeRange === "90d" ? data.traffic.daily.length : 30;
+    const rows = data.traffic.daily.slice(-sliceLen);
+    return {
+      values: rows.map((d) => d.total),
+      labels: rows.map((d) => d.day.slice(5)),
+      titles: rows.map((d) => `${d.day}: ${d.total.toLocaleString()} requests (${d.errors} errors)`),
+    };
+  }, [data, timeRange]);
+
+  const exportReport = () => {
+    if (!data) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      timeRange,
+      metrics: advancedMetrics,
+      traffic: data.traffic,
+      users: data.users,
+      engagement: data.engagement,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `meetzo-analytics-${timeRange}-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const behavioralInsights: BehavioralInsight[] = useMemo(() => {
+    if (!data) return [];
+    const topCountry = data.users.byCountry[0];
+    const topPath = data.traffic.topPaths[0];
+    return [
+      {
+        id: "peak_hours",
+        title: "Live Traffic & Activity Snapshot",
+        insights: [
+          `Last 24h traffic: ${data.traffic.last24h.toLocaleString()} requests (avg ${Math.round(data.traffic.avgMs)}ms latency)`,
+          `Online right now: ${data.users.onlineNow.toLocaleString()} members · ${data.users.newToday.toLocaleString()} signups today`,
+          topCountry ? `Top member region: ${topCountry.name} (${topCountry.count.toLocaleString()} members)` : "Regional distribution warming up",
+        ],
+        recommendations: [
+          topPath ? `Most requested endpoint: ${topPath.path} (${topPath.count.toLocaleString()} hits)` : "Monitor API route distribution",
+          "Target push campaigns during local evening peak hours",
+        ],
+        confidence: 0.94,
+      },
+      {
+        id: "message_patterns",
+        title: "Matching & Messaging Signals",
+        insights: [
+          `${data.engagement.swipes7d.toLocaleString()} swipes and ${data.engagement.matches7d.toLocaleString()} matches recorded in the last 7 days`,
+          `${data.engagement.superLikes.toLocaleString()} super likes & ${data.engagement.compliments.toLocaleString()} compliments sent`,
+          `${data.engagement.profileViews7d.toLocaleString()} profile views over the past 7 days`,
+        ],
+        recommendations: [
+          "Highlight verified & active profiles in Discovery feed",
+          "Prompt new matches with Icebreakers to boost first-message conversion",
+        ],
+        confidence: 0.89,
+      },
+    ];
+  }, [data]);
 
   if (loading) {
     return <SkeletonPage />;
@@ -201,12 +253,12 @@ export default function AdvancedAnalyticsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Advanced Analytics Dashboard</h1>
-          <p className="text-gray-500">Deep insights into user behavior and platform health</p>
+          <h1 className="text-2xl font-bold text-black">Advanced Analytics Dashboard</h1>
+          <p className="text-sm text-slate-600">Deep insights into user behavior and platform health</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Segmented
             value={timeRange}
             onChange={setTimeRange}
@@ -221,7 +273,7 @@ export default function AdvancedAnalyticsPage() {
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Btn>
-          <Btn>
+          <Btn variant="primary" disabled={!data} onClick={exportReport}>
             <Download className="h-4 w-4 mr-2" />
             Export Report
           </Btn>
@@ -231,18 +283,41 @@ export default function AdvancedAnalyticsPage() {
       {/* Metrics Grid */}
       <AdvancedMetricsGrid metrics={advancedMetrics} />
 
+      {/* Request-level latency percentiles and service health */}
+      <ApiHealthMonitor showEndpoints />
+
       {/* AI Insights */}
       <BehavioralInsights insights={behavioralInsights} />
 
-      {/* Performance Chart Placeholder */}
-      <Panel className="p-4">
-        <h3 className="text-lg font-semibold mb-4">User Engagement Trends</h3>
-        <div className="h-64 bg-gradient-to-r from-blue-50 to-purple-50 rounded flex items-center justify-center">
-          <div className="text-center">
-            <BarChart3 className="h-12 w-12 text-gray-400 mx-auto mb-2" />
-            <p className="text-gray-500">Interactive chart will be rendered here with real data</p>
+      {/* Live Engagement & Traffic Chart */}
+      <Panel title="User Engagement & Traffic Trends" icon={BarChart3} hint={`Window: ${timeRange.toUpperCase()} · ${chartSeries.values.length} data points`}>
+        {chartSeries.values.length > 0 ? (
+          <div className="space-y-4">
+            <MiniBars values={chartSeries.values} labels={chartSeries.labels} titles={chartSeries.titles} height={160} tone="info" />
+            <div className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-xs sm:grid-cols-4">
+              <div>
+                <p className="text-slate-500">Requests (24h)</p>
+                <p className="font-mono text-sm font-semibold text-black">{data?.traffic.last24h.toLocaleString() ?? 0}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Requests (7d)</p>
+                <p className="font-mono text-sm font-semibold text-black">{data?.traffic.last7d.toLocaleString() ?? 0}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Avg Latency</p>
+                <p className="font-mono text-sm font-semibold text-black">{Math.round(data?.traffic.avgMs ?? 0)} ms</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Peak Latency</p>
+                <p className="font-mono text-sm font-semibold text-black">{Math.round(data?.traffic.maxMs ?? 0)} ms</p>
+              </div>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex h-44 items-center justify-center border border-dashed border-slate-200 bg-slate-50">
+            <p className="text-sm text-slate-600">No traffic samples recorded yet for this window.</p>
+          </div>
+        )}
       </Panel>
     </div>
   );

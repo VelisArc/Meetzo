@@ -6,20 +6,31 @@ import { Calendar, CheckCircle, RefreshCw, Gift } from "lucide-react";
 interface DailyLoginButtonProps {
   streak?: number;
   reward?: number;
-  onClaim?: () => void;
+  onClaim?: () => Promise<{ streak?: number; reward?: number; alreadyLoggedIn?: boolean } | void> | void;
 }
 
 export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLoginButtonProps) {
   const [isClaiming, setIsClaiming] = useState(false);
   const [claimed, setClaimed] = useState(false);
-  
-  const handleClaim = () => {
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const handleClaim = async () => {
+    if (!onClaim) return;
     setIsClaiming(true);
-    onClaim?.();
-    setClaimed(true);
-    setTimeout(() => {
+    setStatusMsg(null);
+    try {
+      const res = await onClaim();
+      setClaimed(true);
+      if (res && Number(res.streak ?? 0) === 0) {
+        setStatusMsg("Already checked in today!");
+      } else if (res?.reward) {
+        setStatusMsg(`+${res.reward} pts awarded!`);
+      }
+    } catch {
+      setStatusMsg("Could not check in right now.");
+    } finally {
       setIsClaiming(false);
-    }, 1000);
+    }
   };
 
   // Milestone rewards
@@ -52,12 +63,14 @@ export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLogi
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
             Daily Login Bonus
           </h3>
-          {isMilestone ? (
-            <p className="text-yellow-600 dark:text-yellow-400 text-sm">
+          {statusMsg ? (
+            <p className="text-emerald-700 text-sm font-medium">{statusMsg}</p>
+          ) : isMilestone ? (
+            <p className="text-amber-700 text-sm font-medium">
               🎉 Milestone reached! Claim your bonus reward!
             </p>
           ) : (
-            <p className="text-gray-600 dark:text-gray-400 text-sm">
+            <p className="text-gray-600 text-sm">
               Log in every day to earn points and build your streak
             </p>
           )}
@@ -65,7 +78,7 @@ export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLogi
         
         {/* Claim Button */}
         <button
-          onClick={handleClaim}
+          onClick={() => void handleClaim()}
           disabled={isClaiming || claimed}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
             claimed

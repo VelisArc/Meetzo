@@ -1,16 +1,17 @@
 package online.meetzo.app.ui.screens.features
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.text.input.ImeAction
-
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.input.ImeAction
 
 import online.meetzo.app.networking.apis.*
 
@@ -56,19 +57,60 @@ import androidx.compose.ui.text.style.TextOverflow
 @Composable
 fun AiCoachScreen(
     navController: androidx.navigation.NavController = rememberNavController(),
+    initialMatchId: String? = null,
+    initialPartnerName: String? = null,
     viewModel: AiCoachViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberLazyListState()
+    var sessionTitleInput by remember { mutableStateOf("") }
 
-    LaunchedEffect(uiState) {
-        if (uiState.sessions.isEmpty() && uiState.activeSession == null) {
-            viewModel.loadSessions()
+    LaunchedEffect(Unit) {
+        viewModel.loadSessions()
+    }
+
+    LaunchedEffect(initialMatchId, initialPartnerName) {
+        if (!initialMatchId.isNullOrBlank()) {
+            val label = initialPartnerName?.takeIf { it.isNotBlank() } ?: "Match"
+            viewModel.createSession(
+                title = "Coaching for $label",
+                matchId = initialMatchId
+            )
         }
     }
 
+    BackHandler(enabled = uiState.activeSession != null) {
+        viewModel.clearActiveSession()
+    }
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.ai_coach_title)) }) }
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        uiState.activeSession?.title ?: stringResource(R.string.ai_coach_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = {
+                        if (uiState.activeSession != null) {
+                            viewModel.clearActiveSession()
+                        } else {
+                            navController.popBackStack()
+                        }
+                    }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.showNewSessionDialog() }) {
+                        Icon(Icons.Filled.Add, contentDescription = "New coaching session")
+                    }
+                }
+            )
+        }
     ) { padding ->
         Box(Modifier
             .fillMaxSize()
@@ -107,6 +149,39 @@ fun AiCoachScreen(
                 QuickAdviceLoadingOverlay(category = uiState.loadingCategory!!)
             }
         }
+    }
+
+    if (uiState.showNewSessionDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.hideNewSessionDialog() },
+            title = { Text(stringResource(R.string.create_session)) },
+            text = {
+                OutlinedTextField(
+                    value = sessionTitleInput,
+                    onValueChange = { sessionTitleInput = it },
+                    label = { Text("Session topic") },
+                    placeholder = { Text("e.g., First message ideas") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val title = sessionTitleInput.trim().ifBlank { "Dating Coach Session" }
+                        sessionTitleInput = ""
+                        viewModel.createSession(title = title)
+                    }
+                ) {
+                    Text(stringResource(R.string.create_session))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.hideNewSessionDialog() }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
@@ -331,7 +406,7 @@ fun ChatScreen(
             reverseLayout = false
         ) {
             items(messages) { message ->
-                MessageBubble(message = message)
+                MessageBubble(message = message, onSuggestionClick = onSendMessage)
             }
             if (isLoading) {
                 item {
@@ -344,7 +419,7 @@ fun ChatScreen(
 }
 
 @Composable
-fun MessageBubble(message: CoachMessage) {
+fun MessageBubble(message: CoachMessage, onSuggestionClick: (String) -> Unit = {}) {
     val isUser = message.role == "user"
     val metadata = message.metadata
 
@@ -389,7 +464,7 @@ fun MessageBubble(message: CoachMessage) {
                         Text(
                             text = message.content,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface
+                            color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                         )
 
                         metadata?.let { meta ->
@@ -398,10 +473,10 @@ fun MessageBubble(message: CoachMessage) {
                                     ActionItemsCard(items = items)
                                 }
                                 meta.suggestions?.takeIf { it.isNotEmpty() }?.let { suggestions ->
-                                    SuggestionsChips(suggestions = suggestions)
+                                    SuggestionsChips(suggestions = suggestions, onSuggestionClick = onSuggestionClick)
                                 }
                                 meta.followUpQuestions?.takeIf { it.isNotEmpty() }?.let { questions ->
-                                    FollowUpQuestionsChips(questions = questions)
+                                    FollowUpQuestionsChips(questions = questions, onQuestionClick = onSuggestionClick)
                                 }
                                 meta.confidence?.let { confidence ->
                                     ConfidenceIndicator(confidence = confidence)
@@ -485,7 +560,7 @@ fun ActionItemsCard(items: List<String>) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun SuggestionsChips(suggestions: List<String>) {
+fun SuggestionsChips(suggestions: List<String>, onSuggestionClick: (String) -> Unit = {}) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
             text = stringResource(R.string.suggestions),
@@ -500,16 +575,16 @@ fun SuggestionsChips(suggestions: List<String>) {
             maxItemsInEachRow = 3
         ) {
             suggestions.forEach { suggestion ->
-                SuggestionChip(text = suggestion)
+                SuggestionChip(text = suggestion, onClick = { onSuggestionClick(suggestion) })
             }
         }
     }
 }
 
 @Composable
-fun SuggestionChip(text: String) {
+fun SuggestionChip(text: String, onClick: () -> Unit = {}) {
     androidx.compose.material3.SuggestionChip(
-        onClick = { },
+        onClick = onClick,
         modifier = Modifier.padding(bottom = 4.dp),
         label = { Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     )
@@ -517,7 +592,7 @@ fun SuggestionChip(text: String) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-fun FollowUpQuestionsChips(questions: List<String>) {
+fun FollowUpQuestionsChips(questions: List<String>, onQuestionClick: (String) -> Unit = {}) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
             text = stringResource(R.string.follow_up_questions),
@@ -532,7 +607,7 @@ fun FollowUpQuestionsChips(questions: List<String>) {
             maxItemsInEachRow = 2
         ) {
             questions.forEach { question ->
-                SuggestionChip(text = question)
+                SuggestionChip(text = question, onClick = { onQuestionClick(question) })
             }
         }
     }
@@ -645,6 +720,12 @@ fun MessageInput(onSendMessage: (String) -> Unit) {
                     imeAction = ImeAction.Send
                 ),
                 keyboardActions = KeyboardActions(
+                    onSend = {
+                        if (text.isNotBlank()) {
+                            onSendMessage(text)
+                            text = ""
+                        }
+                    },
                     onDone = {
                         if (text.isNotBlank()) {
                             onSendMessage(text)

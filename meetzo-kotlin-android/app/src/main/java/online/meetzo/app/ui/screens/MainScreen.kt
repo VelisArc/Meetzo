@@ -154,8 +154,10 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
             AppFeaturesDrawer(
                 profile = myProfile,
                 publicConfig = publicConfig,
+                currentRoute = navController.currentDestination?.route,
                 onNavigate = { route -> navController.navigate(route) },
                 onOpenFilters = { filterSheetOpen = true },
+                onOpenFeedback = { feedbackOpen = true },
                 onSignOut = {
                     ChatSocketManager.getInstance().disconnect()
                     authViewModel.signOut()

@@ -87,7 +87,7 @@ async function processDueMessages(now: number): Promise<{ count: number; degrade
   return { count, degraded };
 }
 
-type PushNotifyPayload = { uid?: string; toUid?: string; kind: string; title?: string; body?: string; url?: string; matchId?: string; fromUid?: string; name?: string; targetDeviceIds?: string[]; retryLegacyKinds?: Array<"web" | "fcm"> };
+type PushNotifyPayload = { uid?: string; toUid?: string; kind: string; title?: string; body?: string; url?: string; matchId?: string; fromUid?: string; name?: string; targetDeviceIds?: string[]; retryLegacyKinds?: Array<"web" | "fcm">; extraData?: Record<string, string> };
 
 /** Delivery jobs from host actions and failed immediate pushes. Retries are
  * scoped to the installations that failed so already-accepted devices do not
@@ -119,7 +119,7 @@ async function processPushNotifyJobs(now: number): Promise<{ count: number; degr
     let deliveredOk = false;
     let retryPayload = payload;
     try {
-      const result = await dispatchPush({ toUid, kind: payload.kind, title: payload.title, body: payload.body, url: payload.url, matchId: payload.matchId, fromUid: payload.fromUid, name: payload.name, targetDeviceIds: payload.targetDeviceIds, retryLegacyKinds: payload.retryLegacyKinds });
+      const result = await dispatchPush({ toUid, kind: payload.kind, title: payload.title, body: payload.body, url: payload.url, matchId: payload.matchId, fromUid: payload.fromUid, name: payload.name, targetDeviceIds: payload.targetDeviceIds, retryLegacyKinds: payload.retryLegacyKinds, extraData: payload.extraData });
       deliveredOk = result.ok && !result.retryable;
       if (result.retryable) retryPayload = { ...payload, targetDeviceIds: result.retryDeviceIds, retryLegacyKinds: result.retryLegacyKinds };
     } catch {
@@ -191,15 +191,83 @@ async function processMissedCheckins(now: number): Promise<{ count: number; degr
   return { count, degraded };
 }
 
+/** Deliver a single, durable prompt at the scheduled time, then close unanswered
+ * records as missed after a short grace period. The prompt is claimed in the DB
+ * first so overlapping API instances do not fan out duplicate notifications. */
+async function processScheduledDateCheckins(now: number): Promise<{ count: number; degraded: boolean }> {
+  const db = getDB();
+  const current = new Date(now).toISOString();
+  const stale = new Date(now - STALE_LOCK_MS).toISOString();
+  const due = await db.prepare(`SELECT c.id,c.uid,c.checkin_type,p.match_id
+    FROM date_checkins c JOIN date_safety_plans p ON p.id=c.date_safety_plan_id
+    WHERE p.status='planned' AND c.status='pending' AND c.scheduled_at<=? AND c.reminder_sent_at IS NULL
+      AND c.reminder_attempts<3 AND (c.reminder_claimed_at IS NULL OR c.reminder_claimed_at<=?)
+    ORDER BY c.scheduled_at LIMIT 50`).bind(current, stale).all<{
+      id: string; uid: string; checkin_type: string; match_id: string;
+    }>();
+  let count = 0, degraded = false;
+  for (const row of due.results || []) {
+    const claimedAt = nowIso();
+    const claim = await db.prepare(`UPDATE date_checkins
+      SET reminder_claimed_at=?,reminder_attempts=reminder_attempts+1
+      WHERE id=? AND status='pending' AND reminder_sent_at IS NULL AND reminder_attempts<3
+        AND (reminder_claimed_at IS NULL OR reminder_claimed_at<=?)`)
+      .bind(claimedAt, row.id, stale).run();
+    if (Number(claim.meta?.changes ?? 0) !== 1) continue;
+    try {
+      const matchId = String(row.match_id || "");
+      const payload: PushNotifyPayload = {
+        toUid: row.uid,
+        kind: "safety_checkin",
+        matchId: matchId || undefined,
+        extraData: { dateCheckinId: row.id, checkinType: row.checkin_type },
+      };
+      const stamp = nowIso();
+      // Queue the notification and mark the check-in in one DB batch. The
+      // stable job id makes a worker retry idempotent if the process stops
+      // after the batch commits but before it records the result in memory.
+      await db.batch([
+        db.prepare(`INSERT OR IGNORE INTO durable_jobs
+          (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+          SELECT ?,'push_notify',?,'queued',0,5,?,?,?
+          WHERE EXISTS (SELECT 1 FROM date_checkins c
+            JOIN date_safety_plans p ON p.id=c.date_safety_plan_id
+            WHERE c.id=? AND c.status='pending' AND c.reminder_claimed_at=?
+              AND c.reminder_sent_at IS NULL AND p.status='planned')`)
+          .bind(`safety-checkin-${row.id}`, JSON.stringify(payload), stamp, stamp, stamp, row.id, claimedAt),
+        db.prepare(`UPDATE date_checkins SET reminder_sent_at=?,reminder_claimed_at=NULL
+          WHERE id=? AND status='pending' AND reminder_claimed_at=? AND reminder_sent_at IS NULL
+            AND EXISTS (SELECT 1 FROM date_safety_plans p
+              WHERE p.id=date_checkins.date_safety_plan_id AND p.status='planned')`)
+          .bind(stamp, row.id, claimedAt),
+      ]);
+      count++;
+    } catch {
+      // Keep the claim so a crashed or failed delivery is retried after the stale-lock window.
+      degraded = true;
+    }
+  }
+
+  const overdueBefore = new Date(now - 15 * 60_000).toISOString();
+  const missed = await db.prepare(`UPDATE date_checkins SET status='missed',missed_at=?
+    WHERE status='pending' AND scheduled_at<=? AND missed_at IS NULL
+      AND EXISTS (SELECT 1 FROM date_safety_plans p
+        WHERE p.id=date_checkins.date_safety_plan_id AND p.status='planned')`)
+    .bind(current, overdueBefore).run();
+  count += Number(missed.meta?.changes ?? 0);
+  return { count, degraded };
+}
+
 export async function processEcosystemWorkers(now = Date.now()): Promise<{ processed: number; status: string }> {
   const db = getDB();
   const id = crypto.randomUUID(), started = new Date(now).toISOString();
   await db.prepare("INSERT INTO ecosystem_job_runs(id,worker,started_at,status,processed,error_code) VALUES(?,'ecosystem',?,'running',0,'')")
     .bind(id, started).run();
   try {
-    const [messages, checkins, retention, pushNotify, broadcasts, digests, notificationRetention, meetupReminders, meetupExpiry, webhooks, spotlightExpiry, albumGrantExpiry, storyRetention, capsules] = await Promise.all([
+    const [messages, checkins, scheduledCheckins, retention, pushNotify, broadcasts, digests, notificationRetention, meetupReminders, meetupExpiry, webhooks, spotlightExpiry, albumGrantExpiry, storyRetention, capsules] = await Promise.all([
       processDueMessages(now),
       processMissedCheckins(now),
+      processScheduledDateCheckins(now),
       purgeExpiredMessages(now),
       processPushNotifyJobs(now),
       processNotificationBroadcasts(now),
@@ -214,9 +282,9 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
       processDueTimeCapsules().then((count) => ({ count, degraded: false })),
     ]);
     const processed =
-      messages.count + checkins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count + webhooks.count + spotlightExpiry.count + albumGrantExpiry.count + storyRetention.count + capsules.count;
+      messages.count + checkins.count + scheduledCheckins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count + webhooks.count + spotlightExpiry.count + albumGrantExpiry.count + storyRetention.count + capsules.count;
     const status =
-      messages.degraded || checkins.degraded || retention.degraded || pushNotify.degraded || broadcasts.degraded || digests.degraded || notificationRetention.degraded || meetupReminders.degraded || meetupExpiry.degraded || webhooks.degraded || spotlightExpiry.degraded || albumGrantExpiry.degraded
+      messages.degraded || checkins.degraded || scheduledCheckins.degraded || retention.degraded || pushNotify.degraded || broadcasts.degraded || digests.degraded || notificationRetention.degraded || meetupReminders.degraded || meetupExpiry.degraded || webhooks.degraded || spotlightExpiry.degraded || albumGrantExpiry.degraded
         ? "degraded"
         : "ok";
     await db.prepare("UPDATE ecosystem_job_runs SET finished_at=?,status=?,processed=? WHERE id=?")

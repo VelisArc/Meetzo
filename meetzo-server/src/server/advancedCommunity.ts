@@ -24,6 +24,21 @@ export interface CommunityGroup {
   updatedAt: string;
 }
 
+type StoredMembershipType = "open" | "closed" | "request";
+
+function membershipTypeToDb(value: CommunityGroup["membershipType"]): StoredMembershipType {
+  if (value === "invite_only") return "closed";
+  if (value === "approval") return "request";
+  if (value === "open") return "open";
+  throw new Error("Invalid membership type");
+}
+
+function membershipTypeFromDb(value: unknown): CommunityGroup["membershipType"] {
+  if (value === "closed" || value === "invite_only") return "invite_only";
+  if (value === "request" || value === "approval") return "approval";
+  return "open";
+}
+
 export interface GroupMember {
   groupId: string;
   uid: string;
@@ -96,6 +111,9 @@ export interface GroupInvitation {
   message?: string;
   createdAt: string;
   respondedAt?: string;
+  groupName?: string;
+  groupIconUrl?: string;
+  inviterName?: string;
 }
 
 export interface CommunityCircle {
@@ -138,7 +156,7 @@ export async function createGroup(group: Omit<CommunityGroup, "id" | "memberCoun
       privacy, membership_type, owner_uid, member_count, post_count,
       is_verified, rules, location, latitude, longitude, radius_km, max_members,
       created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
     id,
     group.name,
@@ -148,15 +166,15 @@ export async function createGroup(group: Omit<CommunityGroup, "id" | "memberCoun
     group.coverImageUrl || null,
     group.iconUrl || null,
     group.privacy,
-    group.membershipType,
+    membershipTypeToDb(group.membershipType),
     group.ownerUid,
     group.isVerified ? 1 : 0,
-    group.rules || null,
+    group.rules ?? "",
     group.location || null,
-    group.latitude || null,
-    group.longitude || null,
-    group.radiusKm || null,
-    group.maxMembers || null,
+    group.latitude ?? null,
+    group.longitude ?? null,
+    group.radiusKm ?? null,
+    group.maxMembers ?? 5000,
     now,
     now
   ).run();
@@ -186,6 +204,7 @@ export async function getGroups(filters: {
   limit?: number;
   offset?: number;
   uid?: string; // For membership filtering
+  viewerUid?: string; // Restricts private and secret groups to active members
 }): Promise<CommunityGroup[]> {
   const db = getDB();
   let query = "SELECT * FROM community_groups WHERE 1=1";
@@ -199,6 +218,12 @@ export async function getGroups(filters: {
     query += " AND privacy = ?";
     params.push(filters.privacy);
   }
+  if (filters.viewerUid) {
+    query += ` AND (privacy = 'public' OR id IN (
+      SELECT group_id FROM community_group_members WHERE uid = ? AND status = 'active'
+    ))`;
+    params.push(filters.viewerUid);
+  }
   if (filters.search) {
     query += " AND (name LIKE ? OR description LIKE ?)";
     params.push(`%${filters.search}%`, `%${filters.search}%`);
@@ -211,7 +236,7 @@ export async function getGroups(filters: {
   }
 
   // Location-based filtering
-  if (filters.latitude && filters.longitude && filters.radiusKm) {
+  if (filters.latitude !== undefined && filters.longitude !== undefined && filters.radiusKm !== undefined) {
     query += ` AND latitude IS NOT NULL AND longitude IS NOT NULL AND
       (6371 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))) <= ?`;
     params.push(filters.latitude, filters.longitude, filters.latitude, filters.radiusKm);
@@ -219,7 +244,7 @@ export async function getGroups(filters: {
 
   // Membership filtering
   if (filters.uid) {
-    query += ` AND id IN (SELECT group_id FROM group_members WHERE uid = ? AND status = 'active')`;
+    query += ` AND id IN (SELECT group_id FROM community_group_members WHERE uid = ? AND status = 'active')`;
     params.push(filters.uid);
   }
 
@@ -245,7 +270,7 @@ export async function updateGroup(groupId: string, updates: Partial<CommunityGro
 
   // Check permission
   const member = await getGroupMember(groupId, requesterUid);
-  if (!member || !["owner", "admin"].includes(member.role)) {
+  if (!member || member.status !== "active" || !["owner", "admin"].includes(member.role)) {
     throw new Error("Insufficient permissions");
   }
 
@@ -255,9 +280,19 @@ export async function updateGroup(groupId: string, updates: Partial<CommunityGro
 
   for (const field of allowedFields) {
     if (field in updates) {
-      const dbField = field.replace(/([A-Z])/g, "_$1").toLowerCase();
+      const dbField = field === "tags" ? "tags_json" : field.replace(/([A-Z])/g, "_$1").toLowerCase();
       setClauses.push(`${dbField} = ?`);
-      const value = (updates as any)[field];
+      const rawValue = (updates as any)[field];
+      let value = rawValue;
+      if (field === "membershipType") {
+        value = membershipTypeToDb(rawValue as CommunityGroup["membershipType"]);
+      } else if (field === "maxMembers") {
+        const capacity = Number(rawValue);
+        if (!Number.isInteger(capacity) || capacity < 2 || capacity > 5000 || capacity < group.memberCount) {
+          throw new Error("Maximum group size must be between current membership and 5000");
+        }
+        value = capacity;
+      }
       params.push(typeof value === "object" ? JSON.stringify(value) : value);
     }
   }
@@ -286,35 +321,42 @@ export async function deleteGroup(groupId: string, requesterUid: string): Promis
 }
 
 // Member management
-export async function addGroupMember(groupId: string, uid: string, role: GroupMember["role"] = "member", invitedBy?: string): Promise<GroupMember> {
+export async function addGroupMember(
+  groupId: string,
+  uid: string,
+  role: GroupMember["role"] = "member",
+  invitedBy?: string,
+  requestedStatus?: "active" | "pending",
+): Promise<GroupMember> {
   const db = getDB();
   const now = new Date().toISOString();
-  const status = role === "member" && invitedBy ? "pending" : "active";
+  const status = requestedStatus ?? (role === "member" && invitedBy ? "pending" : "active");
 
   await db.prepare(`
-    INSERT OR REPLACE INTO group_members (
-      group_id, uid, role, status, joined_at, invited_by, notifications_enabled
-    ) VALUES (?, ?, ?, ?, ?, ?, 1)
-  `).bind(groupId, uid, role, status, now, invitedBy || null).run();
+    INSERT INTO community_group_members (
+      group_id, uid, role, status, joined_at, invited_by, notifications_enabled, last_read_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 1, NULL, ?)
+    ON CONFLICT (group_id, uid) DO UPDATE SET
+      role = excluded.role, status = excluded.status, joined_at = excluded.joined_at,
+      invited_by = excluded.invited_by, notifications_enabled = 1, updated_at = excluded.updated_at
+    WHERE community_group_members.status = 'left'
+  `).bind(groupId, uid, role, status, now, invitedBy || null, now).run();
 
-  // Update member count
-  if (status === "active") {
-    await db.prepare("UPDATE community_groups SET member_count = member_count + 1 WHERE id = ?").bind(groupId).run();
-  }
-
-  return { groupId, uid, role, status, joinedAt: now, invitedBy, notificationsEnabled: true };
+  return (await getGroupMember(groupId, uid)) || {
+    groupId, uid, role, status, joinedAt: now, invitedBy, notificationsEnabled: true,
+  };
 }
 
 export async function getGroupMember(groupId: string, uid: string): Promise<GroupMember | null> {
   const db = getDB();
-  const row = await db.prepare("SELECT * FROM group_members WHERE group_id = ? AND uid = ?").bind(groupId, uid).first<DbRow>();
+  const row = await db.prepare("SELECT * FROM community_group_members WHERE group_id = ? AND uid = ?").bind(groupId, uid).first<DbRow>();
   if (!row) return null;
   return mapMemberRow(row);
 }
 
-export async function getGroupMembers(groupId: string, filters: { role?: string; status?: string; limit?: number } = {}): Promise<GroupMember[]> {
+export async function getGroupMembers(groupId: string, filters: { role?: string; status?: string; limit?: number; offset?: number } = {}): Promise<GroupMember[]> {
   const db = getDB();
-  let query = "SELECT * FROM group_members WHERE group_id = ?";
+  let query = "SELECT * FROM community_group_members WHERE group_id = ?";
   const params: unknown[] = [groupId];
 
   if (filters.role) {
@@ -331,10 +373,64 @@ export async function getGroupMembers(groupId: string, filters: { role?: string;
   if (filters.limit) {
     query += " LIMIT ?";
     params.push(filters.limit);
+    if (filters.offset) {
+      query += " OFFSET ?";
+      params.push(filters.offset);
+    }
   }
 
   const { results } = await db.prepare(query).bind(...params).all<DbRow>();
   return (results || []).map(mapMemberRow);
+}
+
+export async function getGroupJoinRequests(
+  groupId: string,
+  options: { limit?: number; offset?: number } = {},
+): Promise<GroupMember[]> {
+  const limit = Math.max(1, Math.min(101, Math.trunc(options.limit ?? 50)));
+  const offset = Math.max(0, Math.trunc(options.offset ?? 0));
+  const { results } = await getDB().prepare(`
+    SELECT * FROM community_group_members
+    WHERE group_id = ? AND status = 'pending' AND invited_by IS NULL
+    ORDER BY joined_at ASC, uid ASC
+    LIMIT ? OFFSET ?
+  `).bind(groupId, limit, offset).all<DbRow>();
+  return (results || []).map(mapMemberRow);
+}
+
+export async function approveGroupJoinRequest(
+  groupId: string,
+  targetUid: string,
+): Promise<"approved" | "full" | "not_pending"> {
+  const db = getDB();
+  const now = new Date().toISOString();
+  let result: { meta?: { changes?: number } };
+  try {
+    result = await db.prepare(`
+    UPDATE community_group_members
+    SET status = 'active', joined_at = ?, invited_by = NULL, updated_at = ?
+    WHERE group_id = ? AND uid = ? AND status = 'pending' AND invited_by IS NULL
+      AND EXISTS (
+        SELECT 1 FROM community_groups g
+        WHERE g.id = ? AND (g.max_members IS NULL OR g.member_count < g.max_members)
+      )
+    `).bind(now, now, groupId, targetUid, groupId).run();
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("community_group_full")) return "full";
+    throw error;
+  }
+  if (Number(result.meta?.changes ?? 0) === 1) return "approved";
+
+  const [member, group] = await Promise.all([getGroupMember(groupId, targetUid), getGroup(groupId)]);
+  if (member?.status !== "pending") return "not_pending";
+  return group && group.memberCount >= group.maxMembers ? "full" : "not_pending";
+}
+
+export async function declineGroupJoinRequest(groupId: string, targetUid: string): Promise<boolean> {
+  const result = await getDB().prepare(
+    "DELETE FROM community_group_members WHERE group_id = ? AND uid = ? AND status = 'pending' AND invited_by IS NULL",
+  ).bind(groupId, targetUid).run();
+  return Number(result.meta?.changes ?? 0) === 1;
 }
 
 export async function updateMemberRole(groupId: string, targetUid: string, newRole: GroupMember["role"], requesterUid: string): Promise<boolean> {
@@ -342,14 +438,15 @@ export async function updateMemberRole(groupId: string, targetUid: string, newRo
   const requester = await getGroupMember(groupId, requesterUid);
   const target = await getGroupMember(groupId, targetUid);
 
-  if (!requester || !target) return false;
+  if (!requester || requester.status !== "active" || !target || target.status !== "active") return false;
 
   // Permission hierarchy: owner > admin > moderator > member
   const roleHierarchy = { owner: 4, admin: 3, moderator: 2, member: 1 };
   if (roleHierarchy[requester.role] <= roleHierarchy[target.role]) return false;
   if (roleHierarchy[requester.role] <= roleHierarchy[newRole]) return false;
 
-  await db.prepare("UPDATE group_members SET role = ? WHERE group_id = ? AND uid = ?").bind(newRole, groupId, targetUid).run();
+  await db.prepare("UPDATE community_group_members SET role = ?, updated_at = ? WHERE group_id = ? AND uid = ? AND status = 'active'")
+    .bind(newRole, new Date().toISOString(), groupId, targetUid).run();
   return true;
 }
 
@@ -358,15 +455,15 @@ export async function removeGroupMember(groupId: string, targetUid: string, requ
   const requester = await getGroupMember(groupId, requesterUid);
   const target = await getGroupMember(groupId, targetUid);
 
-  if (!requester || !target) return false;
+  if (!requester || !target || (requesterUid !== targetUid && requester.status !== "active")) return false;
 
   // Can't remove owner, owner can remove anyone, admin can remove moderator/member
   const roleHierarchy = { owner: 4, admin: 3, moderator: 2, member: 1 };
   if (target.role === "owner") return false;
   if (roleHierarchy[requester.role] <= roleHierarchy[target.role] && requesterUid !== targetUid) return false;
 
-  await db.prepare("UPDATE group_members SET status = 'left' WHERE group_id = ? AND uid = ?").bind(groupId, targetUid).run();
-  await db.prepare("UPDATE community_groups SET member_count = member_count - 1 WHERE id = ?").bind(groupId).run();
+  await db.prepare("UPDATE community_group_members SET status = 'left', updated_at = ? WHERE group_id = ? AND uid = ? AND status != 'left'")
+    .bind(new Date().toISOString(), groupId, targetUid).run();
   return true;
 }
 
@@ -433,6 +530,11 @@ export async function getGroupPosts(groupId: string, filters: {
 
   const { results } = await db.prepare(query).bind(...params).all<DbRow>();
   return (results || []).map(mapPostRow);
+}
+
+export async function getGroupPost(postId: string): Promise<GroupPost | null> {
+  const row = await getDB().prepare("SELECT * FROM group_posts WHERE id = ?").bind(postId).first<DbRow>();
+  return row ? mapPostRow(row) : null;
 }
 
 export async function likeGroupPost(postId: string, uid: string): Promise<{ liked: boolean; count: number }> {
@@ -502,41 +604,114 @@ export async function inviteToGroup(groupId: string, inviteeUid: string, inviter
   const id = `ginvite_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const now = new Date().toISOString();
 
-  await db.prepare(`
-    INSERT INTO group_invitations (
-      id, group_id, inviter_uid, invitee_uid, status, message, created_at
-    ) VALUES (?, ?, ?, ?, 'pending', ?, ?)
-  `).bind(id, groupId, inviterUid, inviteeUid, message || null, now).run();
+  const results = await db.batch([
+    db.prepare(`
+      INSERT INTO community_group_members (
+        group_id, uid, role, status, joined_at, invited_by, notifications_enabled, last_read_at, updated_at
+      ) VALUES (?, ?, 'member', 'pending', ?, ?, 1, NULL, ?)
+      ON CONFLICT (group_id, uid) DO UPDATE SET
+        role = 'member', status = 'pending', joined_at = excluded.joined_at,
+        invited_by = excluded.invited_by, notifications_enabled = 1, updated_at = excluded.updated_at
+      WHERE community_group_members.status = 'left'
+    `).bind(groupId, inviteeUid, now, inviterUid, now),
+    db.prepare(`
+      INSERT INTO group_invitations (
+        id, group_id, inviter_uid, invitee_uid, status, message, created_at
+      )
+      SELECT ?, ?, ?, ?, 'pending', ?, ?
+      WHERE EXISTS (
+        SELECT 1 FROM community_group_members
+        WHERE group_id = ? AND uid = ? AND status = 'pending' AND invited_by = ?
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM group_invitations
+        WHERE group_id = ? AND invitee_uid = ? AND status = 'pending'
+      )
+    `).bind(
+      id, groupId, inviterUid, inviteeUid, message ?? "", now,
+      groupId, inviteeUid, inviterUid, groupId, inviteeUid,
+    ),
+  ]);
 
-  // Also add as pending member
-  await addGroupMember(groupId, inviteeUid, "member", inviterUid);
+  if (Number(results[1]?.meta?.changes ?? 0) !== 1) {
+    throw new Error("group_invitation_pending");
+  }
 
   return { id, groupId, inviterUid, inviteeUid, status: "pending", message, createdAt: now };
 }
 
-export async function respondToGroupInvitation(invitationId: string, uid: string, accept: boolean): Promise<boolean> {
+export async function respondToGroupInvitation(
+  invitationId: string,
+  uid: string,
+  accept: boolean,
+): Promise<"accepted" | "declined" | "full" | "invalid"> {
   const db = getDB();
   const invitation = await db.prepare("SELECT * FROM group_invitations WHERE id = ? AND invitee_uid = ?").bind(invitationId, uid).first<DbRow>();
-  if (!invitation || invitation.status !== "pending") return false;
+  if (!invitation || invitation.status !== "pending") return "invalid";
 
-  const newStatus = accept ? "accepted" : "declined";
+  // The durable schema stores a declined invitation as "rejected"; keep the
+  // API vocabulary user-facing while honoring the existing CHECK constraint.
+  const newStatus = accept ? "accepted" : "rejected";
   const now = new Date().toISOString();
 
-  await db.prepare("UPDATE group_invitations SET status = ?, responded_at = ? WHERE id = ?").bind(newStatus, now, invitationId).run();
-
   if (accept) {
-    await db.prepare("UPDATE group_members SET status = 'active' WHERE group_id = ? AND uid = ?").bind(invitation.group_id, uid).run();
-    await db.prepare("UPDATE community_groups SET member_count = member_count + 1 WHERE id = ?").bind(invitation.group_id).run();
+    let activated: { meta?: { changes?: number } };
+    try {
+      activated = await db.prepare(`
+        UPDATE community_group_members SET status = 'active', updated_at = ?
+        WHERE group_id = ? AND uid = ? AND status = 'pending' AND invited_by = ?
+          AND EXISTS (
+            SELECT 1 FROM community_groups g
+            WHERE g.id = ? AND g.member_count < g.max_members
+          )
+      `).bind(now, invitation.group_id, uid, invitation.inviter_uid, invitation.group_id).run();
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("community_group_full")) return "full";
+      throw error;
+    }
+    if (Number(activated.meta?.changes ?? 0) !== 1) {
+      const [member, group] = await Promise.all([
+        getGroupMember(String(invitation.group_id), uid),
+        getGroup(String(invitation.group_id)),
+      ]);
+      return member?.status === "pending" && group && group.memberCount >= (group.maxMembers || Number.POSITIVE_INFINITY)
+        ? "full"
+        : "invalid";
+    }
   } else {
-    await db.prepare("UPDATE group_members SET status = 'left' WHERE group_id = ? AND uid = ?").bind(invitation.group_id, uid).run();
+    const declined = await db.prepare(`
+      UPDATE community_group_members SET status = 'left', updated_at = ?
+      WHERE group_id = ? AND uid = ? AND status = 'pending' AND invited_by = ?
+    `).bind(now, invitation.group_id, uid, invitation.inviter_uid).run();
+    if (Number(declined.meta?.changes ?? 0) !== 1) return "invalid";
   }
 
-  return true;
+  const invitationUpdate = await db.prepare("UPDATE group_invitations SET status = ?, responded_at = ? WHERE id = ? AND status = 'pending'")
+    .bind(newStatus, now, invitationId).run();
+  if (Number(invitationUpdate.meta?.changes ?? 0) !== 1) {
+    if (accept) {
+      await db.prepare(`UPDATE community_group_members SET status = 'pending', updated_at = ?
+        WHERE group_id = ? AND uid = ? AND status = 'active' AND invited_by = ?`)
+        .bind(now, invitation.group_id, uid, invitation.inviter_uid).run();
+    }
+    return "invalid";
+  }
+
+  return accept ? "accepted" : "declined";
 }
 
 export async function getUserInvitations(uid: string): Promise<GroupInvitation[]> {
   const db = getDB();
-  const { results } = await db.prepare("SELECT * FROM group_invitations WHERE invitee_uid = ? AND status = 'pending' ORDER BY created_at DESC").bind(uid).all<DbRow>();
+  const { results } = await db.prepare(`
+    SELECT i.*, g.name AS group_name, g.icon_url AS group_icon_url,
+           p.full_name AS inviter_name
+    FROM group_invitations i
+    LEFT JOIN community_groups g ON g.id = i.group_id
+    LEFT JOIN profiles p ON p.uid = i.inviter_uid
+    WHERE i.invitee_uid = ? AND i.status = 'pending'
+    ORDER BY i.created_at DESC, i.id DESC
+    LIMIT 100
+  `).bind(uid).all<DbRow>();
   return (results || []).map(mapInvitationRow);
 }
 
@@ -659,7 +834,7 @@ function mapGroupRow(row: any): CommunityGroup {
     coverImageUrl: row.cover_image_url,
     iconUrl: row.icon_url,
     privacy: row.privacy,
-    membershipType: row.membership_type,
+    membershipType: membershipTypeFromDb(row.membership_type),
     ownerUid: row.owner_uid,
     memberCount: row.member_count,
     postCount: row.post_count,
@@ -728,10 +903,13 @@ function mapInvitationRow(row: any): GroupInvitation {
     groupId: row.group_id,
     inviterUid: row.inviter_uid,
     inviteeUid: row.invitee_uid,
-    status: row.status,
+    status: row.status === "rejected" ? "declined" : row.status,
     message: row.message,
     createdAt: row.created_at,
     respondedAt: row.responded_at,
+    groupName: row.group_name ? String(row.group_name) : undefined,
+    groupIconUrl: row.group_icon_url ? String(row.group_icon_url) : undefined,
+    inviterName: row.inviter_name ? String(row.inviter_name) : undefined,
   };
 }
 

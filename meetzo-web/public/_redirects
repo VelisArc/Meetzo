@@ -1,6 +1,7 @@
 # Cloudflare Pages Redirects
 # Redirect root routes to default locale (/en)
 /welcome /en/welcome 302
+/download /en/download 302
 /auth /en/auth 302
 /chat /en/chat 302
 /group-chats /en/group-chats 302
@@ -83,6 +84,7 @@
 /capsules /en/capsules 302
 /coach /en/coach 302
 /communities/recommendations /en/communities/recommendations 302
+/communities/groups /en/communities/groups 302
 /debrief /en/debrief 302
 /ecosystem /en/ecosystem 302
 /ecosystem-demo /en/ecosystem-demo 302

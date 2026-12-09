@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -402,6 +404,7 @@ private fun RowCard(chat: GroupChatDto, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CreateGroupDialog(
     onDismiss: () -> Unit,
@@ -433,9 +436,16 @@ private fun CreateGroupDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("Type", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GROUP_TYPES.take(4).forEach { value ->
-                        FilterChip(selected = type == value, onClick = { type = value }, label = { Text(value) })
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    GROUP_TYPES.forEach { value ->
+                        FilterChip(
+                            selected = type == value,
+                            onClick = { type = value },
+                            label = { Text(value.replace('_', ' ')) }
+                        )
                     }
                 }
                 Text("Visibility", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -483,6 +493,9 @@ private fun ChatDetail(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var showPollDialog by remember { mutableStateOf(false) }
+    var showInviteDialog by remember { mutableStateOf(false) }
+    var inviteUid by remember { mutableStateOf("") }
+    var inviting by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     fun refresh() {
@@ -561,6 +574,10 @@ private fun ChatDetail(
                 IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     if (chat.myRole != null) {
+                        DropdownMenuItem(
+                            text = { Text("Invite member") },
+                            onClick = { menuOpen = false; showInviteDialog = true }
+                        )
                         DropdownMenuItem(
                             text = { Text(if (chat.myNotificationLevel == "none") "Enable notifications" else "Mute notifications") },
                             onClick = {
@@ -770,6 +787,54 @@ private fun ChatDetail(
                         }
                         .onFailure { notice(it.message) }
                 }
+            }
+        )
+    }
+
+    if (showInviteDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!inviting) showInviteDialog = false },
+            title = { Text("Invite to ${chat.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Enter a friend's Meetzo user ID to invite them to this group chat.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = inviteUid,
+                        onValueChange = { inviteUid = it.trim() },
+                        label = { Text("User ID") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = inviteUid.isNotBlank() && !inviting,
+                    onClick = {
+                        inviting = true
+                        scope.launch {
+                            vm.invite(chat.id, inviteUid)
+                                .onSuccess {
+                                    inviting = false
+                                    inviteUid = ""
+                                    showInviteDialog = false
+                                    notice("Invitation sent!")
+                                    refresh()
+                                }
+                                .onFailure {
+                                    inviting = false
+                                    notice(it.message ?: "Unable to invite user.")
+                                }
+                        }
+                    }
+                ) { Text(if (inviting) "Sending..." else "Send Invite") }
+            },
+            dismissButton = {
+                TextButton(enabled = !inviting, onClick = { showInviteDialog = false }) { Text("Cancel") }
             }
         )
     }

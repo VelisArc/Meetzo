@@ -498,9 +498,14 @@ export default function AIDatingCoach() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send message");
+      const nextMessages = [
+        ...(activeSession.messages || []),
+        { id: data.message?.id || crypto.randomUUID(), role: "user", content: sessionMessage, createdAt: new Date().toISOString() },
+        ...(data.response ? [{ id: crypto.randomUUID(), role: "assistant", content: String(data.response), createdAt: new Date().toISOString() }] : []),
+      ];
       setActiveSession(data.session || {
         ...activeSession,
-        messages: [...(activeSession.messages || []), { id: data.message?.id || crypto.randomUUID(), role: "user", content: sessionMessage, createdAt: new Date().toISOString() }],
+        messages: nextMessages,
       });
       setSessionMessage("");
     } catch (err) {
@@ -538,7 +543,7 @@ export default function AIDatingCoach() {
           onClick={() => setActiveTab("profile")}
           loading={analyzingProfile}
         >
-          <button className="w-full btn-primary" onClick={handleAnalyzeProfile} disabled={analyzingProfile}>
+          <button className="w-full btn-primary" onClick={(e) => { e.stopPropagation(); void handleAnalyzeProfile(); }} disabled={analyzingProfile}>
             {analyzingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : t("analyzeNow")}
           </button>
         </FeatureCard>
@@ -549,8 +554,8 @@ export default function AIDatingCoach() {
           onClick={() => setActiveTab("chat")}
           loading={gettingConversationHelp}
         >
-          <button className="w-full btn-primary" onClick={handleGetConversationHelp} disabled={gettingConversationHelp || !selectedMatchId}>
-            {gettingConversationHelp ? <Loader2 className="w-4 h-4 animate-spin" /> : t("getHelp")}
+          <button className="w-full btn-primary" onClick={(e) => { e.stopPropagation(); if (selectedMatchId) void handleGetConversationHelp(); else setActiveTab("chat"); }} disabled={gettingConversationHelp}>
+            {gettingConversationHelp ? <Loader2 className="w-4 h-4 animate-spin" /> : selectedMatchId ? t("getHelp") : t("chatHelper")}
           </button>
         </FeatureCard>
         <FeatureCard
@@ -560,8 +565,8 @@ export default function AIDatingCoach() {
           onClick={() => setActiveTab("dates")}
           loading={planningDate}
         >
-          <button className="w-full btn-primary" onClick={handlePlanDate} disabled={planningDate || !datePlanMatchId}>
-            {planningDate ? <Loader2 className="w-4 h-4 animate-spin" /> : t("planDate")}
+          <button className="w-full btn-primary" onClick={(e) => { e.stopPropagation(); if (datePlanMatchId) void handlePlanDate(); else setActiveTab("dates"); }} disabled={planningDate}>
+            {planningDate ? <Loader2 className="w-4 h-4 animate-spin" /> : datePlanMatchId ? t("planDate") : t("datePlanner")}
           </button>
         </FeatureCard>
         <FeatureCard
@@ -571,8 +576,8 @@ export default function AIDatingCoach() {
           onClick={() => setActiveTab("advice")}
           loading={gettingAdvice}
         >
-          <button className="w-full btn-primary" onClick={handleGetAdvice} disabled={gettingAdvice || !adviceMatchId}>
-            {gettingAdvice ? <Loader2 className="w-4 h-4 animate-spin" /> : t("getAdvice")}
+          <button className="w-full btn-primary" onClick={(e) => { e.stopPropagation(); if (adviceMatchId) void handleGetAdvice(); else setActiveTab("advice"); }} disabled={gettingAdvice}>
+            {gettingAdvice ? <Loader2 className="w-4 h-4 animate-spin" /> : adviceMatchId ? t("getAdvice") : t("relationshipAdvice")}
           </button>
         </FeatureCard>
         <FeatureCard
@@ -582,7 +587,7 @@ export default function AIDatingCoach() {
           onClick={() => setActiveTab("sessions")}
           loading={loadingSessions}
         >
-          <button className="w-full btn-primary" onClick={fetchSessions} disabled={loadingSessions}>
+          <button className="w-full btn-primary" onClick={(e) => { e.stopPropagation(); setActiveTab("sessions"); void fetchSessions(); }} disabled={loadingSessions}>
             {loadingSessions ? <Loader2 className="w-4 h-4 animate-spin" /> : t("viewSessions")}
           </button>
         </FeatureCard>
@@ -1417,20 +1422,20 @@ function StatCard({ label, value, icon, color }: { label: string; value: string 
 function ScoreCard({ label, score, max, color, icon }: { label: string; score: number; max: number; color: string; icon: React.ReactNode }) {
   const percentage = Math.round((score / max) * 100);
   const colors = {
-    primary: "bg-primary text-primary",
-    green: "bg-green-500 text-green-500",
-    blue: "bg-blue-500 text-blue-500",
-    amber: "bg-amber-500 text-amber-500",
+    primary: { badge: "bg-primary/10 text-primary", stroke: "#171924" },
+    green: { badge: "bg-emerald-50 text-emerald-600", stroke: "#10b981" },
+    blue: { badge: "bg-blue-50 text-blue-600", stroke: "#3b82f6" },
+    amber: { badge: "bg-amber-50 text-amber-600", stroke: "#f59e0b" },
   };
-  const dotColor = colors[color as keyof typeof colors] || colors.primary;
+  const palette = colors[color as keyof typeof colors] || colors.primary;
   return (
     <div className="bg-white rounded-xl p-5 border border-gray-100">
       <div className="flex items-center gap-2 mb-3">
-        <div className={`w-8 h-8 rounded-lg ${dotColor.split(' ')[0]}/10 flex items-center justify-center`}>{icon}</div>
+        <div className={`w-8 h-8 rounded-lg ${palette.badge} flex items-center justify-center`}>{icon}</div>
         <span className="text-sm font-medium text-gray-500">{label}</span>
       </div>
       <div className="relative h-24">
-        <svg className="w-full h-full transform -rotate-90">
+        <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
           <circle
             cx="50"
             cy="50"
@@ -1443,14 +1448,14 @@ function ScoreCard({ label, score, max, color, icon }: { label: string; score: n
             cx="50"
             cy="50"
             r="40"
-            stroke={dotColor.split(' ')[1]}
+            stroke={palette.stroke}
             strokeWidth="6"
             fill="none"
             strokeDasharray={251.2}
             strokeDashoffset={251.2 - (251.2 * percentage) / 100}
             strokeLinecap="round"
             className="transition-all duration-1000"
-            style={{ filter: `drop-shadow(0 2px 4px ${dotColor.split(' ')[1]}40)` }}
+            style={{ filter: `drop-shadow(0 2px 4px ${palette.stroke}40)` }}
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
@@ -1629,8 +1634,8 @@ function SessionCard({ session, onClick, onArchive, isActive }: { session: Coach
             <Brain className="w-5 h-5" />
           </div>
           <div>
-            <h4 className="font-medium text-gray-900">{session.topic}</h4>
-            <p className="text-xs text-gray-500">{new Date(session.updatedAt).toLocaleDateString()}</p>
+            <h4 className="font-medium text-gray-900">{session.topic || (session as unknown as { type?: string }).type || "Coaching Session"}</h4>
+            <p className="text-xs text-gray-500">{session.updatedAt ? new Date(session.updatedAt).toLocaleDateString() : ""}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -1674,23 +1679,28 @@ function SessionModal({ session, onClose, onSendMessage, message, setMessage, se
               <Brain className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold">{session.topic}</h3>
+              <h3 className="font-bold">{session.topic || (session as unknown as { type?: string }).type || "Coaching Session"}</h3>
               <p className="text-xs text-gray-500">{session.messages?.length || 0} messages</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {session.messages?.map((msg, i) => (
+          {session.messages?.map((msg, i) => {
+            const rawTime = msg.createdAt || (msg as unknown as { timestamp?: string }).timestamp;
+            const d = rawTime ? new Date(rawTime) : null;
+            return (
             <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[75%] p-3 rounded-2xl ${msg.role === "user" ? "bg-primary text-white rounded-br-md" : "bg-gray-100 text-gray-900 rounded-bl-md"}`}>
                 <p className="text-sm">{msg.content}</p>
-                <p className={`text-xs mt-1 ${msg.role === "user" ? "text-primary/70" : "text-gray-500"}`}>
-                  {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </p>
+                {d && Number.isFinite(d.getTime()) && (
+                  <p className={`text-xs mt-1 ${msg.role === "user" ? "text-white/75" : "text-gray-500"}`}>
+                    {d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                )}
               </div>
             </div>
-          ))}
+          ); })}
         </div>
         <div className="p-4 border-t">
           <div className="flex gap-2">

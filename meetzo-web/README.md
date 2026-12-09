@@ -1,35 +1,43 @@
 # Meetzo Web
-Meetzo is an account-based dating & chat platform with swiping, end-to-end encrypted
-1:1 chat, WebRTC audio/video calls, photo/video verification, and Razorpay premium billing.
+Meetzo is an account-based dating and chat platform with discovery, plaintext 1:1 chat,
+WebRTC audio/video calls, photo/video verification, and Razorpay premium billing.
 This is the **web application**. The Android app lives in [`../meetzo-kotlin-android`](../meetzo-kotlin-android); the backend in [`../meetzo-server`](../meetzo-server).
+
+The production web app is a static export deployed to Cloudflare Pages. API requests
+go to the Hono backend; Next.js route handlers are not part of the production API.
 
 ## Architecture & Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Web App | Next.js 15.5 (App Router), React 19, Tailwind v4 |
-| Identity / Auth | JWT (access & refresh tokens) + httpOnly session / Firebase Auth |
+| Identity / Auth | Google OAuth with Meetzo-owned JWT and httpOnly session |
 | Database | SQLite (`better-sqlite3`, D1-compatible schema in `meetzo-server`) |
 | Media Storage | Local static / S3 compatible (`meetzo-server/photos`) |
 | API & Business Logic | Node 22 + Hono (`meetzo-server`) at `api.meetzo.online` |
 | Realtime Chat & Signals | WebSocket server (`meetzo-server` at `/chat`) |
 | Calls & Media | WebRTC |
 | Payments | Razorpay (Subscriptions, Consumable Credits, Webhook) |
-| E2EE | Web Crypto API — RSA-OAEP (key wrap) + AES-GCM (content) |
+| Chat content | Plaintext application data over HTTPS/WSS, persisted by the Meetzo API |
 
 ## Data Flow Overview
 
 ```
-Browser ──Session / JWT Auth──> (uid)
+Browser ──Google OAuth / Meetzo session──> Hono API
    │
    ├──Hono API Server (https://api.meetzo.online)
    │   ├──SQLite Database──> profiles / matches / swipes / likes / compliments / views
    │   └──Photos Storage──> profile / verification photos
    │
    └──wss://api.meetzo.online/chat (WebSocket Server)
-       ├──Realtime E2E-encrypted message relay
-       └──WebRTC signaling for 1:1 Voice/Video Calls
+       ├──Persisted plaintext chat with realtime delivery
+       └──WebRTC signaling for 1:1 calls
 ```
+
+New messages and edits are not end-to-end encrypted: message content is stored by
+the backend and delivered over HTTPS/WebSocket transport. A read-only decoder is
+retained only for legacy messages created by an older encrypted client. Telegram
+bot conversations also use plaintext server relay and are labeled accordingly.
 
 ## Local Development
 
@@ -67,7 +75,7 @@ npm run migrate
 Meetzo includes a pure chat-based Telegram bot — no Mini App, no swipe deck:
 
 - Webhook: `/api/telegram/webhook` (secret-token gated)
-- Engine: `meetzo-web/src/lib/server/telegramEngine.ts` (state machine)
+- Production engine: `meetzo-server/src/telegram/telegramEngine.ts` (state machine)
 
 Everything happens in chat: onboarding Q&A, profile suggestions with
 ❤️/👎/⭐ buttons, match celebrations, `/matches`, `/likes`, `/views`,

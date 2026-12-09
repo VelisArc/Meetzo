@@ -100,14 +100,16 @@ export default function CoupleRanking() {
             </div>
             {failed ? <div role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{t("failed")} <button type="button" className="font-bold underline" onClick={() => { setFailed(false); setReload((value) => value + 1); }}>{tc("retry")}</button></div> : !ranking ? <p role="status" className="py-3 text-sm">{t("loading")}</p> : !ranking.entries.length ? <p className="rounded-xl bg-violet-50 p-4 text-sm text-violet-950">{t("empty")}</p> :
               <>
-                <ol className="divide-y divide-violet-100">{ranking.entries.map((entry) => <li key={entry.alias} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 py-3">
-                  <span className="text-sm font-black text-violet-800">#{entry.rank}</span>
+                <ol className="divide-y divide-violet-100">{ranking.entries.map((entry) => {
+                  const medalCls = entry.rank === 1 ? "bg-amber-400 text-amber-950" : entry.rank === 2 ? "bg-slate-300 text-slate-900" : entry.rank === 3 ? "bg-amber-700 text-white" : "bg-violet-50 text-violet-800";
+                  return <li key={entry.alias} className={`grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-3.5 ${entry.own ? "bg-violet-50/70 rounded-xl" : ""}`}>
+                  <span className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-black ${medalCls}`}>#{entry.rank}</span>
                   <div className="min-w-0">
-                    {entry.profiles?.length ? <div className="flex flex-wrap gap-x-3 gap-y-1">{entry.profiles.map((profile) => <Link key={profile.uid} href={"/?profile=" + encodeURIComponent(profile.uid)} className="break-words text-sm font-bold text-violet-900 underline underline-offset-2">{profile.name || t("profile")}</Link>)}</div> : <p className="text-sm font-bold">{entry.own ? t("you") : t("alias", { code: entry.alias })}</p>}
+                    {entry.profiles?.length ? <div className="flex flex-wrap gap-x-3 gap-y-1">{entry.profiles.map((profile) => <Link key={profile.uid} href={"/?profile=" + encodeURIComponent(profile.uid)} className="break-words text-sm font-bold text-violet-900 underline underline-offset-2">{profile.name || t("profile")}</Link>)}</div> : <p className="text-sm font-bold text-slate-900">{entry.own ? `${t("you")} · ${entry.alias}` : t("alias", { code: entry.alias })}</p>}
                     {entry.countries?.length > 0 && <p className="mt-1 text-xs text-slate-700">{entry.countries.join(" - ")}</p>}
                   </div>
-                  <strong className="rounded-xl bg-violet-50 px-2 py-1 text-sm tabular-nums text-violet-950">{entry.score}/100</strong>
-                </li>)}</ol>
+                  <strong className="rounded-xl bg-gradient-to-r from-violet-100 to-fuchsia-100 px-3 py-1 text-sm tabular-nums text-violet-950">{entry.score}/100</strong>
+                </li>; })}</ol>
                 {ranking.total > 25 && <div className="mt-4 flex items-center justify-between">
                   <button type="button" disabled={page <= 1} aria-label={t("previous")} onClick={() => { setRanking(null); setPage(page - 1); }} className="rounded-xl border p-2 disabled:opacity-40"><ChevronLeft size={18} /></button>
                   <span className="text-sm font-bold">{page} / {Math.ceil(ranking.total / 25)}</span>

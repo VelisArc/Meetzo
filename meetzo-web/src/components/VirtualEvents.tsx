@@ -314,10 +314,9 @@ export default function VirtualEvents() {
 
   // Fetch events
   const fetchEvents = useCallback(async (reset = false) => {
-    if (loading) return;
     setLoading(true);
     setError(null);
-    
+
     const currentPage = reset ? 1 : page;
     try {
       const params = new URLSearchParams({
@@ -331,10 +330,10 @@ export default function VirtualEvents() {
 
       const res = await apiFetch(`/api/virtual-events?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to fetch events");
-      
+
       const data = await res.json();
       const newEvents = (data.events || []).map(fromApiEvent);
-      
+
       if (reset) {
         setEvents(newEvents);
       } else {
@@ -347,7 +346,8 @@ export default function VirtualEvents() {
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, selectedType, selectedStatus, page, loading]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, selectedType, selectedStatus]);
 
   const fetchMyEvents = useCallback(async () => {
     try {
@@ -361,19 +361,13 @@ export default function VirtualEvents() {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      fetchEvents(true);
-      fetchMyEvents();
+    if (!user) return;
+    if (activeTab === "discover") {
+      void fetchEvents(true);
+    } else if (activeTab === "myEvents") {
+      void fetchMyEvents();
     }
   }, [user, activeTab, fetchEvents, fetchMyEvents]);
-
-  useEffect(() => {
-    if (activeTab === "discover") {
-      fetchEvents(true);
-    } else if (activeTab === "myEvents") {
-      fetchMyEvents();
-    }
-  }, [activeTab, fetchEvents, fetchMyEvents]);
 
   const showError = (msg: string) => {
     setError(msg);
@@ -1187,11 +1181,11 @@ function EventCard({ event, onClick, onRegister, onCancelRegistration, onCheckIn
           <img src={event.bannerUrl} alt="" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           <div className="absolute bottom-2 left-2 right-2 flex justify-between">
-            <span className={`px-2 py-1 rounded text-xs font-medium ${statusConfig.color}`}>
+            <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium ${statusConfig.color}`}>
               {statusConfig.icon}
               {statusConfig.label}
             </span>
-            <span className="px-2 py-1 rounded text-xs font-medium bg-white/90 text-gray-700 flex items-center gap-1">
+            <span className="px-2 py-1 rounded text-xs font-medium bg-white/90 text-gray-700 inline-flex items-center gap-1">
               {visibilityConfig.icon}
               {visibilityConfig.label}
             </span>
@@ -1201,7 +1195,7 @@ function EventCard({ event, onClick, onRegister, onCancelRegistration, onCheckIn
 
       {/* Event Type Badge */}
       <div className="flex items-center gap-2 mb-2">
-        <span className={`px-2 py-1 rounded-full text-xs font-medium ${typeConfig.color} bg-opacity-10`}>
+        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${typeConfig.color} bg-opacity-10`}>
           {typeConfig.icon}
           {typeConfig.label}
         </span>
@@ -1292,7 +1286,7 @@ function EventCard({ event, onClick, onRegister, onCancelRegistration, onCheckIn
               disabled={registering}
             >
               {registering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ticket className="w-4 h-4 mr-1" />}
-              {event.ticketPrice > 0 ? `${t("register")} (${event.ticketPrice/100} ${event.currency})` : t("register")}
+              {event.ticketPrice > 0 ? `${t("register")} (${event.ticketPrice} credits)` : t("register")}
             </button>
           )}
         </div>

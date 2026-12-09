@@ -2,10 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/database";
 
 interface ApiHealthMetrics {
+  hasSamples: boolean;
+  status: "unknown" | "healthy" | "degraded" | "critical";
   totalRequests: number;
   errorCount: number;
   errorRate: number;
+  serverErrorCount: number;
+  serverErrorRate: number;
+  uptimePercent: number | null;
   avgResponseTime: number;
+  latencySamples: number;
+  p95ResponseTime: number;
+  p99ResponseTime: number;
   endpoints: string[];
   methods: string[];
   statusCodes: number[];
@@ -83,6 +91,7 @@ export function getResponseTimeColor(time: number): string {
 }
 
 export interface HealthSummary {
+  hasSamples: boolean;
   uptime: number;
   responsesInLastHour: number;
   errorsInLastHour: number;
@@ -98,7 +107,8 @@ export function useHealthSummary() {
     queryKey: ["health-summary"],
     queryFn: async (): Promise<HealthSummary> => {
       if (!health) return {
-        uptime: 100,
+        hasSamples: false,
+        uptime: 0,
         responsesInLastHour: 0,
         errorsInLastHour: 0,
         slowestEndpoint: "",
@@ -110,7 +120,8 @@ export function useHealthSummary() {
       const fastest = [...health.endpointStats].sort((a, b) => a.avgTime - b.avgTime)[0]?.endpoint || "";
       
       return {
-        uptime: Math.max(0, Math.min(100, Number((100 - (health.errorRate || 0)).toFixed(2)))),
+        hasSamples: health.hasSamples,
+        uptime: health.hasSamples ? Math.max(0, Math.min(100, Number((health.uptimePercent ?? 0).toFixed(2)))) : 0,
         responsesInLastHour: health.totalRequests,
         errorsInLastHour: health.errorCount,
         slowestEndpoint: slowest,

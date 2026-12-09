@@ -1,5 +1,8 @@
 package online.meetzo.app.ui.components
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +43,7 @@ import online.meetzo.app.networking.apis.ProfileUserData
 import online.meetzo.app.networking.apis.PublicConfigResponse
 import online.meetzo.app.utils.AudioRecorderPlayer
 import online.meetzo.app.utils.DiscoverFilterState
+import online.meetzo.app.utils.PLAY_STORE_APP_URL
 import online.meetzo.app.utils.ProfileOptions
 
 @Composable
@@ -102,6 +106,7 @@ fun ProfileDetailSheet(
     isSaved: Boolean = false,
     myInterests: List<String> = emptyList(),
     likeState: LikeStateResponse? = null,
+    dismissOnAction: Boolean = true,
     onDismiss: () -> Unit,
     onLike: (() -> Unit)? = null,
     onPass: (() -> Unit)? = null,
@@ -223,11 +228,19 @@ fun ProfileDetailSheet(
                 }
 
                 if (likeState?.likedMe == true) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text("Liked your profile") },
-                        leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Text("Liked your profile", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
 
                 // Voice Intro
@@ -286,7 +299,12 @@ fun ProfileDetailSheet(
                     Text("Essentials & Lifestyle", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.forEach { (k, v) ->
-                            SuggestionChip(onClick = {}, label = { Text("$k: $v", fontSize = 12.sp) })
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text("$k: $v", fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
                         }
                     }
                 }
@@ -310,10 +328,18 @@ fun ProfileDetailSheet(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         profile.interests.forEach { interest ->
                             val isShared = interest.lowercase() in sharedSet
-                            AssistChip(
-                                onClick = {},
-                                label = { Text(if (isShared) "★ $interest" else interest) }
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isShared) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                border = if (isShared) BorderStroke(1.dp, online.meetzo.app.ui.theme.MeetzoGold) else null
+                            ) {
+                                Text(
+                                    text = if (isShared) "★ $interest" else interest,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isShared) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -349,21 +375,21 @@ fun ProfileDetailSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         onPass?.let {
-                            OutlinedButton(onClick = { it(); onDismiss() }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { it(); if (dismissOnAction) onDismiss() }, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Filled.Close, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                 Spacer(Modifier.width(4.dp))
                                 Text("Pass")
                             }
                         }
                         onSuperLike?.let {
-                            FilledTonalButton(onClick = { it(); onDismiss() }, modifier = Modifier.weight(1f)) {
+                            FilledTonalButton(onClick = { it(); if (dismissOnAction) onDismiss() }, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Filled.Star, contentDescription = null)
                                 Spacer(Modifier.width(4.dp))
                                 Text("Super")
                             }
                         }
                         onLike?.let {
-                            Button(onClick = { it(); onDismiss() }, modifier = Modifier.weight(1f)) {
+                            Button(onClick = { it(); if (dismissOnAction) onDismiss() }, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Filled.Favorite, contentDescription = null)
                                 Spacer(Modifier.width(4.dp))
                                 Text("Like")
@@ -758,11 +784,14 @@ private data class DrawerMenuItem(
 fun AppFeaturesDrawer(
     profile: ProfileUserData?,
     publicConfig: PublicConfigResponse?,
+    currentRoute: String? = null,
     onNavigate: (String) -> Unit,
     onOpenFilters: () -> Unit,
+    onOpenFeedback: (() -> Unit)? = null,
     onSignOut: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
     ModalDrawerSheet(modifier = Modifier.width(310.dp)) {
         Column(
             modifier = Modifier
@@ -879,7 +908,45 @@ fun AppFeaturesDrawer(
                 DrawerMenuItem("Safety & Guidelines", "legal/guidelines", Icons.Filled.Policy),
                 DrawerMenuItem("Terms & Privacy", "legal/terms", Icons.Filled.Description)
             ).forEach { item ->
-                DrawerNavRow(item) { onClose(); onNavigate(item.route) }
+                DrawerNavRow(item, selected = currentRoute == item.route) { onClose(); onNavigate(item.route) }
+            }
+            NavigationDrawerItem(
+                label = { Text("Invite Friends (Google Play)", fontSize = 14.sp) },
+                selected = false,
+                onClick = {
+                    onClose()
+                    val code = profile?.referralCode.orEmpty()
+                    val msg = if (code.isNotBlank()) {
+                        "Join me on Meetzo! Use my invite code $code and download the app: $PLAY_STORE_APP_URL"
+                    } else {
+                        "Join me on Meetzo! Download the app on Google Play: $PLAY_STORE_APP_URL"
+                    }
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, msg)
+                    }
+                    context.startActivity(Intent.createChooser(share, "Invite Friends to Meetzo"))
+                },
+                icon = { Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            )
+            NavigationDrawerItem(
+                label = { Text("Rate on Google Play", fontSize = 14.sp) },
+                selected = false,
+                onClick = {
+                    onClose()
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_APP_URL)))
+                    }
+                },
+                icon = { Icon(Icons.Filled.Shop, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            )
+            onOpenFeedback?.let { openFb ->
+                NavigationDrawerItem(
+                    label = { Text("Send Feedback", fontSize = 14.sp) },
+                    selected = false,
+                    onClick = { onClose(); openFb() },
+                    icon = { Icon(Icons.Filled.Feedback, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                )
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -905,10 +972,10 @@ private fun DrawerSectionHeader(title: String) {
 }
 
 @Composable
-private fun DrawerNavRow(item: DrawerMenuItem, onClick: () -> Unit) {
+private fun DrawerNavRow(item: DrawerMenuItem, selected: Boolean = false, onClick: () -> Unit) {
     NavigationDrawerItem(
-        label = { Text(item.title, fontSize = 14.sp) },
-        selected = false,
+        label = { Text(item.title, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+        selected = selected,
         onClick = onClick,
         icon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
     )

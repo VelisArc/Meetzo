@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "デートの安全機能は一時的に利用できません。もう一度お試しください。",
     "sharePlansWith": "プランを共有する相手",
     "chooseAcceptedOption": "承諾済みの連絡先を選択",
-    "escalationConsent": "次に共有するプランでは、予定時刻から2時間以内にチェックインしなかった場合にこの連絡先に通知します。共有するたびに変更できます。"
+    "escalationConsent": "次に共有するプランでは、予定時刻から2時間以内にチェックインしなかった場合にこの連絡先に通知します。共有するたびに変更できます。",
+    "scheduleCheckin": "到着時の安全チェックインを予約",
+    "checkinHelp": "助けが必要です"
   },
   "eventsHub": {
     "you": "あなた",

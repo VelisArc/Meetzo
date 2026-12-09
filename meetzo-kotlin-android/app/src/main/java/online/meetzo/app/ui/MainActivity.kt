@@ -350,8 +350,12 @@ class MainActivity : ComponentActivity() {
                                 navArgument("matchId") { type = NavType.StringType },
                                 navArgument("partnerName") { type = NavType.StringType }
                             )
-                        ) {
-                            ProfileCoachScreen(navController = navController, onBack = { navController.popBackStack() })
+                        ) { entry ->
+                            AiCoachScreen(
+                                navController = navController,
+                                initialMatchId = entry.arguments?.getString("matchId"),
+                                initialPartnerName = entry.arguments?.getString("partnerName")
+                            )
                         }
                         composable("profile/view/{uid}") { entry ->
                             PublicProfileScreen(
@@ -369,7 +373,19 @@ class MainActivity : ComponentActivity() {
                         composable("premium") { PremiumScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("purchases") { PurchasesScreen(onBack = { navController.popBackStack() }) }
                         composable("referral") { ReferralScreen(onBack = { navController.popBackStack() }) }
-                        composable("gifts") { GiftsScreen(onBack = { navController.popBackStack() }) }
+                        composable(
+                            route = "gifts?toUid={toUid}&matchId={matchId}",
+                            arguments = listOf(
+                                navArgument("toUid") { type = NavType.StringType; nullable = true; defaultValue = null },
+                                navArgument("matchId") { type = NavType.StringType; nullable = true; defaultValue = null }
+                            )
+                        ) { entry ->
+                            GiftsScreen(
+                                initialToUid = entry.arguments?.getString("toUid"),
+                                initialMatchId = entry.arguments?.getString("matchId"),
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
                         composable("couple") { CoupleSpaceScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("capsules") { TimeCapsulesScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("group-chats") { GroupChatsScreen(navController = navController, onBack = { navController.popBackStack() }) }
@@ -609,6 +625,19 @@ class MainActivity : ComponentActivity() {
             DeepLinkTarget.Wellness -> navController.navigate("wellness")
             DeepLinkTarget.Safety -> navController.navigate("safety")
             DeepLinkTarget.Admin -> navController.navigate("admin")
+            DeepLinkTarget.AiCoach -> navController.navigate("ai-coach")
+            DeepLinkTarget.SocialProof -> navController.navigate("social-proof")
+            DeepLinkTarget.VirtualEvents -> navController.navigate("virtual-events")
+            DeepLinkTarget.VirtualShop -> navController.navigate("virtual-shop")
+            DeepLinkTarget.Marketplace -> navController.navigate("marketplace")
+            DeepLinkTarget.GroupChats -> navController.navigate("group-chats")
+            DeepLinkTarget.Debrief -> navController.navigate("debrief")
+            DeepLinkTarget.Capsules -> navController.navigate("capsules")
+            DeepLinkTarget.Community -> navController.navigate("community")
+            DeepLinkTarget.Mentorship -> navController.navigate("mentorship")
+            DeepLinkTarget.Questions -> navController.navigate("questions")
+            DeepLinkTarget.ActivityLog -> navController.navigate("settings/activity-log")
+            DeepLinkTarget.RateLimits -> navController.navigate("settings/rate-limits")
             is DeepLinkTarget.GoogleOAuthCallback -> Unit
             is DeepLinkTarget.Legal -> navController.navigate("legal/${target.slug}")
         }

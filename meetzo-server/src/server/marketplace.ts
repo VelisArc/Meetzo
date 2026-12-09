@@ -9,6 +9,7 @@ import { Context } from "hono";
 import { getDB, json, err, checkRateLimit } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import crypto from "node:crypto";
+import { createNotification } from "./notifications.js";
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -646,8 +647,24 @@ export async function moderateProduct(productId: string, approved: boolean, reas
   await db.prepare("UPDATE products SET status = ?, updated_at = ?, rejection_reason = ? WHERE id = ?")
     .bind(newStatus, now, reason || null, productId).run();
   
-  // Notify creator
-  // TODO: integrate with notification system
+  if (product.status !== newStatus && product.creatorId) {
+    const title = approved ? "Your marketplace listing is live" : "Marketplace listing needs changes";
+    const body = approved
+      ? `“${product.title}” has been approved and is now visible in the marketplace.`
+      : `“${product.title}” was not approved.${reason?.trim() ? ` Review note: ${reason.trim().slice(0, 500)}` : " Please review the listing and submit it again."}`;
+    await createNotification({
+      uid: product.creatorId,
+      category: "system",
+      kind: approved ? "marketplace_product_approved" : "marketplace_product_rejected",
+      title,
+      body,
+      url: "/ecosystem?module=marketplace",
+      entityType: "marketplace_product",
+      entityId: productId,
+      dedupeKey: `marketplace_review:${productId}:${product.status}:${newStatus}:${now}`,
+      priority: 3,
+    }).catch(() => console.warn("[marketplace_review_notification_failed]", { productId, status: newStatus }));
+  }
   
   return getProduct(productId);
 }

@@ -3,9 +3,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
+import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { getApiUrl } from "@/lib/api";
-import { ShoppingBag, Gift, Star, Heart, Zap, Crown, Shield, Loader2, ChevronRight, Filter, ShoppingCart, Plus } from "lucide-react";
+import { ShoppingBag, Gift, Star, Heart, Zap, Crown, Shield, Loader2, ChevronRight, Filter, ShoppingCart, Plus, X } from "lucide-react";
 
 export interface MarketplaceItem {
   id: string;
@@ -150,10 +151,13 @@ const RARITY_ICONS = {
 
 export function Marketplace({ className = "", onItemClick }: MarketplaceProps) {
   const t = useTranslations("marketplace");
+  const router = useRouter();
   const { user, getIdToken } = useAuth();
   const [items, setItems] = useState<MarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [selectedItem, setSelectedItem] = useState<MarketplaceItem | null>(null);
   const [filters, setFilters] = useState({
     type: "",
     category: "",
@@ -256,15 +260,12 @@ export function Marketplace({ className = "", onItemClick }: MarketplaceProps) {
         throw new Error(errorData.error || "Purchase failed");
       }
 
-      const data = await response.json();
-      // Update user credits in local state would happen via profile update
-      console.log("Purchase successful:", data);
-      
-      // Show success toast
-      alert(t("purchaseSuccess", { itemName: item.name }));
+      await response.json();
+      setNotice({ ok: true, text: t("purchaseSuccess", { itemName: item.name }) });
+      setSelectedItem(null);
+      void fetchItems(true);
     } catch (err) {
-      console.error("Purchase failed:", err);
-      alert(err instanceof Error ? err.message : t("purchaseFailed"));
+      setNotice({ ok: false, text: err instanceof Error ? err.message : t("purchaseFailed") });
     } finally {
       setPurchasing(null);
     }
@@ -338,7 +339,7 @@ export function Marketplace({ className = "", onItemClick }: MarketplaceProps) {
           </button>
           {user && (
             <button
-              onClick={() => onItemClick?.({} as MarketplaceItem)} // Would navigate to creator dashboard
+              onClick={() => router.push("/marketplace/creators")}
               className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-gradient-to-r from-emerald-500 to-teal-600 rounded-xl hover:opacity-90 transition-all"
             >
               <Plus size={16} />
@@ -426,6 +427,13 @@ export function Marketplace({ className = "", onItemClick }: MarketplaceProps) {
         </div>
       )}
 
+      {notice && (
+        <div className={`mb-5 rounded-xl border px-4 py-3 text-sm font-medium flex items-center justify-between ${notice.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>
+          <span>{notice.text}</span>
+          <button onClick={() => setNotice(null)} className="ml-3 text-xs underline opacity-75 hover:opacity-100">Dismiss</button>
+        </div>
+      )}
+
       {/* Items Grid */}
       {error && (
         <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
@@ -439,7 +447,10 @@ export function Marketplace({ className = "", onItemClick }: MarketplaceProps) {
           <MarketplaceItemCard
             key={item.id}
             item={item}
-            onClick={() => onItemClick?.(item)}
+            onClick={() => {
+              onItemClick?.(item);
+              setSelectedItem(item);
+            }}
             onPurchase={(qty) => handlePurchase(item, qty)}
             isPurchasing={purchasing === item.id}
           />
@@ -476,6 +487,35 @@ export function Marketplace({ className = "", onItemClick }: MarketplaceProps) {
               </>
             )}
           </button>
+        </div>
+      )}
+      {selectedItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSelectedItem(null)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-primary/60">{selectedItem.category}</p>
+                <h3 className="text-xl font-bold text-primary mt-0.5">{selectedItem.name}</h3>
+              </div>
+              <button onClick={() => setSelectedItem(null)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-sm leading-relaxed text-primary/75">{selectedItem.description || "No description provided."}</p>
+            <div className="flex items-center justify-between border-t border-gray-100 pt-4">
+              <div className="text-lg font-bold text-primary">
+                {selectedItem.priceLabel ? selectedItem.priceLabel : `${selectedItem.priceCredits} ${t("credits")}`}
+              </div>
+              <button
+                onClick={() => handlePurchase(selectedItem, 1)}
+                disabled={purchasing === selectedItem.id}
+                className="btn-primary"
+              >
+                {purchasing === selectedItem.id ? <Loader2 size={15} className="animate-spin" /> : <ShoppingCart size={15} />}
+                {t("buy")}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -568,8 +608,10 @@ function MarketplaceItemCard({
 
         <div className="flex items-center justify-between pt-2 border-t border-primary/5">
           <div className="flex items-center gap-2">
-            <span className="text-lg font-bold text-primary">{item.priceLabel ?? item.priceCredits}</span>
-            <span className="text-xs text-primary/50">{t("credits")}</span>
+            <span className="text-lg font-bold text-primary">
+              {item.priceLabel ?? item.priceCredits}
+            </span>
+            {!item.priceLabel && <span className="text-xs text-primary/50">{t("credits")}</span>}
           </div>
           <button
             onClick={(e) => {

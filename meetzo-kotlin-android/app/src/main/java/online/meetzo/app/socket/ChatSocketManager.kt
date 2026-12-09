@@ -444,14 +444,22 @@ class ChatSocketManager private constructor() {
 
         val replyTo = if (payload.isNull("replyTo")) null else payload.optString("replyTo").takeIf { it.isNotBlank() }
 
+        val senderUid = payload.optString("senderUid")
+        val readByArr = payload.optJSONArray("readBy")
+        val hasRemoteReader = readByArr != null && (0 until readByArr.length()).any { idx ->
+            val reader = readByArr.optString(idx)
+            reader.isNotBlank() && reader != senderUid
+        }
+        val isRead = payload.optBoolean("read", false) || hasRemoteReader
+
         return ChatMessage(
             id = id,
             matchId = matchId,
-            senderUid = payload.optString("senderUid"),
+            senderUid = senderUid,
             content = payload.optString("content"),
             timestamp = payload.optString("timestamp"),
-            read = payload.optBoolean("read", false),
-            status = MessageDeliveryStatus.SENT,
+            read = isRead,
+            status = if (isRead) MessageDeliveryStatus.DELIVERED else MessageDeliveryStatus.SENT,
             edited = payload.optBoolean("edited", false),
             deletedBy = deletedBy,
             replyTo = replyTo,

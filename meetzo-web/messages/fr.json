@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "La sécurité de rendez-vous est temporairement indisponible. Réessayez.",
     "sharePlansWith": "Partager les plans avec",
     "chooseAcceptedOption": "Choisissez un contact ayant accepté",
-    "escalationConsent": "Pour le prochain plan que je partage, préviens ce contact si je ne me suis pas enregistré(e) dans les deux heures suivant l’horaire prévu. Je peux modifier cela avant chaque partage."
+    "escalationConsent": "Pour le prochain plan que je partage, préviens ce contact si je ne me suis pas enregistré(e) dans les deux heures suivant l’horaire prévu. Je peux modifier cela avant chaque partage.",
+    "scheduleCheckin": "Planifier un contrôle à l’arrivée",
+    "checkinHelp": "J’ai besoin d’aide"
   },
   "eventsHub": {
     "you": "Toi",

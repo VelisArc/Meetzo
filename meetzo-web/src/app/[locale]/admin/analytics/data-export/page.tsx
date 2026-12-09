@@ -173,7 +173,7 @@ export default function DataExportPage() {
                 { label: "Photo references", value: profiles.photoReferences ?? 0 },
                 { label: "Malformed rows", value: profiles.malformedPhotoRecords ?? 0 },
               ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between border-b border-slate-100 pb-2 text-[13px] last-border-0">
+                <div key={item.label} className="flex items-center justify-between border-b border-slate-100 pb-2 text-[13px] last:border-0">
                   <span className="text-slate-600">{item.label}</span>
                   <span className="font-mono text-slate-900">{fmtNum(num(item.value))}</span>
                 </div>
@@ -190,7 +190,7 @@ export default function DataExportPage() {
                 { label: "Expired", value: stories.expired ?? 0 },
                 { label: "Hidden", value: stories.hidden ?? 0 },
               ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between border-b border-slate-100 pb-2 text-[13px] last-border-0">
+                <div key={item.label} className="flex items-center justify-between border-b border-slate-100 pb-2 text-[13px] last:border-0">
                   <span className="text-slate-600">{item.label}</span>
                   <span className="font-mono text-slate-900">{fmtNum(num(item.value))}</span>
                 </div>
@@ -206,7 +206,7 @@ export default function DataExportPage() {
                 { label: "Approved", value: videos.approved ?? 0 },
                 { label: "Rejected", value: videos.rejected ?? 0 },
               ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between border-b border-slate-100 pb-2 text-[13px] last-border-0">
+                <div key={item.label} className="flex items-center justify-between border-b border-slate-100 pb-2 text-[13px] last:border-0">
                   <span className="text-slate-600">{item.label}</span>
                   <span className="font-mono text-slate-900">{fmtNum(num(item.value))}</span>
                 </div>

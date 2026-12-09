@@ -10,14 +10,14 @@
 const fs = require("fs");
 const path = require("path");
 
-function walk(dir, out = []) {
+function walk(dir, out = [], extensions = /\.(ts|tsx|mjs|js)$/) {
   if (!fs.existsSync(dir)) return out;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
       if (["node_modules", ".next", "out", "android", "ios", ".git", "dist"].includes(e.name)) continue;
-      walk(p, out);
-    } else if (/\.(ts|tsx|mjs|js)$/.test(e.name)) out.push(p);
+      walk(p, out, extensions);
+    } else if (extensions.test(e.name)) out.push(p);
   }
   return out;
 }
@@ -157,6 +157,8 @@ function resolveInterp(raw) {
 function addCall(rawPath, method, where) {
   if (typeof rawPath !== "string" || !rawPath) return;
   let p = rawPath.split("?")[0];
+  p = p.replace(/\{[^}]+\}/g, "*"); // Retrofit `{id}` path placeholders
+  if (!p.startsWith("/")) p = `/${p}`; // Retrofit base URL is the API origin
   if (!p.includes("/api/")) return;
   if (!p.startsWith("/api")) p = p.slice(p.indexOf("/api/"));
   p = norm(resolveInterp(p));
@@ -201,7 +203,52 @@ const CLIENT_SHAPES = [
   { re: /\brunAction\s*(?:<[^>]*>)?\(\s*[^,()]+,\s*[`"'](\/api\/[^`"'\s]*)/g, verb: "POST" },
 ];
 
+function directFetchMethod(src, index) {
+  // CALL_SHAPES points inside the URL string. Counting parentheses from that
+  // point starts with unmatched `getApiUrl(` syntax, and a template literal's
+  // closing backtick is mistaken for its opening delimiter. Find the fetch
+  // call that actually contains the URL, then inspect its balanced arguments.
+  const preceding = src.slice(0, index);
+  const fetchStarts = [...preceding.matchAll(/\bfetch\s*\(/g)];
+  for (let candidate = fetchStarts.length - 1; candidate >= 0; candidate--) {
+    const start = fetchStarts[candidate].index;
+    if (start === undefined) continue;
+    const open = src.indexOf("(", start);
+    let depth = 0;
+    let quote = "";
+    let close = -1;
+    for (let i = open; i < src.length; i++) {
+      const ch = src[i];
+      if (quote) {
+        if (ch === "\\") { i++; continue; }
+        if (ch === quote) quote = "";
+        continue;
+      }
+      if (ch === "/" && src[i + 1] === "/") {
+        while (i < src.length && src[i] !== "\n") i++;
+        continue;
+      }
+      if (ch === "/" && src[i + 1] === "*") {
+        i += 2;
+        while (i < src.length && !(src[i] === "*" && src[i + 1] === "/")) i++;
+        i++;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (ch === "(") depth++;
+      else if (ch === ")" && --depth === 0) { close = i; break; }
+    }
+    if (close < index) continue;
+    const call = src.slice(open, close + 1);
+    const method = call.match(/\bmethod\s*:\s*["'`](GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)["'`]/i);
+    return method?.[1].toUpperCase() ?? null;
+  }
+  return null;
+}
+
 function inferMethod(src, index, fallback) {
+  const directFetch = directFetchMethod(src, index);
+  if (directFetch) return directFetch;
   // Follow a URL local to the containing function. A fixed character window
   // misses long signatures and mislabels writes as GETs (including gifts,
   // check-ins, rewards, and chat translation).
@@ -212,6 +259,18 @@ function inferMethod(src, index, fallback) {
   // XMLHttpRequest puts the verb before the URL, unlike fetch options.
   const xhr = prefix.match(/\.open\(\s*["'`](\w+)["'`]\s*,\s*$/);
   if (xhr) return xhr[1].toUpperCase();
+  // Direct fetch calls can wrap getApiUrl across multiple lines. The general
+  // statement scanner below starts at the URL expression and can see an
+  // unmatched opening fetch parenthesis, which sends its depth below zero
+  // before reaching the options object. Resolve this common shape from the
+  // call head and first options object explicitly.
+  if (/\bfetch\(\s*$/.test(prefix)) {
+    const directFetch = src.slice(index).match(
+      /^getApiUrl\(\s*`(?:\\.|[^`])*`\s*\)\s*,\s*\{([\s\S]*?)\}/,
+    );
+    const method = directFetch?.[1].match(/\bmethod\s*:\s*["'`](\w+)["'`]/);
+    if (method) return method[1].toUpperCase();
+  }
   // CALL_SHAPES points at the string inside getApiUrl("/api/…"), so the
   // assignment prefix already includes `getApiUrl(` at this point.
   const assigned = prefix.match(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:(?:new\s+URL\(\s*)?getApiUrl\(\s*)$/)
@@ -294,6 +353,26 @@ for (const dir of ["meetzo-web/src", "meetzo-server/src"]) {
   }
 }
 
+// Android Retrofit service contracts are an independent API consumer. Keeping
+// these in the parity graph prevents valid native-only endpoints from being
+// misreported as dead server routes and catches method drift in the APK.
+let androidDeclarations = 0;
+for (const f of walk("meetzo-kotlin-android/app/src/main", [], /\.kt$/)) {
+  const src = fs.readFileSync(f, "utf8");
+  const rel = f.replace(/\\/g, "/");
+  const annotationPatterns = [
+    { re: /@(GET|POST|PUT|PATCH|DELETE|HEAD)\s*\(\s*["']([^"']+)["']/g, method: true },
+    { re: /@HTTP\s*\(\s*method\s*=\s*["'](GET|POST|PUT|PATCH|DELETE|HEAD)["']\s*,\s*path\s*=\s*["']([^"']+)["']/g, method: true },
+  ];
+  for (const { re } of annotationPatterns) {
+    for (const m of src.matchAll(re)) {
+      const line = src.slice(0, m.index).split("\n").length;
+      addCall(m[2], m[1], `${rel}:${line}`);
+      androidDeclarations++;
+    }
+  }
+}
+
 // --- matching --------------------------------------------------------------
 function lookup(p) {
   if (honoRoutes.has(p)) return honoRoutes.get(p);
@@ -325,7 +404,7 @@ for (const { path: p, method, where } of calls) {
   else if (!verbs.has(method)) wrongMethod.push(`${key}  available: ${[...verbs].sort().join("/")}  (${where})`);
 }
 
-console.log(`calls: ${seen.size} | hono routes: ${honoRoutes.size} | next routes: ${nextRoutes.size}`);
+console.log(`calls: ${seen.size} | Android Retrofit declarations: ${androidDeclarations} | hono routes: ${honoRoutes.size} | next routes: ${nextRoutes.size}`);
 if (missing.length) console.log(`\nMISSING ENDPOINTS:\n${missing.sort().join("\n")}`);
 else console.log("\nNo missing endpoints.");
 if (wrongMethod.length) console.log(`\nMETHOD MISMATCHES:\n${wrongMethod.sort().join("\n")}`);

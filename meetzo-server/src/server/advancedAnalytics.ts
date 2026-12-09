@@ -10,6 +10,7 @@ import type { Hono } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { requireAdminAccess } from "./adminAccess.js";
+import { getHealthTrends } from "./apiHealth.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -146,13 +147,15 @@ export async function getPlatformHealth(): Promise<{
   totalMatches: number;
   totalMessages: number;
   avgMessageLength: number;
-  avgResponseTime: number;
+  /** Mean time between a message and the next reply, in seconds. */
+  avgResponseTime: number | null;
+  responseSampleCount: number;
   topRegions: Array<{ region: string; users: number }>;
   messageVolume: Array<{ date: string; count: number }>;
 }> {
   const db = getDB();
 
-  const [activeUsers, matchCount, messageCount, regionStats] = await Promise.all([
+  const [activeUsers, matchCount, messageCount, regionStats, responseMetrics] = await Promise.all([
     db.prepare("SELECT COUNT(*) as count FROM profiles WHERE last_seen_at > datetime('now', '-24 hours') AND moderation_status != 'banned'")
       .first<{ count: number }>(),
     db.prepare("SELECT COUNT(*) as count FROM matches").first<{ count: number }>(),
@@ -166,6 +169,26 @@ export async function getPlatformHealth(): Promise<{
       ORDER BY count DESC 
       LIMIT 10
     `).all<{ location: string; count: number }>(),
+    db.prepare(`
+      WITH ordered_messages AS (
+        SELECT match_id, sender_uid, julianday(timestamp) AS sent_day,
+          LAG(sender_uid) OVER (PARTITION BY match_id ORDER BY timestamp, id) AS previous_sender,
+          LAG(julianday(timestamp)) OVER (PARTITION BY match_id ORDER BY timestamp, id) AS previous_day
+        FROM messages
+        WHERE timestamp >= datetime('now', '-7 days')
+          AND julianday(timestamp) <= julianday('now')
+      ),
+      replies AS (
+        SELECT (sent_day - previous_day) * 86400.0 AS response_seconds
+        FROM ordered_messages
+        WHERE previous_sender IS NOT NULL
+          AND sender_uid <> previous_sender
+          AND previous_day IS NOT NULL
+          AND sent_day >= previous_day
+      )
+      SELECT COUNT(*) AS response_count, AVG(response_seconds) AS average_seconds
+      FROM replies
+    `).first<{ response_count: number; average_seconds: number | null }>(),
   ]);
 
   const messageVolume = await db.prepare(`
@@ -181,7 +204,8 @@ export async function getPlatformHealth(): Promise<{
     totalMatches: matchCount?.count || 0,
     totalMessages: messageCount?.count || 0,
     avgMessageLength: messageCount?.total ? Math.round(messageCount.total / messageCount.count) : 0,
-    avgResponseTime: 0, // Would require message timestamp analysis
+    avgResponseTime: responseMetrics?.response_count ? Math.round(Number(responseMetrics.average_seconds || 0)) : null,
+    responseSampleCount: Number(responseMetrics?.response_count || 0),
     topRegions: (regionStats.results || []).map(r => ({ region: r.location, users: r.count })),
     messageVolume: messageVolume.results || [],
   };
@@ -265,12 +289,13 @@ export function registerAdvancedAnalyticsRoutes(app: Hono<{ Variables: AppVariab
     const filter = endpoint ? " AND path=?" : "";
     const args: unknown[] = endpoint ? [endpoint] : [];
     const db = getDB();
-    const [totals, endpointRows, methodRows, statusRows, endpointStats] = await Promise.all([
+    const [totals, endpointRows, methodRows, statusRows, endpointStats, trends] = await Promise.all([
       db.prepare(`SELECT COUNT(*) AS total,
           SUM(CASE WHEN status>=400 THEN 1 ELSE 0 END) AS errors,
+          SUM(CASE WHEN status>=500 THEN 1 ELSE 0 END) AS server_errors,
           COALESCE(AVG(ms),0) AS avg_ms
         FROM traffic_log WHERE datetime(created_at)>=datetime('now','-1 hour')${filter}`)
-        .bind(...args).first<{ total: number; errors: number; avg_ms: number }>(),
+        .bind(...args).first<{ total: number; errors: number; server_errors: number; avg_ms: number }>(),
       db.prepare(`SELECT DISTINCT path FROM traffic_log
         WHERE datetime(created_at)>=datetime('now','-1 hour')${filter}
         ORDER BY path LIMIT 100`).bind(...args).all<{ path: string }>(),
@@ -284,14 +309,33 @@ export function registerAdvancedAnalyticsRoutes(app: Hono<{ Variables: AppVariab
         WHERE datetime(created_at)>=datetime('now','-1 hour')
         GROUP BY path ORDER BY avgTime DESC LIMIT 100`)
         .all<{ endpoint: string; avgTime: number }>(),
+      getHealthTrends(1, endpoint || undefined),
     ]);
     const totalRequests = Number(totals?.total || 0);
     const errorCount = Number(totals?.errors || 0);
+    const serverErrorCount = Number(totals?.server_errors || 0);
+    const errorRate = totalRequests ? Math.round((errorCount / totalRequests) * 1000) / 10 : 0;
+    const serverErrorRate = totalRequests ? Math.round((serverErrorCount / totalRequests) * 1000) / 10 : 0;
+    const hasSamples = totalRequests > 0;
+    let status: "unknown" | "healthy" | "degraded" | "critical" = "unknown";
+    if (hasSamples) {
+      status = "healthy";
+      if (serverErrorRate > 5) status = "critical";
+      else if (serverErrorRate > 1 || trends.summary.p95ResponseTime > 5000) status = "degraded";
+    }
     return json({
+      hasSamples,
+      status,
       totalRequests,
       errorCount,
-      errorRate: totalRequests ? Math.round((errorCount / totalRequests) * 1000) / 10 : 0,
+      errorRate,
+      serverErrorCount,
+      serverErrorRate,
+      uptimePercent: trends.summary.uptimePercent,
       avgResponseTime: Math.round(Number(totals?.avg_ms || 0)),
+      latencySamples: trends.summary.latencySamples,
+      p95ResponseTime: trends.summary.p95ResponseTime,
+      p99ResponseTime: trends.summary.p99ResponseTime,
       endpoints: (endpointRows.results || []).map((row) => row.path),
       methods: (methodRows.results || []).map((row) => row.method),
       statusCodes: (statusRows.results || []).map((row) => Number(row.status)),

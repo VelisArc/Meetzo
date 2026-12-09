@@ -1,5 +1,7 @@
 package online.meetzo.app.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,7 @@ import online.meetzo.app.BuildConfig
 import online.meetzo.app.ui.theme.ThemeState
 import online.meetzo.app.utils.AppPreferences
 import online.meetzo.app.utils.I18nManager
+import online.meetzo.app.utils.PLAY_STORE_APP_URL
 import online.meetzo.app.viewmodel.AuthViewModel
 import online.meetzo.app.viewmodel.SettingsViewModel
 
@@ -200,6 +203,24 @@ fun SettingsScreen(
             item {
                 SettingsCard(title = "Support & Legal", icon = Icons.Filled.SupportAgent) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsLinkButton("Invite Friends & Share Meetzo App") {
+                            val code = myProfile?.referralCode.orEmpty()
+                            val text = if (code.isNotBlank()) {
+                                "Join me on Meetzo! Use my invite code $code and download the app: $PLAY_STORE_APP_URL"
+                            } else {
+                                "Download Meetzo on Google Play: $PLAY_STORE_APP_URL"
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Share Meetzo App"))
+                        }
+                        SettingsLinkButton("Download / Rate on Google Play") {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_APP_URL)))
+                            }
+                        }
                         SettingsLinkButton("Help & Support Tickets") { navController.navigate("support") }
                         SettingsLinkButton("Moderation Appeal") { navController.navigate("appeal") }
                         SettingsLinkButton("Terms of Service") { navController.navigate("legal/terms") }

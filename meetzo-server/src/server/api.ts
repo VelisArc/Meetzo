@@ -2763,14 +2763,25 @@ export async function handleDateSafetyPlans(c: AppContext): Promise<Response> {
   const db = getDB();
 
   if (c.req.method === "GET") {
-    const matchId = new URL(c.req.url).searchParams.get("matchId") || "";
-    if (!/^[A-Za-z0-9_-]{1,128}$/.test(matchId)) return c.json({ error: "Invalid match" }, 400, corsHeaders(origin));
-    const rows = await db.prepare(
-      `SELECT id, owner_uid, match_id, partner_uid, scheduled_at, venue_label,
-              status, checked_in_at, share_expires_at, created_at, updated_at
-       FROM date_safety_plans WHERE owner_uid = ? AND match_id = ?
-       ORDER BY scheduled_at DESC LIMIT 20`
-    ).bind(auth.uid, matchId).all<DateSafetyPlanRow>();
+    const params = new URL(c.req.url).searchParams;
+    const requestedMatchId = params.get("matchId");
+    const matchId = requestedMatchId === null ? null : requestedMatchId.trim();
+    if (matchId !== null && !/^[A-Za-z0-9_-]{1,128}$/.test(matchId)) {
+      return c.json({ error: "Invalid match" }, 400, corsHeaders(origin));
+    }
+    const rows = matchId
+      ? await db.prepare(
+        `SELECT id, owner_uid, match_id, partner_uid, scheduled_at, venue_label,
+                status, checked_in_at, share_expires_at, created_at, updated_at
+         FROM date_safety_plans WHERE owner_uid = ? AND match_id = ?
+         ORDER BY scheduled_at DESC LIMIT 20`
+      ).bind(auth.uid, matchId).all<DateSafetyPlanRow>()
+      : await db.prepare(
+        `SELECT id, owner_uid, match_id, partner_uid, scheduled_at, venue_label,
+                status, checked_in_at, share_expires_at, created_at, updated_at
+         FROM date_safety_plans WHERE owner_uid = ?
+         ORDER BY scheduled_at DESC LIMIT 100`
+      ).bind(auth.uid).all<DateSafetyPlanRow>();
     return c.json((rows.results || []).map((row) => ({
       id: row.id,
       matchId: row.match_id,
@@ -3286,6 +3297,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM group_comments WHERE author_uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM group_posts WHERE author_uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM group_invitations WHERE inviter_uid = ? OR invitee_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM community_group_members WHERE uid = ? OR group_id IN (SELECT id FROM community_groups WHERE owner_uid = ?)").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM community_groups WHERE owner_uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM compatibility_insights WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM compatibility_scores WHERE uid_a = ? OR uid_b = ?").bind(auth.uid, auth.uid),

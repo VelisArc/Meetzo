@@ -236,7 +236,7 @@ export default function PerformanceOptimizerPage() {
             ) : (
               <div className="space-y-2">
                 {views.map((view) => (
-                  <div key={view.name} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last-border-0">
+                  <div key={view.name} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
                     <div className="min-w-0">
                       <p className="truncate font-mono text-[12px] font-medium text-slate-900">{view.name}</p>
                       <p className="text-[11px] text-slate-500">

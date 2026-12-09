@@ -187,11 +187,17 @@ fun ProfileScreen(navController: NavController) {
                             Text("Edit Profile")
                         }
                         OutlinedButton(onClick = {
+                            val code = profile.referralCode.orEmpty()
+                            val msg = buildString {
+                                append("Connect with me on Meetzo: https://meetzo.online/?profile=${profile.uid}")
+                                if (code.isNotBlank()) append("\nUse invite code: $code")
+                                append("\nDownload on Google Play: ${online.meetzo.app.utils.PLAY_STORE_APP_URL}")
+                            }
                             val share = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "Connect with me on Meetzo: https://meetzo.online/?profile=${profile.uid}")
+                                putExtra(Intent.EXTRA_TEXT, msg)
                             }
-                            context.startActivity(Intent.createChooser(share, "Share my profile"))
+                            context.startActivity(Intent.createChooser(share, "Share Meetzo Profile"))
                         }) {
                             Icon(Icons.Filled.Share, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -397,7 +403,12 @@ fun ProfileScreen(navController: NavController) {
                 ProfileSection("Interests") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         profile.interests.forEach { tag ->
-                            AssistChip(onClick = {}, label = { Text(tag) })
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(tag, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                            }
                         }
                     }
                 }

@@ -30,31 +30,39 @@ class SocialProofViewModel @Inject constructor(
         val isLoading: Boolean = false,
         val activeTab: TabType = TabType.BADGES,
         val showAddSocialLink: Boolean = false,
-        val verifyingLinkId: String? = null
+        val verifyingLinkId: String? = null,
+        val error: String? = null,
+        val notice: String? = null
     )
 
     enum class TabType { BADGES, LINKS, TRUST, ENDORSEMENTS }
 
     fun loadData() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 val badgesResponse = apiService.getVerificationStatus()
                 val linksResponse = apiService.getSocialLinks()
                 val trustResponse = apiService.getTrustScore()
                 val endorsementsResponse = apiService.getEndorsements()
 
+                val allLinks = linksResponse.body()?.links ?: emptyList()
                 _uiState.value = _uiState.value.copy(
                     badges = badgesResponse.body()?.badges ?: BadgesData(emptyList(), emptyList(), emptyList()),
-                    socialLinks = linksResponse.body()?.links?.let { SocialLinksData(it, it) } ?: SocialLinksData(emptyList(), emptyList()),
+                    socialLinks = SocialLinksData(allLinks.filter { it.verified }, allLinks),
                     trustScore = trustResponse.body()?.trustScore,
                     endorsements = endorsementsResponse.body()?.endorsements ?: emptyList(),
-                    isLoading = false
+                    isLoading = false,
+                    error = if (!badgesResponse.isSuccessful && !trustResponse.isSuccessful) "Failed to load verification profile" else null
                 )
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false)
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.message ?: "Failed to load social proof")
             }
         }
+    }
+
+    fun clearNotice() {
+        _uiState.value = _uiState.value.copy(notice = null, error = null)
     }
 
     fun setActiveTab(tab: TabType) {
@@ -63,29 +71,37 @@ class SocialProofViewModel @Inject constructor(
 
     fun requestVerification(type: String) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(error = null, notice = null)
             try {
                 val response = apiService.requestVerification(
                     VerificationRequest(type, "meetzo", emptyMap())
                 )
                 if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(notice = "Verification request submitted for $type")
                     loadData()
+                } else {
+                    _uiState.value = _uiState.value.copy(error = "Could not request $type verification")
                 }
             } catch (e: Exception) {
-                // Handle error
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Verification request failed")
             }
         }
     }
 
     fun addSocialLink(platform: String, username: String, url: String?) {
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(error = null, notice = null)
             try {
                 val response = apiService.addSocialLink(AddSocialLinkRequest(platform, username, url))
                 if (response.isSuccessful) {
-                    loadData()
                     showAddSocialLink = false
+                    _uiState.value = _uiState.value.copy(showAddSocialLink = false, notice = "Added $platform link")
+                    loadData()
+                } else {
+                    _uiState.value = _uiState.value.copy(error = "Failed to add $platform link")
                 }
             } catch (e: Exception) {
-                // Handle error
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Failed to add link")
             }
         }
     }
@@ -95,22 +111,27 @@ class SocialProofViewModel @Inject constructor(
 
     fun showAddSocialLink() {
         showAddSocialLink = true
+        _uiState.value = _uiState.value.copy(showAddSocialLink = true)
     }
 
     fun hideAddSocialLink() {
         showAddSocialLink = false
+        _uiState.value = _uiState.value.copy(showAddSocialLink = false)
     }
 
     fun verifySocialLink(linkId: String, method: String) {
-        _uiState.value = _uiState.value.copy(verifyingLinkId = linkId)
+        _uiState.value = _uiState.value.copy(verifyingLinkId = linkId, error = null)
         viewModelScope.launch {
             try {
                 val response = apiService.verifySocialLink(linkId, VerifyLinkRequest(method, null))
                 if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(notice = "Social link verified!")
                     loadData()
+                } else {
+                    _uiState.value = _uiState.value.copy(error = "Link verification failed")
                 }
             } catch (e: Exception) {
-                // Handle error
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Verification failed")
             } finally {
                 _uiState.value = _uiState.value.copy(verifyingLinkId = null)
             }
@@ -122,10 +143,13 @@ class SocialProofViewModel @Inject constructor(
             try {
                 val response = apiService.removeSocialLink(linkId)
                 if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(notice = "Link removed")
                     loadData()
+                } else {
+                    _uiState.value = _uiState.value.copy(error = "Failed to remove link")
                 }
             } catch (e: Exception) {
-                // Handle error
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Failed to remove link")
             }
         }
     }

@@ -24,6 +24,7 @@ import {
 import { countries } from "@/lib/countries";
 import { formatProfileLocation } from "@/lib/profileLocation";
 import { isPremiumActive } from "@/lib/plans";
+import { PLAY_STORE_URL } from "@/lib/appLinks";
 import { getAccuratePosition, gpsSupported, GpsError, formatAccuracy, reverseGeocode } from "@/lib/geo";
 
 function calculateProfileStrength(p: UserProfile): { score: number; tip: string } {
@@ -667,9 +668,9 @@ function ProfileContent() {
                 <button
                   onClick={async () => {
                     try {
-                      const shareText = t("joinInvite", { code: referralCode || "" });
+                      const shareText = `${t("joinInvite", { code: referralCode || "" })}\n${PLAY_STORE_URL}`;
                       if (typeof navigator.share === "function") {
-                        await navigator.share({ title: t("inviteEarn"), text: shareText });
+                        await navigator.share({ title: t("inviteEarn"), text: shareText, url: PLAY_STORE_URL });
                         return;
                       }
                       await navigator.clipboard.writeText(shareText);

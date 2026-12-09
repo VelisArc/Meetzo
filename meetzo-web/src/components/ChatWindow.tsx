@@ -62,8 +62,19 @@ interface ChatImagePayload {
 function parseImagePayload(text: string): ChatImagePayload | null {
   try {
     const parsed = JSON.parse(text) as ChatImagePayload;
-    if (parsed?.type === "image" && typeof parsed.url === "string" && isSafeMediaUrl(parsed.url)) return parsed;
-  } catch { /* plain text message */ }
+    if (parsed?.type === "image" && typeof parsed.url === "string") {
+      const normalized = parsed.url.startsWith("/") ? `https://api.meetzo.online${parsed.url}` : parsed.url;
+      if (isSafeMediaUrl(normalized)) return { ...parsed, url: normalized };
+    }
+  } catch { /* check legacy Android prefix below */ }
+  if (text.startsWith("[PHOTO] ")) {
+    const [rawUrl, caption] = text.slice(8).split("\n", 2);
+    const trimmed = (rawUrl || "").trim();
+    const normalized = trimmed.startsWith("/") ? `https://api.meetzo.online${trimmed}` : trimmed;
+    if (normalized && isSafeMediaUrl(normalized)) {
+      return { type: "image", url: normalized, ...(caption?.trim() ? { caption: caption.trim() } : {}) };
+    }
+  }
   return null;
 }
 
@@ -76,8 +87,18 @@ interface ChatAudioPayload {
 function parseAudioPayload(text: string): ChatAudioPayload | null {
   try {
     const parsed = JSON.parse(text) as ChatAudioPayload;
-    if (parsed?.type === "audio" && typeof parsed.url === "string" && isSafeMediaUrl(parsed.url)) return parsed;
-  } catch { /* plain text message */ }
+    if (parsed?.type === "audio" && typeof parsed.url === "string") {
+      const normalized = parsed.url.startsWith("/") ? `https://api.meetzo.online${parsed.url}` : parsed.url;
+      if (isSafeMediaUrl(normalized)) return { ...parsed, url: normalized };
+    }
+  } catch { /* check legacy Android prefix below */ }
+  if (text.startsWith("[VOICE] ")) {
+    const trimmed = text.slice(8).trim();
+    const normalized = trimmed.startsWith("/") ? `https://api.meetzo.online${trimmed}` : trimmed;
+    if (normalized && isSafeMediaUrl(normalized)) {
+      return { type: "audio", url: normalized, duration: 0 };
+    }
+  }
   return null;
 }
 

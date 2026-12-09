@@ -75,13 +75,14 @@ data class CommunityRecommendationDto(
     val recommendedReasons: List<String> = emptyList()
 )
 
+@kotlinx.serialization.Serializable
 data class VirtualCurrencyDto(
-    val id: String,
-    val name: String,
-    val symbol: String,
-    val balance: Long,
-    val type: String,
-    val source: String
+    val id: String = "",
+    val name: String = "",
+    val symbol: String = "",
+    val balance: Long = 0L,
+    val type: String = "virtual",
+    val source: String = "system"
 )
 
 data class TransactionDto(

@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.viewmodel.NotificationsViewModel
 import online.meetzo.app.viewmodel.SettingsViewModel
@@ -489,9 +492,52 @@ fun RateLimitsScreen(onBack: () -> Unit) {
             if (loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
             else {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Account Rate Limit Status", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text(data?.limits?.toString() ?: "All rate limit buckets healthy.", fontSize = 13.sp)
+                        val limitsEl = data?.limits
+                        when (limitsEl) {
+                            is JsonObject -> {
+                                if (limitsEl.isEmpty()) {
+                                    Text("All rate limit buckets healthy.", fontSize = 13.sp)
+                                } else {
+                                    limitsEl.forEach { (key, value) ->
+                                        val label = key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+                                        val detail = when (value) {
+                                            is JsonObject -> {
+                                                val rem = value["remaining"]?.jsonPrimitive?.content
+                                                val lim = value["limit"]?.jsonPrimitive?.content
+                                                if (rem != null && lim != null) "$rem / $lim remaining" else value.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
+                                            }
+                                            else -> value.toString().trim('"')
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(label, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                            Text(detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                            is JsonArray -> {
+                                if (limitsEl.isEmpty()) {
+                                    Text("All rate limit buckets healthy.", fontSize = 13.sp)
+                                } else {
+                                    limitsEl.forEachIndexed { idx, entry ->
+                                        val obj = entry as? JsonObject
+                                        val name = obj?.get("name")?.jsonPrimitive?.content
+                                            ?: obj?.get("key")?.jsonPrimitive?.content
+                                            ?: "Bucket ${idx + 1}"
+                                        val rem = obj?.get("remaining")?.jsonPrimitive?.content
+                                        val lim = obj?.get("limit")?.jsonPrimitive?.content
+                                        val status = if (rem != null && lim != null) "$rem / $lim remaining" else entry.toString()
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(name.replace('_', ' ').replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                            Text(status, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                            else -> Text("All rate limit buckets healthy.", fontSize = 13.sp)
+                        }
                     }
                 }
             }
@@ -577,7 +623,14 @@ fun AccessibilityScreen(onBack: () -> Unit) {
                         scope.launch {
                             vm.applyAccessibilityPreset(preset.key).onSuccess {
                                 prefs = it
+                                online.meetzo.app.ui.theme.ThemeState.updateAccessibility(
+                                    highContrast = it.highContrast,
+                                    reducedMotion = it.reducedMotion,
+                                    textScale = if (it.largeText) 1.2f else 1.0f
+                                )
                                 msg = "Applied ${preset.name}"
+                            }.onFailure { err ->
+                                msg = err.message ?: "Unable to apply preset"
                             }
                         }
                     }, modifier = Modifier.fillMaxWidth()) {
@@ -806,6 +859,8 @@ fun SupportScreen(onBack: () -> Unit) {
                                     message = ""
                                     notice = "Ticket submitted!"
                                     reload()
+                                }.onFailure { err ->
+                                    notice = err.message ?: "Unable to submit ticket. Please try again."
                                 }
                             }
                         },
@@ -832,6 +887,8 @@ fun SupportScreen(onBack: () -> Unit) {
                                 userVm.submitFeedback("general", feedbackText.trim()).onSuccess {
                                     feedbackText = ""
                                     notice = "Thanks for your feedback!"
+                                }.onFailure { err ->
+                                    notice = err.message ?: "Unable to send feedback. Please try again."
                                 }
                             }
                         },
@@ -852,6 +909,7 @@ fun AppealScreen(onBack: () -> Unit) {
     var reason by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -865,12 +923,16 @@ fun AppealScreen(onBack: () -> Unit) {
             if (submitted) {
                 Text("Your appeal has been submitted for review by the Meetzo Trust & Safety team.", color = MaterialTheme.colorScheme.primary)
             } else {
+                errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
                 OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason for appeal") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Details / context") }, minLines = 4, modifier = Modifier.fillMaxWidth())
                 Button(
                     onClick = {
+                        errorMsg = null
                         scope.launch {
-                            userVm.submitAppeal(reason.trim(), details.trim()).onSuccess { submitted = true }
+                            userVm.submitAppeal(reason.trim(), details.trim())
+                                .onSuccess { submitted = true }
+                                .onFailure { err -> errorMsg = err.message ?: "Unable to submit appeal." }
                         }
                     },
                     enabled = reason.isNotBlank(),
@@ -891,6 +953,13 @@ fun NotificationsScreen(
     val notifications by vm.notifications.observeAsState(emptyList())
     val scope = rememberCoroutineScope()
     var unreadOnly by remember { mutableStateOf(false) }
+    var showPrefs by remember { mutableStateOf(false) }
+    var prefs by remember { mutableStateOf<NotificationPreferencesResponse?>(null) }
+    var prefsNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        vm.getPreferences().onSuccess { prefs = it }
+    }
 
     LaunchedEffect(unreadOnly) {
         vm.load(unreadOnly = if (unreadOnly) true else null)
@@ -902,6 +971,9 @@ fun NotificationsScreen(
                 title = { Text("Notifications") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
+                    IconButton(onClick = { showPrefs = !showPrefs }) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Notification preferences")
+                    }
                     TextButton(onClick = { scope.launch { vm.markAllAsRead() } }) { Text("Read all") }
                     TextButton(onClick = { scope.launch { vm.deleteAll() } }) { Text("Clear") }
                 }
@@ -909,6 +981,40 @@ fun NotificationsScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (showPrefs) {
+                val pushMatches = prefs?.push?.get("matches") ?: true
+                val pushMessages = prefs?.push?.get("messages") ?: true
+                val emailDigest = (prefs?.digestFrequency ?: "off") != "off"
+                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Alert Preferences", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        AccessibilitySwitch("Match Push Alerts", pushMatches) { enabled ->
+                            val nextPush = (prefs?.push ?: emptyMap()) + ("matches" to enabled)
+                            scope.launch {
+                                vm.updatePreferences(NotificationPreferencesUpdateRequest(push = nextPush))
+                                    .onSuccess { prefs = it; prefsNotice = "Saved" }
+                                    .onFailure { prefsNotice = it.message }
+                            }
+                        }
+                        AccessibilitySwitch("Message Push Alerts", pushMessages) { enabled ->
+                            val nextPush = (prefs?.push ?: emptyMap()) + ("messages" to enabled)
+                            scope.launch {
+                                vm.updatePreferences(NotificationPreferencesUpdateRequest(push = nextPush))
+                                    .onSuccess { prefs = it; prefsNotice = "Saved" }
+                                    .onFailure { prefsNotice = it.message }
+                            }
+                        }
+                        AccessibilitySwitch("Daily Email Digest", emailDigest) { enabled ->
+                            scope.launch {
+                                vm.updatePreferences(NotificationPreferencesUpdateRequest(digestFrequency = if (enabled) "daily" else "off"))
+                                    .onSuccess { prefs = it; prefsNotice = "Saved" }
+                                    .onFailure { prefsNotice = it.message }
+                            }
+                        }
+                        prefsNotice?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
+                    }
+                }
+            }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !unreadOnly, onClick = { unreadOnly = false }, label = { Text("All") })
                 FilterChip(selected = unreadOnly, onClick = { unreadOnly = true }, label = { Text("Unread") })

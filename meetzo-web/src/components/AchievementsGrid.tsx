@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Award, CheckCircle, Clock as _Clock, User, Heart, MessageCircle, Star, Zap } from "lucide-react";
 
 interface AchievementsGridProps {
-  claimed?: boolean;
-  onClaim?: (achievement: string) => void;
+  claimedIds?: string[];
+  onClaim?: (achievement: string) => Promise<{ claimed?: boolean; points?: number; reason?: string } | void> | void;
 }
 
 const ACHIEVEMENTS = [
@@ -81,67 +81,85 @@ const ACHIEVEMENTS = [
   },
 ];
 
-export function AchievementsGrid({ claimed = false, onClaim }: AchievementsGridProps) {
+export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridProps) {
   const [claiming, setClaiming] = useState<string | null>(null);
-  
-  const handleClaim = (id: string) => {
+  const [localClaimed, setLocalClaimed] = useState<string[]>([]);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const handleClaim = async (id: string) => {
     if (!onClaim) return;
     setClaiming(id);
-    onClaim(id);
-    setTimeout(() => setClaiming(null), 1000);
+    setFeedback(null);
+    try {
+      const res = await onClaim(id);
+      if (!res || res.claimed) {
+        setLocalClaimed((prev) => (prev.includes(id) ? prev : [...prev, id]));
+        if (res?.points) setFeedback(`Claimed +${res.points} loyalty points!`);
+      } else {
+        if (/already/i.test(res.reason || "")) {
+          setLocalClaimed((prev) => (prev.includes(id) ? prev : [...prev, id]));
+        }
+        if (res.reason) setFeedback(res.reason);
+      }
+    } catch {
+      setFeedback("Unable to claim right now.");
+    } finally {
+      setClaiming(null);
+    }
   };
 
+  const claimedSet = new Set([...claimedIds, ...localClaimed]);
+
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+    <div className="bg-white rounded-2xl border border-black/[0.07] shadow-sm p-6">
+      <h3 className="text-lg font-semibold text-gray-900 mb-4">
         Achievements
       </h3>
-      
-      {claimed && (
-        <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-          <p className="text-sm text-yellow-800 dark:text-yellow-200">
-            🎉 Keep building your streak to unlock more achievements!
-          </p>
+
+      {feedback && (
+        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900">
+          {feedback}
         </div>
       )}
-      
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {ACHIEVEMENTS.map((achievement) => {
           const Icon = achievement.icon;
           const isClaiming = claiming === achievement.id;
-          
+          const isClaimed = claimedSet.has(achievement.id);
+
           return (
             <div
               key={achievement.id}
-              className="border border-gray-200 dark:border-gray-700 rounded-lg p-4"
+              className="border border-gray-200 rounded-xl p-4 hover:border-gray-300 transition-colors"
             >
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
-                  <Icon className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+                <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
+                  <Icon className="h-5 w-5 text-amber-600" />
                 </div>
                 <div className="flex-1">
-                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
+                  <h4 className="text-sm font-semibold text-gray-900">
                     {achievement.title}
                   </h4>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-xs text-gray-500 mt-1">
                     {achievement.description}
                   </p>
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
-                      {achievement.points} pts
+                  <div className="flex items-center justify-between mt-3">
+                    <span className="text-xs font-semibold text-amber-700">
+                      +{achievement.points} pts
                     </span>
                     <button
-                      onClick={() => handleClaim(achievement.id)}
-                      disabled={isClaiming || claimed}
-                      className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                      onClick={() => void handleClaim(achievement.id)}
+                      disabled={isClaiming || isClaimed}
+                      className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors ${
                         isClaiming
                           ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                          : claimed
-                          ? "bg-green-100 text-green-700 cursor-default"
-                          : "bg-blue-600 text-white hover:bg-blue-700"
+                          : isClaimed
+                          ? "bg-emerald-100 text-emerald-800 cursor-default"
+                          : "bg-primary text-white hover:bg-primary/90"
                       }`}
                     >
-                      {isClaiming ? "Claiming…" : claimed ? "Claimed" : "Claim"}
+                      {isClaiming ? "Claiming…" : isClaimed ? "Claimed" : "Claim"}
                     </button>
                   </div>
                 </div>
@@ -150,12 +168,10 @@ export function AchievementsGrid({ claimed = false, onClaim }: AchievementsGridP
           );
         })}
       </div>
-      
-      {!claimed && (
-        <div className="mt-4 text-center text-gray-500 dark:text-gray-400 text-sm">
-          <p>Achievements unlock as you use the app</p>
-        </div>
-      )}
+
+      <div className="mt-4 text-center text-gray-500 text-xs">
+        <p>Complete milestones to claim bonus loyalty points.</p>
+      </div>
     </div>
   );
 }

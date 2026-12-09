@@ -8,12 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { apiFetch } from "@/lib/api";
+
 type Row = Record<string, unknown>;
 const str = (value: unknown): string => (typeof value === "string" ? value : value == null ? "" : String(value));
 const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
 
 async function fetchCurrencies(): Promise<Row[]> {
-  const response = await fetch("/api/admin/ecosystem/currencies", { credentials: "include" });
+  const response = await apiFetch("/api/economy/currencies");
   if (!response.ok) throw new Error(`Could not load currencies (${response.status})`);
   const data = await response.json();
   if (Array.isArray(data)) return data;
@@ -33,9 +35,8 @@ export function VirtualEconomyDashboard() {
 
   const createCurrency = useMutation({
     mutationFn: async () => {
-      const response = await fetch("/api/admin/ecosystem/currencies", {
+      const response = await apiFetch("/api/admin/ecosystem/currencies", {
         method: "POST",
-        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, symbol, type: "virtual" }),
       });

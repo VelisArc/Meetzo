@@ -110,12 +110,25 @@ class ChatViewModel @Inject constructor(
         file: File,
         mimeType: String,
         prefixTag: String = "[PHOTO]",
-        caption: String = ""
+        caption: String = "",
+        durationSeconds: Int = 0
     ): Result<String> {
         val upload = repository.uploadMedia(file, mimeType)
         return upload.flatMap { resp ->
-            val content = if (caption.isNotBlank()) "$prefixTag ${resp.url}\n$caption" else "$prefixTag ${resp.url}"
-            repository.sendTextMessage(matchId, targetUid, senderUid, content)
+            val rawUrl = resp.url.trim()
+            val resolvedUrl = if (rawUrl.startsWith("/")) "https://api.meetzo.online$rawUrl" else rawUrl
+            val payloadJson = org.json.JSONObject().apply {
+                if (prefixTag == "[VOICE]") {
+                    put("type", "audio")
+                    put("url", resolvedUrl)
+                    put("duration", durationSeconds.coerceAtLeast(1))
+                } else {
+                    put("type", "image")
+                    put("url", resolvedUrl)
+                    if (caption.isNotBlank()) put("caption", caption.trim())
+                }
+            }.toString()
+            repository.sendTextMessage(matchId, targetUid, senderUid, payloadJson)
         }
     }
 

@@ -1231,6 +1231,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM group_comments WHERE author_uid = ?").bind(uid),
     db.prepare("DELETE FROM group_posts WHERE author_uid = ?").bind(uid),
     db.prepare("DELETE FROM group_invitations WHERE inviter_uid = ? OR invitee_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM community_group_members WHERE uid = ? OR group_id IN (SELECT id FROM community_groups WHERE owner_uid = ?)").bind(uid, uid),
     db.prepare("DELETE FROM community_groups WHERE owner_uid = ?").bind(uid),
     db.prepare("DELETE FROM compatibility_insights WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM compatibility_scores WHERE uid_a = ? OR uid_b = ?").bind(uid, uid),

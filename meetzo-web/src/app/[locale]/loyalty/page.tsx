@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLoyaltyStatus, useLoyaltyTransactions, useDailyLogin, useAchievementBonuses } from "@/hooks/useLoyalty";
 import { LoyaltyBalanceCard } from "@/components/LoyaltyBalanceCard";
 import { TransactionHistory } from "@/components/TransactionHistory";
@@ -19,12 +20,31 @@ const TIERS = [
 
 export default function LoyaltyPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"status" | "transactions" | "achievements" | "daily">("status");
-  
+
   const { data: status, isLoading: isLoadingStatus } = useLoyaltyStatus();
   const { data: transactions, isLoading: isLoadingTransactions } = useLoyaltyTransactions();
   const { mutateAsync: claimAchievement } = useAchievementBonuses();
   const { mutateAsync: recordDailyLogin } = useDailyLogin();
+
+  const handleDailyLogin = async () => {
+    const res = await recordDailyLogin();
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["loyalty-status"] }),
+      queryClient.invalidateQueries({ queryKey: ["loyalty-transactions"] }),
+    ]);
+    return res;
+  };
+
+  const handleClaimAchievement = async (achievement: string) => {
+    const res = await claimAchievement(achievement);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["loyalty-status"] }),
+      queryClient.invalidateQueries({ queryKey: ["loyalty-transactions"] }),
+    ]);
+    return res;
+  };
 
   if (!user) {
     return (
@@ -106,7 +126,7 @@ export default function LoyaltyPage() {
           <DailyLoginButton 
             streak={status?.anniversaryStreak}
             reward={10}
-            onClaim={() => recordDailyLogin()}
+            onClaim={handleDailyLogin}
           />
           
           {/* VIP Benefits for Diamond tier */}
@@ -132,15 +152,14 @@ export default function LoyaltyPage() {
         <DailyLoginButton 
           streak={status?.anniversaryStreak || 0}
           reward={10}
-          onClaim={() => recordDailyLogin()}
+          onClaim={handleDailyLogin}
         />
       )}
 
       {/* Achievements Tab */}
       {activeTab === "achievements" && (
         <AchievementsGrid 
-          claimed={(status?.totalLifetimePoints ?? 0) > 0}
-          onClaim={(achievement: string) => claimAchievement(achievement)}
+          onClaim={handleClaimAchievement}
         />
       )}
 

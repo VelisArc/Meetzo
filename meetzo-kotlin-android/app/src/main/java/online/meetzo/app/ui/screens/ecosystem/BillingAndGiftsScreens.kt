@@ -1,6 +1,8 @@
 package online.meetzo.app.ui.screens.ecosystem
 
 import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +23,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
+import online.meetzo.app.ui.components.HeroStat
+import online.meetzo.app.ui.components.PremiumHeroBanner
+import online.meetzo.app.ui.components.PremiumNoticeBanner
+import online.meetzo.app.ui.theme.*
+import online.meetzo.app.utils.PLAY_STORE_APP_URL
 import online.meetzo.app.utils.ProfileOptions
 import online.meetzo.app.viewmodel.BillingGiftsViewModel
 import online.meetzo.app.viewmodel.UserViewModel
@@ -35,11 +42,14 @@ fun PremiumScreen(
     val userVm: UserViewModel = hiltViewModel()
     val profile by userVm.myProfile.observeAsState()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var couponCode by remember { mutableStateOf("") }
     var couponResult by remember { mutableStateOf<ValidateCouponResponse?>(null) }
     var program by remember { mutableStateOf<ReferralProgramResponse?>(null) }
+    var orderingId by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         userVm.loadMyProfile()
@@ -57,38 +67,36 @@ fun PremiumScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            notice?.let { msg ->
+                item {
+                    PremiumNoticeBanner(message = msg, isError = isError, onDismiss = { notice = null })
+                }
+            }
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = if (profile?.isPremiumActive == true) "Premium Active (${profile?.planTier})" else "Unlock Meetzo Premium",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        )
-                        Text(
-                            text = "Unlimited likes, see who liked you, advanced filters, weekly Super Likes, and Priority matching.",
-                            fontSize = 13.sp
-                        )
-                        program?.let { prog ->
-                            if (prog.eligible) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Referral Free Trial: ${prog.qualifiedCount}/${prog.requiredInvites} friends joined (${prog.trialDays} days free)",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp
-                                )
-                                OutlinedButton(onClick = { navController.navigate("referral") }) {
-                                    Text("Invite Friends for Free Trial")
-                                }
+                PremiumHeroBanner(
+                    title = if (profile?.isPremiumActive == true) "Premium Active (${profile?.planTier})" else "Unlock Meetzo Premium",
+                    subtitle = "Unlimited likes, see who liked you, advanced filters, weekly Super Likes, and Priority discovery.",
+                    badgeText = if (profile?.isPremiumActive == true) "VIP Member" else "Global Membership",
+                    icon = Icons.Filled.WorkspacePremium,
+                    stats = listOf(
+                        HeroStat("Likes Left", if (profile?.isPremiumActive == true) "∞" else "${profile?.likesRemaining ?: 10}"),
+                        HeroStat("Super Likes", "${profile?.superLikesRemaining ?: 0}"),
+                        HeroStat("Referral", "${program?.qualifiedCount ?: 0}/${program?.requiredInvites ?: 2}")
+                    ),
+                    actionContent = program?.takeIf { it.eligible }?.let { prog ->
+                        {
+                            OutlinedButton(
+                                onClick = { navController.navigate("referral") },
+                                border = BorderStroke(1.dp, MeetzoGoldLight),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MeetzoGoldLight)
+                            ) {
+                                Text("Invite Friends · ${prog.trialDays}d Free Trial")
                             }
                         }
                     }
-                }
+                )
             }
 
             item {
@@ -104,7 +112,7 @@ fun PremiumScreen(
                         onClick = {
                             scope.launch {
                                 vm.validateCoupon(couponCode.trim(), "premium_monthly").onSuccess { couponResult = it }
-                                    .onFailure { notice = it.message ?: "Invalid coupon" }
+                                    .onFailure { isError = true; notice = it.message ?: "Invalid coupon" }
                             }
                         },
                         enabled = couponCode.isNotBlank()
@@ -113,7 +121,7 @@ fun PremiumScreen(
                 couponResult?.let { c ->
                     Text(
                         text = if (c.valid) "Valid: ${c.discountPercent}% off (${c.description.orEmpty()})" else c.error ?: "Invalid coupon",
-                        color = if (c.valid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        color = if (c.valid) MeetzoEmerald else MaterialTheme.colorScheme.error,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(top = 4.dp)
                     )
@@ -122,28 +130,84 @@ fun PremiumScreen(
 
             item { Text("Subscription Plans", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
             items(ProfileOptions.subscriptionPlans) { plan ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val busy = orderingId == plan.id
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("${plan.name} · ${plan.price}${plan.period}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                             plan.badge?.let {
-                                AssistChip(onClick = {}, label = { Text(it, fontSize = 11.sp) })
+                                Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
+                                    Text(it, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                                }
                             }
                         }
                         plan.features.forEach { feat -> Text("✓ $feat", fontSize = 13.sp) }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    orderingId = plan.id
+                                    vm.createOrder(plan.id, profile?.uid, couponCode.trim().ifBlank { null })
+                                        .onSuccess {
+                                            isError = false
+                                            notice = "Order created for ${plan.name}. Complete payment in checkout to activate."
+                                            val webCheckout = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.meetzo.online/premium"))
+                                            runCatching { context.startActivity(webCheckout) }
+                                        }
+                                        .onFailure {
+                                            isError = true
+                                            notice = it.message ?: "Could not start checkout for ${plan.name}"
+                                        }
+                                    orderingId = null
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (busy) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(if (busy) "Starting checkout…" else "Choose ${plan.name}")
+                        }
                     }
                 }
             }
 
             item { Text("Boosts & Super Like Packs", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
             items(ProfileOptions.consumablePacks) { pack ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                val busy = orderingId == pack.id
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(pack.name, fontWeight = FontWeight.SemiBold)
                             Text(pack.features.firstOrNull().orEmpty(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(pack.price, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        FilledTonalButton(
+                            onClick = {
+                                scope.launch {
+                                    orderingId = pack.id
+                                    vm.createOrder(pack.id, profile?.uid, couponCode.trim().ifBlank { null })
+                                        .onSuccess {
+                                            isError = false
+                                            notice = "Order created for ${pack.name} (${pack.price})."
+                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.meetzo.online/premium"))) }
+                                        }
+                                        .onFailure {
+                                            isError = true
+                                            notice = it.message ?: "Purchase unavailable right now"
+                                        }
+                                    orderingId = null
+                                }
+                            },
+                            enabled = !busy
+                        ) {
+                            Text(if (busy) "…" else pack.price, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -153,8 +217,6 @@ fun PremiumScreen(
                     Text("View Purchase History & Refunds")
                 }
             }
-
-            notice?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         }
     }
 }
@@ -286,26 +348,52 @@ fun ReferralScreen(onBack: () -> Unit) {
         ) {
             item {
                 val code = program?.referralCode ?: stats?.referralCode.orEmpty()
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Your Invite Code", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(code.ifBlank { "Generating…" }, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                        Text("Invites: ${stats?.qualifiedInvites ?: 0} qualified · ${stats?.pendingInvites ?: 0} pending", fontSize = 13.sp)
-                        if (code.isNotBlank()) {
-                            Button(onClick = {
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "Join me on Meetzo! Use my invite code $code: https://meetzo.online/auth?ref=$code")
+                PremiumHeroBanner(
+                    title = code.ifBlank { "Generating…" },
+                    subtitle = "Invite friends to Meetzo via Google Play and unlock Premium rewards together.",
+                    badgeText = "Your Invite Code",
+                    icon = Icons.Filled.CardGiftcard,
+                    stats = listOf(
+                        HeroStat("Qualified", "${stats?.qualifiedInvites ?: 0}"),
+                        HeroStat("Pending", "${stats?.pendingInvites ?: 0}"),
+                        HeroStat("Trial", "${program?.trialDays ?: 7}d")
+                    ),
+                    actionContent = if (code.isNotBlank()) {
+                        {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = {
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(
+                                                Intent.EXTRA_TEXT,
+                                                "Join me on Meetzo! Use my invite code $code and download the app: $PLAY_STORE_APP_URL"
+                                            )
+                                        }
+                                        context.startActivity(Intent.createChooser(share, "Share Invite"))
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
+                                ) {
+                                    Icon(Icons.Filled.Share, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Share App & Code", fontWeight = FontWeight.Bold)
                                 }
-                                context.startActivity(Intent.createChooser(share, "Share Invite"))
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Filled.Share, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Share Invite Link")
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PLAY_STORE_APP_URL)))
+                                        }
+                                    },
+                                    border = BorderStroke(1.dp, MeetzoGoldLight),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MeetzoGoldLight)
+                                ) {
+                                    Text("Play Store")
+                                }
                             }
                         }
-                    }
-                }
+                    } else null
+                )
             }
 
             if (stats?.referredBy.isNullOrBlank()) {
@@ -349,7 +437,9 @@ fun GiftsScreen(
     onBack: () -> Unit
 ) {
     val vm: BillingGiftsViewModel = hiltViewModel()
+    val userVm: UserViewModel = hiltViewModel()
     val matchVm: online.meetzo.app.viewmodel.MatchViewModel = hiltViewModel()
+    val myProfile by userVm.myProfile.observeAsState()
     val matches by matchVm.matches.observeAsState(emptyList())
     val scope = rememberCoroutineScope()
 
@@ -373,6 +463,7 @@ fun GiftsScreen(
     }
 
     LaunchedEffect(Unit) {
+        userVm.loadMyProfile()
         matchVm.loadMatches()
         reload()
     }
@@ -446,11 +537,13 @@ fun GiftsScreen(
                     if (recipientUid.isBlank() && matches.isNotEmpty()) {
                         Text("Pick a match:", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         matches.take(4).forEach { m ->
-                            val pUid = m.resolvePartnerUid(null)
+                            val myUid = myProfile?.uid
+                            val pUid = m.resolvePartnerUid(myUid)
+                            val partnerLabel = m.partner.takeIf { name -> name.isNotBlank() && name != pUid } ?: pUid.take(12)
                             FilterChip(
                                 selected = recipientUid == pUid,
                                 onClick = { recipientUid = pUid },
-                                label = { Text(pUid.take(12)) }
+                                label = { Text(partnerLabel) }
                             )
                         }
                     }

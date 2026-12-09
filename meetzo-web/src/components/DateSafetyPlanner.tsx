@@ -18,6 +18,15 @@ interface DateSafetyPlan {
   shareToken?: string;
 }
 
+type DateCheckinStatus = "pending" | "missed" | "responded_safe" | "responded_unsafe" | "sos_triggered" | "cancelled";
+interface DateSafetyCheckin {
+  id: string;
+  dateSafetyPlanId: string;
+  scheduledAt: string;
+  checkinType: "arrival" | "periodic" | "departure" | "custom";
+  status: DateCheckinStatus;
+}
+
 interface TrustedContact {
   id: string;
   name: string;
@@ -42,6 +51,7 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
   const tc = useTranslations("common");
   const locale = useLocale();
   const [plans, setPlans] = useState<DateSafetyPlan[]>([]);
+  const [checkins, setCheckins] = useState<DateSafetyCheckin[]>([]);
   const [contacts, setContacts] = useState<TrustedContact[]>([]);
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -58,6 +68,18 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
   const [statusText, setStatusText] = useState("");
   const [errorText, setErrorText] = useState("");
 
+  const loadCheckins = useCallback(async () => {
+    if (!matchId) return;
+    try {
+      const response = await apiFetch(`/api/safety/date-checkins?matchId=${encodeURIComponent(matchId)}`);
+      if (!response.ok) throw new Error("load");
+      const result = await response.json() as { checkins?: DateSafetyCheckin[] };
+      setCheckins(Array.isArray(result.checkins) ? result.checkins : []);
+    } catch {
+      setErrorText(t("genericError"));
+    }
+  }, [matchId, t]);
+
   const loadPlans = useCallback(async () => {
     if (!matchId) return;
     setLoading(true);
@@ -67,12 +89,13 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
       if (!response.ok) throw new Error("load");
       const result = await response.json() as DateSafetyPlan[];
       setPlans(Array.isArray(result) ? result : []);
+      void loadCheckins();
     } catch {
       setErrorText(t("genericError"));
     } finally {
       setLoading(false);
     }
-  }, [matchId, t]);
+  }, [matchId, t, loadCheckins]);
 
   const loadContacts = useCallback(async () => {
     try {
@@ -173,6 +196,50 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
     }
   };
 
+  const scheduleArrivalCheckin = async (plan: DateSafetyPlan) => {
+    if (busyId || plan.status !== "planned" || Date.parse(plan.scheduledAt) <= Date.now()) return;
+    setBusyId(plan.id);
+    setErrorText("");
+    setStatusText("");
+    try {
+      const response = await apiFetch("/api/safety/date-checkin", {
+        method: "POST",
+        body: JSON.stringify({ dateSafetyPlanId: plan.id, checkinType: "arrival", scheduledAt: plan.scheduledAt }),
+      });
+      const result = await response.json().catch(() => ({})) as { checkin?: DateSafetyCheckin; error?: string };
+      if (!response.ok || !result.checkin) throw new Error(result.error || t("genericError"));
+      setCheckins((previous) => [result.checkin!, ...previous.filter((item) => item.id !== result.checkin!.id)]);
+      setStatusText(t("saved"));
+    } catch (error) {
+      setErrorText(error instanceof Error ? error.message : t("genericError"));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const respondToCheckin = async (checkin: DateSafetyCheckin, status: "safe" | "unsafe") => {
+    if (busyId) return;
+    setBusyId(checkin.id);
+    setErrorText("");
+    setStatusText("");
+    try {
+      const response = await apiFetch(`/api/safety/date-checkin/${encodeURIComponent(checkin.id)}/respond`, {
+        method: "POST",
+        body: JSON.stringify({ status, responseMethod: "app_button" }),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error || t("genericError"));
+      setCheckins((previous) => previous.map((item) => item.id === checkin.id
+        ? { ...item, status: status === "safe" ? "responded_safe" : "responded_unsafe" }
+        : item));
+      setStatusText(status === "safe" ? t("saved") : t("emergencyNote"));
+    } catch (error) {
+      setErrorText(error instanceof Error ? error.message : t("genericError"));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const sharePlan = async (plan: DateSafetyPlan) => {
     setBusyId(plan.id);
     setErrorText("");
@@ -218,6 +285,18 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
     setErrorText("");
     setStatusText("");
     try {
+      if (action === "check-in") {
+        const pendingCheckin = checkins.find((item) => item.dateSafetyPlanId === plan.id && (item.status === "pending" || item.status === "missed"));
+        if (pendingCheckin) {
+          const response = await apiFetch(`/api/safety/date-checkin/${encodeURIComponent(pendingCheckin.id)}/respond`, {
+            method: "POST",
+            body: JSON.stringify({ status: "safe", responseMethod: "app_button" }),
+          });
+          const result = await response.json().catch(() => ({})) as { error?: string };
+          if (!response.ok) throw new Error(result.error || t("genericError"));
+          setCheckins((previous) => previous.map((item) => item.id === pendingCheckin.id ? { ...item, status: "responded_safe" } : item));
+        }
+      }
       const response = await apiFetch(`/api/safety/date-plans/${encodeURIComponent(plan.id)}/${action}`, { method: "POST" });
       const result = await response.json().catch(() => ({})) as { status?: PlanStatus; checkedInAt?: string | null; error?: string };
       if (!response.ok || !result.status) throw new Error(result.error || "update");
@@ -225,6 +304,7 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
         ? { ...item, status: result.status!, checkedInAt: result.checkedInAt ?? item.checkedInAt, shareToken: action === "cancel" ? undefined : item.shareToken }
         : item));
       setConfirmCancelId(null);
+      void loadCheckins();
       setStatusText(t("saved"));
     } catch {
       setErrorText(t("genericError"));
@@ -265,7 +345,19 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
 
         {loading ? <div className="flex justify-center py-5"><Loader2 className="animate-spin text-primary" size={20} /></div> : activePlans.length > 0 && (
           <div className="mb-4 space-y-3">
-            {activePlans.map((plan) => (
+            {activePlans.map((plan) => {
+              const planCheckins = checkins.filter((item) => item.dateSafetyPlanId === plan.id);
+              const arrivalCheckin = planCheckins.find((item) => item.checkinType === "arrival");
+              const checkinLabel = arrivalCheckin?.status === "missed"
+                ? t("overdue")
+                : arrivalCheckin?.status === "responded_safe"
+                  ? t("checkedIn")
+                  : arrivalCheckin?.status === "responded_unsafe" || arrivalCheckin?.status === "sos_triggered"
+                    ? t("checkinHelp")
+                    : arrivalCheckin?.status === "cancelled"
+                      ? t("cancelledStatus")
+                      : t("planned");
+              return (
               <article key={plan.id} className="rounded-2xl border border-gray-200 p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -276,6 +368,20 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
                     {t(plan.status === "overdue" ? "overdue" : "planned")}
                   </span>
                 </div>
+                {arrivalCheckin ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+                    <span>{formatDate(arrivalCheckin.scheduledAt)} · {checkinLabel}</span>
+                    {(arrivalCheckin.status === "pending" || arrivalCheckin.status === "missed") && (
+                      <button type="button" disabled={busyId === arrivalCheckin.id} onClick={() => void respondToCheckin(arrivalCheckin, "unsafe")} className="min-h-10 rounded-full border border-rose-200 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50">
+                        {busyId === arrivalCheckin.id ? <Loader2 size={13} className="animate-spin" /> : t("checkinHelp")}
+                      </button>
+                    )}
+                  </div>
+                ) : plan.status === "planned" && Date.parse(plan.scheduledAt) > Date.now() ? (
+                  <button type="button" disabled={busyId === plan.id} onClick={() => void scheduleArrivalCheckin(plan)} className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-emerald-200 px-3 text-xs font-semibold text-emerald-800 disabled:opacity-50">
+                    {busyId === plan.id ? <Loader2 size={13} className="animate-spin" /> : <Clock3 size={13} />}{t("scheduleCheckin")}
+                  </button>
+                ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" disabled={busyId === plan.id} onClick={() => void sharePlan(plan)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-white disabled:opacity-50">
                     {busyId === plan.id ? <Loader2 size={13} className="animate-spin" /> : <Share2 size={13} />}{t("share")}
@@ -290,7 +396,8 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
                   {confirmCancelId === plan.id && <button type="button" disabled={busyId === plan.id} onClick={() => void changePlan(plan, "cancel")} className="min-h-10 rounded-full bg-rose-600 px-3 text-xs font-semibold text-white disabled:opacity-50">{t("confirmCancel")}</button>}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
 

@@ -675,20 +675,85 @@ export async function handleCreateDateCheckin(c: Ctx): Promise<Response> {
   const body = await c.req.json().catch(() => ({})) as { dateSafetyPlanId?: string; checkinType?: string; scheduledAt?: string };
   const { dateSafetyPlanId, checkinType, scheduledAt } = body;
 
-  if (typeof dateSafetyPlanId !== "string" || !dateSafetyPlanId || typeof scheduledAt !== "string" || !Number.isFinite(Date.parse(scheduledAt))) return err("A valid dateSafetyPlanId and scheduledAt are required", 400);
+  const scheduledMs = typeof scheduledAt === "string" ? Date.parse(scheduledAt) : NaN;
+  const now = Date.now();
+  if (typeof dateSafetyPlanId !== "string" || !dateSafetyPlanId || !Number.isFinite(scheduledMs)
+      || scheduledMs < now || scheduledMs > now + 90 * 24 * 60 * 60_000) {
+    return err("A valid dateSafetyPlanId and a future scheduledAt within 90 days are required", 400);
+  }
   if (!checkinType || !["arrival", "periodic", "departure", "custom"].includes(checkinType)) return err("Invalid check-in type", 400);
-  const plan = await getDB().prepare("SELECT id FROM date_safety_plans WHERE id = ? AND owner_uid = ?").bind(dateSafetyPlanId, auth.uid).first<{ id: string }>();
+  const limit = await checkRateLimit(getDB(), `safety:date-checkin:${auth.uid}`, 50, 24 * 60 * 60_000, true);
+  if (!limit.allowed) return err("Too many check-ins scheduled. Try again tomorrow.", 429);
+  const plan = await getDB().prepare("SELECT id, scheduled_at, status FROM date_safety_plans WHERE id = ? AND owner_uid = ?")
+    .bind(dateSafetyPlanId, auth.uid).first<{ id: string; scheduled_at: string; status: string }>();
   if (!plan) return err("Date safety plan not found", 404);
+  if (plan.status !== "planned") return err("Check-ins can only be scheduled for an active date plan", 409);
+  const planTime = Date.parse(plan.scheduled_at);
+  if (!Number.isFinite(planTime) || scheduledMs < planTime - 24 * 60 * 60_000 || scheduledMs > planTime + 24 * 60 * 60_000) {
+    return err("The check-in must be within 24 hours of the planned date", 400);
+  }
 
   const id = crypto.randomUUID();
   const createdAt = nowIso();
+  const normalizedScheduledAt = new Date(scheduledMs).toISOString();
 
   await getDB().prepare(`
     INSERT INTO date_checkins (id, date_safety_plan_id, uid, scheduled_at, checkin_type, status, created_at)
     VALUES (?, ?, ?, ?, ?, 'pending', ?)
-  `).bind(id, dateSafetyPlanId, auth.uid, scheduledAt, checkinType, createdAt).run();
+  `).bind(id, dateSafetyPlanId, auth.uid, normalizedScheduledAt, checkinType, createdAt).run();
 
-  return json({ checkin: { id, dateSafetyPlanId, checkinType, scheduledAt, status: 'pending', createdAt } });
+  return json({ checkin: { id, dateSafetyPlanId, checkinType, scheduledAt: normalizedScheduledAt, status: 'pending', reminderAt: normalizedScheduledAt, missedAfter: new Date(scheduledMs + 15 * 60_000).toISOString(), createdAt } }, 201);
+}
+
+export async function handleGetDateCheckins(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const planId = c.req.query("planId");
+  const matchId = c.req.query("matchId");
+  const limitValue = Number(c.req.query("limit") || 50);
+  const limit = Number.isFinite(limitValue) ? Math.min(100, Math.max(1, Math.floor(limitValue))) : 50;
+  if (matchId && !/^[A-Za-z0-9_-]{1,128}$/.test(matchId)) return err("Invalid matchId", 400);
+  const query = planId
+    ? getDB().prepare(`SELECT c.id, c.date_safety_plan_id, c.scheduled_at, c.checkin_type, c.status, c.responded_at,
+          c.reminder_sent_at, c.missed_at, c.location_lat, c.location_lon, c.location_accuracy,
+          c.response_method, c.battery_level, c.network_type, c.notes, c.created_at, p.status AS plan_status
+        FROM date_checkins c JOIN date_safety_plans p ON p.id=c.date_safety_plan_id
+        WHERE c.uid = ? AND p.owner_uid = ? AND c.date_safety_plan_id = ? ORDER BY c.scheduled_at DESC LIMIT ?`)
+        .bind(auth.uid, auth.uid, planId, limit)
+    : matchId
+    ? getDB().prepare(`SELECT c.id, c.date_safety_plan_id, c.scheduled_at, c.checkin_type, c.status, c.responded_at,
+          c.reminder_sent_at, c.missed_at, c.location_lat, c.location_lon, c.location_accuracy,
+          c.response_method, c.battery_level, c.network_type, c.notes, c.created_at, p.status AS plan_status
+        FROM date_checkins c JOIN date_safety_plans p ON p.id=c.date_safety_plan_id
+        WHERE c.uid = ? AND p.owner_uid = ? AND p.match_id = ? ORDER BY c.scheduled_at DESC LIMIT ?`)
+        .bind(auth.uid, auth.uid, matchId, limit)
+    : getDB().prepare(`SELECT c.id, c.date_safety_plan_id, c.scheduled_at, c.checkin_type, c.status, c.responded_at,
+          c.reminder_sent_at, c.missed_at, c.location_lat, c.location_lon, c.location_accuracy,
+          c.response_method, c.battery_level, c.network_type, c.notes, c.created_at, p.status AS plan_status
+        FROM date_checkins c JOIN date_safety_plans p ON p.id=c.date_safety_plan_id
+        WHERE c.uid = ? AND p.owner_uid = ? ORDER BY c.scheduled_at DESC LIMIT ?`)
+        .bind(auth.uid, auth.uid, limit);
+  const rows = await query.all<Record<string, unknown>>();
+  return json({ checkins: (rows.results || []).map((row) => ({
+    id: row.id,
+    dateSafetyPlanId: row.date_safety_plan_id,
+    scheduledAt: row.scheduled_at,
+    checkinType: row.checkin_type,
+    status: row.status === "pending" && row.plan_status !== "planned" ? "cancelled" : row.status,
+    respondedAt: row.responded_at,
+    reminderSentAt: row.reminder_sent_at,
+    missedAt: row.missed_at,
+    location: row.location_lat == null && row.location_lon == null ? null : {
+      latitude: row.location_lat,
+      longitude: row.location_lon,
+      accuracy: row.location_accuracy,
+    },
+    responseMethod: row.response_method,
+    batteryLevel: row.battery_level,
+    networkType: row.network_type,
+    notes: row.notes,
+    createdAt: row.created_at,
+  })) });
 }
 
 export async function handleRespondToDateCheckin(c: Ctx): Promise<Response> {
@@ -708,7 +773,10 @@ export async function handleRespondToDateCheckin(c: Ctx): Promise<Response> {
   if (networkType !== undefined && !["wifi", "cellular", "offline"].includes(networkType)) return err("Invalid network type", 400);
   if (notes !== undefined && (typeof notes !== "string" || notes.length > 500)) return err("notes must be at most 500 characters", 400);
 
-  const checkin = await getDB().prepare("SELECT * FROM date_checkins WHERE id = ? AND uid = ? AND status = 'pending'").bind(checkinId, auth.uid).first<Record<string, unknown>>();
+  const checkin = await getDB().prepare(`SELECT c.id FROM date_checkins c
+    JOIN date_safety_plans p ON p.id=c.date_safety_plan_id
+    WHERE c.id = ? AND c.uid = ? AND c.status IN ('pending', 'missed') AND p.status='planned'`)
+    .bind(checkinId, auth.uid).first<Record<string, unknown>>();
   if (!checkin) return err("Check-in not found or already responded", 404);
 
   const newStatus = status === 'safe' ? 'responded_safe' : 'responded_unsafe';
@@ -717,7 +785,9 @@ export async function handleRespondToDateCheckin(c: Ctx): Promise<Response> {
   const updateResult = await getDB().prepare(`
     UPDATE date_checkins
     SET status = ?, responded_at = ?, location_lat = ?, location_lon = ?, location_accuracy = ?, response_method = ?, battery_level = ?, network_type = ?, notes = ?
-    WHERE id = ? AND uid = ? AND status = 'pending'
+    WHERE id = ? AND uid = ? AND status IN ('pending', 'missed')
+      AND EXISTS (SELECT 1 FROM date_safety_plans p
+        WHERE p.id=date_checkins.date_safety_plan_id AND p.status='planned')
   `).bind(newStatus, respondedAt, latitude ?? null, longitude ?? null, accuracy ?? null, responseMethod, batteryLevel ?? null, networkType ?? null, notes ?? null, checkinId, auth.uid).run();
   if (Number(updateResult.meta?.changes ?? 0) === 0) return err("Check-in was already responded to", 409);
 
@@ -796,6 +866,7 @@ export function registerSafetyEnhancementsRoutes(app: any): void {
   app.get("/api/safety/score", handleGetSafetyScore);
 
   // Date Check-ins
+  app.get("/api/safety/date-checkins", handleGetDateCheckins);
   app.post("/api/safety/date-checkin", handleCreateDateCheckin);
   app.post("/api/safety/date-checkin/:checkinId/respond", handleRespondToDateCheckin);
 }

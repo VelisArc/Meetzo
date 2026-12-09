@@ -88,7 +88,10 @@ export default function PremiumSuperPage() {
 
   if (loading) return <SkeletonPage />;
 
-  const refundOpen = refunds.filter((row) => str(row.status) === "requested" || str(row.status) === "open").length;
+  const refundOpen = refunds.filter((row) => {
+    const status = str(row.status);
+    return status === "pending" || status === "requested" || status === "open";
+  }).length;
 
   return (
     <div className="space-y-6">

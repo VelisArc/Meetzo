@@ -1,8 +1,11 @@
 package online.meetzo.app.ui.screens.ecosystem
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -10,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -20,9 +24,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
-import online.meetzo.app.ui.components.MeetzoSlider
+import online.meetzo.app.ui.components.*
+import online.meetzo.app.ui.theme.*
 import online.meetzo.app.utils.GeoLocationResult
 import online.meetzo.app.utils.LocationHelper
+import online.meetzo.app.viewmodel.MatchViewModel
 import online.meetzo.app.viewmodel.WellnessSafetyViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -431,20 +437,211 @@ fun SafetyScreen(
 @Composable
 fun DateSafetyPlanScreen(onBack: () -> Unit) {
     val vm: WellnessSafetyViewModel = hiltViewModel()
+    val matchVm: MatchViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var plans by remember { mutableStateOf<List<DatePlanDto>>(emptyList()) }
-    var partnerName by remember { mutableStateOf("") }
+    var matches by remember { mutableStateOf<List<MatchData>>(emptyList()) }
+    var trustedContacts by remember { mutableStateOf<List<TrustedContactDto>>(emptyList()) }
+    var checkins by remember { mutableStateOf<List<DateCheckinDto>>(emptyList()) }
+    var selectedMatchId by remember { mutableStateOf("") }
+    var selectedContactId by remember { mutableStateOf("") }
+    var matchMenuExpanded by remember { mutableStateOf(false) }
+    var contactMenuExpanded by remember { mutableStateOf(false) }
+    var enableEscalation by remember { mutableStateOf(false) }
     var venue by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var contactName by remember { mutableStateOf("") }
-    var contactPhone by remember { mutableStateOf("") }
+    var scheduledAtMillis by remember { mutableLongStateOf(System.currentTimeMillis() + 4 * 60 * 60_000L) }
+    var loading by remember { mutableStateOf(false) }
+    var busyId by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     fun reload() {
-        scope.launch { vm.getDatePlans().onSuccess { plans = it } }
+        scope.launch {
+            loading = true
+            matchVm.loadMatches()
+                .onSuccess { loaded ->
+                    matches = loaded
+                    if (selectedMatchId.isBlank() || loaded.none { it.id == selectedMatchId }) {
+                        selectedMatchId = loaded.firstOrNull()?.id.orEmpty()
+                    }
+                }
+                .onFailure { notice = it.message ?: "Could not load matches." }
+            vm.getDatePlans()
+                .onSuccess { plans = it }
+                .onFailure { notice = it.message ?: "Could not load date plans." }
+            vm.getDateCheckins()
+                .onSuccess { checkins = it }
+                .onFailure { notice = it.message ?: "Could not load scheduled check-ins." }
+            vm.getTrustedContacts()
+                .onSuccess { trustedContacts = it }
+                .onFailure { notice = it.message ?: "Could not load trusted contacts." }
+            loading = false
+        }
     }
 
     LaunchedEffect(Unit) { reload() }
+
+    fun pickScheduledTime() {
+        val current = java.time.Instant.ofEpochMilli(scheduledAtMillis)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDateTime()
+        android.app.DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                android.app.TimePickerDialog(
+                    context,
+                    { _, hour, minute ->
+                        val chosen = java.time.LocalDateTime.of(year, month + 1, day, hour, minute)
+                            .atZone(java.time.ZoneId.systemDefault())
+                            .toInstant()
+                            .toEpochMilli()
+                        if (chosen < System.currentTimeMillis() + 5 * 60_000L) {
+                            notice = "Choose a date at least five minutes from now."
+                        } else {
+                            scheduledAtMillis = chosen
+                            notice = null
+                        }
+                    },
+                    current.hour,
+                    current.minute,
+                    android.text.format.DateFormat.is24HourFormat(context)
+                ).show()
+            },
+            current.year,
+            current.monthValue - 1,
+            current.dayOfMonth
+        ).apply {
+            datePicker.minDate = System.currentTimeMillis()
+            datePicker.maxDate = System.currentTimeMillis() + 90L * 24 * 60 * 60_000L
+        }.show()
+    }
+
+    fun createPlan() {
+        val matchId = selectedMatchId
+        if (matchId.isBlank()) {
+            notice = "Select a current match before creating a date plan."
+            return
+        }
+        scope.launch {
+            busyId = "create"
+            vm.createDatePlan(
+                CreateDatePlanRequest(
+                    matchId = matchId,
+                    scheduledAt = java.time.Instant.ofEpochMilli(scheduledAtMillis).toString(),
+                    venueLabel = venue.trim()
+                )
+            ).onSuccess { plan ->
+                if (plan == null) {
+                    notice = "The server did not return the saved date plan."
+                } else {
+                    venue = ""
+                    notice = "Date safety plan saved."
+                    reload()
+                }
+            }.onFailure { notice = it.message ?: "Could not save the date plan." }
+            busyId = null
+        }
+    }
+
+    fun scheduleArrivalCheckin(plan: DatePlanDto) {
+        if (busyId != null) return
+        if (checkins.any { it.dateSafetyPlanId == plan.id }) {
+            notice = "A check-in is already scheduled for this plan."
+            return
+        }
+        scope.launch {
+            busyId = plan.id
+            vm.createDateCheckin(
+                CreateSafetyDateCheckinRequest(
+                    dateSafetyPlanId = plan.id,
+                    checkinType = "arrival",
+                    scheduledAt = plan.scheduledAt
+                )
+            ).onSuccess { checkin ->
+                if (checkin == null) {
+                    notice = "The server did not return the scheduled check-in."
+                } else {
+                    checkins = listOf(checkin) + checkins
+                    notice = "Arrival check-in scheduled."
+                }
+            }.onFailure { notice = it.message ?: "Could not schedule the check-in." }
+            busyId = null
+        }
+    }
+
+    fun checkInSafe(plan: DatePlanDto, checkin: DateCheckinDto?) {
+        if (busyId != null) return
+        scope.launch {
+            busyId = plan.id
+            if (checkin != null && checkin.status in setOf("pending", "missed")) {
+                vm.respondToDateCheckin(checkin.id, RespondSafetyDateCheckinRequest(status = "safe"))
+                    .onSuccess {
+                        checkins = checkins.map { row -> if (row.id == checkin.id) row.copy(status = "responded_safe") else row }
+                    }
+                    .onFailure {
+                        notice = it.message ?: "Could not submit the safety check-in."
+                        busyId = null
+                        return@launch
+                    }
+            }
+            vm.actOnDatePlan(plan.id, "check-in")
+                .onSuccess {
+                    notice = "You checked in as safe."
+                    reload()
+                }
+                .onFailure { notice = it.message ?: "Could not update the date plan." }
+            busyId = null
+        }
+    }
+
+    fun reportNeedHelp(checkin: DateCheckinDto) {
+        if (busyId != null) return
+        scope.launch {
+            busyId = checkin.id
+            vm.respondToDateCheckin(checkin.id, RespondSafetyDateCheckinRequest(status = "unsafe"))
+                .onSuccess {
+                    checkins = checkins.map { if (it.id == checkin.id) it.copy(status = "responded_unsafe") else it }
+                    notice = "Your help response was recorded. If you are in immediate danger, contact local emergency services."
+                }
+                .onFailure { notice = it.message ?: "Could not send the help response." }
+            busyId = null
+        }
+    }
+
+    fun cancelPlan(plan: DatePlanDto) {
+        if (busyId != null) return
+        scope.launch {
+            busyId = plan.id
+            vm.actOnDatePlan(plan.id, "cancel")
+                .onSuccess {
+                    notice = "Date plan cancelled."
+                    reload()
+                }
+                .onFailure { notice = it.message ?: "Could not cancel the date plan." }
+            busyId = null
+        }
+    }
+
+    fun sharePlan(plan: DatePlanDto) {
+        if (busyId != null) return
+        if (selectedContactId.isBlank()) {
+            notice = "Choose an accepted trusted contact first."
+            return
+        }
+        scope.launch {
+            busyId = plan.id
+            vm.shareDatePlan(plan.id, selectedContactId, enableEscalation)
+                .onSuccess { result ->
+                    notice = if (result.inviteSent) {
+                        if (result.escalationEnabled) "Plan shared with a missed check-in alert." else "Plan shared with your trusted contact."
+                    } else {
+                        "Plan saved, but the invitation email could not be sent."
+                    }
+                }
+                .onFailure { notice = it.message ?: "Could not share the date plan." }
+            busyId = null
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -460,46 +657,102 @@ fun DateSafetyPlanScreen(onBack: () -> Unit) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Create Date Safety Plan", fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = partnerName, onValueChange = { partnerName = it }, label = { Text("Date partner name") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = venue, onValueChange = { venue = it }, label = { Text("Venue / place") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Address") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = contactName, onValueChange = { contactName = it }, label = { Text("Trusted contact name") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = contactPhone, onValueChange = { contactPhone = it }, label = { Text("Trusted contact phone") }, modifier = Modifier.fillMaxWidth())
-                        Button(
-                            onClick = {
-                                val scheduledAt = java.time.Instant.now().plusSeconds(14_400).toString()
-                                scope.launch {
-                                    vm.createDatePlan(
-                                        CreateDatePlanRequest(
-                                            partnerName = partnerName.trim(),
-                                            venue = venue.trim(),
-                                            address = address.trim(),
-                                            scheduledAt = scheduledAt,
-                                            trustedContactName = contactName.trim(),
-                                            trustedContactPhone = contactPhone.trim()
-                                        )
-                                    ).onSuccess {
-                                        partnerName = ""; venue = ""; address = ""
-                                        notice = "Safety plan created!"
-                                        reload()
-                                    }
-                                }
-                            },
-                            enabled = partnerName.isNotBlank() && venue.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Save Safety Plan") }
+                        OutlinedButton(onClick = { matchMenuExpanded = true }, modifier = Modifier.fillMaxWidth(), enabled = matches.isNotEmpty()) {
+                            Text(matches.firstOrNull { it.id == selectedMatchId }?.partner?.takeIf { it.isNotBlank() } ?: "Select a current match")
+                        }
+                        DropdownMenu(expanded = matchMenuExpanded, onDismissRequest = { matchMenuExpanded = false }) {
+                            matches.forEach { match ->
+                                DropdownMenuItem(
+                                    text = { Text(match.partner.ifBlank { "Match ${match.id.take(8)}" }) },
+                                    onClick = { selectedMatchId = match.id; matchMenuExpanded = false }
+                                )
+                            }
+                        }
+                        if (matches.isEmpty() && !loading) {
+                            Text("A current match is required to create a date plan.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        OutlinedButton(onClick = ::pickScheduledTime, modifier = Modifier.fillMaxWidth()) {
+                            Text("Date and time: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(scheduledAtMillis))}")
+                        }
+                        OutlinedTextField(value = venue, onValueChange = { venue = it.take(160) }, label = { Text("Meeting place (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Button(onClick = ::createPlan, enabled = selectedMatchId.isNotBlank() && busyId == null, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (busyId == "create") "Saving…" else "Save Date Safety Plan")
+                        }
                     }
                 }
             }
+            if (trustedContacts.isNotEmpty()) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Trusted contact sharing", fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = { contactMenuExpanded = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = trustedContacts.any { it.acceptedAt != null || it.status == "accepted" }
+                            ) {
+                                val selected = trustedContacts.firstOrNull { it.id == selectedContactId }
+                                Text(selected?.name ?: "Choose an accepted contact")
+                            }
+                            DropdownMenu(expanded = contactMenuExpanded, onDismissRequest = { contactMenuExpanded = false }) {
+                                trustedContacts.filter { it.acceptedAt != null || it.status == "accepted" }.forEach { contact ->
+                                    DropdownMenuItem(
+                                        text = { Text(contact.name) },
+                                        onClick = { selectedContactId = contact.id; contactMenuExpanded = false }
+                                    )
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = enableEscalation, onCheckedChange = { enableEscalation = it })
+                                Text("Email this contact if I miss the date check-in.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("Only accepted trusted contacts can receive a shared plan.", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             items(plans, key = { it.id }) { plan ->
+                val matchName = matches.firstOrNull { it.id == plan.matchId }?.partner.orEmpty()
+                val planCheckin = checkins.firstOrNull { it.dateSafetyPlanId == plan.id }
+                val actionable = plan.status == "planned" || plan.status == "overdue"
+                val scheduledLabel = runCatching {
+                    java.text.DateFormat.getDateTimeInstance().format(
+                        java.util.Date(java.time.Instant.parse(plan.scheduledAt).toEpochMilli())
+                    )
+                }.getOrDefault(plan.scheduledAt)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${plan.venue} with ${plan.partnerName}", fontWeight = FontWeight.Bold)
-                        Text("Status: ${plan.status} · ${plan.scheduledAt}", fontSize = 12.sp)
-                        @OptIn(ExperimentalLayoutApi::class)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { scope.launch { vm.actOnDatePlan(plan.id, "checkin"); reload() } }) { Text("Check In Safe") }
-                            OutlinedButton(onClick = { scope.launch { vm.actOnDatePlan(plan.id, "complete"); reload() } }) { Text("Complete") }
+                        Text("${plan.venueLabel.ifBlank { "Date plan" }}${if (matchName.isBlank()) "" else " with $matchName"}", fontWeight = FontWeight.Bold)
+                        Text("Status: ${plan.status} · $scheduledLabel", fontSize = 12.sp)
+                        if (planCheckin != null) {
+                            Text("Arrival check-in: ${planCheckin.status}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (actionable && planCheckin == null && plan.scheduledAt.isNotBlank() &&
+                            runCatching { java.time.Instant.parse(plan.scheduledAt).toEpochMilli() > System.currentTimeMillis() }.getOrDefault(false)
+                        ) {
+                            OutlinedButton(onClick = { scheduleArrivalCheckin(plan) }, enabled = busyId == null) {
+                                Text(if (busyId == plan.id) "Scheduling…" else "Schedule arrival check-in")
+                            }
+                        }
+                        if (actionable) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { checkInSafe(plan, planCheckin) }, enabled = busyId == null) {
+                                    Text(if (busyId == plan.id) "Updating…" else "Check In Safe")
+                                }
+                                OutlinedButton(onClick = { cancelPlan(plan) }, enabled = busyId == null) { Text("Cancel") }
+                            }
+                            if (trustedContacts.any { it.acceptedAt != null || it.status == "accepted" }) {
+                                OutlinedButton(onClick = { sharePlan(plan) }, enabled = busyId == null) {
+                                    Text(if (busyId == plan.id) "Sharing…" else "Share with trusted contact")
+                                }
+                            }
+                        }
+                        if (planCheckin?.status == "pending" || planCheckin?.status == "missed") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { checkInSafe(plan, planCheckin) }, enabled = busyId == null) { Text("I'm Safe") }
+                                OutlinedButton(onClick = { reportNeedHelp(planCheckin) }, enabled = busyId == null) { Text("I Need Help") }
+                            }
                         }
                     }
                 }
@@ -597,23 +850,47 @@ fun TrustedContactsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GamificationScreen(onBack: () -> Unit) {
     val vm: WellnessSafetyViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
+    var activeTab by remember { mutableIntStateOf(0) } // 0: Overview, 1: Quests, 2: Leaderboard, 3: Shop & Badges
     var dashboard by remember { mutableStateOf<GamificationDashboardResponse?>(null) }
     var challenges by remember { mutableStateOf<List<ChallengeDto>>(emptyList()) }
     var achievements by remember { mutableStateOf<List<AchievementDto>>(emptyList()) }
     var shopItems by remember { mutableStateOf<List<ShopItemDto>>(emptyList()) }
+    var leaderboardPeriod by remember { mutableStateOf("weekly") }
+    var leaderboardEntries by remember { mutableStateOf<List<LeaderboardEntryDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
 
-    fun loadAll() {
+    fun loadAll(period: String = leaderboardPeriod) {
         scope.launch {
-            vm.getGamificationDashboard().onSuccess { dashboard = it }
+            loading = dashboard == null
+            vm.getGamificationDashboard()
+                .onSuccess { d ->
+                    dashboard = d
+                    if (d.challenges.isNotEmpty() && challenges.isEmpty()) challenges = d.challenges
+                    if (d.achievements.isNotEmpty() && achievements.isEmpty()) achievements = d.achievements
+                    if (d.shopItems.isNotEmpty() && shopItems.isEmpty()) shopItems = d.shopItems
+                    if (period == "all_time" && d.leaderboard != null) {
+                        leaderboardEntries = d.leaderboard.entries
+                    }
+                }
+                .onFailure { err ->
+                    isError = true
+                    notice = err.message ?: "Could not load rewards hub"
+                }
             vm.getChallenges().onSuccess { challenges = it }
             vm.getAchievements().onSuccess { achievements = it }
-            vm.getShop().onSuccess { shopItems = it }
+            vm.getShop().onSuccess { if (it.isNotEmpty()) shopItems = it }
+            vm.getLeaderboards(period).onSuccess { res ->
+                val board = res.leaderboards.firstOrNull()?.entries ?: res.entries
+                if (board.isNotEmpty()) leaderboardEntries = board
+            }
+            loading = false
         }
     }
 
@@ -622,72 +899,269 @@ fun GamificationScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Gamification & Shop") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+                title = { Text("Rewards & Leaderboard") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = {
+                    IconButton(onClick = { loadAll() }) { Icon(Icons.Filled.Refresh, "Refresh") }
+                }
             )
         }
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            notice?.let { n -> item { Text(n, color = MaterialTheme.colorScheme.primary) } }
-            dashboard?.let { d ->
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Level ${d.level} · ${d.xp}/${d.nextLevelXp} XP", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("Coins: ${d.coins} · Gems: ${d.gems} · Streak: ${d.streak}d")
-                            Button(onClick = {
-                                scope.launch {
-                                    vm.claimDailyBonus().onSuccess {
-                                        notice = "Claimed +${it.bonus} coins!"
-                                        loadAll()
-                                    }.onFailure { notice = it.message }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            SecondaryTabRow(selectedTabIndex = activeTab) {
+                listOf("Overview", "Quests", "Ranks", "Shop").forEachIndexed { idx, label ->
+                    Tab(selected = activeTab == idx, onClick = { activeTab = idx }, text = { Text(label, maxLines = 1) })
+                }
+            }
+
+            if (loading && dashboard == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    notice?.let { msg ->
+                        item { PremiumNoticeBanner(message = msg, isError = isError, onDismiss = { notice = null }) }
+                    }
+
+                    dashboard?.let { d ->
+                        val lvl = d.effectiveLevel
+                        val xp = d.effectiveXp
+                        val nextXp = d.effectiveNextLevelXp
+                        item {
+                            PremiumHeroBanner(
+                                title = "Level $lvl Explorer",
+                                subtitle = if (d.effectiveDailyClaimed) "Today's daily streak bonus claimed. Keep stacking XP!" else "Claim your daily streak bonus for bonus coins & XP.",
+                                badgeText = "Rewards Pass",
+                                icon = Icons.Filled.EmojiEvents,
+                                stats = listOf(
+                                    HeroStat("Coins", "${d.effectiveCoins}"),
+                                    HeroStat("Gems", "${d.effectiveGems}"),
+                                    HeroStat("Streak", "${d.effectiveStreak}d")
+                                ),
+                                actionContent = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        AnimatedXpBar(label = "Level XP Progress", current = xp, target = nextXp)
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    vm.claimDailyBonus().onSuccess {
+                                                        isError = false
+                                                        notice = "Claimed +${it.bonus} coins! (${it.streak}d streak)"
+                                                        loadAll()
+                                                    }.onFailure {
+                                                        isError = true
+                                                        notice = it.message ?: "Daily bonus already claimed today"
+                                                    }
+                                                }
+                                            },
+                                            enabled = !d.effectiveDailyClaimed,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
+                                        ) {
+                                            Icon(if (d.effectiveDailyClaimed) Icons.Filled.CheckCircle else Icons.Filled.LocalFireDepartment, null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(if (d.effectiveDailyClaimed) "Daily Bonus Claimed" else "Claim Daily Bonus", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Claim Daily Bonus") }
+                            )
                         }
                     }
-                }
-            }
-            item { Text("Challenges", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-            items(challenges, key = { it.id }) { ch ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(ch.title, fontWeight = FontWeight.SemiBold)
-                            Text("${ch.progress}/${ch.target} · +${ch.coinReward} coins", fontSize = 12.sp)
-                        }
-                        if (ch.completed && !ch.claimed) {
-                            Button(onClick = { scope.launch { vm.claimChallenge(ch.id); loadAll() } }) { Text("Claim") }
-                        } else if (ch.claimed) {
-                            Text("Claimed", color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
-            item { Text("Shop", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-            items(shopItems, key = { it.id }) { item ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.name, fontWeight = FontWeight.SemiBold)
-                            Text(item.description, fontSize = 12.sp)
-                        }
-                        Button(onClick = {
-                            scope.launch {
-                                vm.purchaseShopItem(item.id, if (item.priceCoins > 0) "coins" else "gems")
-                                    .onSuccess { notice = "Purchased ${item.name}!"; loadAll() }
-                                    .onFailure { notice = it.message }
+
+                    when (activeTab) {
+                        0 -> {
+                            item {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Top Leaderboard", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    TextButton(onClick = { activeTab = 2 }) { Text("See All") }
+                                }
                             }
-                        }) { Text(if (item.priceCoins > 0) "${item.priceCoins}c" else "${item.priceGems}g") }
-                    }
-                }
-            }
-            if (achievements.isNotEmpty()) {
-                item { Text("Achievements (${achievements.count { it.isActive }}/${achievements.size})", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-                items(achievements.take(10), key = { it.id }) { ach ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(ach.name, fontWeight = FontWeight.Medium)
-                            Text("Tier ${ach.tier}/${ach.maxTier}")
+                            if (leaderboardEntries.isEmpty()) {
+                                item {
+                                    PremiumEmptyState(
+                                        icon = Icons.Filled.Leaderboard,
+                                        title = "Leaderboard Updating",
+                                        subtitle = "Swipe, chat, and complete quests to climb this week's rankings."
+                                    )
+                                }
+                            } else {
+                                item {
+                                    MetallicLeaderboardPodium(
+                                        entries = leaderboardEntries.take(3).map { e ->
+                                            PodiumEntry(
+                                                rank = e.rank.coerceAtLeast(1),
+                                                title = e.fullName.ifBlank { "Member" },
+                                                subtitle = "Level ${e.level.coerceAtLeast(1)}",
+                                                metric = if (e.score > 0) "${e.score} pts" else "Lv ${e.level.coerceAtLeast(1)}"
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                            item {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Active Quests (${challenges.size})", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    TextButton(onClick = { activeTab = 1 }) { Text("View All") }
+                                }
+                            }
+                            items(challenges.take(3), key = { it.id }) { ch ->
+                                QuestRowCard(ch, onClaim = {
+                                    scope.launch {
+                                        vm.claimChallenge(ch.id)
+                                            .onSuccess { isError = false; notice = "Claimed +${ch.resolvedCoinReward} coins!"; loadAll() }
+                                            .onFailure { isError = true; notice = it.message ?: "Failed to claim quest" }
+                                    }
+                                })
+                            }
+                        }
+
+                        1 -> {
+                            item { Text("Daily & Weekly Quests", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                            if (challenges.isEmpty()) {
+                                item {
+                                    PremiumEmptyState(
+                                        icon = Icons.Filled.TrackChanges,
+                                        title = "No Active Quests",
+                                        subtitle = "New daily challenges refresh automatically."
+                                    )
+                                }
+                            } else {
+                                items(challenges, key = { it.id }) { ch ->
+                                    QuestRowCard(ch, onClaim = {
+                                        scope.launch {
+                                            vm.claimChallenge(ch.id)
+                                                .onSuccess { isError = false; notice = "Claimed +${ch.resolvedCoinReward} coins!"; loadAll() }
+                                                .onFailure { isError = true; notice = it.message ?: "Failed to claim quest" }
+                                        }
+                                    })
+                                }
+                            }
+                            if (achievements.isNotEmpty()) {
+                                item { Text("Achievements (${achievements.count { it.resolvedEarnedAt != null }}/${achievements.size})", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                                items(achievements, key = { it.id }) { ach ->
+                                    val unlocked = !ach.resolvedEarnedAt.isNullOrBlank()
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = if (unlocked) MeetzoGoldLight.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(1.dp, if (unlocked) MeetzoGold else MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Icon(Icons.Filled.Star, null, tint = if (unlocked) MeetzoGoldDark else MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Column(Modifier.weight(1f)) {
+                                                Text(ach.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                                if (ach.description.isNotBlank()) Text(ach.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Text("+${ach.resolvedXpReward} XP", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MeetzoGoldDark)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        2 -> {
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("weekly" to "Weekly", "monthly" to "Monthly", "all_time" to "All Time").forEach { (key, title) ->
+                                        FilterChip(
+                                            selected = leaderboardPeriod == key,
+                                            onClick = {
+                                                leaderboardPeriod = key
+                                                loadAll(key)
+                                            },
+                                            label = { Text(title) }
+                                        )
+                                    }
+                                }
+                            }
+                            if (leaderboardEntries.isEmpty()) {
+                                item {
+                                    PremiumEmptyState(
+                                        icon = Icons.Filled.EmojiEvents,
+                                        title = "No Rankings Yet",
+                                        subtitle = "Standings update as members earn XP across Meetzo."
+                                    )
+                                }
+                            } else {
+                                item {
+                                    MetallicLeaderboardPodium(
+                                        entries = leaderboardEntries.take(3).map { e ->
+                                            PodiumEntry(
+                                                rank = e.rank.coerceAtLeast(1),
+                                                title = e.fullName.ifBlank { "Member" },
+                                                subtitle = "Level ${e.level.coerceAtLeast(1)}",
+                                                metric = if (e.score > 0) "${e.score} pts" else "Lv ${e.level.coerceAtLeast(1)}"
+                                            )
+                                        }
+                                    )
+                                }
+                                items(leaderboardEntries.drop(3), key = { "${it.rank}_${it.uid}" }) { member ->
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            MetallicRankBadge(member.rank)
+                                            Column(Modifier.weight(1f)) {
+                                                Text(member.fullName.ifBlank { "Meetzo Member" }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                                Text("Level ${member.level.coerceAtLeast(1)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Text(
+                                                if (member.score > 0) "${member.score} pts" else "${member.totalXp} XP",
+                                                fontWeight = FontWeight.Bold,
+                                                color = MeetzoGoldDark
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        else -> {
+                            item { Text("Boosts & Rewards Shop", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                            if (shopItems.isEmpty()) {
+                                item {
+                                    PremiumEmptyState(
+                                        icon = Icons.Filled.ShoppingBag,
+                                        title = "Shop Items Restocking",
+                                        subtitle = "Check back soon for boosts and collectibles."
+                                    )
+                                }
+                            } else {
+                                items(shopItems, key = { it.id }) { item ->
+                                    val cPrice = item.resolvedPriceCoins
+                                    val gPrice = item.resolvedPriceGems
+                                    val useCoins = cPrice > 0
+                                    val currency = if (useCoins) "coins" else "gems"
+                                    val priceLabel = if (useCoins) "$cPrice coins" else "$gPrice gems"
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Box(
+                                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MeetzoGoldLight),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(item.icon.ifBlank { "✨" }, fontSize = 20.sp)
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text(item.resolvedName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                                if (item.description.isNotBlank()) {
+                                                    Text(item.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                            Button(onClick = {
+                                                scope.launch {
+                                                    vm.purchaseShopItem(item.id, currency)
+                                                        .onSuccess { isError = false; notice = "Purchased ${item.resolvedName}!"; loadAll() }
+                                                        .onFailure { isError = true; notice = it.message ?: "Purchase failed" }
+                                                }
+                                            }, shape = RoundedCornerShape(999.dp)) {
+                                                Text(priceLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -696,19 +1170,54 @@ fun GamificationScreen(onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuestRowCard(ch: ChallengeDto, onClaim: () -> Unit) {
+    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(ch.displayTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("+${ch.resolvedXpReward} XP · +${ch.resolvedCoinReward} coins", fontSize = 12.sp, color = MeetzoGoldDark, fontWeight = FontWeight.SemiBold)
+                }
+                if (ch.isClaimed) {
+                    Surface(color = Color(0xFFECFDF5), shape = RoundedCornerShape(999.dp)) {
+                        Text("Claimed", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF065F46), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
+                } else if (ch.isCompleted) {
+                    Button(onClick = onClaim, shape = RoundedCornerShape(999.dp)) { Text("Claim", fontSize = 12.sp) }
+                }
+            }
+            AnimatedXpBar(
+                label = "Progress",
+                current = ch.resolvedProgress,
+                target = ch.resolvedTarget,
+                progressColor = MeetzoEmerald,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                textColor = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LoyaltyScreen(onBack: () -> Unit) {
     val vm: WellnessSafetyViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<LoyaltyStatusResponse?>(null) }
     var transactions by remember { mutableStateOf<List<LoyaltyTransactionDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
 
     fun loadAll() {
         scope.launch {
-            vm.getLoyaltyStatus().onSuccess { status = it }
+            loading = status == null
+            vm.getLoyaltyStatus()
+                .onSuccess { status = it }
+                .onFailure { isError = true; notice = it.message ?: "Failed to load loyalty status" }
             vm.getLoyaltyTransactions().onSuccess { transactions = it }
+            loading = false
         }
     }
 
@@ -717,49 +1226,129 @@ fun LoyaltyScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Loyalty & Points") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+                title = { Text("Loyalty & VIP Perks") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = { IconButton(onClick = { loadAll() }) { Icon(Icons.Filled.Refresh, "Refresh") } }
             )
         }
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            notice?.let { n -> item { Text(n, color = MaterialTheme.colorScheme.primary) } }
-            status?.let { st ->
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${st.tier.uppercase()} Tier · ${st.points} Points", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text("Anniversary Streak: ${st.anniversaryStreak} · Next tier: ${st.nextTierName}")
-                            @OptIn(ExperimentalLayoutApi::class)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Button(onClick = {
-                                    scope.launch {
-                                        vm.claimLoyaltyDailyLogin().onSuccess {
-                                            notice = "+${it.pointsAwarded} daily points!"
-                                            loadAll()
+        if (loading && status == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                notice?.let { msg -> item { PremiumNoticeBanner(message = msg, isError = isError, onDismiss = { notice = null }) } }
+
+                status?.let { st ->
+                    val gradient = when (st.tier.lowercase()) {
+                        "diamond" -> listOf(Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF0E7490))
+                        "platinum" -> listOf(Color(0xFF1F2937), Color(0xFF334155), Color(0xFF475569))
+                        "gold" -> listOf(Color(0xFF451A03), Color(0xFF78350F), Color(0xFFB45309))
+                        "silver" -> listOf(Color(0xFF1E293B), Color(0xFF475569))
+                        else -> listOf(MeetzoInk, MeetzoPlum, MeetzoRoyalDark)
+                    }
+                    item {
+                        PremiumHeroBanner(
+                            title = "${st.points} Loyalty Points",
+                            subtitle = "Lifetime ${st.totalLifetimePoints} pts · ${st.anniversaryStreak} day check-in streak",
+                            badgeText = "${st.tier.uppercase()} VIP Tier",
+                            icon = Icons.Filled.WorkspacePremium,
+                            gradientColors = gradient,
+                            stats = listOf(
+                                HeroStat("Month", "+${st.monthlyEarnings}"),
+                                HeroStat("Streak", "${st.anniversaryStreak}d"),
+                                HeroStat("Next", st.nextTierName.ifBlank { "Max" })
+                            ),
+                            actionContent = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (st.nextTierPoints > 0) {
+                                        AnimatedXpBar(
+                                            label = "Progress to ${st.nextTierName.ifBlank { "Next Tier" }}",
+                                            current = st.points,
+                                            target = st.nextTierPoints
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    vm.claimLoyaltyDailyLogin().onSuccess { res ->
+                                                        isError = false
+                                                        notice = if (res.streak > 0) "+${res.resolvedReward} daily points! (${res.streak}d streak)" else "Already checked in today!"
+                                                        loadAll()
+                                                    }.onFailure { isError = true; notice = it.message ?: "Check-in failed" }
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
+                                        ) { Text("Daily Check-in", fontWeight = FontWeight.Bold) }
+                                        OutlinedButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    vm.claimAnniversaryGift()
+                                                        .onSuccess { isError = false; notice = "Anniversary gift claimed!"; loadAll() }
+                                                        .onFailure { isError = true; notice = it.message ?: "Not eligible for anniversary gift yet" }
+                                                }
+                                            },
+                                            border = BorderStroke(1.dp, MeetzoGoldLight),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MeetzoGoldLight)
+                                        ) { Text("Anniversary") }
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    if (st.features.isNotEmpty()) {
+                        item {
+                            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Unlocked Tier Perks", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        st.features.forEach { feat ->
+                                            Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
+                                                Text("✓ $feat", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                            }
                                         }
                                     }
-                                }) { Text("Daily Check-in") }
-                                OutlinedButton(onClick = {
-                                    scope.launch {
-                                        vm.claimAnniversaryGift().onSuccess { notice = "Anniversary gift claimed!"; loadAll() }
-                                            .onFailure { notice = it.message }
-                                    }
-                                }) { Text("Anniversary Gift") }
+                                }
                             }
                         }
                     }
                 }
-            }
-            item { Text("Points History", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
-            items(transactions, key = { it.id }) { tx ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tx.description, fontWeight = FontWeight.Medium)
-                            Text(tx.createdAt, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                item { Text("Points Ledger", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                if (transactions.isEmpty()) {
+                    item {
+                        PremiumEmptyState(
+                            icon = Icons.Filled.History,
+                            title = "No Points Activity Yet",
+                            subtitle = "Check in daily and complete milestones to earn loyalty points."
+                        )
+                    }
+                } else {
+                    items(transactions, key = { it.id }) { tx ->
+                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(
+                                    imageVector = if (tx.amount >= 0) Icons.Filled.TrendingUp else Icons.Filled.Redeem,
+                                    contentDescription = null,
+                                    tint = if (tx.amount >= 0) MeetzoEmerald else MaterialTheme.colorScheme.error
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(tx.description.ifBlank { tx.type }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text(tx.createdAt.take(10), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(
+                                    if (tx.amount >= 0) "+${tx.amount}" else "${tx.amount}",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (tx.amount >= 0) MeetzoEmerald else MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
-                        Text(if (tx.amount >= 0) "+${tx.amount}" else "${tx.amount}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }

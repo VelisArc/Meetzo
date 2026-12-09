@@ -191,17 +191,17 @@ export default function AdminOverviewPage() {
           <p className="mt-2 text-[13px] text-black">Live platform snapshot</p>
         </div>
         <div className="admin-spine-content">
-          <h2 className="admin-display max-w-[11em] text-[clamp(34px,4.2vw,54px)] leading-[0.98] tracking-[-0.035em] text-[#17362d]">Community overview</h2>
+          <h2 className="admin-display max-w-[11em] text-[clamp(34px,4.2vw,54px)] leading-[0.98] tracking-[-0.035em] text-black">Community overview</h2>
           <div className="mt-6 grid gap-6 border-t border-[#cfcfcf] pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(250px,0.8fr)]">
             <p className="max-w-[38em] text-[16px] leading-[1.55] text-[#4d4d4d]">A live view of member growth, platform activity and the decisions waiting for your team.</p>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#4d4d4d]">Active in 24h</p>
-                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-[#17362d]">{fmtNum(stats.active24h)}</p>
+                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-black">{fmtNum(stats.active24h)}</p>
               </div>
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#4d4d4d]">Needs attention</p>
-                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-[#17362d]">{fmtNum(openTotal)}</p>
+                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-black">{fmtNum(openTotal)}</p>
               </div>
             </div>
           </div>

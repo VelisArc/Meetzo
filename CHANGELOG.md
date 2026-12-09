@@ -2,7 +2,15 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
-## Unreleased · Massive Ecosystem Expansion v2.34.0
+## Unreleased (post-v2.35.0 working-tree changes)
+
+- Fixed the Cloudflare Pages redirect for `/communities/groups`.
+- Aligned Android Date Safety Planner requests, responses, actions, scheduled
+  check-ins, and trusted-contact sharing with the server contract.
+- Added a date-safety regression harness covering owner isolation, wire shapes,
+  check-in responses, and supported actions.
+
+## Massive Ecosystem Expansion v2.34.0
 
 ### 🎯 11 Major New Systems Implemented
 

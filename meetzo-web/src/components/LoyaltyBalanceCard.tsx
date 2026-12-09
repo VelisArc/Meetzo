@@ -20,12 +20,12 @@ export function LoyaltyBalanceCard({ balance, tierData }: LoyaltyBalanceCardProp
     : 100;
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+    <div className="rounded-2xl border border-amber-200/70 bg-gradient-to-br from-white via-amber-50/30 to-white shadow-sm p-6">
       <div className="flex items-start gap-4">
         {/* Tier Badge */}
         <div className="flex-shrink-0">
-          <div className="w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold text-white"
-               style={{ backgroundColor: getTierColor(tier) }}>
+          <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black text-slate-900 shadow-sm ring-1 ring-black/10"
+               style={{ background: getTierGradient(tier) }}>
             {tier.toUpperCase()[0]}
           </div>
         </div>
@@ -33,24 +33,24 @@ export function LoyaltyBalanceCard({ balance, tierData }: LoyaltyBalanceCardProp
         {/* Balance Info */}
         <div className="flex-1">
           <div className="flex items-baseline gap-2 mb-2">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+            <h2 className="text-2xl font-bold text-gray-900 tabular-nums">
               {points.toLocaleString()}
-              <span className="text-base font-medium text-gray-500 dark:text-gray-400"> pts</span>
+              <span className="text-base font-medium text-gray-500"> pts</span>
             </h2>
-            <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-              {currentTierEntry.name}
+            <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-900">
+              {currentTierEntry.name} Tier
             </span>
           </div>
           
           {/* Progress to Next Tier */}
           {nextTierEntry && (
             <div className="mb-3">
-              <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+              <div className="flex justify-between text-xs text-gray-600 mb-1">
                 <span>Next: {nextTierEntry.name}</span>
-                <span>{nextTierEntry.minPoints - points} pts needed</span>
+                <span className="tabular-nums font-medium">{nextTierEntry.minPoints - points} pts needed</span>
               </div>
               <div
-                className="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+                className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200"
                 role="progressbar"
                 aria-valuenow={Math.round(progress)}
                 aria-valuemin={0}
@@ -58,7 +58,7 @@ export function LoyaltyBalanceCard({ balance, tierData }: LoyaltyBalanceCardProp
                 aria-label={`Progress to ${nextTierEntry.name}`}
               >
                 <div
-                  className="h-full rounded-full bg-primary transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-rose-500 transition-all duration-500"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -68,7 +68,7 @@ export function LoyaltyBalanceCard({ balance, tierData }: LoyaltyBalanceCardProp
           {/* Features */}
           <div className="flex flex-wrap gap-2 mt-2">
             {currentTierEntry.features.map(f => (
-              <span key={f} className="text-xs bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded">
+              <span key={f} className="text-xs font-medium bg-amber-50 text-amber-900 border border-amber-200/70 px-2.5 py-0.5 rounded-full">
                 {f}
               </span>
             ))}
@@ -79,13 +79,13 @@ export function LoyaltyBalanceCard({ balance, tierData }: LoyaltyBalanceCardProp
   );
 }
 
-function getTierColor(tier: LoyaltyTier): string {
+function getTierGradient(tier: LoyaltyTier): string {
   const colors: Record<LoyaltyTier, string> = {
-    bronze: "#CD7F32",
-    silver: "#C0C0C0",
-    gold: "#FFD700",
-    platinum: "#E5E4E2",
-    diamond: "#B9F2FF",
+    bronze: "linear-gradient(135deg, #E6B17E, #B87333)",
+    silver: "linear-gradient(135deg, #F1F5F9, #94A3B8)",
+    gold: "linear-gradient(135deg, #FDE68A, #D4AF37)",
+    platinum: "linear-gradient(135deg, #F8FAFC, #CBD5E1)",
+    diamond: "linear-gradient(135deg, #CFFAFE, #67E8F9)",
   };
-  return colors[tier] || "#808080";
+  return colors[tier] || "linear-gradient(135deg, #E5E7EB, #9CA3AF)";
 }

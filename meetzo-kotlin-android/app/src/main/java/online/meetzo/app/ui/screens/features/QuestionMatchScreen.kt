@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -97,10 +99,9 @@ fun QuestionMatchScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { viewModel.loadAll() }
-    LaunchedEffect(selectedCategory) {
-        // Reload bank when the category filter changes (null = all).
-        viewModel.loadAll(selectedCategory)
+    LaunchedEffect(Unit) {
+        viewModel.loadAll()
+        viewModel.loadRankedMatches()
     }
     LaunchedEffect(error) {
         error?.let {
@@ -141,9 +142,9 @@ fun QuestionMatchScreen(
                         colors = IconButtonDefaults.iconButtonColors()
                     ) {
                         if (saving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp)
-                            )
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                        } else {
+                            Icon(Icons.Filled.Check, contentDescription = "Save Answers")
                         }
                     }
                 }

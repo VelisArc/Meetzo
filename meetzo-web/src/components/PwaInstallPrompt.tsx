@@ -3,7 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Download, Smartphone } from "lucide-react";
+import { X, Download, Smartphone, ExternalLink } from "lucide-react";
+import { PLAY_STORE_URL } from "@/lib/appLinks";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -145,12 +146,25 @@ export default function PwaInstallPrompt() {
                   </button>
                 </>
               ) : (
-                <button
-                  onClick={handleDismiss}
-                  className="px-3.5 py-2 rounded-full text-[11px] font-bold text-white bg-primary hover:bg-primary/90 transition-colors"
-                >
-                  {t("close")}
-                </button>
+                <>
+                  <a
+                    href={PLAY_STORE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleDismiss}
+                    className="px-3.5 py-2 rounded-full text-[11px] font-bold text-white bg-primary hover:bg-primary/90 transition-colors flex items-center gap-1"
+                  >
+                    <ExternalLink size={12} />
+                    Get Android App
+                  </a>
+                  <button
+                    onClick={handleDismiss}
+                    className="text-[10px] font-medium text-primary-muted hover:text-primary transition-colors flex items-center gap-0.5 px-1"
+                  >
+                    <X size={11} />
+                    {t("close")}
+                  </button>
+                </>
               )}
             </div>
           </div>

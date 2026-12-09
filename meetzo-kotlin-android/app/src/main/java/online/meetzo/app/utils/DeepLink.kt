@@ -2,6 +2,9 @@ package online.meetzo.app.utils
 
 import java.net.URI
 
+const val PLAY_STORE_APP_URL =
+    "https://play.google.com/store/apps/details?id=online.meetzo.app&pcampaignid=web_share"
+
 /**
  * A destination requested by a notification tap or an external deep link.
  */
@@ -44,6 +47,19 @@ sealed interface DeepLinkTarget {
     data object Wellness : DeepLinkTarget
     data object Safety : DeepLinkTarget
     data object Admin : DeepLinkTarget
+    data object AiCoach : DeepLinkTarget
+    data object SocialProof : DeepLinkTarget
+    data object VirtualEvents : DeepLinkTarget
+    data object VirtualShop : DeepLinkTarget
+    data object Marketplace : DeepLinkTarget
+    data object GroupChats : DeepLinkTarget
+    data object Debrief : DeepLinkTarget
+    data object Capsules : DeepLinkTarget
+    data object Community : DeepLinkTarget
+    data object Mentorship : DeepLinkTarget
+    data object Questions : DeepLinkTarget
+    data object ActivityLog : DeepLinkTarget
+    data object RateLimits : DeepLinkTarget
     data class GoogleOAuthCallback(val code: String?, val error: String?) : DeepLinkTarget
     data class Legal(val slug: String) : DeepLinkTarget
 }
@@ -124,17 +140,23 @@ object DeepLinkParser {
         val segments = if (rawSegments.firstOrNull() in LOCALE_CODES) rawSegments.drop(1) else rawSegments
 
         if (segments.isEmpty()) {
+            query["ref"]?.takeIf { it.isNotBlank() }?.let { return DeepLinkTarget.Referral }
             query["profile"]?.takeIf { it.isNotBlank() }?.let { return DeepLinkTarget.PublicProfile(it) }
             return DeepLinkTarget.Discovery
         }
 
         return when (segments[0]) {
+            "auth" -> if (!query["ref"].isNullOrBlank() || !query["code"].isNullOrBlank()) DeepLinkTarget.Referral else DeepLinkTarget.Discovery
             "chat", "messages" -> {
-                val id = segments.getOrNull(1)
-                    ?: query["match"]
-                    ?: query["matchId"]
-                    ?: query["match_id"]
-                if (!id.isNullOrBlank()) DeepLinkTarget.Chat(id) else DeepLinkTarget.Chats
+                if (query["safetyPlan"] == "1") {
+                    DeepLinkTarget.SafetyPlan
+                } else {
+                    val id = segments.getOrNull(1)
+                        ?: query["match"]
+                        ?: query["matchId"]
+                        ?: query["match_id"]
+                    if (!id.isNullOrBlank()) DeepLinkTarget.Chat(id) else DeepLinkTarget.Chats
+                }
             }
             "matches" -> DeepLinkTarget.Matches
             "activity" -> DeepLinkTarget.Activity
@@ -166,8 +188,21 @@ object DeepLinkParser {
             "settings" -> when (segments.getOrNull(1)) {
                 "data-export" -> DeepLinkTarget.DataExport
                 "spotlight-analytics" -> DeepLinkTarget.SpotlightAnalytics
+                "activity-log", "activity" -> DeepLinkTarget.ActivityLog
+                "rate-limits", "limits" -> DeepLinkTarget.RateLimits
                 else -> DeepLinkTarget.Settings
             }
+            "ai-coach", "coach" -> DeepLinkTarget.AiCoach
+            "social-proof" -> DeepLinkTarget.SocialProof
+            "virtual-events" -> DeepLinkTarget.VirtualEvents
+            "virtual-shop" -> DeepLinkTarget.VirtualShop
+            "marketplace" -> DeepLinkTarget.Marketplace
+            "group-chats" -> DeepLinkTarget.GroupChats
+            "debrief" -> DeepLinkTarget.Debrief
+            "capsules" -> DeepLinkTarget.Capsules
+            "community", "communities" -> DeepLinkTarget.Community
+            "mentorship" -> DeepLinkTarget.Mentorship
+            "questions" -> DeepLinkTarget.Questions
             "support" -> DeepLinkTarget.Support
             "appeal" -> DeepLinkTarget.Appeal
             "integrations" -> DeepLinkTarget.Integrations

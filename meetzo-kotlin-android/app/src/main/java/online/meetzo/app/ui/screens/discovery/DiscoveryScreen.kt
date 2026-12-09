@@ -139,8 +139,8 @@ fun DiscoveryScreen(
     fun advanceOrTopUp() {
         if (currentIndex < users.lastIndex) {
             currentIndex++
-            if (users.size - currentIndex <= 3) {
-                // Preload next batch seamlessly if near end
+            if (users.size - currentIndex <= 2 && !isLoading) {
+                loadDeck()
             }
         } else {
             loadDeck()
@@ -350,7 +350,7 @@ fun DiscoveryScreen(
                     tint = Color(0xFF9333EA),
                     size = (46 * scale).roundToInt(),
                     enabled = !swiping,
-                    onClick = { navController.navigate("relationship") }
+                    onClick = { navController.navigate("premium") }
                 )
             }
         }
@@ -366,6 +366,16 @@ fun DiscoveryScreen(
             onLike = { performSwipe("like") },
             onSuperLike = { performSwipe("super_like") },
             onPass = { performSwipe("pass") },
+            onShare = {
+                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(
+                        android.content.Intent.EXTRA_TEXT,
+                        "Check out ${profile.fullName} on Meetzo: https://meetzo.online/?profile=${profile.uid}\nDownload Meetzo: ${online.meetzo.app.utils.PLAY_STORE_APP_URL}"
+                    )
+                }
+                context.startActivity(android.content.Intent.createChooser(share, "Share Profile"))
+            },
             onToggleSave = {
                 val nextSaved = !isSaved
                 optimisticSavedMap = optimisticSavedMap + (profile.uid to nextSaved)

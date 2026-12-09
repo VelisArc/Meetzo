@@ -8,15 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { getAdminAnalyticsExperiments, createAdminAnalyticsExperiment } from "@/lib/adminApi";
+
 type Row = Record<string, unknown>;
 const str = (value: unknown): string => (typeof value === "string" ? value : value == null ? "" : String(value));
 
 async function fetchExperiments(): Promise<Row[]> {
-  const response = await fetch("/api/admin/ecosystem/experiments", { credentials: "include" });
-  if (!response.ok) throw new Error(`Could not load experiments (${response.status})`);
-  const data = await response.json();
-  if (Array.isArray(data)) return data;
-  return Array.isArray(data?.experiments) ? data.experiments : [];
+  const res = await getAdminAnalyticsExperiments();
+  return Array.isArray(res?.experiments) ? res.experiments : [];
 }
 
 export function ExperimentsManager({ initialExperiments = [] }: { initialExperiments?: Row[] }) {
@@ -34,22 +33,12 @@ export function ExperimentsManager({ initialExperiments = [] }: { initialExperim
 
   const createExperiment = useMutation({
     mutationFn: async () => {
-      const parsedVariants = variants
-        .split(",")
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-        .map((entry) => {
-          const [variantName, weight] = entry.split(":");
-          return { name: variantName?.trim() || "variant", weight: Number(weight) || 50 };
-        });
-      const response = await fetch("/api/admin/ecosystem/experiments", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, featureKey, variants: parsedVariants }),
+      return createAdminAnalyticsExperiment({
+        name,
+        featureKey,
+        primaryMetric: "engagement",
+        variants,
       });
-      if (!response.ok) throw new Error(`Could not create experiment (${response.status})`);
-      return response.json();
     },
     onSuccess: async () => {
       setName("");

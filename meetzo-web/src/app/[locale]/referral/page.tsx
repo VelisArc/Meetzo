@@ -11,10 +11,12 @@ import {
 import { Loading } from "@/components/Loading";
 import {
   applyReferral,
+  ensureReferralCode,
   getReferralProgram,
   type ReferralInvite,
   type ReferralProgram,
 } from "@/lib/database";
+import { PLAY_STORE_URL } from "@/lib/appLinks";
 
 function statusTone(status: ReferralInvite["status"]): string {
   switch (status) {
@@ -100,6 +102,8 @@ export default function ReferralPage() {
     setLoading(true);
     const data = await getReferralProgram();
     if (!data) {
+      const fallbackCode = profile?.referralCode || (await ensureReferralCode(user.uid).catch(() => ""));
+      setCode(fallbackCode || "");
       setProgram(null);
       setLoading(false);
       return;
@@ -107,7 +111,7 @@ export default function ReferralPage() {
     setCode(data.code || "");
     setProgram(data);
     setLoading(false);
-  }, [user]);
+  }, [user, profile?.referralCode]);
 
   useEffect(() => {
     void load();
@@ -124,13 +128,12 @@ export default function ReferralPage() {
   const share = async () => {
     if (!code) return;
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
-    const inviteUrl = new URL(`${siteUrl}/referral`);
+    const inviteUrl = new URL(`${siteUrl}/${locale}/referral`);
     inviteUrl.searchParams.set("code", code);
-    inviteUrl.searchParams.set("lang", locale);
-    const text = `${t("shareText", { code })}\n${inviteUrl.toString()}`;
+    const text = `${t("shareText", { code })}\nDownload app: ${PLAY_STORE_URL}\nWeb: ${inviteUrl.toString()}`;
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: t("shareTitle"), text, url: inviteUrl.toString() });
+        await navigator.share({ title: t("shareTitle"), text, url: PLAY_STORE_URL });
         return;
       }
       await navigator.clipboard.writeText(text);
@@ -255,50 +258,81 @@ export default function ReferralPage() {
           </div>
         </div>
 
-        {!program && (
-          <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4">
-            <p className="text-[12px] leading-relaxed text-rose-700">{t("unavailable")}</p>
+        {/* Invite code — always available on web & mobile */}
+        <div className="mt-4 rounded-3xl border border-black/[0.07] bg-surface p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-primary-muted">
+              {t("codeLabel")}
+            </p>
             <button
-              onClick={() => void load()}
-              className="mt-3 rounded-xl bg-primary px-3.5 py-2 text-[11.5px] font-semibold text-white"
+              onClick={() => void copyCode()}
+              disabled={!code}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] font-semibold text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary disabled:opacity-40"
             >
-              {tc("retry")}
+              {copied ? <Check size={12} /> : <Copy size={12} />}
+              {copied ? t("copied") : t("copy")}
             </button>
+          </div>
+          <div className="mt-2 rounded-2xl border border-dashed border-primary/20 bg-black/[0.02] px-4 py-4 text-center">
+            <p className="select-all text-[26px] font-bold leading-none tracking-[0.28em] text-primary">
+              {code || "—"}
+            </p>
+          </div>
+          <button
+            onClick={() => void share()}
+            disabled={!code}
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-40"
+          >
+            <Share2 size={15} />
+            {t("share")}
+          </button>
+          <a
+            href={PLAY_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-black/[0.1] bg-white px-4 py-2.5 text-[12px] font-semibold text-primary transition-colors hover:bg-black/[0.03]"
+          >
+            <Sparkles size={14} className="text-amber-600" />
+            Download Meetzo on Google Play
+          </a>
+        </div>
+
+        {/* Apply a friend's code — available on both web & app */}
+        {!profile?.referredBy ? (
+          <div className="mt-4 rounded-3xl border border-black/[0.07] bg-surface p-4">
+            <h2 className="text-[13px] font-semibold text-primary">{t("enterCodeTitle")}</h2>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-primary-muted">{t("enterCodeBody")}</p>
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                value={applyInput}
+                onChange={(event) => setApplyInput(event.target.value.toUpperCase().slice(0, 20))}
+                placeholder={t("codePlaceholder")}
+                autoCapitalize="characters"
+                className="min-w-0 flex-1 rounded-xl border border-black/[0.09] bg-surface px-3 py-2.5 text-[13px] font-semibold tracking-[0.12em] text-primary outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-primary/30 focus:border-primary/40"
+              />
+              <button
+                onClick={() => void apply()}
+                disabled={applyBusy || !applyInput.trim()}
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-40"
+              >
+                {applyBusy ? tc("processing") : t("applyCode")}
+              </button>
+            </div>
+            {applyMsg && (
+              <p className={`mt-2 text-[11.5px] font-medium ${applyMsg.ok ? "text-emerald-600" : "text-rose-500"}`}>
+                {applyMsg.text}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="mt-4 flex items-center gap-2.5 rounded-3xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <ShieldCheck size={18} className="shrink-0 text-emerald-600" />
+            <p className="text-[11.5px] leading-relaxed text-emerald-800">{t("alreadyApplied")}</p>
           </div>
         )}
 
         {program && (
           <>
-            {/* Invite code */}
-            <div className="mt-4 rounded-3xl border border-black/[0.07] bg-surface p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-primary-muted">
-                  {t("codeLabel")}
-                </p>
-                <button
-                  onClick={() => void copyCode()}
-                  disabled={!code}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] font-semibold text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary disabled:opacity-40"
-                >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
-                  {copied ? t("copied") : t("copy")}
-                </button>
-              </div>
-              <div className="mt-2 rounded-2xl border border-dashed border-primary/20 bg-black/[0.02] px-4 py-4 text-center">
-                <p className="select-all text-[26px] font-bold leading-none tracking-[0.28em] text-primary">
-                  {code || "—"}
-                </p>
-              </div>
-              <button
-                onClick={() => void share()}
-                disabled={!code}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-40"
-              >
-                <Share2 size={15} />
-                {t("share")}
-              </button>
-            </div>
-
             {/* How it works */}
             <div className="mt-4 rounded-3xl border border-black/[0.07] bg-surface p-4">
               <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-primary-muted">
@@ -362,40 +396,6 @@ export default function ReferralPage() {
                 </ul>
               )}
             </div>
-
-            {/* Apply a friend's code */}
-            {!profile?.referredBy ? (
-              <div className="mt-4 rounded-3xl border border-black/[0.07] bg-surface p-4">
-                <h2 className="text-[13px] font-semibold text-primary">{t("enterCodeTitle")}</h2>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-primary-muted">{t("enterCodeBody")}</p>
-                <div className="mt-3 flex items-center gap-2">
-                  <input
-                    value={applyInput}
-                    onChange={(event) => setApplyInput(event.target.value.toUpperCase().slice(0, 20))}
-                    placeholder={t("codePlaceholder")}
-                    autoCapitalize="characters"
-                    className="min-w-0 flex-1 rounded-xl border border-black/[0.09] bg-surface px-3 py-2.5 text-[13px] font-semibold tracking-[0.12em] text-primary outline-none transition-colors placeholder:font-normal placeholder:tracking-normal placeholder:text-primary/30 focus:border-primary/40"
-                  />
-                  <button
-                    onClick={() => void apply()}
-                    disabled={applyBusy || !applyInput.trim()}
-                    className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-40"
-                  >
-                    {applyBusy ? tc("processing") : t("applyCode")}
-                  </button>
-                </div>
-                {applyMsg && (
-                  <p className={`mt-2 text-[11.5px] font-medium ${applyMsg.ok ? "text-emerald-600" : "text-rose-500"}`}>
-                    {applyMsg.text}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="mt-4 flex items-center gap-2.5 rounded-3xl border border-emerald-200 bg-emerald-50/60 p-4">
-                <ShieldCheck size={18} className="shrink-0 text-emerald-600" />
-                <p className="text-[11.5px] leading-relaxed text-emerald-800">{t("alreadyApplied")}</p>
-              </div>
-            )}
 
             {/* Fair play */}
             <div className="mt-4 rounded-3xl border border-black/[0.07] bg-surface p-4">

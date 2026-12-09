@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { PWA_OPEN_EVENT } from "@/components/PwaInstallPrompt";
+import { PLAY_STORE_URL } from "@/lib/appLinks";
 import { disconnectSocket } from "@/lib/socket";
 import { apiFetch } from "@/lib/database";
 import { notifyNotificationsChanged } from "@/lib/notificationEvents";
@@ -22,6 +23,7 @@ type FeaturePath =
   | "/search"
   | "/premium"
   | "/purchases"
+  | "/referral"
   | "/profile"
   | "/gamification"
   | "/couple"
@@ -52,6 +54,7 @@ type FeaturePath =
   | "/marketplace"
   | "/virtual-events"
   | "/communities"
+  | "/communities/groups"
   | "/loyalty"
   | "/wallet"
   | "/calls"
@@ -282,9 +285,11 @@ export default function AppFeaturesDrawer({
     { href: "/profile", icon: UserRound, label: t("editProfile") },
     { href: "/profile", icon: CheckCircle2, label: t("verification"), active: false },
     { href: "/gamification", icon: Trophy, label: t("rewardsHub") },
+    { href: "/referral", icon: _UserPlus, label: "Invite Friends & Earn", description: "Invite friends with your code and share the Meetzo Android app." },
     { href: "/couple", icon: Heart, label: t("coupleSpace"), description: t("coupleSpaceDesc") },
     { href: "/capsules", icon: Mail, label: "Time Capsules", description: "Seal a letter or photo for a match, or your future self, and let it open later." },
     { href: "/group-chats", icon: Users, label: "Group Chats", description: "Private circles, interest groups and community rooms with roles, invites, polls and group calls." },
+    { href: "/communities/groups", icon: Users, label: "Communities", description: "Discover interest groups, share posts and review member requests." },
     { href: "/debrief", icon: NotebookPen, label: "Date Debriefs", description: "Reflect privately after every date, spot your patterns, and compare notes with a match when you both opt in." },
     { href: "/dates", icon: CalendarDays, label: tm("title"), description: tm("intro") },
     { href: "/profile/coach", icon: Sparkles, label: tpc("title"), description: tpc("intro") },
@@ -297,6 +302,7 @@ export default function AppFeaturesDrawer({
 
   const helpItems: MenuEntry[] = [
     { href: "/support", icon: HelpCircle, label: ts("title"), description: ts("intro") },
+    { icon: Download, label: "Download Android App", description: "Google Play Store", onSelect: () => window.open(PLAY_STORE_URL, "_blank", "noopener,noreferrer") },
     { icon: Download, label: `${tc("pwaInstall")} Meetzo`, onSelect: () => requestAnimationFrame(() => window.dispatchEvent(new Event(PWA_OPEN_EVENT))) },
     { icon: MessageCircle, label: tf("title"), onSelect: () => setFeedbackOpen(true) },
     { href: "/appeal", icon: Flag, label: t("appeal") },

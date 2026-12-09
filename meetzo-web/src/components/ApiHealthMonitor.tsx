@@ -30,9 +30,9 @@ export function ApiHealthMonitor({ showEndpoints = false, className = "" }: ApiH
     );
   }
 
-  const errorRate = health?.errorRate || 0;
-  const isHealthy = errorRate < 5;
-  const isDegraded = !isHealthy && errorRate < 20;
+  const hasSamples = Boolean(health?.hasSamples && health.totalRequests > 0);
+  const isHealthy = health?.status === "healthy";
+  const isDegraded = health?.status === "degraded";
 
   return (
     <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>
@@ -52,36 +52,52 @@ export function ApiHealthMonitor({ showEndpoints = false, className = "" }: ApiH
           {summary && (
             <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
               <span>{t("requestsLastHour", { count: summary.responsesInLastHour.toLocaleString() })}</span>
-              <span>{t("uptime", { percent: summary.uptime.toFixed(1) })}</span>
+              {summary.hasSamples && <span>{t("uptime", { percent: summary.uptime.toFixed(1) })}</span>}
               {summary.slowestEndpoint && <span>{t("slowest", { endpoint: summary.slowestEndpoint })}</span>}
             </div>
           )}
 
-          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {!hasSamples && (
+            <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+              {t("empty")}
+            </div>
+          )}
+
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <div className="rounded-lg bg-slate-50 p-4 text-center">
               <p className="text-2xl font-bold text-slate-900">{(health.totalRequests ?? 0).toLocaleString()}</p>
               <p className="mt-1 text-xs text-slate-500">{t("totalRequests")}</p>
             </div>
             <div className="rounded-lg bg-slate-50 p-4 text-center">
-              <p className="text-2xl font-bold text-slate-900">{Math.round(health.avgResponseTime ?? 0)} ms</p>
+              <p className="text-2xl font-bold text-slate-900">{hasSamples ? `${Math.round(health.avgResponseTime ?? 0)} ms` : "—"}</p>
               <p className="mt-1 text-xs text-slate-500">{t("avgResponse")}</p>
             </div>
             <div className="rounded-lg bg-slate-50 p-4 text-center">
-              <p className={`text-2xl font-bold ${errorRate > 5 ? "text-rose-600" : "text-emerald-600"}`}>
-                {(health.errorRate ?? 0).toFixed(1)}%
+              <p className={`text-2xl font-bold ${health.status === "critical" ? "text-rose-600" : health.status === "degraded" ? "text-amber-600" : "text-emerald-600"}`}>
+                {hasSamples ? `${(health.errorRate ?? 0).toFixed(1)}%` : "—"}
               </p>
               <p className="mt-1 text-xs text-slate-500">{t("errorRate")}</p>
             </div>
+            <div className="rounded-lg bg-slate-50 p-4 text-center">
+              <p className="text-2xl font-bold text-slate-900">{health.latencySamples > 0 ? `${Math.round(health.p95ResponseTime)} ms` : "—"}</p>
+              <p className="mt-1 text-xs text-slate-500">P95</p>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-4 text-center">
+              <p className="text-2xl font-bold text-slate-900">{health.latencySamples > 0 ? `${Math.round(health.p99ResponseTime)} ms` : "—"}</p>
+              <p className="mt-1 text-xs text-slate-500">P99</p>
+            </div>
           </div>
 
-          <div className="mb-4 flex items-center justify-center gap-2 py-2">
-            {isHealthy ? <CheckCircle2 className="h-6 w-6 text-emerald-500" /> : isDegraded ? <AlertCircle className="h-6 w-6 text-amber-500" /> : <AlertTriangle className="h-6 w-6 text-rose-500" />}
-            <span className="text-lg font-bold text-slate-900">
-              {isHealthy ? t("statusHealthy") : isDegraded ? t("statusDegraded") : t("statusDown")}
-            </span>
-          </div>
+          {hasSamples && (
+            <div className="mb-4 flex items-center justify-center gap-2 py-2">
+              {isHealthy ? <CheckCircle2 className="h-6 w-6 text-emerald-500" /> : isDegraded ? <AlertCircle className="h-6 w-6 text-amber-500" /> : <AlertTriangle className="h-6 w-6 text-rose-500" />}
+              <span className="text-lg font-bold text-slate-900">
+                {isHealthy ? t("statusHealthy") : isDegraded ? t("statusDegraded") : t("statusDown")}
+              </span>
+            </div>
+          )}
 
-          {(health.errorCount ?? 0) > 0 && (
+          {hasSamples && (health.errorCount ?? 0) > 0 && (
             <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3">
               <p className="text-sm text-rose-700">{t("errorsLastHour", { count: health.errorCount })}</p>
             </div>

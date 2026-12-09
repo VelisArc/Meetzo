@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter } from "@/i18n/navigation";
@@ -67,6 +67,13 @@ export default function EcosystemPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [activeModule, setActiveModule] = useState<string | null>(null);
+
+  useEffect(() => {
+    const requestedModule = new URLSearchParams(window.location.search).get("module");
+    if (requestedModule && ECOSYSTEM_MODULES.some((module) => module.id === requestedModule)) {
+      setActiveModule(requestedModule);
+    }
+  }, []);
 
   if (authLoading) {
     return (

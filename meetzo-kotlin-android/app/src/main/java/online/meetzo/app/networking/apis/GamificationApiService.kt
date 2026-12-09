@@ -3,6 +3,10 @@ package online.meetzo.app.networking.apis
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -109,21 +113,55 @@ interface GamificationApiService {
 }
 
 @Serializable
+data class DashboardWalletDto(
+    @SerialName("coins") val coins: Int = 0,
+    @SerialName("gems") val gems: Int = 0,
+    @SerialName("dailyBonusStreak") val dailyBonusStreak: Int = 0,
+    @SerialName("dailyBonusClaimed") val dailyBonusClaimed: Boolean = false
+)
+
+@Serializable
+data class LeaderboardBlockDto(
+    @SerialName("name") val name: String = "",
+    @SerialName("entries") val entries: List<LeaderboardEntryDto> = emptyList(),
+    @SerialName("userRank") val userRank: LeaderboardEntryDto? = null
+)
+
+@Serializable
 data class GamificationDashboardResponse(
     @SerialName("level") val level: Int = 1,
     @SerialName("xp") val xp: Int = 0,
-    @SerialName("nextLevelXp") val nextLevelXp: Int = 100,
+    @SerialName("nextLevelXp") val nextLevelXp: Int = 1000,
     @SerialName("coins") val coins: Int = 0,
     @SerialName("gems") val gems: Int = 0,
     @SerialName("streak") val streak: Int = 0,
     @SerialName("rank") val rank: Int? = null,
+    @SerialName("wallet") val wallet: DashboardWalletDto? = null,
+    @SerialName("streaks") val streaks: Map<String, JsonElement> = emptyMap(),
+    @SerialName("challenges") val challenges: List<ChallengeDto> = emptyList(),
+    @SerialName("achievements") val achievements: List<AchievementDto> = emptyList(),
+    @SerialName("leaderboard") val leaderboard: LeaderboardBlockDto? = null,
+    @SerialName("shopItems") val shopItems: List<ShopItemDto> = emptyList(),
     @SerialName("stats") val stats: Map<String, JsonElement> = emptyMap()
-)
+) {
+    private fun streakInt(key: String, fallback: Int): Int {
+        val el = streaks[key] as? JsonPrimitive ?: return fallback
+        return el.intOrNull ?: fallback
+    }
 
+    val effectiveLevel: Int get() = streakInt("level", level).coerceAtLeast(1)
+    val effectiveXp: Int get() = streakInt("total_xp", xp).coerceAtLeast(0)
+    val effectiveNextLevelXp: Int get() = streakInt("xp_to_next_level", nextLevelXp).coerceAtLeast(100)
+    val effectiveCoins: Int get() = wallet?.coins ?: coins
+    val effectiveGems: Int get() = wallet?.gems ?: gems
+    val effectiveStreak: Int get() = wallet?.dailyBonusStreak ?: streak
+    val effectiveDailyClaimed: Boolean get() = wallet?.dailyBonusClaimed ?: false
+}
 
 @Serializable
 data class AchievementDto(
     @SerialName("id") val id: String = "",
+    @SerialName("key") val key: String = "",
     @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
     @SerialName("icon") val icon: String = "",
@@ -131,10 +169,17 @@ data class AchievementDto(
     @SerialName("tier") val tier: Int = 1,
     @SerialName("maxTier") val maxTier: Int = 1,
     @SerialName("xpReward") val xpReward: Int = 0,
+    @SerialName("xp_reward") val xpRewardSnake: Int = 0,
     @SerialName("coinReward") val coinReward: Int = 0,
+    @SerialName("coin_reward") val coinRewardSnake: Int = 0,
     @SerialName("isActive") val isActive: Boolean = true,
-    @SerialName("earnedAt") val earnedAt: String? = null
-)
+    @SerialName("earnedAt") val earnedAt: String? = null,
+    @SerialName("earned_at") val earnedAtSnake: String? = null
+) {
+    val resolvedXpReward: Int get() = if (xpReward > 0) xpReward else xpRewardSnake
+    val resolvedCoinReward: Int get() = if (coinReward > 0) coinReward else coinRewardSnake
+    val resolvedEarnedAt: String? get() = earnedAt ?: earnedAtSnake
+}
 
 @Serializable
 data class AchievementsResponse(
@@ -144,16 +189,47 @@ data class AchievementsResponse(
 @Serializable
 data class ChallengeDto(
     @SerialName("id") val id: String = "",
+    @SerialName("key") val key: String = "",
     @SerialName("title") val title: String = "",
+    @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
     @SerialName("type") val type: String = "daily",
-    @SerialName("progress") val progress: Int = 0,
+    @SerialName("progress") val progressElement: JsonElement? = null,
+    @SerialName("criteria") val criteria: Map<String, JsonElement> = emptyMap(),
     @SerialName("target") val target: Int = 1,
     @SerialName("completed") val completed: Boolean = false,
     @SerialName("claimed") val claimed: Boolean = false,
+    @SerialName("max_completions") val maxCompletions: Int = 1,
     @SerialName("xpReward") val xpReward: Int = 0,
-    @SerialName("coinReward") val coinReward: Int = 0
-)
+    @SerialName("xp_reward") val xpRewardSnake: Int = 0,
+    @SerialName("coinReward") val coinReward: Int = 0,
+    @SerialName("coin_reward") val coinRewardSnake: Int = 0
+) {
+    val displayTitle: String
+        get() = title.ifBlank { name }.ifBlank {
+            key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+        }
+    val resolvedTarget: Int
+        get() {
+            val critCount = (criteria["count"] as? JsonPrimitive)?.intOrNull
+            return (critCount ?: target).coerceAtLeast(1)
+        }
+    val resolvedProgress: Int
+        get() = when (val el = progressElement) {
+            is JsonPrimitive -> el.intOrNull ?: 0
+            is JsonObject -> (el["progress"] as? JsonPrimitive)?.intOrNull ?: 0
+            else -> 0
+        }.coerceAtLeast(0)
+    private val completions: Int
+        get() = when (val el = progressElement) {
+            is JsonObject -> (el["completions"] as? JsonPrimitive)?.intOrNull ?: 0
+            else -> if (claimed) 1 else 0
+        }
+    val isClaimed: Boolean get() = claimed || completions >= maxCompletions.coerceAtLeast(1)
+    val isCompleted: Boolean get() = completed || resolvedProgress >= resolvedTarget
+    val resolvedXpReward: Int get() = if (xpReward > 0) xpReward else xpRewardSnake
+    val resolvedCoinReward: Int get() = if (coinReward > 0) coinReward else coinRewardSnake
+}
 
 @Serializable
 data class ChallengesResponse(
@@ -184,8 +260,10 @@ data class BadgeDto(
     @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
     @SerialName("icon") val icon: String = "",
+    @SerialName("owned") val owned: Boolean = false,
     @SerialName("unlocked") val unlocked: Boolean = false,
-    @SerialName("displayed") val displayed: Boolean = false
+    @SerialName("displayed") val displayed: Boolean = false,
+    @SerialName("is_displayed") val isDisplayedSnake: Int = 0
 )
 
 @Serializable
@@ -216,12 +294,27 @@ data class DailyBonusResponse(
 @Serializable
 data class ShopItemDto(
     @SerialName("id") val id: String = "",
+    @SerialName("key") val key: String = "",
     @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
+    @SerialName("icon") val icon: String = "",
     @SerialName("priceCoins") val priceCoins: Int = 0,
+    @SerialName("coinPrice") val coinPrice: Int? = null,
+    @SerialName("coin_price") val coinPriceSnake: Int? = null,
     @SerialName("priceGems") val priceGems: Int = 0,
-    @SerialName("category") val category: String = ""
-)
+    @SerialName("gemPrice") val gemPrice: Int? = null,
+    @SerialName("gem_price") val gemPriceSnake: Int? = null,
+    @SerialName("category") val category: String = "",
+    @SerialName("maxPerUser") val maxPerUser: Int? = null,
+    @SerialName("purchasedQuantity") val purchasedQuantity: Int = 0
+) {
+    val resolvedName: String
+        get() = name.ifBlank {
+            key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+        }
+    val resolvedPriceCoins: Int get() = coinPrice ?: coinPriceSnake ?: priceCoins
+    val resolvedPriceGems: Int get() = gemPrice ?: gemPriceSnake ?: priceGems
+}
 
 @Serializable
 data class ShopResponse(
@@ -249,7 +342,7 @@ data class LeaderboardEntryDto(
 
 @Serializable
 data class LeaderboardsResponse(
-    @SerialName("leaderboards") val leaderboards: Map<String, List<LeaderboardEntryDto>> = emptyMap(),
+    @SerialName("leaderboards") val leaderboards: List<LeaderboardBlockDto> = emptyList(),
     @SerialName("entries") val entries: List<LeaderboardEntryDto> = emptyList()
 )
 
@@ -257,7 +350,10 @@ data class LeaderboardsResponse(
 data class RewardDto(
     @SerialName("id") val id: String = "",
     @SerialName("title") val title: String = "",
+    @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
+    @SerialName("cost_coins") val costCoins: Int = 0,
+    @SerialName("cost_gems") val costGems: Int = 0,
     @SerialName("claimed") val claimed: Boolean = false
 )
 
@@ -280,7 +376,7 @@ data class LoyaltyStatusResponse(
     @SerialName("uid") val uid: String = "",
     @SerialName("points") val points: Int = 0,
     @SerialName("tier") val tier: String = "bronze",
-    @SerialName("tierProgress") val tierProgress: Int = 0,
+    @SerialName("tierProgress") val tierProgress: Float = 0f,
     @SerialName("nextTierPoints") val nextTierPoints: Int = 0,
     @SerialName("totalLifetimePoints") val totalLifetimePoints: Int = 0,
     @SerialName("anniversaryStreak") val anniversaryStreak: Int = 0,
@@ -307,8 +403,11 @@ data class LoyaltyTransactionsResponse(
 data class LoyaltyDailyLoginResponse(
     @SerialName("ok") val ok: Boolean = true,
     @SerialName("pointsAwarded") val pointsAwarded: Int = 0,
+    @SerialName("reward") val reward: Int = 0,
     @SerialName("streak") val streak: Int = 0
-)
+) {
+    val resolvedReward: Int get() = if (reward > 0) reward else pointsAwarded
+}
 
 @Serializable
 data class LoyaltyAchievementRequest(

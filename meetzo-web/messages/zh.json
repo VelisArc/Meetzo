@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "约会安全功能暂时不可用。请稍后再试。",
     "sharePlansWith": "与以下联系人分享计划",
     "chooseAcceptedOption": "选择一个已接受的联系人",
-    "escalationConsent": "对于我下一次分享的计划，如果我在计划时间后两小时内未签到，请通知此联系人。我可以在每次分享前更改此设置。"
+    "escalationConsent": "对于我下一次分享的计划，如果我在计划时间后两小时内未签到，请通知此联系人。我可以在每次分享前更改此设置。",
+    "scheduleCheckin": "安排到达安全签到",
+    "checkinHelp": "我需要帮助"
   },
   "eventsHub": {
     "you": "你",

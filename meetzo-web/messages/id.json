@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "Keamanan kencan sementara tidak tersedia. Coba lagi.",
     "sharePlansWith": "Bagikan rencana dengan",
     "chooseAcceptedOption": "Pilih kontak yang sudah menerima",
-    "escalationConsent": "Untuk rencana berikutnya yang saya bagikan, beri tahu kontak ini jika saya belum check in dalam dua jam setelah waktu yang direncanakan. Saya bisa mengubah ini sebelum setiap pembagian."
+    "escalationConsent": "Untuk rencana berikutnya yang saya bagikan, beri tahu kontak ini jika saya belum check in dalam dua jam setelah waktu yang direncanakan. Saya bisa mengubah ini sebelum setiap pembagian.",
+    "scheduleCheckin": "Jadwalkan check-in saat tiba",
+    "checkinHelp": "Saya membutuhkan bantuan"
   },
   "eventsHub": {
     "you": "Anda",

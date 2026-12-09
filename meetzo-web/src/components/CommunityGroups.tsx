@@ -78,6 +78,17 @@ interface GroupMember {
   lastReadAt?: string;
 }
 
+interface CommunityGroupInvitation {
+  id: string;
+  groupId: string;
+  inviterUid: string;
+  status: "pending";
+  message?: string;
+  createdAt: string;
+  groupName?: string;
+  inviterName?: string;
+}
+
 interface PollData {
   question: string;
   options: string[];
@@ -182,19 +193,89 @@ export default function CommunityGroups() {
   const _tc = useTranslations("common");
   
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
+  const [invitations, setInvitations] = useState<CommunityGroupInvitation[]>([]);
+  const [invitationsLoading, setInvitationsLoading] = useState(false);
+  const [invitationError, setInvitationError] = useState<string | null>(null);
+  const [respondingInvitationId, setRespondingInvitationId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showGroupModal, setShowGroupModal] = useState<CommunityGroup | null>(null);
-  const [currentTab, setCurrentTab] = useState<"feed" | "members" | "about" | "events">("feed");
+  const [requestedGroupHandled, setRequestedGroupHandled] = useState(false);
+  const [groupRefreshVersion, setGroupRefreshVersion] = useState(0);
+  const [currentTab, setCurrentTab] = useState<"feed" | "members" | "about" | "events" | "requests">("feed");
   const [posts, setPosts] = useState<GroupPost[]>([]);
   const [members, setMembers] = useState<GroupMember[]>([]);
+  const [joinRequests, setJoinRequests] = useState<GroupMember[]>([]);
+  const [joinRequestsLoading, setJoinRequestsLoading] = useState(false);
+  const [joinRequestsHasMore, setJoinRequestsHasMore] = useState(false);
+  const [joinRequestsError, setJoinRequestsError] = useState<string | null>(null);
+  const [reviewingRequestUid, setReviewingRequestUid] = useState<string | null>(null);
   const [postsLoading, setPostsLoading] = useState(false);
   const [userMember, setUserMember] = useState<GroupMember | null>(null);
   const [creatingPost, setCreatingPost] = useState(false);
   const [newPostContent, setNewPostContent] = useState("");
+
+  useEffect(() => {
+    if (!_user?.uid) {
+      setInvitations([]);
+      setInvitationsLoading(false);
+      setInvitationError(null);
+      return;
+    }
+    let cancelled = false;
+
+    async function fetchInvitations() {
+      setInvitationsLoading(true);
+      setInvitationError(null);
+      try {
+        const response = await fetch(getApiUrl("/api/community/invitations"), { credentials: "include" });
+        const result = await response.json().catch(() => ({})) as {
+          invitations?: CommunityGroupInvitation[];
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || "Could not load group invitations.");
+        if (!cancelled) setInvitations(result.invitations || []);
+      } catch (requestError) {
+        if (!cancelled) setInvitationError(requestError instanceof Error ? requestError.message : "Could not load group invitations.");
+      } finally {
+        if (!cancelled) setInvitationsLoading(false);
+      }
+    }
+
+    void fetchInvitations();
+    return () => { cancelled = true; };
+  }, [_user?.uid]);
+
+  useEffect(() => {
+    if (requestedGroupHandled) return;
+    const params = new URLSearchParams(window.location.search);
+    const groupId = params.get("groupId");
+    if (!groupId) return;
+    setRequestedGroupHandled(true);
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(getApiUrl(`/api/community/groups/${encodeURIComponent(groupId)}`), {
+          credentials: "include",
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Could not open this community group.");
+        if (cancelled) return;
+        setShowGroupModal(payload.group || null);
+        setUserMember(payload.userMember || null);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("groupId");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not open this community group.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [requestedGroupHandled]);
 
   // Fetch groups on mount and category/search change
   useEffect(() => {
@@ -221,12 +302,12 @@ export default function CommunityGroups() {
       }
     }
     fetchGroups();
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, groupRefreshVersion]);
 
   // Fetch group details when modal opens
   useEffect(() => {
-    if (!showGroupModal) return;
-    const groupId = showGroupModal.id;
+    const groupId = showGroupModal?.id;
+    if (!groupId) return;
 
     async function fetchGroupDetails() {
       try {
@@ -243,7 +324,7 @@ export default function CommunityGroups() {
       }
     }
     fetchGroupDetails();
-  }, [showGroupModal]);
+  }, [showGroupModal?.id]);
 
   // Fetch posts when on feed tab
   useEffect(() => {
@@ -290,6 +371,43 @@ export default function CommunityGroups() {
     fetchMembers();
   }, [showGroupModal, currentTab]);
 
+  // Pending requests are private moderation data. Fetch them only for active
+  // owners/admins and let the API enforce that authorization again.
+  useEffect(() => {
+    const groupId = showGroupModal?.id;
+    const canReview = userMember?.status === "active" && ["owner", "admin"].includes(userMember.role);
+    if (!groupId || currentTab !== "requests" || !canReview) return;
+    const requestGroupId: string = groupId;
+    let cancelled = false;
+
+    async function fetchJoinRequests() {
+      setJoinRequestsLoading(true);
+      setJoinRequestsError(null);
+      try {
+        const response = await fetch(getApiUrl(`/api/community/groups/${encodeURIComponent(requestGroupId)}/join-requests?limit=50&offset=0`), {
+          credentials: "include",
+        });
+        const result = await response.json().catch(() => ({})) as {
+          requests?: GroupMember[];
+          hasMore?: boolean;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error || "Could not load membership requests.");
+        if (!cancelled) {
+          setJoinRequests(result.requests || []);
+          setJoinRequestsHasMore(Boolean(result.hasMore));
+        }
+      } catch (requestError) {
+        if (!cancelled) setJoinRequestsError(requestError instanceof Error ? requestError.message : "Could not load membership requests.");
+      } finally {
+        if (!cancelled) setJoinRequestsLoading(false);
+      }
+    }
+
+    fetchJoinRequests();
+    return () => { cancelled = true; };
+  }, [showGroupModal?.id, currentTab, userMember?.role, userMember?.status]);
+
   interface CreateGroupData {
     name: string;
     description: string;
@@ -331,6 +449,7 @@ export default function CommunityGroups() {
       
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "Failed to join group");
+      setGroupRefreshVersion((version) => version + 1);
       
       alert(result.requiresApproval ? "Join request sent for approval" : "Joined group successfully!");
       
@@ -348,6 +467,90 @@ export default function CommunityGroups() {
     }
   };
 
+  const handleLoadMoreJoinRequests = async () => {
+    if (!showGroupModal || joinRequestsLoading || !joinRequestsHasMore) return;
+    const offset = joinRequests.length;
+    setJoinRequestsLoading(true);
+    setJoinRequestsError(null);
+    try {
+      const response = await fetch(getApiUrl(`/api/community/groups/${encodeURIComponent(showGroupModal.id)}/join-requests?limit=50&offset=${offset}`), {
+        credentials: "include",
+      });
+      const result = await response.json().catch(() => ({})) as {
+        requests?: GroupMember[];
+        hasMore?: boolean;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || "Could not load more requests.");
+      setJoinRequests((previous) => [...previous, ...(result.requests || [])]);
+      setJoinRequestsHasMore(Boolean(result.hasMore));
+    } catch (requestError) {
+      setJoinRequestsError(requestError instanceof Error ? requestError.message : "Could not load more requests.");
+    } finally {
+      setJoinRequestsLoading(false);
+    }
+  };
+
+  const handleRespondToInvitation = async (invitation: CommunityGroupInvitation, accept: boolean) => {
+    if (respondingInvitationId) return;
+    setRespondingInvitationId(invitation.id);
+    setInvitationError(null);
+    try {
+      const response = await fetch(getApiUrl(`/api/community/invitations/${encodeURIComponent(invitation.id)}/respond`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ accept }),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Could not respond to this invitation.");
+
+      setInvitations((previous) => previous.filter((item) => item.id !== invitation.id));
+      setGroupRefreshVersion((version) => version + 1);
+      if (accept) {
+        setCurrentTab("feed");
+        const detailResponse = await fetch(getApiUrl(`/api/community/groups/${encodeURIComponent(invitation.groupId)}`), {
+          credentials: "include",
+        });
+        if (detailResponse.ok) {
+          const detail = await detailResponse.json();
+          setShowGroupModal(detail.group || null);
+          setUserMember(detail.userMember || null);
+        }
+      }
+    } catch (requestError) {
+      setInvitationError(requestError instanceof Error ? requestError.message : "Could not respond to this invitation.");
+    } finally {
+      setRespondingInvitationId(null);
+    }
+  };
+
+  const handleReviewJoinRequest = async (targetUid: string, action: "approve" | "decline") => {
+    if (!showGroupModal || reviewingRequestUid) return;
+    setReviewingRequestUid(targetUid);
+    setJoinRequestsError(null);
+    try {
+      const response = await fetch(
+        getApiUrl(`/api/community/groups/${encodeURIComponent(showGroupModal.id)}/join-requests/${encodeURIComponent(targetUid)}/${action}`),
+        { method: "POST", credentials: "include" },
+      );
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Could not update this request.");
+      setJoinRequests((previous) => previous.filter((request) => request.uid !== targetUid));
+      if (action === "approve") {
+        setShowGroupModal((previous) => previous ? { ...previous, memberCount: previous.memberCount + 1 } : previous);
+        setGroups((previous) => previous.map((group) => group.id === showGroupModal.id
+          ? { ...group, memberCount: group.memberCount + 1 }
+          : group));
+      }
+      setGroupRefreshVersion((version) => version + 1);
+    } catch (requestError) {
+      setJoinRequestsError(requestError instanceof Error ? requestError.message : "Could not update this request.");
+    } finally {
+      setReviewingRequestUid(null);
+    }
+  };
+
   const handleLeaveGroup = async (groupId: string) => {
     if (!confirm("Are you sure you want to leave this group?")) return;
     
@@ -359,6 +562,7 @@ export default function CommunityGroups() {
       
       if (!res.ok) throw new Error("Failed to leave group");
       
+      setGroupRefreshVersion((version) => version + 1);
       setShowGroupModal(null);
       setUserMember(null);
     } catch (_err) {
@@ -441,6 +645,51 @@ export default function CommunityGroups() {
           </button>
         </div>
       </div>
+
+      {_user?.uid && (invitationsLoading || invitationError || invitations.length > 0) && (
+        <section className="px-4 pt-4 bg-white" aria-labelledby="community-invitations-title">
+          <div className="rounded-2xl border border-primary/10 bg-primary/[0.03] p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 id="community-invitations-title" className="flex items-center gap-2 font-semibold text-primary">
+                <Mail className="h-4 w-4" />
+                Group invitations
+                {invitations.length > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{invitations.length}</span>}
+              </h2>
+              {invitationsLoading && <Loader2 className="h-4 w-4 animate-spin text-primary-muted" aria-label="Loading invitations" />}
+            </div>
+            {invitationError && <p className="mb-3 text-sm text-rose-600" role="alert">{invitationError}</p>}
+            <div className="space-y-3">
+              {invitations.map((invitation) => (
+                <div key={invitation.id} className="flex flex-col gap-3 rounded-xl border border-primary/10 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="font-medium text-primary">{invitation.groupName || "Community group"}</p>
+                    <p className="text-sm text-primary-muted">Invited by {invitation.inviterName || `member ${invitation.inviterUid.slice(0, 8)}`}</p>
+                    {invitation.message && <p className="mt-1 text-sm text-primary/80">{invitation.message}</p>}
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleRespondToInvitation(invitation, false)}
+                      disabled={respondingInvitationId !== null}
+                      className="rounded-full border border-primary/15 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/5 disabled:opacity-50"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRespondToInvitation(invitation, true)}
+                      disabled={respondingInvitationId !== null}
+                      className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                    >
+                      {respondingInvitationId === invitation.id ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Responding" /> : "Accept"}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Search & Filter */}
       <div className="p-4 border-b border-primary/10 bg-white sticky top-16 z-10">
@@ -530,11 +779,18 @@ export default function CommunityGroups() {
           posts={posts}
           postsLoading={postsLoading}
           members={members}
+          joinRequests={joinRequests}
+          joinRequestsLoading={joinRequestsLoading}
+          joinRequestsHasMore={joinRequestsHasMore}
+          joinRequestsError={joinRequestsError}
+          reviewingRequestUid={reviewingRequestUid}
           newPostContent={newPostContent}
           setNewPostContent={setNewPostContent}
           creatingPost={creatingPost}
           onCreatePost={handleCreatePost}
           onLikePost={handleLikePost}
+          onReviewJoinRequest={handleReviewJoinRequest}
+          onLoadMoreJoinRequests={handleLoadMoreJoinRequests}
           onJoin={handleJoinGroup}
           onLeave={handleLeaveGroup}
           onClose={() => {
@@ -542,6 +798,9 @@ export default function CommunityGroups() {
             setUserMember(null);
             setPosts([]);
             setMembers([]);
+            setJoinRequests([]);
+            setJoinRequestsHasMore(false);
+            setJoinRequestsError(null);
             setCurrentTab("feed");
           }}
         />
@@ -638,9 +897,10 @@ function GroupCard({ group, onClick, onJoin }: { group: CommunityGroup; onClick:
         <div className="p-3 border-t border-primary/10">
           <button
             onClick={(e) => { e.stopPropagation(); onJoin(group.id); }}
-            className="w-full py-2 px-4 bg-primary/5 text-primary rounded-xl text-sm font-medium hover:bg-primary/10 transition-colors"
+            disabled={group.membershipType === "invite_only"}
+            className="w-full py-2 px-4 bg-primary/5 text-primary rounded-xl text-sm font-medium hover:bg-primary/10 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {t("joinGroup")}
+            {group.membershipType === "approval" ? "Request to join" : group.membershipType === "invite_only" ? "Invite only" : t("joinGroup")}
           </button>
         </div>
       )}
@@ -827,16 +1087,23 @@ function CreateGroupModal({ onClose, onSubmit }: { onClose: () => void; onSubmit
 interface GroupDetailModalProps {
   group: CommunityGroup;
   userMember: GroupMember | null;
-  currentTab: "feed" | "members" | "about" | "events";
-  setCurrentTab: (tab: "feed" | "members" | "about" | "events") => void;
+  currentTab: "feed" | "members" | "about" | "events" | "requests";
+  setCurrentTab: (tab: "feed" | "members" | "about" | "events" | "requests") => void;
   posts: GroupPost[];
   postsLoading: boolean;
   members: GroupMember[];
+  joinRequests: GroupMember[];
+  joinRequestsLoading: boolean;
+  joinRequestsHasMore: boolean;
+  joinRequestsError: string | null;
+  reviewingRequestUid: string | null;
   newPostContent: string;
   setNewPostContent: (content: string) => void;
   creatingPost: boolean;
   onCreatePost: () => void;
   onLikePost: (postId: string) => void;
+  onReviewJoinRequest: (targetUid: string, action: "approve" | "decline") => void;
+  onLoadMoreJoinRequests: () => void;
   onJoin: (groupId: string) => void;
   onLeave: (groupId: string) => void;
   onClose: () => void;
@@ -850,11 +1117,18 @@ function GroupDetailModal({
   posts,
   postsLoading,
   members,
+  joinRequests,
+  joinRequestsLoading,
+  joinRequestsHasMore,
+  joinRequestsError,
+  reviewingRequestUid,
   newPostContent,
   setNewPostContent,
   creatingPost,
   onCreatePost,
   onLikePost,
+  onReviewJoinRequest,
+  onLoadMoreJoinRequests,
   onJoin,
   onLeave,
   onClose,
@@ -865,12 +1139,14 @@ function GroupDetailModal({
   const isMember = userMember?.status === "active";
   const isAdmin = ["owner", "admin", "moderator"].includes(userMember?.role || "");
   const isOwner = userMember?.role === "owner";
+  const canReviewRequests = isMember && ["owner", "admin"].includes(userMember?.role || "");
 
   const tabs = [
     { id: "feed", label: t("feed"), icon: MessageSquare },
     { id: "members", label: t("members"), icon: Users },
     { id: "about", label: t("about"), icon: Info },
     { id: "events", label: t("events"), icon: Calendar },
+    ...(canReviewRequests ? [{ id: "requests" as const, label: `Join requests${joinRequests.length ? ` (${joinRequests.length}${joinRequestsHasMore ? "+" : ""})` : ""}`, icon: _UserPlus }] : []),
   ] as const;
 
   return (
@@ -923,16 +1199,20 @@ function GroupDetailModal({
                     {t("leaveGroup")}
                   </button>
                 </>
-              ) : group.privacy === "public" ? (
+              ) : userMember?.status === "pending" ? (
+                <span className="px-4 py-2 bg-white/10 text-white/80 rounded-xl text-sm font-medium">
+                  Request pending
+                </span>
+              ) : group.privacy === "public" && group.membershipType !== "invite_only" ? (
                 <button
                   onClick={() => onJoin(group.id)}
                   className="px-4 py-2 bg-white text-primary rounded-xl text-sm font-medium hover:bg-white/90 transition-colors"
                 >
-                  {t("joinGroup")}
+                  {group.membershipType === "approval" ? "Request to join" : t("joinGroup")}
                 </button>
               ) : (
                 <span className="px-4 py-2 bg-white/10 text-white/80 rounded-xl text-sm font-medium">
-                  {t("privateGroup")}
+                  {group.membershipType === "invite_only" ? "Invite only" : t("privateGroup")}
                 </span>
               )}
               <button onClick={onClose} className="p-2 bg-white/10 text-white rounded-xl hover:bg-white/20 transition-colors">
@@ -992,6 +1272,19 @@ function GroupDetailModal({
               userMember={userMember}
               isAdmin={isAdmin}
               isOwner={isOwner}
+            />
+          )}
+
+          {currentTab === "requests" && canReviewRequests && (
+            <GroupJoinRequests
+              group={group}
+              requests={joinRequests}
+              loading={joinRequestsLoading}
+              hasMore={joinRequestsHasMore}
+              error={joinRequestsError}
+              busyUid={reviewingRequestUid}
+              onReview={onReviewJoinRequest}
+              onLoadMore={onLoadMoreJoinRequests}
             />
           )}
           
@@ -1221,6 +1514,91 @@ interface GroupMembersProps {
   userMember: GroupMember | null;
   isAdmin: boolean;
   isOwner: boolean;
+}
+
+interface GroupJoinRequestsProps {
+  group: CommunityGroup;
+  requests: GroupMember[];
+  loading: boolean;
+  hasMore: boolean;
+  error: string | null;
+  busyUid: string | null;
+  onReview: (targetUid: string, action: "approve" | "decline") => void;
+  onLoadMore: () => void;
+}
+
+function GroupJoinRequests({
+  group,
+  requests,
+  loading,
+  hasMore,
+  error,
+  busyUid,
+  onReview,
+  onLoadMore,
+}: GroupJoinRequestsProps) {
+  return (
+    <section className="p-4 space-y-4" aria-label={`Join requests for ${group.name}`}>
+      <div>
+        <h3 className="font-semibold text-primary">Membership requests</h3>
+        <p className="text-sm text-primary-muted mt-1">Review people who asked to join this group.</p>
+      </div>
+
+      {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+      {loading && requests.length === 0 && (
+        <div className="flex items-center gap-2 text-sm text-primary-muted" role="status">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading requests…
+        </div>
+      )}
+      {!loading && requests.length === 0 && !error && (
+        <div className="rounded-2xl border border-dashed border-primary/20 p-8 text-center text-sm text-primary-muted">
+          There are no pending join requests.
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {requests.map((request) => (
+          <article key={request.uid} className="flex flex-col gap-3 rounded-xl border border-primary/10 bg-white p-4 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-primary">User {request.uid.slice(0, 8)}</p>
+              <p className="text-xs text-primary-muted">Requested {formatTimeAgo(request.joinedAt)}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onReview(request.uid, "decline")}
+                disabled={busyUid !== null}
+                className="flex items-center gap-1.5 rounded-lg border border-primary/15 px-3 py-2 text-sm text-primary hover:bg-primary/5 disabled:opacity-50"
+              >
+                {busyUid === request.uid ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                Decline
+              </button>
+              <button
+                type="button"
+                onClick={() => onReview(request.uid, "approve")}
+                disabled={busyUid !== null}
+                className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {busyUid === request.uid ? <Loader2 className="h-4 w-4 animate-spin" /> : <_Check className="h-4 w-4" />}
+                Approve
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {hasMore && (
+        <button
+          type="button"
+          onClick={onLoadMore}
+          disabled={loading}
+          className="w-full rounded-xl border border-primary/15 px-4 py-3 text-sm font-medium text-primary hover:bg-primary/5 disabled:opacity-50"
+        >
+          {loading ? "Loading…" : "Load more requests"}
+        </button>
+      )}
+    </section>
+  );
 }
 
 function GroupMembers({ group, members, userMember, isAdmin, isOwner }: GroupMembersProps) {

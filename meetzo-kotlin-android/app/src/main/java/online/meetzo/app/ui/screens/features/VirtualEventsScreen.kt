@@ -138,6 +138,190 @@ fun VirtualEventsScreen(
                 }
             }
         }
+
+        if (uiState.showEventDetail && uiState.selectedEvent != null) {
+            val detailEvent = uiState.selectedEvent!!
+            var detailMsg by remember(detailEvent.id) { mutableStateOf<String?>(null) }
+            var acting by remember(detailEvent.id) { mutableStateOf(false) }
+            val isRegistered = detailEvent.attendeeStatus == "registered" || detailEvent.attendeeStatus == "checked_in"
+            AlertDialog(
+                onDismissRequest = { viewModel.hideEventDetail() },
+                title = { Text(detailEvent.title, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "${getEventTypeLabel(detailEvent.eventType)} · ${getCategoryLabel(detailEvent.category)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (detailEvent.description.isNotBlank()) {
+                            Text(detailEvent.description, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text(
+                            "${formatDateTime(detailEvent.startTime)} · ${formatTimeRange(detailEvent.startTime, detailEvent.endTime)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "Host: ${detailEvent.hostName} · ${detailEvent.registeredCount}/${detailEvent.maxParticipants} spots",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        detailMsg?.let { msg ->
+                            Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !acting,
+                        onClick = {
+                            acting = true
+                            if (isRegistered) {
+                                viewModel.cancelRegistration(detailEvent.id) { ok ->
+                                    acting = false
+                                    detailMsg = if (ok) "Registration cancelled." else "Unable to cancel registration."
+                                }
+                            } else {
+                                viewModel.registerForEvent(detailEvent.id) { ok, status ->
+                                    acting = false
+                                    detailMsg = if (ok) "Registered (${status ?: "confirmed"})!" else (status ?: "Unable to register.")
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (isRegistered) "Cancel RSVP" else "RSVP / Join")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.hideEventDetail() }) { Text("Close") }
+                }
+            )
+        }
+
+        if (viewModel.showFilters) {
+            AlertDialog(
+                onDismissRequest = { viewModel.hideFilters() },
+                title = { Text("Event Filters") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Status", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("scheduled" to "Upcoming", "live" to "Live", "ended" to "Past").forEach { (value, label) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = uiState.selectedStatus == value,
+                                    onClick = { viewModel.setStatus(value) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        Text("Format", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(null to "All", "speed_dating" to "Speed Dating", "mixer" to "Mixer", "workshop" to "Workshop", "game_night" to "Game Night").forEach { (value, label) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = uiState.selectedEventType == value,
+                                    onClick = { viewModel.setEventType(value) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { viewModel.hideFilters() }) { Text("Apply") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        viewModel.setCategory(null)
+                        viewModel.setEventType(null)
+                        viewModel.setStatus("scheduled")
+                        viewModel.hideFilters()
+                    }) { Text("Reset") }
+                }
+            )
+        }
+
+        if (viewModel.showCreateEvent) {
+            var title by remember { mutableStateOf("") }
+            var description by remember { mutableStateOf("") }
+            var eventType by remember { mutableStateOf("mixer") }
+            var category by remember { mutableStateOf("social") }
+            var creating by remember { mutableStateOf(false) }
+            var createErr by remember { mutableStateOf<String?>(null) }
+            AlertDialog(
+                onDismissRequest = { viewModel.hideCreateEvent() },
+                title = { Text(stringResource(R.string.create_event)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = title,
+                            onValueChange = { title = it.take(100) },
+                            label = { Text("Event title") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = { description = it.take(500) },
+                            label = { Text("Description") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("mixer" to "Mixer", "speed_dating" to "Speed Dating", "game_night" to "Games", "workshop" to "Workshop").forEach { (id, label) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = eventType == id,
+                                    onClick = { eventType = id },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("social" to "Social", "dating" to "Dating", "learning" to "Learning").forEach { (id, label) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = category == id,
+                                    onClick = { category = id },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        createErr?.let { err ->
+                            Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = title.trim().length >= 3 && !creating,
+                        onClick = {
+                            creating = true
+                            createErr = null
+                            val now = java.time.Instant.now().plusSeconds(3600)
+                            val end = now.plusSeconds(5400)
+                            viewModel.createEvent(
+                                CreateEventRequest(
+                                    title = title.trim(),
+                                    description = description.trim(),
+                                    eventType = eventType,
+                                    category = category,
+                                    startTime = now.toString(),
+                                    endTime = end.toString()
+                                )
+                            ) { ok, err ->
+                                creating = false
+                                if (!ok) createErr = err ?: "Could not create event"
+                            }
+                        }
+                    ) { Text(if (creating) "Creating..." else "Create") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.hideCreateEvent() }) { Text("Cancel") }
+                }
+            )
+        }
     }
 }
 
@@ -332,13 +516,14 @@ fun EventCard(event: VirtualEvent, onClick: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             painter = painterResource(getEventTypeIcon(event.eventType)),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(64.dp),
+                            modifier = Modifier.size(64.dp),
                         )
                     }
                 }
@@ -482,20 +667,21 @@ fun EventInfoRow(
         )
         if (tags.isNotEmpty()) FlowRow(
             modifier = Modifier.padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             tags.forEach { tag ->
-                AssistChip(
-                    modifier = Modifier.padding(bottom = 4.dp),
-                    onClick = {},
-                    label = { Text(tag, style = MaterialTheme.typography.labelSmall) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(16.dp)
-                )
+                ) {
+                    Text(
+                        tag,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     }
@@ -533,8 +719,8 @@ fun StatusBadge(status: String) {
 
     Box(
         modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 4.dp)
             .background(backgroundColor, RoundedCornerShape(12.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text(
             text = getStatusLabel(status),
@@ -549,8 +735,8 @@ fun StatusBadge(status: String) {
 fun TypeBadge(text: String, icon: Int) {
     Box(
         modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 4.dp)
             .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

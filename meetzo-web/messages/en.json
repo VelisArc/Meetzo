@@ -2232,7 +2232,9 @@
     "temporarilyUnavailable": "Date safety is temporarily unavailable. Please try again.",
     "sharePlansWith": "Share plans with",
     "chooseAcceptedOption": "Choose an accepted contact",
-    "escalationConsent": "For the next plan I share, notify this contact if I have not checked in within two hours after the planned time. I can change this before each share."
+    "escalationConsent": "For the next plan I share, notify this contact if I have not checked in within two hours after the planned time. I can change this before each share.",
+    "scheduleCheckin": "Schedule arrival check-in",
+    "checkinHelp": "I need help"
   },
   "eventsHub": {
     "signedOutTitle": "Meetzo Circles & Events",

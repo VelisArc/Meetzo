@@ -191,20 +191,20 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   return (
-    <header className="admin-header shrink-0 border-b border-[#496056] bg-[#17362d] text-white">
+    <header className="admin-header shrink-0 border-b border-slate-200 bg-white text-black">
       <div className="admin-gutter mx-auto w-full max-w-[1600px]">
         <div className="flex h-16 min-h-16 items-center gap-3">
           <div className="min-w-0 flex-1">
-            {breadcrumb && <nav aria-label="Breadcrumb" className="mb-0.5 truncate font-mono text-[9px] leading-tight text-white/60">{breadcrumb}</nav>}
+            {breadcrumb && <nav aria-label="Breadcrumb" className="mb-0.5 truncate font-mono text-[9px] leading-tight text-black/60">{breadcrumb}</nav>}
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h1 className="shrink-0 text-[22px] leading-none tracking-[-0.02em] text-white">{title}</h1>
-              {description && <p className="max-w-[32ch] truncate text-[11px] leading-tight text-white/70">{description}</p>}
+              <h1 className="shrink-0 text-[22px] leading-none tracking-[-0.02em] text-black">{title}</h1>
+              {description && <p className="max-w-[32ch] truncate text-[11px] leading-tight text-black/70">{description}</p>}
               {meta}
             </div>
           </div>
           {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">{actions}</div>}
         </div>
-        {tabs && <div className="border-t border-white/25">{tabs}</div>}
+        {tabs && <div className="border-t border-slate-200">{tabs}</div>}
       </div>
     </header>
   );
@@ -362,11 +362,11 @@ export function Avatar({
     : "h-9 w-9 text-xs";
   const edge = ring ? "ring-1 ring-slate-200 ring-offset-1 ring-offset-white" : "border border-slate-200";
   const fallbackTones = [
-    "bg-[#eaf4d3] text-[#17362d]",
-    "bg-sky-100 text-sky-800",
+    "bg-slate-100 text-black",
+    "bg-sky-100 text-sky-900",
     "bg-amber-100 text-amber-900",
-    "bg-rose-100 text-rose-800",
-    "bg-violet-100 text-violet-800",
+    "bg-rose-100 text-rose-900",
+    "bg-violet-100 text-violet-900",
   ];
   const fallbackTone = fallbackTones[(name?.charCodeAt(0) ?? 0) % fallbackTones.length];
   if (src && failedSrc !== src) {
@@ -387,10 +387,10 @@ export function Avatar({
 type BtnVariant = "primary" | "secondary" | "ghost" | "outline" | "success" | "successSoft" | "dangerSoft" | "danger";
 
 const BTN_VARIANTS: Record<BtnVariant, string> = {
-  primary: "border border-[#17362d] bg-[#17362d] text-white hover:bg-white hover:text-[#17362d]",
-  secondary: "border border-slate-400 bg-white text-slate-900 hover:border-[#17362d] hover:bg-[#edf5df] hover:text-[#17362d]",
-  ghost: "border border-transparent text-slate-800 hover:border-slate-300 hover:bg-slate-50",
-  outline: "border border-slate-300 bg-white text-slate-800 hover:border-slate-500 hover:bg-slate-50",
+  primary: "border border-black bg-black text-white hover:bg-slate-800",
+  secondary: "border border-slate-300 bg-white text-black hover:border-black hover:bg-slate-100",
+  ghost: "border border-transparent text-black hover:border-slate-300 hover:bg-slate-100",
+  outline: "border border-slate-300 bg-white text-black hover:border-black hover:bg-slate-50",
   success: "border border-emerald-700 bg-emerald-700 text-white hover:bg-white hover:text-emerald-800",
   successSoft: "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
   dangerSoft: "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",
@@ -424,7 +424,7 @@ export function Btn({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`admin-btn admin-btn-${variant} inline-flex shrink-0 items-center justify-center font-medium transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`admin-btn admin-btn-${variant} inline-flex shrink-0 items-center justify-center font-medium transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:opacity-40 ${
         confirm ? "border border-black bg-[#eeeeee] text-black" : BTN_VARIANTS[variant]
       } ${BTN_SIZES[size]} ${full ? "w-full" : ""} ${className}`}
     >
@@ -745,7 +745,7 @@ export function DataTable<T>({
                 key={column.key}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`whitespace-nowrap border-b border-[#cfcfcf] px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#43534b] ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
+                className={`whitespace-nowrap border-b border-[#cfcfcf] px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-black ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
               >
                 {column.label}
               </th>

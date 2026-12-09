@@ -111,7 +111,17 @@ class ChatRepository @Inject constructor() : BaseRepository() {
                     .filter { out -> history.none { it.id == out.clientMessageId } }
                     .map { it.toChatMessage() }
             }.getOrDefault(emptyList())
-            live.postValue(history + pending)
+            val merged = history.map { srv ->
+                val existing = live.value.orEmpty().firstOrNull { it.id == srv.id }
+                val isRead = srv.read || (existing?.read == true)
+                val status = when {
+                    isRead || srv.status == MessageDeliveryStatus.DELIVERED || existing?.status == MessageDeliveryStatus.DELIVERED ->
+                        MessageDeliveryStatus.DELIVERED
+                    else -> srv.status
+                }
+                srv.copy(read = isRead, status = status)
+            }
+            live.postValue(merged + pending)
         }
         _isLoading.postValue(false)
         return live.value.orEmpty()
@@ -122,7 +132,14 @@ class ChatRepository @Inject constructor() : BaseRepository() {
         val current = live.value.orEmpty().toMutableList()
         val existingIdx = current.indexOfFirst { it.id == message.id }
         if (existingIdx >= 0) {
-            current[existingIdx] = message
+            val prev = current[existingIdx]
+            val mergedRead = prev.read || message.read
+            val mergedStatus = if (mergedRead || prev.status == MessageDeliveryStatus.DELIVERED) {
+                MessageDeliveryStatus.DELIVERED
+            } else {
+                message.status
+            }
+            current[existingIdx] = message.copy(read = mergedRead, status = mergedStatus)
         } else {
             current.add(message)
         }
@@ -137,10 +154,26 @@ class ChatRepository @Inject constructor() : BaseRepository() {
 
     fun updateMessageStatus(matchId: String, messageId: String, status: MessageDeliveryStatus) {
         val live = messagesByMatch[matchId] ?: return
-        val current = live.value.orEmpty().map {
-            if (it.id == messageId) it.copy(status = status) else it
+        var updatedMsg: ChatMessage? = null
+        val current = live.value.orEmpty().map { msg ->
+            if (msg.id != messageId) msg
+            else {
+                val nextStatus = when {
+                    msg.read && status != MessageDeliveryStatus.FAILED -> MessageDeliveryStatus.DELIVERED
+                    msg.status == MessageDeliveryStatus.DELIVERED && status == MessageDeliveryStatus.SENT -> MessageDeliveryStatus.DELIVERED
+                    else -> status
+                }
+                msg.copy(status = nextStatus).also { updatedMsg = it }
+            }
         }
         live.postValue(current)
+        updatedMsg?.let { persisted ->
+            if (persisted.status == MessageDeliveryStatus.DELIVERED) {
+                outboxScope.launch {
+                    runCatching { db.messageDao().insertMessage(persisted.toEntity()) }
+                }
+            }
+        }
     }
 
     fun applyRemoteEdit(matchId: String, messageId: String, newContent: String) {
@@ -168,11 +201,23 @@ class ChatRepository @Inject constructor() : BaseRepository() {
     }
 
     fun applyRemoteRead(matchId: String, messageIds: List<String>) {
+        if (messageIds.isEmpty()) return
         val live = messagesByMatch[matchId] ?: return
         val idSet = messageIds.toSet()
+        val updatedRows = mutableListOf<MessageEntity>()
         live.postValue(live.value.orEmpty().map { msg ->
-            if (msg.id in idSet) msg.copy(read = true) else msg
+            if (msg.id in idSet) {
+                val nextStatus = if (msg.status == MessageDeliveryStatus.FAILED) msg.status else MessageDeliveryStatus.DELIVERED
+                val updated = msg.copy(read = true, status = nextStatus)
+                updatedRows.add(updated.toEntity())
+                updated
+            } else msg
         })
+        if (updatedRows.isNotEmpty()) {
+            outboxScope.launch {
+                runCatching { db.messageDao().insertMessages(updatedRows) }
+            }
+        }
     }
 
     suspend fun sendTextMessage(
@@ -220,8 +265,14 @@ class ChatRepository @Inject constructor() : BaseRepository() {
 
         if (result.isSuccess) {
             db.outboxDao().deleteById(clientId)
-            db.messageDao().insertMessage(optimistic.copy(status = MessageDeliveryStatus.SENT).toEntity())
-            updateMessageStatus(matchId, clientId, MessageDeliveryStatus.SENT)
+            val existing = live.value.orEmpty().firstOrNull { it.id == clientId }
+            val resolvedStatus = if (existing?.status == MessageDeliveryStatus.DELIVERED || existing?.read == true) {
+                MessageDeliveryStatus.DELIVERED
+            } else {
+                MessageDeliveryStatus.SENT
+            }
+            db.messageDao().insertMessage(optimistic.copy(read = existing?.read == true, status = resolvedStatus).toEntity())
+            updateMessageStatus(matchId, clientId, resolvedStatus)
             runCatching {
                 chatApi.sendPushNudge(PushNudgeRequest(toUid = targetUid, kind = "chat", matchId = matchId))
             }
@@ -252,8 +303,14 @@ class ChatRepository @Inject constructor() : BaseRepository() {
         )
         if (res.isSuccess) {
             db.outboxDao().deleteById(clientId)
-            db.messageDao().insertMessage(entry.toChatMessage().copy(status = MessageDeliveryStatus.SENT).toEntity())
-            updateMessageStatus(entry.matchId, clientId, MessageDeliveryStatus.SENT)
+            val currentLive = messagesByMatch[entry.matchId]?.value.orEmpty().firstOrNull { it.id == clientId }
+            val resolvedStatus = if (currentLive?.status == MessageDeliveryStatus.DELIVERED || currentLive?.read == true) {
+                MessageDeliveryStatus.DELIVERED
+            } else {
+                MessageDeliveryStatus.SENT
+            }
+            db.messageDao().insertMessage(entry.toChatMessage().copy(read = currentLive?.read == true, status = resolvedStatus).toEntity())
+            updateMessageStatus(entry.matchId, clientId, resolvedStatus)
         } else {
             db.outboxDao().markFailed(clientId, "failed", res.exceptionOrNull()?.message)
             updateMessageStatus(entry.matchId, clientId, MessageDeliveryStatus.FAILED)
@@ -280,9 +337,15 @@ class ChatRepository @Inject constructor() : BaseRepository() {
                 )
                 if (result.isSuccess) {
                     db.outboxDao().deleteById(entry.clientMessageId)
-                    val sentMessage = entry.toChatMessage().copy(status = MessageDeliveryStatus.SENT)
+                    val currentLive = messagesByMatch[entry.matchId]?.value.orEmpty().firstOrNull { it.id == entry.clientMessageId }
+                    val resolvedStatus = if (currentLive?.status == MessageDeliveryStatus.DELIVERED || currentLive?.read == true) {
+                        MessageDeliveryStatus.DELIVERED
+                    } else {
+                        MessageDeliveryStatus.SENT
+                    }
+                    val sentMessage = entry.toChatMessage().copy(read = currentLive?.read == true, status = resolvedStatus)
                     db.messageDao().insertMessage(sentMessage.toEntity())
-                    updateMessageStatus(entry.matchId, entry.clientMessageId, MessageDeliveryStatus.SENT)
+                    updateMessageStatus(entry.matchId, entry.clientMessageId, resolvedStatus)
                 } else {
                     db.outboxDao().markFailed(entry.clientMessageId, "failed", result.exceptionOrNull()?.message)
                     updateMessageStatus(entry.matchId, entry.clientMessageId, MessageDeliveryStatus.FAILED)
@@ -302,7 +365,10 @@ class ChatRepository @Inject constructor() : BaseRepository() {
     }
 
     suspend fun markMatchRead(matchId: String, targetUid: String, messageIds: List<String>): Result<Unit> {
-        socketManager.sendReadReceipt(matchId, targetUid, messageIds)
+        if (messageIds.isNotEmpty()) {
+            applyRemoteRead(matchId, messageIds)
+            socketManager.sendReadReceipt(matchId, targetUid, messageIds)
+        }
         return safeUnitCall("Failed to mark read") { matchApi.markMatchRead(matchId) }
     }
 
@@ -449,14 +515,15 @@ class ChatRepository @Inject constructor() : BaseRepository() {
 
     private fun MessageEntity.toChatMessage(): ChatMessage {
         val rxMap = runCatching { json.decodeFromString<Map<String, String>>(reactions) }.getOrDefault(emptyMap())
+        val isRead = readBy != "[]"
         return ChatMessage(
             id = id,
             matchId = matchId,
             senderUid = senderUid,
             content = content,
             timestamp = createdAt,
-            read = readBy != "[]",
-            status = MessageDeliveryStatus.SENT,
+            read = isRead,
+            status = if (isRead) MessageDeliveryStatus.DELIVERED else MessageDeliveryStatus.SENT,
             edited = edited,
             replyTo = replyTo,
             reactions = rxMap

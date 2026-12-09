@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "데이트 안전 기능을 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
     "sharePlansWith": "계획을 공유할 대상",
     "chooseAcceptedOption": "수락한 연락처 선택",
-    "escalationConsent": "다음에 공유하는 계획에서 예정 시간 후 2시간 이내에 체크인하지 않으면 이 연락처에 알립니다. 공유할 때마다 변경할 수 있습니다."
+    "escalationConsent": "다음에 공유하는 계획에서 예정 시간 후 2시간 이내에 체크인하지 않으면 이 연락처에 알립니다. 공유할 때마다 변경할 수 있습니다.",
+    "scheduleCheckin": "도착 안전 확인 예약",
+    "checkinHelp": "도움이 필요해요"
   },
   "eventsHub": {
     "you": "너",

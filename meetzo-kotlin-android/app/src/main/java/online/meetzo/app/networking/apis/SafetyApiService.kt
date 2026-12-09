@@ -25,7 +25,7 @@ interface SafetyApiService {
     // Date Safety Plans (api.ts & ecosystem.ts)
     @GET("api/safety/date-plans")
     @Headers("Content-Type: application/json")
-    suspend fun getDatePlans(): Response<DatePlansResponse>
+    suspend fun getDatePlans(@Query("matchId") matchId: String? = null): Response<List<DatePlanDto>>
 
     @GET("api/safety/date-plan-share")
     suspend fun getSharedDatePlan(@Query("token") token: String): Response<SharedDatePlanResponse>
@@ -38,7 +38,7 @@ interface SafetyApiService {
     @Headers("Content-Type: application/json")
     suspend fun actOnDatePlan(
         @Path("id") id: String,
-        @Path("action") action: String // checkin, complete, panic, cancel
+        @Path("action") action: String // check-in or cancel
     ): Response<OkResponse>
 
     @POST("api/safety/date-plans/{id}/share-contact")
@@ -46,7 +46,7 @@ interface SafetyApiService {
     suspend fun shareDatePlanWithContact(
         @Path("id") id: String,
         @Body request: ShareDatePlanRequest
-    ): Response<OkResponse>
+    ): Response<ShareDatePlanResponse>
 
     @GET("api/safety/video-verification")
     @Headers("Content-Type: application/json")
@@ -180,7 +180,15 @@ interface SafetyApiService {
 
     @POST("api/safety/date-checkin")
     @Headers("Content-Type: application/json")
-    suspend fun createDateCheckin(@Body request: CreateSafetyDateCheckinRequest): Response<JsonElement>
+    suspend fun createDateCheckin(@Body request: CreateSafetyDateCheckinRequest): Response<DateCheckinResponse>
+
+    @GET("api/safety/date-checkins")
+    @Headers("Content-Type: application/json")
+    suspend fun getDateCheckins(
+        @Query("planId") planId: String? = null,
+        @Query("matchId") matchId: String? = null,
+        @Query("limit") limit: Int = 50
+    ): Response<DateCheckinsResponse>
 
     @POST("api/safety/date-checkin/{checkinId}/respond")
     @Headers("Content-Type: application/json")
@@ -193,21 +201,13 @@ interface SafetyApiService {
 @Serializable
 data class DatePlanDto(
     @SerialName("id") val id: String = "",
-    @SerialName("matchId") val matchId: String? = null,
-    @SerialName("partnerName") val partnerName: String = "",
-    @SerialName("venue") val venue: String = "",
-    @SerialName("address") val address: String = "",
+    @SerialName("matchId") val matchId: String = "",
     @SerialName("scheduledAt") val scheduledAt: String = "",
-    @SerialName("trustedContactName") val trustedContactName: String = "",
-    @SerialName("trustedContactPhone") val trustedContactPhone: String = "",
-    @SerialName("notes") val notes: String = "",
-    @SerialName("status") val status: String = "scheduled",
-    @SerialName("shareToken") val shareToken: String? = null
-)
-
-@Serializable
-data class DatePlansResponse(
-    @SerialName("plans") val plans: List<DatePlanDto> = emptyList()
+    @SerialName("venueLabel") val venueLabel: String = "",
+    @SerialName("status") val status: String = "planned",
+    @SerialName("checkedInAt") val checkedInAt: String? = null,
+    @SerialName("shareExpiresAt") val shareExpiresAt: String? = null,
+    @SerialName("createdAt") val createdAt: String = ""
 )
 
 @Serializable
@@ -231,19 +231,23 @@ data class DatePlanResponse(
 
 @Serializable
 data class CreateDatePlanRequest(
-    @SerialName("matchId") val matchId: String? = null,
-    @SerialName("partnerName") val partnerName: String,
-    @SerialName("venue") val venue: String,
-    @SerialName("address") val address: String = "",
+    @SerialName("matchId") val matchId: String,
     @SerialName("scheduledAt") val scheduledAt: String,
-    @SerialName("trustedContactName") val trustedContactName: String = "",
-    @SerialName("trustedContactPhone") val trustedContactPhone: String = "",
-    @SerialName("notes") val notes: String = ""
+    @SerialName("venueLabel") val venueLabel: String = ""
 )
 
 @Serializable
 data class ShareDatePlanRequest(
-    @SerialName("contactId") val contactId: String
+    @SerialName("contactId") val contactId: String,
+    @SerialName("enableEscalation") val enableEscalation: Boolean = false
+)
+
+@Serializable
+data class ShareDatePlanResponse(
+    @SerialName("ok") val ok: Boolean = false,
+    @SerialName("inviteSent") val inviteSent: Boolean = false,
+    @SerialName("escalationEnabled") val escalationEnabled: Boolean = false,
+    @SerialName("shareExpiresAt") val shareExpiresAt: String? = null
 )
 
 @Serializable
@@ -252,7 +256,8 @@ data class TrustedContactDto(
     @SerialName("name") val name: String = "",
     @SerialName("email") val email: String? = null,
     @SerialName("phone") val phone: String? = null,
-    @SerialName("status") val status: String = "pending"
+    @SerialName("status") val status: String = "pending",
+    @JsonNames("accepted_at") @SerialName("acceptedAt") val acceptedAt: String? = null
 )
 
 @Serializable
@@ -491,6 +496,28 @@ data class CreateSafetyDateCheckinRequest(
     @SerialName("dateSafetyPlanId") val dateSafetyPlanId: String,
     @SerialName("checkinType") val checkinType: String,
     @SerialName("scheduledAt") val scheduledAt: String
+)
+
+@Serializable
+data class DateCheckinDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("dateSafetyPlanId") val dateSafetyPlanId: String = "",
+    @SerialName("scheduledAt") val scheduledAt: String = "",
+    @SerialName("checkinType") val checkinType: String = "arrival",
+    @SerialName("status") val status: String = "pending",
+    @SerialName("respondedAt") val respondedAt: String? = null,
+    @SerialName("reminderSentAt") val reminderSentAt: String? = null,
+    @SerialName("missedAt") val missedAt: String? = null
+)
+
+@Serializable
+data class DateCheckinResponse(
+    @SerialName("checkin") val checkin: DateCheckinDto? = null
+)
+
+@Serializable
+data class DateCheckinsResponse(
+    @SerialName("checkins") val checkins: List<DateCheckinDto> = emptyList()
 )
 
 @Serializable

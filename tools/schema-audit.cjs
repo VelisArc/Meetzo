@@ -28,11 +28,14 @@ db.exec("PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY; PRAGMA temp_sto
 db.exec("CREATE TABLE IF NOT EXISTS _cf_migrations (name TEXT PRIMARY KEY, applied_at TEXT DEFAULT (datetime('now')))");
 const migrationDir = path.join(ROOT, "meetzo-server/migrations");
 const migrations = fs.readdirSync(migrationDir).filter((f) => f.endsWith(".sql")).sort();
+const migrationProblems = [];
 for (const m of migrations) {
   try {
     db.exec(fs.readFileSync(path.join(migrationDir, m), "utf8"));
   } catch (e) {
-    console.log(`MIGRATION FAILED ${m}: ${e.message}`);
+    const problem = `${m}: ${e.message}`;
+    migrationProblems.push(problem);
+    console.log(`MIGRATION FAILED ${problem}`);
   }
 }
 
@@ -225,7 +228,7 @@ if (defaultProblems.length) {
 
 // The audit is only useful if CI can fail on it.
 const findings =
-  problems.length + colRefs.filter((r) => !/^\s*$/.test(r)).length + bad.length + defaultProblems.length;
+  migrationProblems.length + problems.length + colRefs.filter((r) => !/^\s*$/.test(r)).length + bad.length + defaultProblems.length;
 
 db.close();
 for (const suffix of ["", "-wal", "-shm"]) {

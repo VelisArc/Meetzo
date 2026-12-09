@@ -34,6 +34,9 @@ class BillingGiftsViewModel @Inject constructor(
 ) : ViewModel() {
     suspend fun getBillingProviders() = billingRepo.getProviders()
     suspend fun validateCoupon(code: String, planId: String? = null) = billingRepo.validateCoupon(code, planId)
+    suspend fun createOrder(planId: String, uid: String? = null, couponCode: String? = null) =
+        billingRepo.createOrder(planId, uid, couponCode)
+    suspend fun verifyPayment(request: VerifyPaymentRequest) = billingRepo.verifyPayment(request)
     suspend fun getPurchaseHistory() = billingRepo.getPurchaseHistory()
     suspend fun requestRefund(paymentId: String, reason: String) = billingRepo.requestRefund(paymentId, reason)
     suspend fun cancelRefundRequest(id: String) = billingRepo.cancelRefundRequest(id)
@@ -94,8 +97,10 @@ class SocialViewModel @Inject constructor(
     suspend fun getCalendarToken() = coupleRepo.getCalendarToken()
     suspend fun createCalendarToken() = coupleRepo.createCalendarToken()
     suspend fun revokeCalendarToken() = coupleRepo.revokeCalendarToken()
-    suspend fun getCoupleRanking() = coupleRepo.getRanking()
-    suspend fun updateRankingOptIn(optIn: Boolean) = coupleRepo.updateRankingOptIn(optIn)
+    suspend fun getCoupleRanking(period: String = "week", country: String = "", page: Int = 1) =
+        coupleRepo.getRanking(period, country, page)
+    suspend fun updateRankingOptIn(spaceId: String, enabled: Boolean, shareProfile: Boolean? = null) =
+        coupleRepo.updateRankingOptIn(spaceId, enabled, shareProfile)
 
     // Meetup Concierge
     suspend fun getProposals(view: String = "all") = meetupRepo.getProposals(view)
@@ -159,11 +164,17 @@ class WellnessSafetyViewModel @Inject constructor(
     suspend fun updateRelationshipHealth(c: Int, t: Int, q: Int) = wellnessRepo.updateRelationshipHealth(c, t, q)
 
     // Safety
-    suspend fun getDatePlans() = safetyRepo.getDatePlans()
+    suspend fun getDatePlans(matchId: String? = null) = safetyRepo.getDatePlans(matchId)
     suspend fun getSharedDatePlan(token: String) = safetyRepo.getSharedDatePlan(token)
     suspend fun createDatePlan(req: CreateDatePlanRequest) = safetyRepo.createDatePlan(req)
     suspend fun actOnDatePlan(id: String, action: String) = safetyRepo.actOnDatePlan(id, action)
-    suspend fun shareDatePlan(id: String, contactId: String) = safetyRepo.shareDatePlanWithContact(id, contactId)
+    suspend fun shareDatePlan(id: String, contactId: String, enableEscalation: Boolean = false) =
+        safetyRepo.shareDatePlanWithContact(id, contactId, enableEscalation)
+    suspend fun createDateCheckin(request: CreateSafetyDateCheckinRequest) = safetyRepo.createDateCheckin(request)
+    suspend fun getDateCheckins(planId: String? = null, matchId: String? = null, limit: Int = 50) =
+        safetyRepo.getDateCheckins(planId, matchId, limit)
+    suspend fun respondToDateCheckin(checkinId: String, request: RespondSafetyDateCheckinRequest) =
+        safetyRepo.respondToDateCheckin(checkinId, request)
     suspend fun getTrustedContacts() = safetyRepo.getTrustedContacts()
     suspend fun addTrustedContact(name: String, email: String?, phone: String?) =
         safetyRepo.addTrustedContact(name, email, phone)

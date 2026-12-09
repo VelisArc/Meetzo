@@ -33,21 +33,37 @@ import java.util.TimeZone
 private val ISO_UTC = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
     timeZone = TimeZone.getTimeZone("UTC")
 }
+private val ISO_UTC_NO_MS = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+    timeZone = TimeZone.getTimeZone("UTC")
+}
 private val LOCAL_INPUT = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 private val LOCAL_DISPLAY = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
 
+private fun parseIso(iso: String): Date? =
+    runCatching { ISO_UTC.parse(iso) }.getOrNull()
+        ?: runCatching { ISO_UTC_NO_MS.parse(iso.replace("+00:00", "Z")) }.getOrNull()
+        ?: runCatching { java.util.Date.from(java.time.Instant.parse(iso)) }.getOrNull()
+
 private fun isoToLocalInput(iso: String): String =
-    runCatching { LOCAL_INPUT.format(ISO_UTC.parse(iso) ?: Date()) }.getOrDefault(LOCAL_INPUT.format(Date()))
+    runCatching { LOCAL_INPUT.format(parseIso(iso) ?: Date()) }.getOrDefault(LOCAL_INPUT.format(Date()))
 
 private fun localInputToIso(value: String): String? =
     runCatching { ISO_UTC.format(LOCAL_INPUT.parse(value) ?: return null) }.getOrNull()
 
 private fun displayDate(iso: String?): String {
     if (iso.isNullOrBlank()) return "—"
-    return runCatching { LOCAL_DISPLAY.format(ISO_UTC.parse(iso) ?: return "—") }.getOrDefault("—")
+    return runCatching { LOCAL_DISPLAY.format(parseIso(iso) ?: return "—") }.getOrDefault("—")
 }
 
 private val THEMES = listOf("rose", "sunset", "ocean", "forest", "midnight", "lavender")
+private fun themeColor(theme: String): androidx.compose.ui.graphics.Color = when (theme.lowercase()) {
+    "rose" -> androidx.compose.ui.graphics.Color(0xFFE11D48)
+    "sunset" -> androidx.compose.ui.graphics.Color(0xFFF97316)
+    "ocean" -> androidx.compose.ui.graphics.Color(0xFF0284C7)
+    "forest" -> androidx.compose.ui.graphics.Color(0xFF059669)
+    "midnight" -> androidx.compose.ui.graphics.Color(0xFF312E81)
+    else -> androidx.compose.ui.graphics.Color(0xFF7C3AED)
+}
 private val REACTIONS = listOf("heart" to "Love", "laugh" to "Laughed", "tears" to "Moved", "wow" to "Wow", "hug" to "Hug")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -242,7 +258,17 @@ fun TimeCapsulesScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         THEMES.forEach { value ->
-                            FilterChip(selected = theme == value, onClick = { theme = value }, label = { Text(value.take(1).uppercase()) })
+                            val swatch = themeColor(value)
+                            FilterChip(
+                                selected = theme == value,
+                                onClick = { theme = value },
+                                leadingIcon = {
+                                    androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
+                                        drawCircle(swatch)
+                                    }
+                                },
+                                label = { Text(value.replaceFirstChar { it.uppercase() }) }
+                            )
                         }
                     }
                     if (ideas.isNotEmpty()) {
@@ -356,20 +382,27 @@ private fun StatChip(label: String, value: Int, modifier: Modifier = Modifier) {
 
 @Composable
 private fun CapsuleCard(capsule: TimeCapsuleDto, onClick: () -> Unit) {
-    Card(onClick = onClick) {
+    val accent = themeColor(capsule.theme)
+    Card(
+        onClick = onClick,
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.25f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.Canvas(Modifier.size(8.dp)) { drawCircle(accent) }
+                Spacer(Modifier.width(6.dp))
                 Icon(
                     if (capsule.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                     null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = accent
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     capsule.status.replaceFirstChar { it.uppercase() },
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = accent
                 )
                 Spacer(Modifier.weight(1f))
                 Text(displayDate(capsule.unlockAt), fontSize = 10.sp)

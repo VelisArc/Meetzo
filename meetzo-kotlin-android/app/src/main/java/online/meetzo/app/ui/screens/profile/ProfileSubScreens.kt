@@ -38,15 +38,23 @@ fun ProfileCoachScreen(
     var insights by remember { mutableStateOf<List<AiRecommendationDto>>(emptyList()) }
     var smartMatches by remember { mutableStateOf<List<ProfileUserData>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    fun reloadCoach() {
         scope.launch {
-            coachViewModel.getProfileEnhancement().onSuccess { enhancement = it }
-            coachViewModel.getInsights().onSuccess { insights = it }
-            coachViewModel.getSmartMatches().onSuccess { smartMatches = it }
+            loading = true
+            loadError = null
+            val eRes = coachViewModel.getProfileEnhancement().onSuccess { enhancement = it }
+            val iRes = coachViewModel.getInsights().onSuccess { insights = it }
+            val mRes = coachViewModel.getSmartMatches().onSuccess { smartMatches = it }
+            if (eRes.isFailure && iRes.isFailure && mRes.isFailure) {
+                loadError = eRes.exceptionOrNull?.message ?: "Could not load profile insights"
+            }
             loading = false
         }
     }
+
+    LaunchedEffect(Unit) { reloadCoach() }
 
     Scaffold(
         topBar = {
@@ -60,6 +68,13 @@ fun ProfileCoachScreen(
     ) { padding ->
         if (loading) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (loadError != null && enhancement == null && insights.isEmpty() && smartMatches.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(loadError ?: "Unable to load profile coach", color = MaterialTheme.colorScheme.error)
+                    Button(onClick = ::reloadCoach) { Text("Try again") }
+                }
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
@@ -257,6 +272,7 @@ fun PublicProfileScreen(
                     ProfileDetailSheet(
                         profile = profile!!,
                         onDismiss = onBack,
+                        dismissOnAction = false,
                         onLike = { scope.launch { userViewModel.swipe(uid, "like"); onBack() } },
                         onPass = { scope.launch { userViewModel.swipe(uid, "pass"); onBack() } }
                     )

@@ -31,16 +31,30 @@ import {
 import { getAdminUsers, type UserQuery } from "@/lib/adminApi";
 import type { AdminUserRow } from "@/components/admin/types";
 
-const STATUS_OPTIONS = ["", "active", "banned", "deleted", "incomplete"];
-const GENDER_OPTIONS = ["", "male", "female", "nonbinary"];
+const STATUS_OPTIONS = ["", "active", "banned", "incomplete"];
+const GENDER_OPTIONS = [
+  { value: "", label: "Any gender" },
+  { value: "man", label: "Man" },
+  { value: "woman", label: "Woman" },
+  { value: "other", label: "Other" },
+];
 const PLAN_OPTIONS = ["", "free", "premium"];
 const SORT_OPTIONS = [
-  { value: "created_at:desc", label: "Newest first" },
-  { value: "created_at:asc", label: "Oldest first" },
-  { value: "last_seen_at:desc", label: "Recently active" },
-  { value: "full_name:asc", label: "Name A–Z" },
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "last_seen", label: "Recently active" },
+  { value: "name", label: "Name A–Z" },
 ];
 const PAGE_SIZE = 25;
+
+type SearchUserRow = AdminUserRow & {
+  fullName?: string;
+  planTier?: string;
+  moderationStatus?: string;
+  premiumExpiresAt?: string | null;
+  createdAt?: string | null;
+  lastSeenAt?: string | null;
+};
 
 function csvEscape(value: unknown): string {
   const text = value == null ? "" : String(value);
@@ -49,9 +63,9 @@ function csvEscape(value: unknown): string {
 
 export default function AdvancedSearchPage() {
   const { toast } = useAdmin();
-  const [query, setQuery] = useState<UserQuery>({ limit: PAGE_SIZE, offset: 0, sort: "created_at:desc" });
+  const [query, setQuery] = useState<UserQuery>({ limit: PAGE_SIZE, offset: 0, sort: "newest" });
   const [draft, setDraft] = useState<UserQuery>({ q: "", status: "", gender: "", plan: "", country: "" });
-  const [rows, setRows] = useState<AdminUserRow[]>([]);
+  const [rows, setRows] = useState<SearchUserRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,7 +79,7 @@ export default function AdvancedSearchPage() {
       // the shared client profile type is the camelCase render shape. The page
       // renders the admin columns, so narrow the payload to the admin row type
       // here instead of weakening the shared type for every other console.
-      setRows(Array.isArray(payload.rows) ? (payload.rows as unknown as AdminUserRow[]) : []);
+      setRows(Array.isArray(payload.rows) ? (payload.rows as unknown as SearchUserRow[]) : []);
       setTotal(Number(payload.total) || 0);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Search failed");
@@ -90,8 +104,17 @@ export default function AdvancedSearchPage() {
   function exportCsv() {
     const header = ["uid", "full_name", "email", "gender", "country", "city", "status", "plan", "premium_expires_at", "created_at", "last_seen_at"];
     const lines = rows.map((row) => [
-      row.uid, row.full_name, row.email, row.gender, row.country, row.city,
-      row.moderation_status, row.plan_tier, row.premium_expires_at, row.created_at, row.last_seen_at,
+      row.uid,
+      row.fullName ?? row.full_name,
+      row.email,
+      row.gender,
+      row.country,
+      row.city,
+      row.moderationStatus ?? row.moderation_status ?? row.status,
+      row.planTier ?? row.plan_tier,
+      row.premiumExpiresAt ?? row.premium_expires_at,
+      row.createdAt ?? row.created_at,
+      row.lastSeenAt ?? row.last_seen_at,
     ].map(csvEscape).join(","));
     const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -131,7 +154,7 @@ export default function AdvancedSearchPage() {
           </select>
           <select aria-label="Gender" className="h-9 border border-slate-300 px-2 text-[13px]" value={draft.gender ?? ""}
             onChange={(event) => setDraft((current) => ({ ...current, gender: event.target.value }))}>
-            {GENDER_OPTIONS.map((option) => <option key={option} value={option}>{option || "Any gender"}</option>)}
+            {GENDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
           <select aria-label="Plan" className="h-9 border border-slate-300 px-2 text-[13px]" value={draft.plan ?? ""}
             onChange={(event) => setDraft((current) => ({ ...current, plan: event.target.value }))}>
@@ -139,7 +162,7 @@ export default function AdvancedSearchPage() {
           </select>
           <input aria-label="Country" className="h-9 w-36 border border-slate-300 px-2 text-[13px]" placeholder="Country" value={draft.country ?? ""}
             onChange={(event) => setDraft((current) => ({ ...current, country: event.target.value }))} />
-          <select aria-label="Sort" className="h-9 border border-slate-300 px-2 text-[13px]" value={query.sort ?? "created_at:desc"}
+          <select aria-label="Sort" className="h-9 border border-slate-300 px-2 text-[13px]" value={query.sort ?? "newest"}
             onChange={(event) => setQuery((current) => ({ ...current, sort: event.target.value, offset: 0 }))}>
             {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
@@ -159,7 +182,7 @@ export default function AdvancedSearchPage() {
             columns={[
               { key: "name", label: "Member", render: (row) => (
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-slate-900">{row.full_name || "—"}</p>
+                  <p className="truncate font-medium text-slate-900">{row.fullName || row.full_name || "—"}</p>
                   <p className="truncate font-mono text-[10px] text-slate-400">{row.uid}</p>
                 </div>
               ) },
@@ -167,14 +190,19 @@ export default function AdvancedSearchPage() {
               { key: "location", label: "Location", render: (row) => (
                 <span className="text-slate-600">{[row.city, row.country].filter(Boolean).join(", ") || "—"}</span>
               ) },
-              { key: "plan", label: "Plan", render: (row) => (
-                row.plan_tier && row.plan_tier !== "free"
-                  ? <Chip label={row.premium_expires_at ? `${row.plan_tier} · ${fmtDate(row.premium_expires_at)}` : String(row.plan_tier)} variant="gold" />
-                  : <Chip label="free" variant="neutral" />
-              ) },
-              { key: "status", label: "Status", render: (row) => <Chip label={String(row.moderation_status ?? row.status ?? "—")} variant={row.moderation_status === "banned" ? "danger" : row.moderation_status === "active" ? "ok" : "neutral"} /> },
-              { key: "joined", label: "Joined", render: (row) => fmtDate(row.created_at ?? null) },
-              { key: "seen", label: "Last seen", render: (row) => relTime(row.last_seen_at ?? null) },
+              { key: "plan", label: "Plan", render: (row) => {
+                const planTier = row.planTier ?? row.plan_tier;
+                const exp = row.premiumExpiresAt ?? row.premium_expires_at;
+                return planTier && planTier !== "free"
+                  ? <Chip label={exp ? `${planTier} · ${fmtDate(exp)}` : String(planTier)} variant="gold" />
+                  : <Chip label="free" variant="neutral" />;
+              } },
+              { key: "status", label: "Status", render: (row) => {
+                const status = String(row.moderationStatus ?? row.moderation_status ?? row.status ?? "—");
+                return <Chip label={status} variant={status === "banned" ? "danger" : status === "active" ? "ok" : "neutral"} />;
+              } },
+              { key: "joined", label: "Joined", render: (row) => fmtDate(row.createdAt ?? row.created_at ?? null) },
+              { key: "seen", label: "Last seen", render: (row) => relTime(row.lastSeenAt ?? row.last_seen_at ?? null) },
             ]}
           />
         )}

@@ -12,6 +12,7 @@
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -21,7 +22,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
 const serverDir = path.join(repoRoot, "meetzo-server");
 
-const PORT = 8391;
+const PORT = await new Promise((resolve, reject) => {
+  const probe = net.createServer();
+  probe.once("error", reject);
+  probe.listen(0, "127.0.0.1", () => {
+    const address = probe.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    probe.close((error) => error ? reject(error) : resolve(port));
+  });
+});
 const BASE = `http://127.0.0.1:${PORT}`;
 const JWT_SECRET = "qa-quota-harness-secret";
 const INTERNAL_SECRET = "qa-quota-harness-internal";
@@ -198,6 +207,9 @@ async function startServer() {
   });
 
   for (let attempt = 0; attempt < 240; attempt++) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`API exited before becoming healthy:\n${serverLog.join("")}`);
+    }
     try {
       const res = await fetch(`${BASE}/api/health`);
       if (res.ok) return;
@@ -278,6 +290,8 @@ async function run() {
   setQuotas(FREE.uid, { likes_remaining: 3, daily_likes_reset: iso(-1 * DAY_MS) });
   res = await profile(FREE.uid, FREE.email);
   eq("an elapsed window refills", res.json?.likesRemaining, 10);
+  const resetAt = Date.parse(quotas(FREE.uid).daily_likes_reset);
+  check("an elapsed window advances its reset stamp", Number.isFinite(resetAt) && resetAt > Date.now() - 60_000, String(quotas(FREE.uid).daily_likes_reset));
 
   setQuotas(FREE.uid, { likes_remaining: 4, daily_likes_reset: iso(-60 * 60 * 1000) });
   res = await profile(FREE.uid, FREE.email);

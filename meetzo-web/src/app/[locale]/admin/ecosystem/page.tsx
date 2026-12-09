@@ -18,19 +18,32 @@ import { FeatureFlagManager } from "./components/FeatureFlagManager";
 import { ExperimentsManager } from "./components/ExperimentsManager";
 import { CreatorDashboard } from "./components/CreatorDashboard";
 import { VirtualEconomyDashboard } from "./components/VirtualEconomyDashboard";
+import { getAdminEcosystemFlags, getAdminExperiments, getAdminOverview } from "@/lib/adminApi";
 
 export default function AdminEcosystemPage() {
   const { user } = useSession();
 
   const { data: featureFlags, isLoading: flagsLoading } = useQuery({
     queryKey: ["admin-feature-flags"],
-    queryFn: () => fetch("/api/admin/ecosystem/feature-flags", { credentials: "include" }).then(r => r.json()),
+    queryFn: async () => {
+      const res = await getAdminEcosystemFlags();
+      return res.flags.map((f) => ({
+        id: f.key,
+        name: f.description || f.key,
+        key: f.key,
+        enabled: Boolean(f.enabled),
+        percentage: Number(f.rollout_percent ?? 100),
+      }));
+    },
     staleTime: 30_000,
   });
 
   const { data: experiments, isLoading: experimentsLoading } = useQuery({
     queryKey: ["admin-experiments"],
-    queryFn: () => fetch("/api/admin/ecosystem/experiments", { credentials: "include" }).then(r => r.json()),
+    queryFn: async () => {
+      const res = await getAdminExperiments();
+      return Array.isArray(res.experiments) ? res.experiments : [];
+    },
     staleTime: 30_000,
   });
 
@@ -94,13 +107,13 @@ export default function AdminEcosystemPage() {
 }
 
 function EcosystemAnalyticsDashboard() {
-  const { data: stats, isLoading } = useQuery({
+  const { data: overview, isLoading } = useQuery({
     queryKey: ["ecosystem-stats"],
-    queryFn: () => fetch("/api/admin/ecosystem/stats", { credentials: "include" }).then(r => r.json()),
+    queryFn: () => getAdminOverview(),
     staleTime: 60_000,
   });
 
-  if (isLoading || !stats) {
+  if (isLoading || !overview) {
     return (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
@@ -114,26 +127,26 @@ function EcosystemAnalyticsDashboard() {
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <StatCard
         title="Total Users"
-        value={stats.totalUsers || 0}
-        change={stats.userGrowth || 0}
+        value={overview.stats.users || 0}
+        change={overview.stats.users > 0 ? Math.round((overview.stats.new7d / overview.stats.users) * 100) : 0}
         icon={Users}
       />
       <StatCard
-        title="Active Communities"
-        value={stats.activeCommunities || 0}
-        change={stats.communityGrowth || 0}
+        title="Active 24h"
+        value={overview.stats.active24h || 0}
+        change={overview.stats.users > 0 ? Math.round((overview.stats.active24h / overview.stats.users) * 100) : 0}
         icon={Star}
       />
       <StatCard
         title="Total Matches"
-        value={stats.totalMatches || 0}
-        change={stats.matchGrowth || 0}
+        value={overview.stats.matches || 0}
+        change={0}
         icon={Heart}
       />
       <StatCard
-        title="Earnings (₹)"
-        value={stats.totalEarnings || 0}
-        change={stats.earningGrowth || 0}
+        title="Month Revenue (₹)"
+        value={Math.round((overview.stats.revenueMonth || 0) / 100)}
+        change={0}
         icon={Gift}
       />
     </div>

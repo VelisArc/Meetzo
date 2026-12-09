@@ -30,9 +30,12 @@ fun AdminScreen(onBack: () -> Unit) {
     var stats by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
     var flags by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
+    var adminError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        check = vm.checkAdmin().getOrNull()
+        val res = vm.checkAdmin()
+        check = res.getOrNull()
+        if (res.isFailure) adminError = res.exceptionOrNull()?.message
         if (check?.isAdmin == true) {
             vm.getStats().getOrNull()?.let { stats = it }
             vm.getEcosystemFlags().getOrNull()?.let { flags = it }
@@ -56,7 +59,10 @@ fun AdminScreen(onBack: () -> Unit) {
             }
         } else if (check?.isAdmin != true) {
             Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Staff admin access is required to view this console.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (check != null) "Staff admin access is required to view this console." else "Unable to verify admin access. Please check your connection and try again.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         } else {
             LazyColumn(

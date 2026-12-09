@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "Buluşma güvenliği geçici olarak kullanılamıyor. Tekrar deneyin.",
     "sharePlansWith": "Planları şu kişiyle paylaş",
     "chooseAcceptedOption": "Kabul etmiş bir kişi seçin",
-    "escalationConsent": "Paylaşacağım bir sonraki plan için, planlanan saatten iki saat sonra check-in yapmamışsam bu kişiye haber ver. Bunu her paylaşımdan önce değiştirebilirim."
+    "escalationConsent": "Paylaşacağım bir sonraki plan için, planlanan saatten iki saat sonra check-in yapmamışsam bu kişiye haber ver. Bunu her paylaşımdan önce değiştirebilirim.",
+    "scheduleCheckin": "Varış güvenlik kontrolü planla",
+    "checkinHelp": "Yardıma ihtiyacım var"
   },
   "eventsHub": {
     "you": "Sen",

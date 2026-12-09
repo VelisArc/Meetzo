@@ -303,7 +303,7 @@ private fun ChatRow(
                 Text(
                     text = when {
                         isTyping -> "typing..."
-                        !match.lastMessage.isNullOrBlank() -> match.lastMessage
+                        !match.lastMessage.isNullOrBlank() -> formatConversationPreview(match.lastMessage)
                         isUnread -> "New message"
                         else -> "Tap to say hello"
                     },
@@ -334,4 +334,22 @@ private fun ChatRow(
             }
         }
     }
+}
+
+private fun formatConversationPreview(raw: String): String {
+    if (raw.startsWith("[PHOTO] ")) return "📷 Photo"
+    if (raw.startsWith("[VOICE] ")) return "🎵 Voice note"
+    runCatching {
+        val obj = org.json.JSONObject(raw)
+        when (obj.optString("type")) {
+            "image" -> {
+                val cap = obj.optString("caption").trim()
+                return if (cap.isNotEmpty()) "📷 $cap" else "📷 Photo"
+            }
+            "audio" -> return "🎵 Voice note"
+            "call_record" -> return if (obj.optString("callType") == "video") "📹 Video call" else "📞 Voice call"
+            else -> Unit
+        }
+    }
+    return raw
 }

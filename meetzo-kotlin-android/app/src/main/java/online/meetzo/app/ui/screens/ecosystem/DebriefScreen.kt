@@ -54,7 +54,7 @@ private fun displayDate(iso: String): String =
 private fun isValidDate(value: String): Boolean =
     runCatching { DATE_PARSER.parse(value) != null && value.matches(Regex("""\d{4}-\d{2}-\d{2}""")) }.getOrDefault(false)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DebriefScreen(
     navController: androidx.navigation.NavController,
@@ -223,6 +223,13 @@ fun DebriefScreen(
                     item {
                         Card(shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.padding(16.dp)) {
+                                if (summaryEntries > 0 || streakWeeks > 0 || mutualDates > 0) {
+                                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        StatCard(Modifier.weight(1f), "Entries", summaryEntries.toString())
+                                        StatCard(Modifier.weight(1f), "Streak", "${streakWeeks}w")
+                                        StatCard(Modifier.weight(1f), "Mutual", mutualDates.toString())
+                                    }
+                                }
                                 Text("How did it go?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text("Private by default. Your note and comfort score never reach your match.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -231,14 +238,18 @@ fun DebriefScreen(
                                 if (partners.isEmpty()) {
                                     Text("No matches yet — reflect once you have one.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 } else {
-                                    partners.forEach { partner ->
-                                        val selected = partner.uid == partnerUid
-                                        InputChip(
-                                            selected = selected,
-                                            onClick = { partnerUid = partner.uid },
-                                            label = { Text(partner.name) },
-                                            modifier = Modifier.padding(end = 6.dp, top = 4.dp),
-                                        )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        partners.forEach { partner ->
+                                            val selected = partner.uid == partnerUid
+                                            InputChip(
+                                                selected = selected,
+                                                onClick = { partnerUid = partner.uid },
+                                                label = { Text(partner.name) },
+                                            )
+                                        }
                                     }
                                 }
 
@@ -340,7 +351,25 @@ fun DebriefScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (data == null) {
-                            item { CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally)) }
+                            item {
+                                if (loading) {
+                                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator()
+                                    }
+                                } else {
+                                    Card(shape = RoundedCornerShape(16.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("No insights yet", fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "Log your first date reflection to see mood, spark streaks, and chemistry patterns.",
+                                                fontSize = 13.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         } else {
                             item {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "An toàn hẹn hò tạm thời không khả dụng. Hãy thử lại.",
     "sharePlansWith": "Chia sẻ kế hoạch với",
     "chooseAcceptedOption": "Chọn một liên hệ đã chấp nhận",
-    "escalationConsent": "Với kế hoạch tiếp theo tôi chia sẻ, hãy thông báo cho liên hệ này nếu tôi chưa check in trong vòng hai giờ sau thời gian dự kiến. Tôi có thể thay đổi điều này trước mỗi lần chia sẻ."
+    "escalationConsent": "Với kế hoạch tiếp theo tôi chia sẻ, hãy thông báo cho liên hệ này nếu tôi chưa check in trong vòng hai giờ sau thời gian dự kiến. Tôi có thể thay đổi điều này trước mỗi lần chia sẻ.",
+    "scheduleCheckin": "Lên lịch check-in an toàn khi đến",
+    "checkinHelp": "Tôi cần trợ giúp"
   },
   "eventsHub": {
     "you": "Bạn",

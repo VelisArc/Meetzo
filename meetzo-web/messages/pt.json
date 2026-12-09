@@ -2157,7 +2157,9 @@
     "temporarilyUnavailable": "A segurança de encontros está temporariamente indisponível. Tente novamente.",
     "sharePlansWith": "Compartilhar planos com",
     "chooseAcceptedOption": "Escolha um contato que aceitou",
-    "escalationConsent": "Para o próximo plano que eu compartilhar, avise este contato se eu não tiver feito o check-in em até duas horas após o horário marcado. Posso alterar isso antes de cada compartilhamento."
+    "escalationConsent": "Para o próximo plano que eu compartilhar, avise este contato se eu não tiver feito o check-in em até duas horas após o horário marcado. Posso alterar isso antes de cada compartilhamento.",
+    "scheduleCheckin": "Agendar check-in de chegada",
+    "checkinHelp": "Preciso de ajuda"
   },
   "eventsHub": {
     "you": "Você",

@@ -33,7 +33,7 @@ def firebaseValue = { envName, configValue -> System.getenv(envName) ?: configVa
 
 android {
     namespace 'online.meetzo.app'
-    compileSdk 35
+    compileSdk 36
 
     sourceSets {
         main {
@@ -46,8 +46,8 @@ android {
     defaultConfig {
         applicationId "online.meetzo.app"
         minSdk 26
-        targetSdk 35
-        versionCode 23500
+        targetSdk 36
+        versionCode 23501
         versionName "2.35.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

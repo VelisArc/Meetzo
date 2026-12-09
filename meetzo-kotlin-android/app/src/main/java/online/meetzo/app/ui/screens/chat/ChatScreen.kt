@@ -1,6 +1,7 @@
 package online.meetzo.app.ui.screens.chat
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,8 +33,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -73,6 +77,7 @@ fun ChatScreen(
     val matches by matchViewModel.matches.observeAsState(emptyList())
     val currentUser by authViewModel.userData.observeAsState()
     val onlineUsers by chatViewModel.onlineUsers.collectAsState()
+    val isConnected by chatViewModel.isConnected.collectAsState()
     val partnerTypingMap by chatViewModel.partnerTyping.observeAsState(emptyMap())
     val isLoading by chatViewModel.isLoading.observeAsState(false)
 
@@ -119,6 +124,7 @@ fun ChatScreen(
     var disappearingEnabled by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
     var showUnmatchConfirm by remember { mutableStateOf(false) }
+    var fullScreenImage by remember { mutableStateOf<Pair<String, String?>?>(null) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -150,13 +156,26 @@ fun ChatScreen(
         }
     }
 
+    LaunchedEffect(matchId, isConnected) {
+        if (isConnected) {
+            chatViewModel.loadHistory(matchId)
+        }
+    }
+
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
-            val unreadIds = messages.filter { it.senderUid != currentUser?.uid && !it.read }.map { it.id }
-            if (unreadIds.isNotEmpty() && partnerUid.isNotBlank()) {
-                chatViewModel.markMatchRead(matchId, partnerUid, unreadIds)
-            }
+        }
+    }
+
+    val myUid = currentUser?.uid.orEmpty()
+    val unreadPartnerIds = remember(messages, myUid) {
+        if (myUid.isBlank()) emptyList()
+        else messages.filter { it.senderUid.isNotBlank() && it.senderUid != myUid && !it.read }.map { it.id }
+    }
+    LaunchedEffect(matchId, partnerUid, myUid, unreadPartnerIds) {
+        if (myUid.isNotBlank() && partnerUid.isNotBlank() && unreadPartnerIds.isNotEmpty()) {
+            chatViewModel.markMatchRead(matchId, partnerUid, unreadPartnerIds)
         }
     }
 
@@ -296,9 +315,8 @@ fun ChatScreen(
                                 leadingIcon = { Icon(Icons.Filled.Psychology, null) },
                                 onClick = {
                                     showMenu = false
-                                    partnerProfile?.fullName?.let { name ->
-                                        navController.navigate("coach/$matchId/${Uri.encode(name)}")
-                                    }
+                                    val name = partnerProfile?.fullName?.takeIf { it.isNotBlank() } ?: "Match"
+                                    navController.navigate("coach/$matchId/${Uri.encode(name)}")
                                 }
                             )
                             DropdownMenuItem(
@@ -351,7 +369,21 @@ fun ChatScreen(
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Search results (${searchResults.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             searchResults.take(4).forEach { r ->
-                                Text("• ${r.content}", fontSize = 12.sp, maxLines = 1)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            val targetIdx = messages.indexOfFirst { it.id == r.id }
+                                            if (targetIdx >= 0) {
+                                                scope.launch { listState.animateScrollToItem(targetIdx) }
+                                            }
+                                            showSearchBar = false
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 4.dp)
+                                ) {
+                                    Text("• ${r.content}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -417,7 +449,7 @@ fun ChatScreen(
                         val replyTarget = message.replyTo?.let { rid -> messages.firstOrNull { it.id == rid } }
                         MessageBubble(
                             message = message,
-                            replyPreview = replyTarget?.content,
+                            replyPreview = replyTarget?.content?.let(::formatMessagePreviewText),
                             translatedText = translatedTexts[message.id],
                             isMine = message.senderUid == currentUser?.uid,
                             isPlayingAudio = playingMsgId == message.id,
@@ -429,6 +461,9 @@ fun ChatScreen(
                                     playingMsgId = message.id
                                     audioHelper.playUrl(url, onCompletion = { playingMsgId = null }, onError = { playingMsgId = null })
                                 }
+                            },
+                            onOpenImage = { url, caption ->
+                                fullScreenImage = url to caption
                             },
                             onLongPress = { selectedMessage = message },
                             onRetry = {
@@ -450,12 +485,13 @@ fun ChatScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (editingMessage != null) "Editing: ${editingMessage!!.content}" else "Replying to: ${replyToMessage!!.content}",
+                            text = if (editingMessage != null) "Editing: ${formatMessagePreviewText(editingMessage!!.content)}" else "Replying to: ${formatMessagePreviewText(replyToMessage!!.content)}",
                             fontSize = 12.sp,
                             maxLines = 1,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = {
+                            if (editingMessage != null) draft = ""
                             replyToMessage = null
                             editingMessage = null
                         }, modifier = Modifier.size(28.dp)) {
@@ -504,11 +540,14 @@ fun ChatScreen(
                                 val myUid = currentUser?.uid ?: return@Button
                                 isSendingMedia = true
                                 scope.launch {
-                                    chatViewModel.uploadAndSendMedia(matchId, partnerUid, myUid, stagedImageFile, pendingImageMime, "[PHOTO]")
+                                    val res = chatViewModel.uploadAndSendMedia(matchId, partnerUid, myUid, stagedImageFile, pendingImageMime, "[PHOTO]")
                                     runCatching { stagedImageFile.delete() }
                                     pendingImageFile = null
                                     pendingImageUri = null
                                     isSendingMedia = false
+                                    if (res.isFailure) {
+                                        snackbarHostState.showSnackbar(res.exceptionOrNull?.message ?: "Failed to send photo")
+                                    }
                                 }
                             },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
@@ -579,14 +618,26 @@ fun ChatScreen(
                             enabled = !isSendingMedia && partnerUid.isNotBlank(),
                             onClick = {
                                 val myUid = currentUser?.uid ?: return@Button
+                                val duration = pendingVoiceDuration
                                 audioHelper.stopPlayback()
                                 isPlayingPendingVoice = false
                                 isSendingMedia = true
                                 scope.launch {
-                                    chatViewModel.uploadAndSendMedia(matchId, partnerUid, myUid, stagedVoice, "audio/mp4", "[VOICE]")
+                                    val res = chatViewModel.uploadAndSendMedia(
+                                        matchId = matchId,
+                                        targetUid = partnerUid,
+                                        senderUid = myUid,
+                                        file = stagedVoice,
+                                        mimeType = "audio/mp4",
+                                        prefixTag = "[VOICE]",
+                                        durationSeconds = duration
+                                    )
                                     runCatching { stagedVoice.delete() }
                                     pendingVoiceFile = null
                                     isSendingMedia = false
+                                    if (res.isFailure) {
+                                        snackbarHostState.showSnackbar(res.exceptionOrNull?.message ?: "Failed to send voice note")
+                                    }
                                 }
                             },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
@@ -891,8 +942,14 @@ fun ChatScreen(
                 TextButton(onClick = {
                     scope.launch {
                         matchViewModel.unmatch(matchId)
-                        showUnmatchConfirm = false
-                        onBack()
+                            .onSuccess {
+                                showUnmatchConfirm = false
+                                onBack()
+                            }
+                            .onFailure { err ->
+                                showUnmatchConfirm = false
+                                snackbarHostState.showSnackbar(err.message ?: "Failed to unmatch")
+                            }
                     }
                 }) { Text("Unmatch", color = MaterialTheme.colorScheme.error) }
             },
@@ -901,7 +958,135 @@ fun ChatScreen(
             }
         )
     }
+
+    fullScreenImage?.let { (imageUrl, caption) ->
+        Dialog(
+            onDismissRequest = { fullScreenImage = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable { fullScreenImage = null }
+            ) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = caption ?: "Chat photo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = 64.dp)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { fullScreenImage = null },
+                        modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                    }
+                    IconButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(imageUrl)))
+                            }
+                        },
+                        modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                    ) {
+                        Icon(Icons.Filled.OpenInNew, contentDescription = "Open image in browser", tint = Color.White)
+                    }
+                }
+
+                if (!caption.isNullOrBlank()) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(20.dp)
+                    ) {
+                        Text(
+                            text = caption,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
+
+private fun normalizeChatMediaUrl(rawUrl: String): String {
+    val trimmed = rawUrl.trim()
+    return if (trimmed.startsWith("/")) "https://api.meetzo.online$trimmed" else trimmed
+}
+
+private fun parseChatImagePayload(content: String): Pair<String, String?>? {
+    runCatching {
+        val obj = JSONObject(content)
+        if (obj.optString("type") == "image") {
+            val url = normalizeChatMediaUrl(obj.optString("url"))
+            if (url.isNotBlank()) {
+                val cap = obj.optString("caption").takeIf { it.isNotBlank() }
+                return url to cap
+            }
+        }
+    }
+    if (content.startsWith("[PHOTO] ")) {
+        val lines = content.removePrefix("[PHOTO] ").split("\n", limit = 2)
+        val url = normalizeChatMediaUrl(lines.firstOrNull().orEmpty())
+        if (url.isNotBlank()) {
+            return url to lines.getOrNull(1)?.takeIf { it.isNotBlank() }
+        }
+    }
+    return null
+}
+
+private fun parseChatAudioPayload(content: String): String? {
+    runCatching {
+        val obj = JSONObject(content)
+        if (obj.optString("type") == "audio") {
+            val url = normalizeChatMediaUrl(obj.optString("url"))
+            if (url.isNotBlank()) return url
+        }
+    }
+    if (content.startsWith("[VOICE] ")) {
+        val url = normalizeChatMediaUrl(content.removePrefix("[VOICE] "))
+        if (url.isNotBlank()) return url
+    }
+    return null
+}
+
+private fun formatMessagePreviewText(content: String): String {
+    parseChatImagePayload(content)?.let { (_, cap) ->
+        return if (!cap.isNullOrBlank()) "📷 $cap" else "📷 Photo"
+    }
+    parseChatAudioPayload(content)?.let { return "🎵 Voice note" }
+    runCatching {
+        val obj = JSONObject(content)
+        if (obj.optString("type") == "call_record") {
+            return if (obj.optString("callType") == "video") "📹 Video call" else "📞 Voice call"
+        }
+    }
+    return content
+}
+
+private fun formatChatMessageTime(iso: String): String =
+    runCatching {
+        java.time.Instant.parse(iso)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+    }.getOrDefault("")
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -912,12 +1097,13 @@ private fun MessageBubble(
     isMine: Boolean,
     isPlayingAudio: Boolean,
     onPlayVoice: (String) -> Unit,
+    onOpenImage: (String, String?) -> Unit,
     onLongPress: () -> Unit,
     onRetry: () -> Unit
 ) {
     val content = message.content
-    val isPhoto = content.startsWith("[PHOTO] ")
-    val isVoice = content.startsWith("[VOICE] ")
+    val photoPayload = remember(content) { parseChatImagePayload(content) }
+    val audioUrl = remember(content) { parseChatAudioPayload(content) }
     val callRecord = remember(content) {
         runCatching { JSONObject(content).takeIf { it.optString("type") == "call_record" } }.getOrNull()
     }
@@ -938,7 +1124,12 @@ private fun MessageBubble(
                     )
                 )
                 .background(if (isMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                .combinedClickable(
+                    onClick = {
+                        photoPayload?.let { (url, cap) -> onOpenImage(url, cap) }
+                    },
+                    onLongClick = onLongPress
+                )
                 .padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -980,24 +1171,44 @@ private fun MessageBubble(
                             }
                         }
                     }
-                    isPhoto -> {
-                        val lines = content.removePrefix("[PHOTO] ").split("\n", limit = 2)
-                        val url = lines.firstOrNull().orEmpty()
-                        AsyncImage(
-                            model = url,
-                            contentDescription = "Chat photo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(10.dp))
-                        )
-                        if (lines.size > 1 && lines[1].isNotBlank()) {
-                            Text(lines[1], fontSize = 14.sp, color = if (isMine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                    photoPayload != null -> {
+                        val (url, caption) = photoPayload
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(190.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onOpenImage(url, caption) }
+                        ) {
+                            AsyncImage(
+                                model = url,
+                                contentDescription = caption ?: "Chat photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.45f),
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Fullscreen,
+                                    contentDescription = "Open full screen",
+                                    tint = Color.White,
+                                    modifier = Modifier.padding(4.dp).size(14.dp)
+                                )
+                            }
+                        }
+                        if (!caption.isNullOrBlank()) {
+                            Text(caption, fontSize = 14.sp, color = if (isMine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                         }
                     }
-                    isVoice -> {
-                        val url = content.removePrefix("[VOICE] ").trim()
+                    audioUrl != null -> {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable { onPlayVoice(url) }
+                            modifier = Modifier.clickable { onPlayVoice(audioUrl) }
                         ) {
                             Icon(
                                 imageVector = if (isPlayingAudio) Icons.Filled.Stop else Icons.Filled.PlayArrow,
@@ -1031,9 +1242,18 @@ private fun MessageBubble(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val timeLabel = formatChatMessageTime(message.timestamp)
+                    if (timeLabel.isNotBlank()) {
+                        Text(
+                            text = timeLabel,
+                            fontSize = 10.sp,
+                            color = if (isMine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f)
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (message.edited) {
                         Text(
                             text = "edited",
@@ -1043,21 +1263,46 @@ private fun MessageBubble(
                         )
                     }
                     if (isMine) {
-                        val tick = when {
-                            message.read -> "✓✓ Read"
-                            message.status == MessageDeliveryStatus.SENDING -> "Sending…"
-                            message.status == MessageDeliveryStatus.FAILED -> "Failed"
-                            message.status == MessageDeliveryStatus.DELIVERED -> "✓✓"
-                            else -> "✓"
+                        val (tickIcon, tickColor, tickLabel) = when {
+                            message.read -> Triple(Icons.Filled.DoneAll, Color(0xFF38BDF8), "Read")
+                            message.status == MessageDeliveryStatus.SENDING -> Triple(
+                                Icons.Filled.Schedule,
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+                                "Sending"
+                            )
+                            message.status == MessageDeliveryStatus.FAILED -> Triple(
+                                Icons.Filled.ErrorOutline,
+                                Color(0xFFFCA5A5),
+                                "Failed"
+                            )
+                            message.status == MessageDeliveryStatus.DELIVERED -> Triple(
+                                Icons.Filled.DoneAll,
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                "Delivered"
+                            )
+                            else -> Triple(
+                                Icons.Filled.Done,
+                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                                "Sent"
+                            )
                         }
-                        Text(
-                            text = tick,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+                        Icon(
+                            imageVector = tickIcon,
+                            contentDescription = tickLabel,
+                            tint = tickColor,
+                            modifier = Modifier.size(14.dp)
                         )
+                        if (message.read) {
+                            Text(
+                                text = "Read",
+                                fontSize = 10.sp,
+                                color = Color(0xFF38BDF8),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         if (message.status == MessageDeliveryStatus.FAILED) {
                             TextButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)) {
-                                Text("Retry", fontSize = 10.sp, color = MaterialTheme.colorScheme.onPrimary)
+                                Text("Retry", fontSize = 10.sp, color = Color(0xFFFCA5A5))
                             }
                         }
                     }

@@ -10,6 +10,7 @@ const LOCALES = ["en", "hi", "es", "fr", "de", "pt", "it", "ru", "ar", "zh", "ja
 const PUBLIC_ROUTES = [
   { path: "", changeFrequency: "daily" as const, priority: 1 },
   { path: "/welcome", changeFrequency: "weekly" as const, priority: 0.9 },
+  { path: "/download", changeFrequency: "monthly" as const, priority: 0.7 },
   { path: "/auth", changeFrequency: "monthly" as const, priority: 0.6 },
   { path: "/premium", changeFrequency: "monthly" as const, priority: 0.7 },
   { path: "/referral", changeFrequency: "monthly" as const, priority: 0.5 },

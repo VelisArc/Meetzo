@@ -20,6 +20,9 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import online.meetzo.app.networking.apis.*
+import online.meetzo.app.ui.components.*
+import online.meetzo.app.ui.theme.MeetzoGoldDark
+import online.meetzo.app.ui.theme.MeetzoGoldLight
 import online.meetzo.app.viewmodel.MatchViewModel
 import online.meetzo.app.viewmodel.SocialViewModel
 
@@ -888,42 +891,172 @@ private fun pulseActionOwner(assignedTo: String?): String = when (assignedTo?.lo
     else -> assignedTo.orEmpty()
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CoupleRankingsScreen(onBack: () -> Unit) {
     val vm: SocialViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     var ranking by remember { mutableStateOf<CoupleRankingResponse?>(null) }
+    var spaces by remember { mutableStateOf<List<CoupleSpaceDto>>(emptyList()) }
+    var period by remember { mutableStateOf("week") }
+    var selectedCountry by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { vm.getCoupleRanking().onSuccess { ranking = it } }
+    fun load(p: String = period, c: String = selectedCountry) {
+        scope.launch {
+            loading = ranking == null
+            error = null
+            vm.getSpaces().onSuccess { res -> spaces = res.filter { it.status == "active" } }
+            vm.getCoupleRanking(p, c, 1)
+                .onSuccess { ranking = it }
+                .onFailure { error = it.message ?: "Failed to load couple rankings" }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { load() }
+
+    val activeSpace = spaces.firstOrNull()
+    val joined = activeSpace != null && (ranking?.joined?.contains(activeSpace.id) == true || ranking?.optedIn == true)
+    val sharing = activeSpace != null && ranking?.sharing?.contains(activeSpace.id) == true
+    val entries = ranking?.allEntries.orEmpty()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Couple Rankings") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = { IconButton(onClick = { load() }) { Icon(Icons.Filled.Refresh, "Refresh") } }
             )
         }
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Opt in to Couple Leaderboard", fontWeight = FontWeight.Medium)
-                        Switch(
-                            checked = ranking?.optedIn == true,
-                            onCheckedChange = { optIn ->
-                                scope.launch { vm.updateRankingOptIn(optIn).onSuccess { ranking = it } }
+                PremiumHeroBanner(
+                    title = "Global Couple Leaderboard",
+                    subtitle = "Celebrate connection streaks, check-ins, and milestones together.",
+                    badgeText = "${period.replaceFirstChar { it.uppercase() }} Standings",
+                    icon = Icons.Filled.Favorite,
+                    stats = listOf(
+                        HeroStat("Couples", "${ranking?.total ?: entries.size}"),
+                        HeroStat("Status", if (joined) "Joined" else "Not Joined")
+                    )
+                )
+            }
+
+            error?.let { err ->
+                item { PremiumNoticeBanner(message = err, isError = true, onDismiss = { error = null }) }
+            }
+
+            if (activeSpace != null) {
+                item {
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Participate in Leaderboard", fontWeight = FontWeight.Bold)
+                                    Text("Space: ${activeSpace.title.ifBlank { "Your Couple Space" }}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(
+                                    checked = joined,
+                                    onCheckedChange = { optIn ->
+                                        scope.launch {
+                                            vm.updateRankingOptIn(activeSpace.id, optIn, sharing)
+                                                .onSuccess { load() }
+                                                .onFailure { error = it.message ?: "Failed to update leaderboard status" }
+                                        }
+                                    }
+                                )
                             }
+                            if (joined) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Show partner names publicly", fontSize = 13.sp)
+                                    Switch(
+                                        checked = sharing,
+                                        onCheckedChange = { nextShare ->
+                                            scope.launch {
+                                                vm.updateRankingOptIn(activeSpace.id, true, nextShare)
+                                                    .onSuccess { load() }
+                                                    .onFailure { error = it.message ?: "Failed to update sharing preference" }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("week" to "This Week", "month" to "This Month", "year" to "This Year").forEach { (key, label) ->
+                        FilterChip(
+                            selected = period == key,
+                            onClick = { period = key; load(key, selectedCountry) },
+                            label = { Text(label) }
+                        )
+                    }
+                    ranking?.countries.orEmpty().take(5).forEach { country ->
+                        FilterChip(
+                            selected = selectedCountry == country,
+                            onClick = {
+                                val next = if (selectedCountry == country) "" else country
+                                selectedCountry = next
+                                load(period, next)
+                            },
+                            label = { Text(country) }
                         )
                     }
                 }
             }
-            items(ranking?.allEntries.orEmpty()) { entry ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("#${entry.rank} ${entry.title}", fontWeight = FontWeight.SemiBold)
-                        Text("${entry.score} pts · ${entry.daysTogether}d", color = MaterialTheme.colorScheme.primary)
+
+            if (loading && ranking == null) {
+                item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            } else if (entries.isEmpty()) {
+                item {
+                    PremiumEmptyState(
+                        icon = Icons.Filled.Leaderboard,
+                        title = "No Couple Entries Yet",
+                        subtitle = "Active couples who opt in will appear here."
+                    )
+                }
+            } else {
+                item {
+                    MetallicLeaderboardPodium(
+                        entries = entries.take(3).map { e ->
+                            PodiumEntry(
+                                rank = e.rank.coerceAtLeast(1),
+                                title = e.displayTitle,
+                                subtitle = e.countries.firstOrNull().orEmpty(),
+                                metric = "${e.score}/100",
+                                isOwn = e.own
+                            )
+                        }
+                    )
+                }
+                items(entries.drop(3), key = { "${it.rank}_${it.alias}_${it.title}" }) { entry ->
+                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            MetallicRankBadge(entry.rank)
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.displayTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                val sub = buildList {
+                                    if (entry.own) add("You")
+                                    if (entry.countries.isNotEmpty()) add(entry.countries.joinToString(", "))
+                                    if (entry.daysTogether > 0) add("${entry.daysTogether}d together")
+                                }.joinToString(" · ")
+                                if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
+                                Text("${entry.score}/100", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
+                        }
                     }
                 }
             }

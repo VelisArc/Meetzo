@@ -211,11 +211,15 @@ interface CoupleSpaceApiService {
 
     @GET("api/couple/ranking")
     @Headers("Content-Type: application/json")
-    suspend fun getRanking(): Response<CoupleRankingResponse>
+    suspend fun getRanking(
+        @Query("period") period: String = "week",
+        @Query("country") country: String = "",
+        @Query("page") page: Int = 1
+    ): Response<CoupleRankingResponse>
 
     @POST("api/couple/ranking")
     @Headers("Content-Type: application/json")
-    suspend fun updateRankingOptIn(@Body request: CoupleRankingOptInRequest): Response<CoupleRankingResponse>
+    suspend fun updateRankingOptIn(@Body request: CoupleRankingOptInRequest): Response<OkResponse>
 }
 
 @Serializable
@@ -471,15 +475,38 @@ data class CoupleCalendarTokenResponse(
 )
 
 @Serializable
-data class CoupleRankingEntryDto(
-    @SerialName("rank") val rank: Int = 0,
-    @SerialName("title") val title: String = "",
-    @SerialName("score") val score: Int = 0,
-    @SerialName("daysTogether") val daysTogether: Int = 0
+data class CoupleRankingProfileDto(
+    @SerialName("uid") val uid: String = "",
+    @SerialName("name") val name: String = ""
 )
 
 @Serializable
+data class CoupleRankingEntryDto(
+    @SerialName("rank") val rank: Int = 0,
+    @SerialName("alias") val alias: String = "",
+    @SerialName("title") val title: String = "",
+    @SerialName("score") val score: Int = 0,
+    @SerialName("own") val own: Boolean = false,
+    @SerialName("countries") val countries: List<String> = emptyList(),
+    @SerialName("profiles") val profiles: List<CoupleRankingProfileDto> = emptyList(),
+    @SerialName("daysTogether") val daysTogether: Int = 0
+) {
+    val displayTitle: String
+        get() = when {
+            profiles.isNotEmpty() -> profiles.joinToString(" & ") { it.name.ifBlank { "Member" } }
+            title.isNotBlank() -> title
+            own -> "Your Couple (${alias.ifBlank { "You" }})"
+            alias.isNotBlank() -> "Couple #$alias"
+            else -> "Couple #$rank"
+        }
+}
+
+@Serializable
 data class CoupleRankingResponse(
+    @SerialName("joined") val joined: List<String> = emptyList(),
+    @SerialName("sharing") val sharing: List<String> = emptyList(),
+    @SerialName("countries") val countries: List<String> = emptyList(),
+    @SerialName("total") val total: Int = 0,
     @SerialName("optedIn") val optedIn: Boolean = false,
     @SerialName("entries") val entries: List<CoupleRankingEntryDto> = emptyList(),
     @SerialName("rankings") val rankings: List<CoupleRankingEntryDto> = emptyList(),
@@ -490,7 +517,9 @@ data class CoupleRankingResponse(
 
 @Serializable
 data class CoupleRankingOptInRequest(
-    @SerialName("optIn") val optIn: Boolean
+    @SerialName("spaceId") val spaceId: String,
+    @SerialName("enabled") val enabled: Boolean,
+    @SerialName("shareProfile") val shareProfile: Boolean? = null
 )
 
 @Serializable

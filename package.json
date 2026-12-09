@@ -33,6 +33,8 @@
     "test:match-questions": "npm --prefix meetzo-server run test:match-questions",
     "test:ecosystem": "npm run server:build && node tools/ecosystem-harness.mjs",
     "test:accessibility": "npm --prefix meetzo-server run test:accessibility",
+    "test:date-safety": "npm --prefix meetzo-server run test:date-safety",
+    "test:migrations": "npm --prefix meetzo-server run test:migrations",
     "test:api-keys": "npm --prefix meetzo-server run test:api-keys",
     "test:profile-location": "npm --prefix meetzo-server exec -- tsx --tsconfig meetzo-web/tsconfig.json tools/profile-location-harness.mjs",
     "ops:scan-bots": "cd meetzo-web && node scripts/scan-bots.mjs",
@@ -44,7 +46,7 @@
     "audit:deps": "node tools/deps-check.cjs",
     "audit:copy": "node tools/untranslated-copy.cjs --strict",
     "typecheck": "npm run web:typecheck && npm run server:typecheck",
-    "test": "npm run test:accessibility && npm run test:profile-location && npm run test:quota && npm run test:ecosystem && npm run test:relationship-depth && npm run test:match-questions && npm --prefix meetzo-server run test:account-deletion && npm --prefix meetzo-server run test:account-media && npm --prefix meetzo-server run test:feature-flag-migration",
+    "test": "npm run test:accessibility && npm run test:date-safety && npm run test:migrations && npm run test:profile-location && npm run test:quota && npm run test:ecosystem && npm run test:relationship-depth && npm run test:match-questions && npm --prefix meetzo-server run test:account-deletion && npm --prefix meetzo-server run test:account-media && npm --prefix meetzo-server run test:feature-flag-migration",
     "verify": "npm run typecheck && npm run lint && npm run audit && npm test"
   },
   "optionalDependencies": {

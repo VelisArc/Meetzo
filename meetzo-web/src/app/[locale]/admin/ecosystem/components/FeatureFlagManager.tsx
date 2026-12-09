@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Plus } from "lucide-react";
+import { Edit, Trash2, Plus, Check, X } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { updateAdminEcosystemFlag } from "@/lib/adminApi";
 
 type FeatureFlag = {
   id: string;
@@ -28,59 +29,72 @@ type FeatureFlagManagerProps = {
 };
 
 export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
-  const [flags, setFlags] = useState<FeatureFlag[]>(initialFlags);
+  const safeInitial = Array.isArray(initialFlags) ? initialFlags : [];
+  const [flags, setFlags] = useState<FeatureFlag[]>(safeInitial);
   const [newFlag, setNewFlag] = useState({ name: "", key: "", enabled: true });
-  const _queryClient = useQueryClient();
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [editDesc, setEditDesc] = useState("");
+  const [editRollout, setEditRollout] = useState("100");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (Array.isArray(initialFlags)) setFlags(initialFlags);
+  }, [initialFlags]);
 
   const createMutation = useMutation({
     mutationFn: async (flag: Omit<FeatureFlag, "id">) => {
-      const response = await fetch("/api/admin/ecosystem/feature-flags", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(flag),
+      const res = await updateAdminEcosystemFlag({
+        key: flag.key.trim(),
+        description: flag.name.trim(),
+        enabled: flag.enabled,
+        rolloutPercent: flag.percentage ?? 100,
       });
-      if (!response.ok) throw new Error("Failed to create flag");
-      return response.json();
+      return { id: res.key, name: flag.name.trim(), key: res.key, enabled: res.enabled, percentage: res.rolloutPercent };
     },
-    onSuccess: (newFlag) => {
-      setFlags(prev => [...prev, newFlag]);
+    onSuccess: (created) => {
+      setFlags(prev => [...prev.filter(f => f.key !== created.key), created]);
       setNewFlag({ name: "", key: "", enabled: true });
+      void queryClient.invalidateQueries({ queryKey: ["admin-feature-flags"] });
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<FeatureFlag> }) => {
-      const response = await fetch(`/api/admin/ecosystem/feature-flags/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(updates),
+      const target = flags.find((f) => f.id === id || f.key === id);
+      const res = await updateAdminEcosystemFlag({
+        key: target?.key || id,
+        description: updates.name ?? target?.name,
+        enabled: updates.enabled ?? target?.enabled ?? true,
+        rolloutPercent: updates.percentage ?? target?.percentage ?? 100,
       });
-      if (!response.ok) throw new Error("Failed to update flag");
-      return response.json();
+      return { ...(target || { id, name: id, key: id }), ...updates, enabled: res.enabled, percentage: res.rolloutPercent };
     },
     onSuccess: (updated) => {
-      setFlags(prev => prev.map(f => f.id === updated.id ? updated : f));
+      setFlags(prev => prev.map(f => f.id === updated.id || f.key === updated.key ? updated : f));
+      setEditingKey(null);
+      void queryClient.invalidateQueries({ queryKey: ["admin-feature-flags"] });
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const response = await fetch(`/api/admin/ecosystem/feature-flags/${id}`, {
-        method: "DELETE",
-        credentials: "include",
+  const disableMutation = useMutation({
+    mutationFn: async (flag: FeatureFlag) => {
+      await updateAdminEcosystemFlag({
+        key: flag.key,
+        description: flag.name,
+        enabled: false,
+        rolloutPercent: 0,
       });
-      if (!response.ok) throw new Error("Failed to delete flag");
-      return response.json();
+      return flag.id;
     },
-    onSuccess: (_, id) => {
-      setFlags(prev => prev.filter(f => f.id !== id));
+    onSuccess: (id) => {
+      setFlags(prev => prev.map(f => f.id === id ? { ...f, enabled: false, percentage: 0 } : f));
+      setConfirmDeleteId(null);
     },
   });
 
   const handleCreate = () => {
-    if (!newFlag.name || !newFlag.key) return;
+    if (!newFlag.name.trim() || !newFlag.key.trim()) return;
     createMutation.mutate({
       name: newFlag.name,
       key: newFlag.key,
@@ -93,12 +107,6 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
       id: flag.id,
       updates: { enabled: !flag.enabled },
     });
-  };
-
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this feature flag?")) {
-      deleteMutation.mutate(id);
-    }
   };
 
   return (
@@ -147,25 +155,77 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant={flag.enabled ? "default" : "secondary"}>
-                  {flag.enabled ? "Enabled" : "Disabled"}
+                  {flag.enabled ? `Enabled · ${flag.percentage ?? 100}%` : "Disabled"}
                 </Badge>
                 <Switch
                   checked={flag.enabled}
                   onCheckedChange={() => toggleFlag(flag)}
                 />
-                <Button variant="ghost" size="sm">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Edit flag"
+                  onClick={() => {
+                    setEditingKey(flag.key);
+                    setEditDesc(flag.name);
+                    setEditRollout(String(flag.percentage ?? 100));
+                  }}
+                >
                   <Edit className="h-4 w-4" />
                 </Button>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => handleDelete(flag.id)}
-                  disabled={deleteMutation.isPending}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                {confirmDeleteId === flag.id ? (
+                  <>
+                    <Button variant="ghost" size="sm" onClick={() => disableMutation.mutate(flag)} disabled={disableMutation.isPending}>
+                      <Check className="h-4 w-4 text-rose-600" />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteId(null)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Disable flag"
+                    onClick={() => setConfirmDeleteId(flag.id)}
+                  >
+                    <Trash2 className="h-4 w-4 text-rose-600" />
+                  </Button>
+                )}
               </div>
             </CardHeader>
+            {editingKey === flag.key && (
+              <CardContent className="border-t pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    className="max-w-xs"
+                    value={editDesc}
+                    onChange={(e) => setEditDesc(e.target.value)}
+                    placeholder="Description"
+                  />
+                  <Input
+                    className="w-28"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editRollout}
+                    onChange={(e) => setEditRollout(e.target.value)}
+                    placeholder="Rollout %"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => updateMutation.mutate({
+                      id: flag.id,
+                      updates: { name: editDesc, percentage: Math.min(100, Math.max(0, Number(editRollout) || 0)) },
+                    })}
+                    disabled={updateMutation.isPending}
+                  >
+                    Save
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setEditingKey(null)}>Cancel</Button>
+                </div>
+              </CardContent>
+            )}
             <CardContent>
               {flag.targeting && (
                 <div className="text-sm text-muted-foreground">

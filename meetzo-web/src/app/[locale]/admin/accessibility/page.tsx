@@ -163,7 +163,7 @@ export default function AccessibilityReviewsPage() {
 
       <Panel title="Quick page scan" icon={Accessibility} hint="Checks the current page for missing image alternatives, control names, form labels, document language, and duplicate IDs. This browser scan is a triage aid, not a full WCAG conformance review.">
         <div className="space-y-3">
-          <button type="button" onClick={() => void checkAccessibility()} disabled={isScanning} className="inline-flex min-h-10 items-center gap-2 border border-[#17362d] px-4 text-sm font-semibold text-[#17362d] hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60">
+          <button type="button" onClick={() => void checkAccessibility()} disabled={isScanning} className="inline-flex min-h-10 items-center gap-2 border border-black px-4 text-sm font-semibold text-black hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60">
             <RefreshCw size={14} className={isScanning ? "animate-spin" : ""} /> {isScanning ? "Scanning page…" : "Scan current page"}
           </button>
           {liveFindings.length > 0 ? <ul className="space-y-2" aria-live="polite">{liveFindings.map((finding, index) => (
@@ -239,7 +239,7 @@ export default function AccessibilityReviewsPage() {
                 </fieldset>
               ))}
             </div>
-            <button type="submit" disabled={saving} className="inline-flex min-h-10 items-center gap-2 bg-[#17362d] px-4 text-sm font-semibold text-white hover:bg-black disabled:cursor-wait disabled:opacity-60">{saving ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={15} />} Save completed review</button>
+            <button type="submit" disabled={saving} className="inline-flex min-h-10 items-center gap-2 bg-black px-4 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60">{saving ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={15} />} Save completed review</button>
           </form>
         </Panel>
       )}
@@ -250,7 +250,7 @@ export default function AccessibilityReviewsPage() {
             <ul className="divide-y divide-slate-100">
               {audits.map((audit) => (
                 <li key={audit.id}>
-                  <button type="button" onClick={() => setSelectedId(audit.id)} aria-current={audit.id === selectedId ? "true" : undefined} className={`w-full p-3 text-left transition-colors ${audit.id === selectedId ? "bg-emerald-50 ring-1 ring-inset ring-emerald-700" : "hover:bg-slate-50"}`}>
+                  <button type="button" onClick={() => setSelectedId(audit.id)} aria-current={audit.id === selectedId ? "true" : undefined} className={`w-full p-3 text-left transition-colors ${audit.id === selectedId ? "bg-slate-100 ring-1 ring-inset ring-black" : "hover:bg-slate-50"}`}>
                     <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold capitalize text-primary">{audit.scope.replaceAll("_", " ")}</span><Chip tone={audit.status === "completed" ? "ok" : "neutral"}>{audit.status}</Chip></div>
                     <p className="mt-1 truncate text-xs text-primary-muted">{audit.feature_area || `${audit.audit_type} review`} · WCAG {audit.wcag_version} {audit.target_level}</p>
                     <p className="mt-2 flex items-center justify-between text-[11px] text-primary-muted"><span>{audit.total_issues_found} finding{audit.total_issues_found === 1 ? "" : "s"}</span><span>{new Date(audit.started_at).toLocaleString()}</span></p>

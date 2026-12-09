@@ -589,8 +589,8 @@ export default function QuestionMatchHub() {
                           <li key={item.questionId} className="rounded-xl border border-black/[0.06] p-3">
                             <p className="text-xs font-semibold text-primary">{item.questionText}</p>
                             <div className="mt-1.5 grid gap-1 text-[11px] text-primary-muted sm:grid-cols-2">
-                              <span><b className="text-primary">{t("you")}:</b> {item.myAnswer.join(", ") || "â€”"}</span>
-                              <span><b className="text-primary">{t("them")}:</b> {item.theirAnswer.join(", ") || "â€”"}</span>
+                              <span><b className="text-primary">{t("you")}:</b> {item.myAnswer.join(", ") || "—"}</span>
+                              <span><b className="text-primary">{t("them")}:</b> {item.theirAnswer.join(", ") || "—"}</span>
                             </div>
                           </li>
                         ))}

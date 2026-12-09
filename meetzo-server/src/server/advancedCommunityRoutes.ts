@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { requireUser } from "./auth.js";
-import type { AppVariables } from "./env.js";
+import { createNotification } from "./notifications.js";
+import { checkRateLimit, getDB, type AppVariables } from "./env.js";
 import {
   createGroup,
   getGroup,
@@ -10,10 +11,14 @@ import {
   addGroupMember,
   getGroupMember,
   getGroupMembers,
+  getGroupJoinRequests,
   updateMemberRole,
   removeGroupMember,
+  approveGroupJoinRequest,
+  declineGroupJoinRequest,
   createGroupPost,
   getGroupPosts,
+  getGroupPost,
   likeGroupPost,
   addGroupComment,
   getGroupComments,
@@ -36,6 +41,17 @@ import {
 } from "./advancedCommunity.js";
 
 const advancedCommunity = new Hono<{ Variables: AppVariables }>();
+const COMMUNITY_GROUP_CATEGORIES = ["dating", "friendship", "hobby", "professional", "support", "local", "interest", "wellness", "gaming", "travel", "fitness", "food", "music", "art", "tech", "other"];
+
+async function getPostAccess(postId: string, uid: string): Promise<"allowed" | "denied" | "missing"> {
+  const post = await getGroupPost(postId);
+  if (!post) return "missing";
+  const group = await getGroup(post.groupId);
+  if (!group) return "missing";
+  if (group.privacy === "public") return "allowed";
+  const member = await getGroupMember(post.groupId, uid);
+  return member?.status === "active" ? "allowed" : "denied";
+}
 
 // ============ GROUPS ============
 
@@ -46,12 +62,11 @@ advancedCommunity.post("/api/community/groups", requireUser, async (c) => {
   
   const { name, description, category, tags, privacy, membershipType, rules, location, latitude, longitude, radiusKm, maxMembers, coverImageUrl, iconUrl } = body;
   
-  if (!name || !description || !category) {
+  if (typeof name !== "string" || !name.trim() || typeof description !== "string" || !description.trim() || typeof category !== "string") {
     return c.json({ error: "Name, description, and category are required" }, 400);
   }
   
-  const validCategories = ["dating", "friendship", "hobby", "professional", "support", "local", "interest", "wellness", "gaming", "travel", "fitness", "food", "music", "art", "tech", "other"];
-  if (!validCategories.includes(category)) {
+  if (!COMMUNITY_GROUP_CATEGORIES.includes(category)) {
     return c.json({ error: "Invalid category" }, 400);
   }
   
@@ -64,23 +79,49 @@ advancedCommunity.post("/api/community/groups", requireUser, async (c) => {
   if (membershipType && !validMembership.includes(membershipType)) {
     return c.json({ error: "Invalid membership type" }, 400);
   }
+
+  const normalizedMaxMembers = maxMembers === undefined || maxMembers === null || maxMembers === ""
+    ? 5000
+    : Number(maxMembers);
+  if (!Number.isInteger(normalizedMaxMembers) || normalizedMaxMembers < 2 || normalizedMaxMembers > 5000) {
+    return c.json({ error: "Maximum group size must be between 2 and 5000" }, 400);
+  }
+
+  const parsedLatitude = latitude === undefined || latitude === null ? undefined : Number(latitude);
+  const parsedLongitude = longitude === undefined || longitude === null ? undefined : Number(longitude);
+  const parsedRadiusKm = radiusKm === undefined || radiusKm === null ? undefined : Number(radiusKm);
+  if ((parsedLatitude !== undefined && (!Number.isFinite(parsedLatitude) || parsedLatitude < -90 || parsedLatitude > 90))
+    || (parsedLongitude !== undefined && (!Number.isFinite(parsedLongitude) || parsedLongitude < -180 || parsedLongitude > 180))
+    || ((parsedLatitude === undefined) !== (parsedLongitude === undefined))
+    || (parsedRadiusKm !== undefined && (!Number.isInteger(parsedRadiusKm) || parsedRadiusKm < 1 || parsedRadiusKm > 20_000))
+    || (parsedRadiusKm !== undefined && parsedLatitude === undefined)) {
+    return c.json({ error: "Invalid group location" }, 400);
+  }
+  if ((coverImageUrl !== undefined && coverImageUrl !== null && (typeof coverImageUrl !== "string" || coverImageUrl.length > 2048))
+    || (iconUrl !== undefined && iconUrl !== null && (typeof iconUrl !== "string" || iconUrl.length > 2048))) {
+    return c.json({ error: "Group image URLs must be text under 2048 characters" }, 400);
+  }
+
+  const normalizedTags = Array.isArray(tags)
+    ? [...new Set(tags.filter((tag): tag is string => typeof tag === "string").map((tag) => tag.trim().toLowerCase()).filter(Boolean))].slice(0, 10)
+    : [];
   
   try {
     const group = await createGroup({
-      name: name.slice(0, 100),
-      description: description.slice(0, 2000),
+      name: name.trim().slice(0, 100),
+      description: description.trim().slice(0, 2000),
       category,
-      tags: Array.isArray(tags) ? tags.slice(0, 10) : [],
+      tags: normalizedTags,
       privacy: privacy || "public",
       membershipType: membershipType || "open",
       ownerUid: user.uid,
       isVerified: false,
-      rules: rules?.slice(0, 5000) || null,
-      location: location?.slice(0, 200) || null,
-      latitude,
-      longitude,
-      radiusKm,
-      maxMembers: maxMembers ? Math.min(maxMembers, 10000) : null,
+      rules: typeof rules === "string" ? rules.trim().slice(0, 5000) : "",
+      location: typeof location === "string" ? location.trim().slice(0, 200) || null : null,
+      latitude: parsedLatitude,
+      longitude: parsedLongitude,
+      radiusKm: parsedRadiusKm,
+      maxMembers: normalizedMaxMembers,
       coverImageUrl,
       iconUrl,
     });
@@ -117,18 +158,40 @@ advancedCommunity.get("/api/community/groups/:groupId", requireUser, async (c) =
 advancedCommunity.get("/api/community/groups", requireUser, async (c) => {
   const user = c.get("user");
   const { category, privacy, search, tags, latitude, longitude, radiusKm, limit, offset, myGroups } = c.req.query();
+
+  if (category && !COMMUNITY_GROUP_CATEGORIES.includes(category)) {
+    return c.json({ error: "Invalid category" }, 400);
+  }
+  if (privacy && !["public", "private", "secret"].includes(privacy)) {
+    return c.json({ error: "Invalid privacy setting" }, 400);
+  }
+  const parsedLimit = limit === undefined ? 20 : Number(limit);
+  const parsedOffset = offset === undefined ? 0 : Number(offset);
+  const parsedLatitude = latitude === undefined ? undefined : Number(latitude);
+  const parsedLongitude = longitude === undefined ? undefined : Number(longitude);
+  const parsedRadius = radiusKm === undefined ? undefined : Number(radiusKm);
+  if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100
+    || !Number.isInteger(parsedOffset) || parsedOffset < 0 || parsedOffset > 100_000
+    || (parsedLatitude !== undefined && (!Number.isFinite(parsedLatitude) || parsedLatitude < -90 || parsedLatitude > 90))
+    || (parsedLongitude !== undefined && (!Number.isFinite(parsedLongitude) || parsedLongitude < -180 || parsedLongitude > 180))
+    || (parsedRadius !== undefined && (!Number.isFinite(parsedRadius) || parsedRadius <= 0 || parsedRadius > 20_000))
+    || ([parsedLatitude, parsedLongitude, parsedRadius].some((value) => value !== undefined)
+      && [parsedLatitude, parsedLongitude, parsedRadius].some((value) => value === undefined))) {
+    return c.json({ error: "Invalid group filters or pagination" }, 400);
+  }
   
   const groups = await getGroups({
     category,
     privacy,
     search,
-    tags: tags ? tags.split(",") : undefined,
-    latitude: latitude ? parseFloat(latitude) : undefined,
-    longitude: longitude ? parseFloat(longitude) : undefined,
-    radiusKm: radiusKm ? parseFloat(radiusKm) : undefined,
-    limit: limit ? parseInt(limit) : 20,
-    offset: offset ? parseInt(offset) : 0,
+    tags: tags ? tags.split(",").slice(0, 10) : undefined,
+    latitude: parsedLatitude,
+    longitude: parsedLongitude,
+    radiusKm: parsedRadius,
+    limit: parsedLimit,
+    offset: parsedOffset,
     uid: myGroups === "true" ? user.uid : undefined,
+    viewerUid: user.uid,
   });
   
   return c.json({ groups });
@@ -179,6 +242,14 @@ advancedCommunity.post("/api/community/groups/:groupId/join", requireUser, async
     if (existing.status === "pending") return c.json({ error: "Request pending" }, 400);
     if (existing.status === "banned") return c.json({ error: "Banned from group" }, 403);
   }
+
+  if (group.privacy !== "public") {
+    return c.json({ error: "Private groups require an invitation from a current member" }, 403);
+  }
+
+  if (group.membershipType === "invite_only") {
+    return c.json({ error: "This group is invite-only. Ask an administrator for an invitation." }, 403);
+  }
   
   // Check group capacity
   if (group.maxMembers && group.memberCount >= group.maxMembers) {
@@ -188,19 +259,114 @@ advancedCommunity.post("/api/community/groups/:groupId/join", requireUser, async
   let role: "member" = "member";
   let status: "active" | "pending" = "active";
   
-  if (group.membershipType === "approval" || group.membershipType === "invite_only") {
-    status = "pending";
-  }
+  if (group.membershipType === "approval") status = "pending";
   
-  const member = await addGroupMember(groupId, user.uid, role);
+  let member: Awaited<ReturnType<typeof addGroupMember>>;
+  try {
+    member = await addGroupMember(groupId, user.uid, role, undefined, status);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("community_group_full")) {
+      return c.json({ error: "Group is full" }, 409);
+    }
+    throw error;
+  }
   
   // Notify admins if approval needed
   if (status === "pending") {
-    const admins = await getGroupMembers(groupId, { role: "admin" });
-    // TODO: Send notifications
+    const activeAdmins = await getGroupMembers(groupId, { role: "admin", status: "active", limit: 5000 });
+    const reviewers = new Set([
+      group.ownerUid,
+      ...activeAdmins.map((item) => item.uid),
+    ]);
+    const notifications = await Promise.allSettled(Array.from(reviewers).map((uid) => createNotification({
+      uid,
+      category: "social",
+      kind: "community_join_request",
+      title: "New group membership request",
+      body: `Someone requested to join ${group.name}.`,
+      url: `/communities/groups?groupId=${encodeURIComponent(groupId)}`,
+      actorUid: user.uid,
+      entityType: "community_group",
+      entityId: groupId,
+      dedupeKey: `community_join_request:${groupId}:${user.uid}:${member.joinedAt}`,
+      metadata: { groupId, requesterUid: user.uid },
+    })));
+    if (notifications.some((result) => result.status === "rejected")) {
+      console.warn("[community_join_request_notification_failed]", { groupId });
+    }
   }
   
-  return c.json({ member, requiresApproval: status === "pending" });
+  return c.json({ member, requiresApproval: member.status === "pending" });
+});
+
+// List and decide on pending requests. Only an active group owner or admin may
+// see or act on pending membership records.
+advancedCommunity.get("/api/community/groups/:groupId/join-requests", requireUser, async (c) => {
+  const user = c.get("user");
+  const groupId = c.req.param("groupId");
+  const group = await getGroup(groupId);
+  if (!group) return c.json({ error: "Group not found" }, 404);
+
+  const reviewer = await getGroupMember(groupId, user.uid);
+  if (!reviewer || reviewer.status !== "active" || !["owner", "admin"].includes(reviewer.role)) {
+    return c.json({ error: "Only active group owners and admins can view requests" }, 403);
+  }
+
+  const rawLimit = c.req.query("limit");
+  const rawOffset = c.req.query("offset");
+  const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+  const offset = rawOffset === undefined ? 0 : Number(rawOffset);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100_000) {
+    return c.json({ error: "Invalid pagination" }, 400);
+  }
+  const rows = await getGroupJoinRequests(groupId, { limit: limit + 1, offset });
+  return c.json({
+    requests: rows.slice(0, limit),
+    limit,
+    offset,
+    hasMore: rows.length > limit,
+  });
+});
+
+advancedCommunity.post("/api/community/groups/:groupId/join-requests/:targetUid/:action", requireUser, async (c) => {
+  const user = c.get("user");
+  const groupId = c.req.param("groupId");
+  const targetUid = c.req.param("targetUid");
+  const action = c.req.param("action");
+  if (action !== "approve" && action !== "decline") return c.json({ error: "Invalid action" }, 400);
+  const group = await getGroup(groupId);
+  if (!group) return c.json({ error: "Group not found" }, 404);
+  const reviewer = await getGroupMember(groupId, user.uid);
+  if (!reviewer || reviewer.status !== "active" || !["owner", "admin"].includes(reviewer.role)) {
+    return c.json({ error: "Only active group owners and admins can review requests" }, 403);
+  }
+  const pending = await getGroupMember(groupId, targetUid);
+  if (!pending || pending.status !== "pending") return c.json({ error: "Pending request not found" }, 404);
+
+  if (action === "approve") {
+    const outcome = await approveGroupJoinRequest(groupId, targetUid);
+    if (outcome === "full") return c.json({ error: "The group has reached its member limit" }, 409);
+    if (outcome !== "approved") return c.json({ error: "This request is no longer pending" }, 409);
+  } else if (!(await declineGroupJoinRequest(groupId, targetUid))) {
+    return c.json({ error: "This request is no longer pending" }, 409);
+  }
+
+  const approved = action === "approve";
+  await createNotification({
+    uid: targetUid,
+    category: "social",
+    kind: approved ? "community_join_approved" : "community_join_declined",
+    title: approved ? "Group membership approved" : "Group membership request declined",
+    body: approved
+      ? `Your request to join ${group.name} was approved.`
+      : `The moderators did not approve your request to join ${group.name}.`,
+    url: `/communities/groups?groupId=${encodeURIComponent(groupId)}`,
+    actorUid: user.uid,
+    entityType: "community_group",
+    entityId: groupId,
+    dedupeKey: `community_join_${action}:${groupId}:${targetUid}:${pending.joinedAt}`,
+  }).catch(() => console.warn("[community_join_decision_notification_failed]", { groupId }));
+  return c.json({ success: true, ...(approved ? { status: "active" } : {}) });
 });
 
 // Leave group
@@ -217,23 +383,42 @@ advancedCommunity.post("/api/community/groups/:groupId/leave", requireUser, asyn
 // Get members
 advancedCommunity.get("/api/community/groups/:groupId/members", requireUser, async (c) => {
   const groupId = c.req.param("groupId");
-  const { role, status, limit } = c.req.query();
+  const { role, status, limit: rawLimit, offset: rawOffset } = c.req.query();
+  const requesterUid = c.get("user").uid;
+  const validRoles = ["owner", "admin", "moderator", "member"];
+  const validStatuses = ["active", "pending", "banned", "left"];
+  if (role && !validRoles.includes(role)) return c.json({ error: "Invalid member role" }, 400);
+  if (status && !validStatuses.includes(status)) return c.json({ error: "Invalid membership status" }, 400);
+  const parsedLimit = rawLimit === undefined ? 50 : Number(rawLimit);
+  const parsedOffset = rawOffset === undefined ? 0 : Number(rawOffset);
+  if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100
+    || !Number.isInteger(parsedOffset) || parsedOffset < 0 || parsedOffset > 100_000) {
+    return c.json({ error: "Invalid pagination parameters" }, 400);
+  }
   
   const group = await getGroup(groupId);
   if (!group) return c.json({ error: "Group not found" }, 404);
   
   // Check access
   if (group.privacy !== "public") {
-    const member = await getGroupMember(groupId, c.get("user").uid);
+    const member = await getGroupMember(groupId, requesterUid);
     if (!member || member.status !== "active") {
       return c.json({ error: "Access denied" }, 403);
     }
+  }
+
+  const requesterMember = await getGroupMember(groupId, requesterUid);
+  const canReviewRequests = requesterMember?.status === "active"
+    && ["owner", "admin"].includes(requesterMember.role);
+  if (status && status !== "active" && !canReviewRequests) {
+    return c.json({ error: "Only active group owners and admins can view non-active members" }, 403);
   }
   
   const members = await getGroupMembers(groupId, {
     role,
     status: status || "active",
-    limit: limit ? parseInt(limit) : 50,
+    limit: parsedLimit,
+    offset: parsedOffset,
   });
   
   return c.json({ members });
@@ -312,14 +497,15 @@ advancedCommunity.get("/api/community/groups/:groupId/posts", requireUser, async
   const group = await getGroup(groupId);
   if (!group) return c.json({ error: "Group not found" }, 404);
   
+  const requester = await getGroupMember(groupId, c.get("user").uid);
+
   // Check access
   if (group.privacy !== "public") {
-    const member = await getGroupMember(groupId, c.get("user").uid);
-    if (!member || member.status !== "active") {
+    if (!requester || requester.status !== "active") {
       return c.json({ error: "Access denied" }, 403);
     }
   }
-  
+
   const posts = await getGroupPosts(groupId, {
     limit: limit ? parseInt(limit) : 20,
     offset: offset ? parseInt(offset) : 0,
@@ -334,6 +520,10 @@ advancedCommunity.get("/api/community/groups/:groupId/posts", requireUser, async
 advancedCommunity.post("/api/community/posts/:postId/like", requireUser, async (c) => {
   const user = c.get("user");
   const postId = c.req.param("postId");
+
+  const access = await getPostAccess(postId, user.uid);
+  if (access === "missing") return c.json({ error: "Post not found" }, 404);
+  if (access === "denied") return c.json({ error: "Access denied" }, 403);
   
   const result = await likeGroupPost(postId, user.uid);
   return c.json(result);
@@ -346,13 +536,19 @@ advancedCommunity.post("/api/community/posts/:postId/comments", requireUser, asy
   const user = c.get("user");
   const postId = c.req.param("postId");
   const { content, parentCommentId } = await c.req.json().catch(() => ({}));
+
+  const access = await getPostAccess(postId, user.uid);
+  if (access === "missing") return c.json({ error: "Post not found" }, 404);
+  if (access === "denied") return c.json({ error: "Access denied" }, 403);
   
-  if (!content) return c.json({ error: "Content required" }, 400);
+  if (typeof content !== "string" || !content.trim() || content.length > 5000) {
+    return c.json({ error: "Comment must contain 1 to 5000 characters" }, 400);
+  }
   
   const comment = await addGroupComment({
     postId,
     authorUid: user.uid,
-    content: content.slice(0, 5000),
+    content: content.trim(),
     parentCommentId,
   });
   
@@ -363,6 +559,10 @@ advancedCommunity.post("/api/community/posts/:postId/comments", requireUser, asy
 advancedCommunity.get("/api/community/posts/:postId/comments", requireUser, async (c) => {
   const postId = c.req.param("postId");
   const { limit, offset } = c.req.query();
+
+  const access = await getPostAccess(postId, c.get("user").uid);
+  if (access === "missing") return c.json({ error: "Post not found" }, 404);
+  if (access === "denied") return c.json({ error: "Access denied" }, 403);
   
   const comments = await getGroupComments(postId, {
     limit: limit ? parseInt(limit) : 50,
@@ -388,22 +588,60 @@ advancedCommunity.post("/api/community/groups/:groupId/invite", requireUser, asy
   const groupId = c.req.param("groupId");
   const { inviteeUid, message } = await c.req.json().catch(() => ({}));
   
-  if (!inviteeUid) return c.json({ error: "inviteeUid required" }, 400);
-  
-  // Check inviter is member
+  if (typeof inviteeUid !== "string" || !inviteeUid.trim() || inviteeUid.length > 128) {
+    return c.json({ error: "A valid inviteeUid is required" }, 400);
+  }
+  if (inviteeUid === user.uid) return c.json({ error: "You cannot invite yourself" }, 400);
+  if (!(await checkRateLimit(getDB(), `community:invite:${user.uid}`, 20, 60_000, true)).allowed) {
+    return c.json({ error: "Too many invitations. Try again shortly." }, 429);
+  }
+
+  const group = await getGroup(groupId);
+  if (!group) return c.json({ error: "Group not found" }, 404);
+
+  // Authorize the inviter before checking whether the target account exists.
   const member = await getGroupMember(groupId, user.uid);
   if (!member || member.status !== "active") {
     return c.json({ error: "Must be a member to invite" }, 403);
   }
-  
-  // Check group allows invites
-  const group = await getGroup(groupId);
-  if (!group) return c.json({ error: "Group not found" }, 404);
-  if (group.membershipType === "open") {
+
+  if (group.membershipType === "open" && group.privacy === "public") {
     return c.json({ error: "Group is open, no invitation needed" }, 400);
   }
+
+  const invitee = await getDB().prepare("SELECT uid FROM profiles WHERE uid = ?").bind(inviteeUid).first<{ uid: string }>();
+  if (!invitee) return c.json({ error: "Invitee not found" }, 404);
+
+  const existingInvitee = await getGroupMember(groupId, inviteeUid);
+  if (existingInvitee?.status === "active") return c.json({ error: "This user is already a member" }, 409);
+  if (existingInvitee?.status === "pending") return c.json({ error: "This user already has a pending membership request or invitation" }, 409);
+  if (existingInvitee?.status === "banned") return c.json({ error: "This user is banned from the group" }, 403);
   
-  const invitation = await inviteToGroup(groupId, inviteeUid, user.uid, message);
+  const invitationMessage = typeof message === "string" ? message.normalize("NFC").trim().slice(0, 500) : undefined;
+  let invitation: Awaited<ReturnType<typeof inviteToGroup>>;
+  try {
+    invitation = await inviteToGroup(groupId, inviteeUid, user.uid, invitationMessage);
+  } catch (error) {
+    if (error instanceof Error && error.message === "group_invitation_pending") {
+      return c.json({ error: "This user already has a pending membership request or invitation" }, 409);
+    }
+    throw error;
+  }
+  await createNotification({
+    uid: inviteeUid,
+    category: "social",
+    kind: "community_group_invitation",
+    title: "You have a group invitation",
+    body: invitationMessage
+      ? `You were invited to join ${group.name}. Message: ${invitationMessage}`
+      : `You were invited to join ${group.name}.`,
+    url: `/communities/groups?groupId=${encodeURIComponent(groupId)}`,
+    actorUid: user.uid,
+    entityType: "community_group",
+    entityId: groupId,
+    dedupeKey: `community_group_invitation:${invitation.id}`,
+    metadata: { invitationId: invitation.id, groupId },
+  }).catch(() => console.warn("[community_invitation_notification_failed]", { groupId }));
   return c.json({ invitation }, 201);
 });
 
@@ -413,12 +651,13 @@ advancedCommunity.post("/api/community/invitations/:invitationId/respond", requi
   const invitationId = c.req.param("invitationId");
   const { accept } = await c.req.json().catch(() => ({}));
   
-  if (accept === undefined) return c.json({ error: "accept required" }, 400);
+  if (typeof accept !== "boolean") return c.json({ error: "accept must be a boolean" }, 400);
   
-  const success = await respondToGroupInvitation(invitationId, user.uid, accept);
-  if (!success) return c.json({ error: "Invalid invitation" }, 404);
+  const outcome = await respondToGroupInvitation(invitationId, user.uid, accept);
+  if (outcome === "invalid") return c.json({ error: "Invalid invitation" }, 404);
+  if (outcome === "full") return c.json({ error: "The group has reached its member limit" }, 409);
   
-  return c.json({ success: true });
+  return c.json({ success: true, status: outcome });
 });
 
 // Get user invitations
