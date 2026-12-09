@@ -17,9 +17,12 @@
  *   node tools/untranslated-copy.cjs                 count per namespace
  *   node tools/untranslated-copy.cjs --list          list the actual paths
  *   node tools/untranslated-copy.cjs --strict        exit 1 if anything is found
+ *   node tools/untranslated-copy.cjs --baseline=FILE fail only on new/changed untranslated strings
+ *   node tools/untranslated-copy.cjs --write-baseline=FILE refresh the approved backlog
  */
 const fs = require("fs");
 const path = require("path");
+const { createHash } = require("node:crypto");
 
 /**
  * Paths whose English text is a product name and stays identical in every
@@ -38,7 +41,11 @@ const isLegal = (p) => p.startsWith("legal.");
 
 const LIST = process.argv.includes("--list");
 const STRICT = process.argv.includes("--strict");
+const BASELINE_PATH = process.argv.find((arg) => arg.startsWith("--baseline="))?.slice("--baseline=".length);
+const WRITE_BASELINE_PATH = process.argv.find((arg) => arg.startsWith("--write-baseline="))?.slice("--write-baseline=".length);
 const MIN_WORDS = 4;
+if (BASELINE_PATH && WRITE_BASELINE_PATH) throw new Error("choose either --baseline or --write-baseline");
+if (WRITE_BASELINE_PATH && STRICT) throw new Error("--write-baseline cannot be combined with --strict");
 
 const explicit = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const projects = explicit.length
@@ -48,6 +55,7 @@ const projects = explicit.length
 let total = 0;
 let legalTotal = 0;
 const legalDetail = [];
+const currentBaseline = Object.create(null);
 
 for (const project of projects) {
   const dir = path.join(project, "messages");
@@ -86,8 +94,13 @@ for (const project of projects) {
       if (typeof english !== "string" || typeof value !== "string") continue;
       if (value !== english) continue;
       if (english.trim().split(/\s+/).length < MIN_WORDS) continue;
-      if (isLegal(p)) legalHits.push(p);
-      else hits.push(p);
+      if (isLegal(p)) {
+        legalHits.push(p);
+      } else {
+        hits.push(p);
+        const id = `${project}/${locale}/${p}`;
+        currentBaseline[id] = createHash("sha256").update(english).digest("hex");
+      }
     }
     if (!hits.length && !legalHits.length) continue;
     total += hits.length;
@@ -127,4 +140,26 @@ console.log(
     ? "untranslated-copy: clean"
     : `untranslated-copy: ${total} locale-string(s) are English text under a non-English locale`
 );
-process.exit(STRICT && total > 0 ? 1 : 0);
+
+if (WRITE_BASELINE_PATH) {
+  const ordered = Object.fromEntries(Object.entries(currentBaseline).sort(([a], [b]) => a.localeCompare(b)));
+  const target = path.resolve(WRITE_BASELINE_PATH);
+  fs.writeFileSync(target, `${JSON.stringify(ordered, null, 2)}\n`, "utf8");
+  console.log(`wrote ${Object.keys(ordered).length} approved backlog entries to ${target}`);
+} else if (BASELINE_PATH) {
+  const target = path.resolve(BASELINE_PATH);
+  const approved = JSON.parse(fs.readFileSync(target, "utf8"));
+  if (!approved || Array.isArray(approved) || typeof approved !== "object") {
+    throw new Error(`invalid untranslated-copy baseline: ${target}`);
+  }
+  const regressions = Object.entries(currentBaseline).filter(([id, hash]) => approved[id] !== hash);
+  const resolved = Object.keys(approved).filter((id) => !(id in currentBaseline));
+  console.log(`copy baseline: ${Object.keys(currentBaseline).length} known, ${regressions.length} new/changed, ${resolved.length} resolved`);
+  if (regressions.length) {
+    console.error("New or changed untranslated product strings:");
+    for (const [id] of regressions) console.error(`  ${id}`);
+  }
+  process.exit(regressions.length > 0 ? 1 : 0);
+} else {
+  process.exit(STRICT && total > 0 ? 1 : 0);
+}

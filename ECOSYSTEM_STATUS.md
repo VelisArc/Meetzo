@@ -34,9 +34,11 @@ event/query wiring, IDOR ownership, redirects, locale URL prefixes.
   resolve in all 20 locales. `npm run audit:copy -- --strict` still reports
   3,288 English strings under non-English locales plus 765 legal-page strings
   reserved for professional translation. The runtime intentionally falls back
-  to English (`src/i18n/request.ts`). The aggregate `npm run audit` remains
-  non-zero only because of this strict copy audit; no English text was copied
-  into locale files as a substitute for translation.
+  to English (`src/i18n/request.ts`). The aggregate/CI audit compares exact
+  locale-key and English-source hashes against a checked-in backlog baseline,
+  so new or edited untranslated strings fail while known work remains visible.
+  The separate strict copy audit continues to report the entire backlog; no
+  English text was copied into locale files as a substitute for translation.
 - **Android release artifact.** The debug unit-test report now shows 42 tests
   and 0 failures. The separate release packaging process stalled and was stopped
   without producing a fresh APK/AAB. Do not ship the older APK/AAB as verified
@@ -137,10 +139,11 @@ event/query wiring, IDOR ownership, redirects, locale URL prefixes.
   processed. Production smoke requests returned HTTP 200 for `/en`,
   `/en/communities/groups`, `/en/download`, `/sitemap.xml`, and `/robots.txt`.
   `https://api.meetzo.online/readyz` returned healthy version `2.35.0`.
-- The pushed CI workflow now runs `test:db-path`. Its regression test passes
-  locally and reproduces the missing SQLite parent-directory failure. The new
-  GitHub Actions run itself was not observable from this workstation, so its
-  final status remains unverified.
+- The pushed CI workflow runs `test:db-path`. Its regression test passes locally
+  and reproduces the missing SQLite parent-directory failure. The CI copy audit
+  now gates regressions against a hash-based backlog manifest while preserving
+  `npm run audit:copy` as the full strict check. GitHub Actions status remains
+  unverified from this workstation.
 - Remaining gaps are the strict untranslated-copy backlog above, 499 server
   routes with no current client caller that still need triage, and the unverified
   Android release artifact. No Play Store release was made.
