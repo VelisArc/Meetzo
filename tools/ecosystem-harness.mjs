@@ -48,6 +48,8 @@ const PORT = await new Promise((resolve, reject) => {
 const BASE = `http://127.0.0.1:${PORT}`;
 const JWT_SECRET = "qa-ecosystem-harness-secret";
 const INTERNAL_SECRET = "qa-ecosystem-harness-internal";
+const SERVER_STARTUP_TIMEOUT_MS = 180_000;
+const SERVER_STARTUP_POLL_MS = 250;
 const DB_PATH = path.join(DATA_DIR, "qa.db");
 const require = createRequire(path.join(serverDir, "package.json"));
 const BetterSqlite3 = require("better-sqlite3");
@@ -194,7 +196,8 @@ async function startServer() {
       console.error(`server exited ${code}:\n${serverLog.join("")}`);
     }
   });
-  for (let attempt = 0; attempt < 240; attempt++) {
+  const attempts = Math.ceil(SERVER_STARTUP_TIMEOUT_MS / SERVER_STARTUP_POLL_MS);
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (childExit) throw new Error(`API process exited before becoming ready: ${JSON.stringify(childExit)}\n${serverLog.join("")}`);
     try {
       const res = await fetch(`${BASE}/api/health`);
@@ -202,9 +205,9 @@ async function startServer() {
     } catch {
       // not listening yet
     }
-    await sleep(250);
+    await sleep(SERVER_STARTUP_POLL_MS);
   }
-  throw new Error(`API did not come up on ${BASE}\n${serverLog.join("")}`);
+  throw new Error(`API did not come up on ${BASE} within ${SERVER_STARTUP_TIMEOUT_MS / 1000}s\n${serverLog.join("")}`);
 }
 function stopServer() {
   if (child && !child.killed) child.kill("SIGTERM");
