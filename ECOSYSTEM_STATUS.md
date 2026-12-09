@@ -1,6 +1,6 @@
 # Ecosystem status
 
-Last verified: **2026-12-07** on the working tree. This file records what was
+Last verified: **2026-12-09** on the working tree. This file records what was
 actually executed, not what was intended. The older `*_COMPLETE.md` /
 `*_EXPANSION*.md` documents describe earlier expansion rounds; treat them as
 history and this file as the current state.
@@ -30,26 +30,17 @@ event/query wiring, IDOR ownership, redirects, locale URL prefixes.
 
 ## Known red / not verified
 
-- **Locale parity and untranslated copy.** 19 locales are missing 121 keys each,
-  all `groupChats.*`-era strings added with the group-chat UI, plus a backlog of
-  6k+ English strings under non-English locales (mostly legal pages). The runtime
-  intentionally falls back to English (`src/i18n/request.ts`), so nothing crashes,
-  but `tools/locale-parity.cjs` and `tools/untranslated-copy.cjs --strict` stay
-  red until real translations land. Do not machine-fill English into the locale
-  files: it hides the work from translators and trips the copy audit. Because of
-  this, the aggregate `npm run audit` still exits non-zero at the locale-parity
-  step even though every other audit passes.
-- **Android build/tests.** `:app:testDebugUnitTest` currently fails at Kotlin
-  compilation with ~550 errors across ~37 files (measured 2026-12-07). The
-  dominant causes are not one broken file but an unreconciled API surface:
-  duplicate repository declarations (`SettingsRepository`, `WellnessRepository`,
-  `TimeCapsulesRepository`), ViewModels calling repository methods that the
-  rewritten repositories no longer expose, Room entity field mismatches, and
-  Compose state misuse (`MutableState<Boolean>` passed where `Boolean` is
-  expected, impossible smart casts). `MobileRepository.kt` alone accounts for
-  180. Treat this as a refactor of the repository/ViewModel contract, not a
-  typing cleanup. CI (`.github/workflows/android-build.yml`) is the source of
-  truth; do not ship an APK from an unverified local build.
+- **Untranslated copy.** Locale key parity is now clean: all 3,181 tracked keys
+  resolve in all 20 locales. `npm run audit:copy -- --strict` still reports
+  3,288 English strings under non-English locales plus 765 legal-page strings
+  reserved for professional translation. The runtime intentionally falls back
+  to English (`src/i18n/request.ts`). The aggregate `npm run audit` remains
+  non-zero only because of this strict copy audit; no English text was copied
+  into locale files as a substitute for translation.
+- **Android release artifact.** The debug unit-test report now shows 42 tests
+  and 0 failures. The separate release packaging process stalled and was stopped
+  without producing a fresh APK/AAB. Do not ship the older APK/AAB as verified
+  for this source state; the Play Store release remains unverified.
 
 ## Working agreements
 
@@ -123,10 +114,36 @@ event/query wiring, IDOR ownership, redirects, locale URL prefixes.
 - API parity maps 768 client calls to 1,279 Hono routes with no missing client
   endpoints or shadowed routes; 499 server routes have no client caller and remain
   to be triaged as internal/admin routes versus product gaps.
-- The strict copy audit still finds 4,005 English locale-strings across non-English
+- The strict copy audit still finds 3,288 English locale-strings across non-English
   locales, plus 765 legal-page strings reserved for professional translation.
 - A fresh `:app:testDebugUnitTest` report, written after the Kotlin edits, shows 42
   tests and 0 failures; the debug sources therefore reached compilation. The
   separate release packaging process stalled without producing fresh artifacts and
   was stopped to free memory; the old APK/AAB are not verified for this source state.
-- Production deployment is pending the committed release revision.
+- Production deployment and live-route verification are recorded below.
+
+## Production deployment update (2026-12-09)
+
+- Pushed the feature release as `d28d4dd`, fixed lazy SQLite initialization and
+  added its missing-directory regression test as `aa6fa07`, then added resumable,
+  checksum-verified Pages uploads as `9f69062`.
+- Deployed the API at `aa6fa07` to `api.meetzo.online`. The release backed up
+  the live database, applied the four pending feature migrations, passed the
+  server's migration/auth/payment/ranking/referral/account-deletion/media suites,
+  restarted `meetzo.service`, and reported API version `2.35.0` healthy. The
+  focused `test:db-path`, server typecheck, and server build also passed locally.
+- Deployed Cloudflare Pages project `meetzo-web`; Cloudflare reported deployment
+  `https://dd8f45a6.meetzo-web.pages.dev` complete after all 4,064 assets were
+  processed. Production smoke requests returned HTTP 200 for `/en`,
+  `/en/communities/groups`, `/en/download`, `/sitemap.xml`, and `/robots.txt`.
+  `https://api.meetzo.online/readyz` returned healthy version `2.35.0`.
+- The pushed CI workflow now runs `test:db-path`. Its regression test passes
+  locally and reproduces the missing SQLite parent-directory failure. The new
+  GitHub Actions run itself was not observable from this workstation, so its
+  final status remains unverified.
+- Remaining gaps are the strict untranslated-copy backlog above, 499 server
+  routes with no current client caller that still need triage, and the unverified
+  Android release artifact. No Play Store release was made.
+- The GitHub and Cloudflare credentials pasted into chat should be rotated. Any
+  Android signing credentials that were exposed in a process invocation should
+  also be replaced.
