@@ -18,6 +18,8 @@
 #   DRY_RUN=1 bash tools/deploy-web.sh           # check the host, change nothing
 #   SNAPSHOT_EXPORT=0 SKIP_BUILD=1 bash tools/deploy-web.sh
 #                                                 # archive a stable export directly
+#   ARCHIVE_PATH=/tmp/export.tar.gz SKIP_BUILD=1 REUSE_REMOTE_ARCHIVE=1 \
+#     bash tools/deploy-web.sh                    # resume a verified upload
 #
 # Environment:
 #   SSH_TARGET    user@host that runs the upload and the wrangler CLI
@@ -31,6 +33,9 @@
 #                 once, mode 600, at REMOTE_TOKEN_FILE, and reused from there
 #                 afterwards, so it does not have to stay in the environment of
 #                 every later run.
+#   ARCHIVE_PATH  use an existing validated archive instead of repacking
+#   REUSE_REMOTE_ARCHIVE
+#                 reuse the staged host archive when its SHA-256 matches
 #
 # The build runs where the export is built (the machine you run this on); the
 # upload runs on the deploy host. That split is deliberate: a Cloudflare Pages
@@ -53,6 +58,8 @@ REMOTE_TOKEN_FILE="${REMOTE_TOKEN_FILE:-$REMOTE_DIR/.cf-token}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 SNAPSHOT_EXPORT="${SNAPSHOT_EXPORT:-1}"
+ARCHIVE_PATH="${ARCHIVE_PATH:-}"
+REUSE_REMOTE_ARCHIVE="${REUSE_REMOTE_ARCHIVE:-0}"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mFAIL\033[0m %s\n' "$*" >&2; exit 1; }
@@ -105,17 +112,25 @@ say "packaging the export"
 # runs while this one packs rewrites `out/` underneath the tar, and tar then
 # reports "file changed as we read it" for every page — which either ships a
 # half-written site or aborts the deploy. A snapshot cannot change under us.
-ARCHIVE="$(mktemp -t meetzo-web-XXXXXX.tar.gz)"
-if [ "$SNAPSHOT_EXPORT" = "1" ]; then
-  STAGE="$(mktemp -d -t meetzo-web-stage-XXXXXX)"
-  cp -R "$OUT_DIR" "$STAGE/"
-  tar -czf "$ARCHIVE" -C "$STAGE" "$(basename "$OUT_DIR")"
-  rm -rf "$STAGE"
+if [ -n "$ARCHIVE_PATH" ]; then
+  [ "$SKIP_BUILD" = "1" ] || die "ARCHIVE_PATH requires SKIP_BUILD=1"
+  [ -f "$ARCHIVE_PATH" ] || die "prebuilt archive does not exist: $ARCHIVE_PATH"
+  ARCHIVE="$ARCHIVE_PATH"
+  REMOVE_ARCHIVE=0
 else
-  [ "$SNAPSHOT_EXPORT" = "0" ] || die "SNAPSHOT_EXPORT must be 0 or 1"
-  [ "$SKIP_BUILD" = "1" ] || die "SNAPSHOT_EXPORT=0 requires SKIP_BUILD=1 so the export stays stable"
-  say "using the stable existing export directly"
-  tar -czf "$ARCHIVE" -C "$(dirname "$OUT_DIR")" "$(basename "$OUT_DIR")"
+  ARCHIVE="$(mktemp -t meetzo-web-XXXXXX.tar.gz)"
+  REMOVE_ARCHIVE=1
+  if [ "$SNAPSHOT_EXPORT" = "1" ]; then
+    STAGE="$(mktemp -d -t meetzo-web-stage-XXXXXX)"
+    cp -R "$OUT_DIR" "$STAGE/"
+    tar -czf "$ARCHIVE" -C "$STAGE" "$(basename "$OUT_DIR")"
+    rm -rf "$STAGE"
+  else
+    [ "$SNAPSHOT_EXPORT" = "0" ] || die "SNAPSHOT_EXPORT must be 0 or 1"
+    [ "$SKIP_BUILD" = "1" ] || die "SNAPSHOT_EXPORT=0 requires SKIP_BUILD=1 so the export stays stable"
+    say "using the stable existing export directly"
+    tar -czf "$ARCHIVE" -C "$(dirname "$OUT_DIR")" "$(basename "$OUT_DIR")"
+  fi
 fi
 
 # The archive is listed and counted before it is trusted: a listing that
@@ -137,22 +152,38 @@ say "uploading to $SSH_TARGET:$REMOTE_DIR"
 # compressed data", long after the upload looked fine. So the checksum is
 # compared on both sides and the upload is retried until it matches.
 uploaded=0
-for attempt in 1 2 3; do
-  if scp "${SSH_OPTS[@]}" "$ARCHIVE" "$SSH_TARGET:$REMOTE_DIR/web-out.tar.gz"; then
-    REMOTE_SHA="$(remote "sha256sum '$REMOTE_DIR/web-out.tar.gz' 2>/dev/null | cut -d' ' -f1" || true)"
-    if [ "$REMOTE_SHA" = "$ARCHIVE_SHA" ]; then
-      say "upload verified (sha256 ${ARCHIVE_SHA:0:12}…)"
-      uploaded=1
-      break
-    fi
-    say "upload checksum mismatch (got ${REMOTE_SHA:-none}), retrying"
+if [ "$REUSE_REMOTE_ARCHIVE" = "1" ]; then
+  REMOTE_SHA="$(remote "sha256sum '$REMOTE_DIR/web-out.tar.gz' 2>/dev/null | cut -d' ' -f1" || true)"
+  if [ "$REMOTE_SHA" = "$ARCHIVE_SHA" ]; then
+    say "reusing matching remote archive (sha256 ${ARCHIVE_SHA:0:12}…)"
+    uploaded=1
   else
-    say "upload failed, retrying"
+    say "remote archive does not match; uploading the verified local archive"
   fi
-  [ "$attempt" -lt 3 ] || die "the upload did not survive three attempts"
-done
+elif [ "$REUSE_REMOTE_ARCHIVE" != "0" ]; then
+  die "REUSE_REMOTE_ARCHIVE must be 0 or 1"
+fi
+
+if [ "$uploaded" != "1" ]; then
+  for attempt in 1 2 3; do
+    if scp "${SSH_OPTS[@]}" "$ARCHIVE" "$SSH_TARGET:$REMOTE_DIR/web-out.tar.gz"; then
+      REMOTE_SHA="$(remote "sha256sum '$REMOTE_DIR/web-out.tar.gz' 2>/dev/null | cut -d' ' -f1" || true)"
+      if [ "$REMOTE_SHA" = "$ARCHIVE_SHA" ]; then
+        say "upload verified (sha256 ${ARCHIVE_SHA:0:12}…)"
+        uploaded=1
+        break
+      fi
+      say "upload checksum mismatch (got ${REMOTE_SHA:-none}), retrying"
+    else
+      say "upload failed, retrying"
+    fi
+    [ "$attempt" -lt 3 ] || die "the upload did not survive three attempts"
+  done
+fi
 [ "$uploaded" = "1" ] || die "the upload could not be verified"
-rm -f "$ARCHIVE"
+if [ "$REMOVE_ARCHIVE" = "1" ]; then
+  rm -f "$ARCHIVE"
+fi
 
 # --------------------------------------------------- 4. the token, once
 if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
