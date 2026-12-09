@@ -4083,7 +4083,7 @@
   },
   "wellness": {
     "title": "Wellness Hub",
-    "description": "Track mood, gain insights, and nurture your wellbeing",
+    "description": "记录心情、了解趋势，并关注自身状态。",
     "tabs": {
       "checkin": "Check-in",
       "analytics": "Analytics",
@@ -4091,13 +4091,13 @@
       "calendar": "Calendar"
     },
     "checkin": {
-      "label": "How are you feeling?",
+      "label": "你现在感觉如何？",
       "selectMood": "Select your mood",
-      "moodPlaceholder": "Tap an emoji to select",
+      "moodPlaceholder": "点击表情符号进行选择",
       "intensity": "Intensity",
-      "intensityLabel": "Rate your mood from 1-10",
+      "intensityLabel": "请为当前心情打1至10分",
       "category": "Category",
-      "note": "Add a note (optional)",
+      "note": "添加备注（可选）",
       "send": "Send Check-in",
       "sending": "Sending..."
     },
@@ -4115,12 +4115,12 @@
     "insights": {
       "title": "Wellness Insights",
       "noInsights": "No insights yet",
-      "insightsDesc": "Complete mood check-ins to receive personalized wellness insights based on your patterns.",
+      "insightsDesc": "完成心情记录后，我们会根据你的趋势提供个性化的身心健康洞察。",
       "acknowledge": "Mark as read"
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Complete some mood check-ins to see your history."
+      "noData": "完成几次心情记录后即可查看历史记录。"
     }
   },
   "profileOptimizer": {
@@ -4220,16 +4220,16 @@
   },
   "virtualEvents": {
     "title": "Virtual Events",
-    "subtitle": "Join live events, speed dating, watch parties, and interactive experiences",
+    "subtitle": "参加直播活动、快速约会、线上观影派对和互动体验。",
     "discover": "Discover Events",
     "myEvents": "My Events",
     "createEvent": "Create Event",
     "allTypes": "All Types",
     "allStatus": "All Status",
     "noEventsFound": "No events found",
-    "noEventsFoundDesc": "Try adjusting your filters or search terms",
+    "noEventsFoundDesc": "请尝试调整筛选条件或搜索词。",
     "noMyEvents": "No events yet",
-    "noMyEventsDesc": "Create your first virtual event to get started",
+    "noMyEventsDesc": "请创建您的首个线上活动以开始使用。",
     "creating": "Creating...",
     "features": "Features",
     "eventTypes": {
@@ -4287,7 +4287,7 @@
       "matchingMode": "Matching Mode",
       "startEvent": "Start Speed Dating",
       "nextRound": "Next Round",
-      "currentRound": "Round {current} of {total}",
+      "currentRound": "第 {current} 轮，共 {total} 轮",
       "waitingForPartner": "Waiting for partner...",
       "connected": "Connected!",
       "roundEnded": "Round ended",
@@ -4346,7 +4346,7 @@
     "capacity": "Capacity",
     "category": "Category",
     "confirmCancel": "Cancel this event?",
-    "createFailed": "Couldn't create the event",
+    "createFailed": "无法创建活动。",
     "credits": "Credits",
     "dateTime": "Date & time",
     "description": "Description",
@@ -4362,7 +4362,7 @@
     "location": "Location",
     "maxParticipants": "Max participants",
     "noEvents": "No events yet",
-    "noEventsDesc": "Be the first to host one.",
+    "noEventsDesc": "成为首位活动主办者。",
     "registrationClosed": "Registration closed",
     "registrationFailed": "Registration failed",
     "requiresApproval": "Requires approval",
@@ -4370,7 +4370,7 @@
     "searchPlaceholder": "Search events…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to join events.",
+    "signInRequiredDesc": "登录后即可参加活动。",
     "spots": "spots left",
     "startTime": "Start time",
     "tags": "Tags",
@@ -4380,26 +4380,26 @@
     "statusLabel": "Status"
   },
   "advancedSafety": {
-    "title": "Safety & Trust Center",
-    "subtitle": "Your safety is our priority. Verify your identity, report concerns, and stay protected.",
+    "title": "安全与信任中心",
+    "subtitle": "您的安全是我们的首要任务。请验证身份、报告疑虑，并保护好自己。",
     "videoVerification": {
       "title": "Video Verification",
-      "description": "Get verified with a live video call to build trust with potential matches",
+      "description": "通过实时视频通话完成认证，与可能匹配的人建立信任。",
       "startVerification": "Start Verification",
       "inProgress": "Verification in Progress",
       "verified": "Verified",
       "rejected": "Rejected",
       "expired": "Expired",
       "uploadVideo": "Upload Video",
-      "recordInstructions": "Record a 5-10 second video showing your face clearly. Turn your head slowly left and right. Speak the displayed phrase.",
+      "recordInstructions": "录制一段5至10秒的视频，确保面部清晰可见。缓慢地向左、向右转头，并说出屏幕上显示的短语。",
       "processing": "Processing your video...",
-      "success": "Verification successful! You're now video verified.",
-      "failed": "Verification failed. Please try again.",
-      "requirements": "Requirements: Good lighting, clear face, no filters, stable internet"
+      "success": "认证成功！您的个人资料现已通过视频认证。",
+      "failed": "认证失败，请重试。",
+      "requirements": "要求：光线充足、面部清晰、不使用滤镜、网络连接稳定。"
     },
     "trustScore": {
       "title": "Trust Score",
-      "description": "Your trustworthiness score based on verification, behavior, and community standing",
+      "description": "您的信任评分基于身份认证、行为表现和社区评价。",
       "overallScore": "Overall Score",
       "components": {
         "identity": "Identity Verification",
@@ -4415,7 +4415,7 @@
     },
     "reporting": {
       "title": "Report a Concern",
-      "description": "Report harassment, fake profiles, scams, or other safety concerns",
+      "description": "举报骚扰、虚假资料、诈骗或其他安全问题。",
       "reportUser": "Report User",
       "reportMessage": "Report Message",
       "reportProfile": "Report Profile",
@@ -4433,7 +4433,7 @@
       "reason": "Reason for Report",
       "evidence": "Evidence (screenshots, links)",
       "submit": "Submit Report",
-      "submitted": "Report submitted. Our safety team will review it.",
+      "submitted": "举报已提交。安全团队将进行审核。",
       "myReports": "My Reports",
       "status": {
         "pending": "Pending Review",
@@ -4444,7 +4444,7 @@
     },
     "emergencyContacts": {
       "title": "Emergency Contacts",
-      "description": "Add trusted contacts who can be notified during dates or emergencies",
+      "description": "添加可信联系人，以便在约会期间或紧急情况下收到通知。",
       "addContact": "Add Contact",
       "name": "Name",
       "phone": "Phone Number",
@@ -4456,18 +4456,18 @@
     },
     "checkIn": {
       "title": "Safety Check-In",
-      "description": "Let your trusted contacts know you're safe",
+      "description": "告知您信任的联系人，您目前安全无恙。",
       "checkInNow": "Check In Now",
       "scheduleCheckIn": "Schedule Check-In",
       "autoCheckIn": "Auto Check-In",
       "checkInInterval": "Check-In Interval (minutes)",
       "lastCheckIn": "Last Check-In",
       "overdue": "Check-In Overdue",
-      "escalated": "Escalated to Emergency Contacts"
+      "escalated": "已通知紧急联系人。"
     },
     "settings": {
       "title": "Safety Settings",
-      "shareLocationDefault": "Share Location by Default",
+      "shareLocationDefault": "默认共享位置",
       "autoCheckinEnabled": "Enable Auto Check-In",
       "checkinIntervalMinutes": "Check-In Interval (minutes)",
       "emergencySosEnabled": "Enable Emergency SOS",
@@ -4475,7 +4475,7 @@
       "filterOffensiveContent": "Filter Offensive Content",
       "showOnlineStatus": "Show Online Status",
       "allowVideoCalls": "Allow Video Calls",
-      "requireVerificationForChat": "Require Verification for Chat",
+      "requireVerificationForChat": "聊天前必须完成认证",
       "save": "Save Settings"
     }
   },
@@ -4569,7 +4569,7 @@
   },
   "calls": {
     "title": "Call Title",
-    "description": "High-quality video and voice calls with your matches",
+    "description": "与匹配对象进行高质量的视频和语音通话。",
     "tabs": {
       "active": "Active Calls",
       "scheduled": "Scheduled",
@@ -4589,12 +4589,12 @@
     },
     "participants": "Participants",
     "addParticipants": "Add Participants",
-    "participantPlaceholder": "Enter user ID or email",
-    "addAtLeastOneParticipant": "Add at least one participant",
+    "participantPlaceholder": "输入用户 ID 或电子邮箱。",
+    "addAtLeastOneParticipant": "至少添加一位参与者。",
     "startCall": "Start Call",
     "schedule": "Schedule",
     "cancel": "Cancel",
-    "titlePlaceholder": "e.g., Coffee Date Planning",
+    "titlePlaceholder": "例如：计划一次咖啡约会",
     "date": "Date",
     "time": "Time",
     "duration": "Duration",
@@ -4602,15 +4602,15 @@
     "searchPlaceholder": "Search calls...",
     "allTypes": "All Types",
     "noActiveCalls": "No active calls",
-    "noActiveCallsDesc": "Start a new call or wait for incoming calls",
+    "noActiveCallsDesc": "开始新的通话或等待来电。",
     "noScheduledCalls": "No scheduled calls",
-    "noScheduledCallsDesc": "Schedule a call for a future time",
-    "noHistory": "No call history yet",
-    "noHistoryDesc": "Your call history will appear here",
+    "noScheduledCallsDesc": "预约未来时间的通话。",
+    "noHistory": "暂无通话记录。",
+    "noHistoryDesc": "通话记录会显示在这里。",
     "connecting": "Connecting...",
-    "waitingForParticipants": "Waiting for participants to join...",
+    "waitingForParticipants": "正在等待参与者加入……",
     "tapForEmergency": "Tap for emergency",
-    "sosDescription": "This will immediately notify your trusted contacts and our safety team with your location.",
+    "sosDescription": "系统会立即将您的位置通知可信联系人和安全团队。",
     "buttons": {
       "manual": "Manual SOS",
       "checkinMissed": "Check-in Missed",
@@ -4630,7 +4630,7 @@
     "endCall": "End Call",
     "callEnded": "Call ended",
     "active": "Active",
-    "addParticipantsHint": "Add participants from your match list"
+    "addParticipantsHint": "从匹配列表中添加参与者。"
   },
   "monetization": {
     "title": "Premium & Shop",
@@ -5738,24 +5738,24 @@
   "community": {
     "about": "About",
     "aboutThisGroup": "About this group",
-    "beFirstToPost": "Be the first to post",
+    "beFirstToPost": "发布第一条内容",
     "category": "Category",
     "createEvent": "Create event",
-    "createFirstGroup": "Create the first group",
+    "createFirstGroup": "创建第一个群组",
     "createGroup": "Create group",
     "created": "Created",
     "description": "Description",
-    "descriptionPlaceholder": "What is this group about?",
+    "descriptionPlaceholder": "这个群组是关于什么的？",
     "events": "Events",
     "eventsComingSoon": "Events coming soon",
-    "eventsComingSoonDesc": "Group events will show up here.",
+    "eventsComingSoonDesc": "群组活动会显示在这里。",
     "feed": "Feed",
     "groupName": "Group name",
     "groupNamePlaceholder": "e.g. Mumbai Foodies",
     "groupRules": "Group rules",
     "groups": "Groups",
     "joinGroup": "Join group",
-    "joinToSeePosts": "Join to see posts",
+    "joinToSeePosts": "加入群组即可查看帖子",
     "leaveGroup": "Leave group",
     "location": "Location",
     "locationPlaceholder": "City or region",
@@ -5763,7 +5763,7 @@
     "members": "Members",
     "membershipType": "Membership",
     "noGroupsFound": "No groups found",
-    "noGroupsFoundDesc": "Try a different search.",
+    "noGroupsFoundDesc": "试试其他搜索内容。",
     "noPostsYet": "No posts yet",
     "post": "Post",
     "privacy": "Privacy",
@@ -5772,7 +5772,7 @@
     "rulesPlaceholder": "One rule per line…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
-    "tagsHelp": "Separate tags with commas",
+    "tagsHelp": "请用逗号分隔标签。",
     "tagsPlaceholder": "hiking, food, movies",
     "writeSomething": "Write something…"
   },

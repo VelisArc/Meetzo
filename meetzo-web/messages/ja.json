@@ -4083,7 +4083,7 @@
   },
   "wellness": {
     "title": "Wellness Hub",
-    "description": "Track mood, gain insights, and nurture your wellbeing",
+    "description": "気分を記録し、傾向を知って、心身の調子を整えましょう。",
     "tabs": {
       "checkin": "Check-in",
       "analytics": "Analytics",
@@ -4091,13 +4091,13 @@
       "calendar": "Calendar"
     },
     "checkin": {
-      "label": "How are you feeling?",
+      "label": "今の気分はどうですか？",
       "selectMood": "Select your mood",
-      "moodPlaceholder": "Tap an emoji to select",
+      "moodPlaceholder": "絵文字をタップして選択",
       "intensity": "Intensity",
-      "intensityLabel": "Rate your mood from 1-10",
+      "intensityLabel": "気分を1～10で評価してください",
       "category": "Category",
-      "note": "Add a note (optional)",
+      "note": "メモを追加（任意）",
       "send": "Send Check-in",
       "sending": "Sending..."
     },
@@ -4115,12 +4115,12 @@
     "insights": {
       "title": "Wellness Insights",
       "noInsights": "No insights yet",
-      "insightsDesc": "Complete mood check-ins to receive personalized wellness insights based on your patterns.",
+      "insightsDesc": "気分のチェックインを続けると、傾向に基づいたあなた向けのウェルビーイング情報を受け取れます。",
       "acknowledge": "Mark as read"
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Complete some mood check-ins to see your history."
+      "noData": "履歴を見るには、気分のチェックインをいくつか記録してください。"
     }
   },
   "profileOptimizer": {
@@ -4220,16 +4220,16 @@
   },
   "virtualEvents": {
     "title": "Virtual Events",
-    "subtitle": "Join live events, speed dating, watch parties, and interactive experiences",
+    "subtitle": "ライブイベント、スピードデート、同時視聴会、インタラクティブな体験に参加しましょう。",
     "discover": "Discover Events",
     "myEvents": "My Events",
     "createEvent": "Create Event",
     "allTypes": "All Types",
     "allStatus": "All Status",
     "noEventsFound": "No events found",
-    "noEventsFoundDesc": "Try adjusting your filters or search terms",
+    "noEventsFoundDesc": "フィルターや検索キーワードを調整してみてください。",
     "noMyEvents": "No events yet",
-    "noMyEventsDesc": "Create your first virtual event to get started",
+    "noMyEventsDesc": "最初のバーチャルイベントを作成しましょう。",
     "creating": "Creating...",
     "features": "Features",
     "eventTypes": {
@@ -4287,7 +4287,7 @@
       "matchingMode": "Matching Mode",
       "startEvent": "Start Speed Dating",
       "nextRound": "Next Round",
-      "currentRound": "Round {current} of {total}",
+      "currentRound": "{total}回中{current}回目",
       "waitingForPartner": "Waiting for partner...",
       "connected": "Connected!",
       "roundEnded": "Round ended",
@@ -4346,7 +4346,7 @@
     "capacity": "Capacity",
     "category": "Category",
     "confirmCancel": "Cancel this event?",
-    "createFailed": "Couldn't create the event",
+    "createFailed": "イベントを作成できませんでした。",
     "credits": "Credits",
     "dateTime": "Date & time",
     "description": "Description",
@@ -4362,7 +4362,7 @@
     "location": "Location",
     "maxParticipants": "Max participants",
     "noEvents": "No events yet",
-    "noEventsDesc": "Be the first to host one.",
+    "noEventsDesc": "最初のイベントを開催してみましょう。",
     "registrationClosed": "Registration closed",
     "registrationFailed": "Registration failed",
     "requiresApproval": "Requires approval",
@@ -4370,7 +4370,7 @@
     "searchPlaceholder": "Search events…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to join events.",
+    "signInRequiredDesc": "イベントに参加するにはログインしてください。",
     "spots": "spots left",
     "startTime": "Start time",
     "tags": "Tags",
@@ -4380,26 +4380,26 @@
     "statusLabel": "Status"
   },
   "advancedSafety": {
-    "title": "Safety & Trust Center",
-    "subtitle": "Your safety is our priority. Verify your identity, report concerns, and stay protected.",
+    "title": "安全と信頼センター",
+    "subtitle": "あなたの安全を最優先します。本人確認を行い、不安な点を報告して、安全を守りましょう。",
     "videoVerification": {
       "title": "Video Verification",
-      "description": "Get verified with a live video call to build trust with potential matches",
+      "description": "ライブビデオ通話で認証を受け、相手との信頼につなげましょう。",
       "startVerification": "Start Verification",
       "inProgress": "Verification in Progress",
       "verified": "Verified",
       "rejected": "Rejected",
       "expired": "Expired",
       "uploadVideo": "Upload Video",
-      "recordInstructions": "Record a 5-10 second video showing your face clearly. Turn your head slowly left and right. Speak the displayed phrase.",
+      "recordInstructions": "顔がはっきり映る5～10秒の動画を撮影してください。頭をゆっくり左右に動かし、表示されたフレーズを話してください。",
       "processing": "Processing your video...",
-      "success": "Verification successful! You're now video verified.",
-      "failed": "Verification failed. Please try again.",
-      "requirements": "Requirements: Good lighting, clear face, no filters, stable internet"
+      "success": "本人確認が完了しました。ビデオ認証済みになりました。",
+      "failed": "本人確認に失敗しました。もう一度お試しください。",
+      "requirements": "要件: 明るい照明、顔がはっきり見えること、フィルターなし、安定したインターネット接続。"
     },
     "trustScore": {
       "title": "Trust Score",
-      "description": "Your trustworthiness score based on verification, behavior, and community standing",
+      "description": "認証状況、行動、コミュニティでの評価に基づく信頼スコアです。",
       "overallScore": "Overall Score",
       "components": {
         "identity": "Identity Verification",
@@ -4415,7 +4415,7 @@
     },
     "reporting": {
       "title": "Report a Concern",
-      "description": "Report harassment, fake profiles, scams, or other safety concerns",
+      "description": "嫌がらせ、偽プロフィール、詐欺など、安全上の懸念を報告してください。",
       "reportUser": "Report User",
       "reportMessage": "Report Message",
       "reportProfile": "Report Profile",
@@ -4433,7 +4433,7 @@
       "reason": "Reason for Report",
       "evidence": "Evidence (screenshots, links)",
       "submit": "Submit Report",
-      "submitted": "Report submitted. Our safety team will review it.",
+      "submitted": "報告を受け付けました。安全チームが内容を確認します。",
       "myReports": "My Reports",
       "status": {
         "pending": "Pending Review",
@@ -4444,7 +4444,7 @@
     },
     "emergencyContacts": {
       "title": "Emergency Contacts",
-      "description": "Add trusted contacts who can be notified during dates or emergencies",
+      "description": "デートや緊急時に通知する信頼できる連絡先を追加してください。",
       "addContact": "Add Contact",
       "name": "Name",
       "phone": "Phone Number",
@@ -4456,18 +4456,18 @@
     },
     "checkIn": {
       "title": "Safety Check-In",
-      "description": "Let your trusted contacts know you're safe",
+      "description": "信頼できる連絡先に、無事であることを知らせましょう。",
       "checkInNow": "Check In Now",
       "scheduleCheckIn": "Schedule Check-In",
       "autoCheckIn": "Auto Check-In",
       "checkInInterval": "Check-In Interval (minutes)",
       "lastCheckIn": "Last Check-In",
       "overdue": "Check-In Overdue",
-      "escalated": "Escalated to Emergency Contacts"
+      "escalated": "緊急連絡先に通知しました。"
     },
     "settings": {
       "title": "Safety Settings",
-      "shareLocationDefault": "Share Location by Default",
+      "shareLocationDefault": "位置情報を常に共有する",
       "autoCheckinEnabled": "Enable Auto Check-In",
       "checkinIntervalMinutes": "Check-In Interval (minutes)",
       "emergencySosEnabled": "Enable Emergency SOS",
@@ -4475,7 +4475,7 @@
       "filterOffensiveContent": "Filter Offensive Content",
       "showOnlineStatus": "Show Online Status",
       "allowVideoCalls": "Allow Video Calls",
-      "requireVerificationForChat": "Require Verification for Chat",
+      "requireVerificationForChat": "チャットの利用前に認証を必須にする",
       "save": "Save Settings"
     }
   },
@@ -4569,7 +4569,7 @@
   },
   "calls": {
     "title": "Call Title",
-    "description": "High-quality video and voice calls with your matches",
+    "description": "マッチした相手と高品質なビデオ通話・音声通話を楽しめます。",
     "tabs": {
       "active": "Active Calls",
       "scheduled": "Scheduled",
@@ -4589,12 +4589,12 @@
     },
     "participants": "Participants",
     "addParticipants": "Add Participants",
-    "participantPlaceholder": "Enter user ID or email",
-    "addAtLeastOneParticipant": "Add at least one participant",
+    "participantPlaceholder": "ユーザーIDまたはメールアドレスを入力",
+    "addAtLeastOneParticipant": "参加者を1人以上追加してください",
     "startCall": "Start Call",
     "schedule": "Schedule",
     "cancel": "Cancel",
-    "titlePlaceholder": "e.g., Coffee Date Planning",
+    "titlePlaceholder": "例：カフェデートの計画",
     "date": "Date",
     "time": "Time",
     "duration": "Duration",
@@ -4602,15 +4602,15 @@
     "searchPlaceholder": "Search calls...",
     "allTypes": "All Types",
     "noActiveCalls": "No active calls",
-    "noActiveCallsDesc": "Start a new call or wait for incoming calls",
+    "noActiveCallsDesc": "新しい通話を開始するか、着信をお待ちください。",
     "noScheduledCalls": "No scheduled calls",
-    "noScheduledCallsDesc": "Schedule a call for a future time",
-    "noHistory": "No call history yet",
-    "noHistoryDesc": "Your call history will appear here",
+    "noScheduledCallsDesc": "後の日時に通話を予約してください。",
+    "noHistory": "通話履歴はまだありません。",
+    "noHistoryDesc": "通話履歴がここに表示されます。",
     "connecting": "Connecting...",
-    "waitingForParticipants": "Waiting for participants to join...",
+    "waitingForParticipants": "参加者の参加を待っています…",
     "tapForEmergency": "Tap for emergency",
-    "sosDescription": "This will immediately notify your trusted contacts and our safety team with your location.",
+    "sosDescription": "この操作により、位置情報とともに信頼できる連絡先と安全チームへ直ちに通知されます。",
     "buttons": {
       "manual": "Manual SOS",
       "checkinMissed": "Check-in Missed",
@@ -4630,7 +4630,7 @@
     "endCall": "End Call",
     "callEnded": "Call ended",
     "active": "Active",
-    "addParticipantsHint": "Add participants from your match list"
+    "addParticipantsHint": "マッチ一覧から参加者を追加してください。"
   },
   "monetization": {
     "title": "Premium & Shop",
@@ -5738,24 +5738,24 @@
   "community": {
     "about": "About",
     "aboutThisGroup": "About this group",
-    "beFirstToPost": "Be the first to post",
+    "beFirstToPost": "最初の投稿をしてみましょう",
     "category": "Category",
     "createEvent": "Create event",
-    "createFirstGroup": "Create the first group",
+    "createFirstGroup": "最初のグループを作成",
     "createGroup": "Create group",
     "created": "Created",
     "description": "Description",
-    "descriptionPlaceholder": "What is this group about?",
+    "descriptionPlaceholder": "このグループについて説明してください",
     "events": "Events",
     "eventsComingSoon": "Events coming soon",
-    "eventsComingSoonDesc": "Group events will show up here.",
+    "eventsComingSoonDesc": "グループのイベントがここに表示されます。",
     "feed": "Feed",
     "groupName": "Group name",
     "groupNamePlaceholder": "e.g. Mumbai Foodies",
     "groupRules": "Group rules",
     "groups": "Groups",
     "joinGroup": "Join group",
-    "joinToSeePosts": "Join to see posts",
+    "joinToSeePosts": "投稿を見るにはグループに参加してください",
     "leaveGroup": "Leave group",
     "location": "Location",
     "locationPlaceholder": "City or region",
@@ -5763,7 +5763,7 @@
     "members": "Members",
     "membershipType": "Membership",
     "noGroupsFound": "No groups found",
-    "noGroupsFoundDesc": "Try a different search.",
+    "noGroupsFoundDesc": "別のキーワードで検索してください。",
     "noPostsYet": "No posts yet",
     "post": "Post",
     "privacy": "Privacy",
@@ -5772,7 +5772,7 @@
     "rulesPlaceholder": "One rule per line…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
-    "tagsHelp": "Separate tags with commas",
+    "tagsHelp": "タグはカンマで区切ってください。",
     "tagsPlaceholder": "hiking, food, movies",
     "writeSomething": "Write something…"
   },

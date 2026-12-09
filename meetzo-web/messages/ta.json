@@ -4083,7 +4083,7 @@
   },
   "wellness": {
     "title": "Wellness Hub",
-    "description": "Track mood, gain insights, and nurture your wellbeing",
+    "description": "மனநிலையைப் பதிவு செய்து, அதன் போக்குகளை அறிந்து, நலனைப் பேணுங்கள்.",
     "tabs": {
       "checkin": "Check-in",
       "analytics": "Analytics",
@@ -4091,13 +4091,13 @@
       "calendar": "Calendar"
     },
     "checkin": {
-      "label": "How are you feeling?",
+      "label": "இப்போது நீங்கள் எப்படி உணர்கிறீர்கள்?",
       "selectMood": "Select your mood",
-      "moodPlaceholder": "Tap an emoji to select",
+      "moodPlaceholder": "தேர்வு செய்ய எமோஜியைத் தட்டவும்",
       "intensity": "Intensity",
-      "intensityLabel": "Rate your mood from 1-10",
+      "intensityLabel": "உங்கள் மனநிலைக்கு 1–10 மதிப்பெண் வழங்கவும்",
       "category": "Category",
-      "note": "Add a note (optional)",
+      "note": "குறிப்பைச் சேர்க்கவும் (விருப்பம்)",
       "send": "Send Check-in",
       "sending": "Sending..."
     },
@@ -4115,12 +4115,12 @@
     "insights": {
       "title": "Wellness Insights",
       "noInsights": "No insights yet",
-      "insightsDesc": "Complete mood check-ins to receive personalized wellness insights based on your patterns.",
+      "insightsDesc": "உங்கள் மனநிலைப் பதிவுகளை நிறைவு செய்தால், உங்கள் போக்குகளின் அடிப்படையில் தனிப்பயன் நலன் தகவல்களைப் பெறலாம்.",
       "acknowledge": "Mark as read"
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Complete some mood check-ins to see your history."
+      "noData": "வரலாற்றைக் காண சில மனநிலைப் பதிவுகளை நிறைவு செய்யவும்."
     }
   },
   "profileOptimizer": {
@@ -4220,16 +4220,16 @@
   },
   "virtualEvents": {
     "title": "Virtual Events",
-    "subtitle": "Join live events, speed dating, watch parties, and interactive experiences",
+    "subtitle": "நேரலை நிகழ்வுகள், விரைவு சந்திப்புகள், குழுவாகப் பார்ப்பது மற்றும் ஊடாடும் அனுபவங்களில் பங்கேற்கவும்.",
     "discover": "Discover Events",
     "myEvents": "My Events",
     "createEvent": "Create Event",
     "allTypes": "All Types",
     "allStatus": "All Status",
     "noEventsFound": "No events found",
-    "noEventsFoundDesc": "Try adjusting your filters or search terms",
+    "noEventsFoundDesc": "வடிகட்டிகள் அல்லது தேடல் சொற்களை மாற்றிப் பாருங்கள்.",
     "noMyEvents": "No events yet",
-    "noMyEventsDesc": "Create your first virtual event to get started",
+    "noMyEventsDesc": "தொடங்க, உங்கள் முதல் மெய்நிகர் நிகழ்வை உருவாக்குங்கள்.",
     "creating": "Creating...",
     "features": "Features",
     "eventTypes": {
@@ -4287,7 +4287,7 @@
       "matchingMode": "Matching Mode",
       "startEvent": "Start Speed Dating",
       "nextRound": "Next Round",
-      "currentRound": "Round {current} of {total}",
+      "currentRound": "{total} சுற்றுகளில் {current}வது சுற்று",
       "waitingForPartner": "Waiting for partner...",
       "connected": "Connected!",
       "roundEnded": "Round ended",
@@ -4346,7 +4346,7 @@
     "capacity": "Capacity",
     "category": "Category",
     "confirmCancel": "Cancel this event?",
-    "createFailed": "Couldn't create the event",
+    "createFailed": "நிகழ்வை உருவாக்க முடியவில்லை.",
     "credits": "Credits",
     "dateTime": "Date & time",
     "description": "Description",
@@ -4362,7 +4362,7 @@
     "location": "Location",
     "maxParticipants": "Max participants",
     "noEvents": "No events yet",
-    "noEventsDesc": "Be the first to host one.",
+    "noEventsDesc": "முதல் நிகழ்வை நீங்களே நடத்துங்கள்.",
     "registrationClosed": "Registration closed",
     "registrationFailed": "Registration failed",
     "requiresApproval": "Requires approval",
@@ -4370,7 +4370,7 @@
     "searchPlaceholder": "Search events…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to join events.",
+    "signInRequiredDesc": "நிகழ்வுகளில் சேர உள்நுழையவும்.",
     "spots": "spots left",
     "startTime": "Start time",
     "tags": "Tags",
@@ -4380,26 +4380,26 @@
     "statusLabel": "Status"
   },
   "advancedSafety": {
-    "title": "Safety & Trust Center",
-    "subtitle": "Your safety is our priority. Verify your identity, report concerns, and stay protected.",
+    "title": "பாதுகாப்பு மற்றும் நம்பிக்கை மையம்",
+    "subtitle": "உங்கள் பாதுகாப்பே எங்கள் முன்னுரிமை. உங்கள் அடையாளத்தைச் சரிபார்த்து, கவலைகளைப் புகாரளித்து, பாதுகாப்பாக இருங்கள்.",
     "videoVerification": {
       "title": "Video Verification",
-      "description": "Get verified with a live video call to build trust with potential matches",
+      "description": "நேரலை வீடியோ அழைப்பின் மூலம் சரிபார்க்கப்பட்டு, உங்களைப் பொருத்தவர்களுடன் நம்பிக்கையை உருவாக்குங்கள்.",
       "startVerification": "Start Verification",
       "inProgress": "Verification in Progress",
       "verified": "Verified",
       "rejected": "Rejected",
       "expired": "Expired",
       "uploadVideo": "Upload Video",
-      "recordInstructions": "Record a 5-10 second video showing your face clearly. Turn your head slowly left and right. Speak the displayed phrase.",
+      "recordInstructions": "உங்கள் முகம் தெளிவாகத் தெரியும் 5–10 வினாடி வீடியோவைப் பதிவு செய்யவும். தலையை மெதுவாக இடமும் வலமும் திருப்பி, திரையில் காட்டப்படும் சொற்றொடரைப் பேசவும்.",
       "processing": "Processing your video...",
-      "success": "Verification successful! You're now video verified.",
-      "failed": "Verification failed. Please try again.",
-      "requirements": "Requirements: Good lighting, clear face, no filters, stable internet"
+      "success": "சரிபார்ப்பு வெற்றிகரமாக முடிந்தது! இப்போது உங்கள் கணக்கு வீடியோ மூலம் சரிபார்க்கப்பட்டுள்ளது.",
+      "failed": "சரிபார்ப்பு தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.",
+      "requirements": "தேவைகள்: நல்ல வெளிச்சம், தெளிவான முகம், வடிகட்டிகள் இல்லாமல், நிலையான இணைய இணைப்பு."
     },
     "trustScore": {
       "title": "Trust Score",
-      "description": "Your trustworthiness score based on verification, behavior, and community standing",
+      "description": "சரிபார்ப்பு, நடத்தை, சமூகத்தின் மதிப்பீடு ஆகியவற்றின் அடிப்படையில் உங்கள் நம்பிக்கை மதிப்பெண் கணக்கிடப்படுகிறது.",
       "overallScore": "Overall Score",
       "components": {
         "identity": "Identity Verification",
@@ -4415,7 +4415,7 @@
     },
     "reporting": {
       "title": "Report a Concern",
-      "description": "Report harassment, fake profiles, scams, or other safety concerns",
+      "description": "துன்புறுத்தல், போலி சுயவிவரங்கள், மோசடிகள் அல்லது பிற பாதுகாப்புக் கவலைகளைப் புகாரளிக்கவும்.",
       "reportUser": "Report User",
       "reportMessage": "Report Message",
       "reportProfile": "Report Profile",
@@ -4433,7 +4433,7 @@
       "reason": "Reason for Report",
       "evidence": "Evidence (screenshots, links)",
       "submit": "Submit Report",
-      "submitted": "Report submitted. Our safety team will review it.",
+      "submitted": "புகார் சமர்ப்பிக்கப்பட்டது. எங்கள் பாதுகாப்புக் குழு அதை மதிப்பாய்வு செய்யும்.",
       "myReports": "My Reports",
       "status": {
         "pending": "Pending Review",
@@ -4444,7 +4444,7 @@
     },
     "emergencyContacts": {
       "title": "Emergency Contacts",
-      "description": "Add trusted contacts who can be notified during dates or emergencies",
+      "description": "சந்திப்புகள் அல்லது அவசரநிலைகளின் போது அறிவிக்கப்படக்கூடிய நம்பகமான தொடர்புகளைச் சேர்க்கவும்.",
       "addContact": "Add Contact",
       "name": "Name",
       "phone": "Phone Number",
@@ -4456,18 +4456,18 @@
     },
     "checkIn": {
       "title": "Safety Check-In",
-      "description": "Let your trusted contacts know you're safe",
+      "description": "நீங்கள் பாதுகாப்பாக இருப்பதை நம்பகமான தொடர்புகளுக்குத் தெரிவிக்கவும்.",
       "checkInNow": "Check In Now",
       "scheduleCheckIn": "Schedule Check-In",
       "autoCheckIn": "Auto Check-In",
       "checkInInterval": "Check-In Interval (minutes)",
       "lastCheckIn": "Last Check-In",
       "overdue": "Check-In Overdue",
-      "escalated": "Escalated to Emergency Contacts"
+      "escalated": "அவசரத் தொடர்புகளுக்கு அறிவிக்கப்பட்டது."
     },
     "settings": {
       "title": "Safety Settings",
-      "shareLocationDefault": "Share Location by Default",
+      "shareLocationDefault": "இருப்பிடத்தை இயல்பாகப் பகிரவும்",
       "autoCheckinEnabled": "Enable Auto Check-In",
       "checkinIntervalMinutes": "Check-In Interval (minutes)",
       "emergencySosEnabled": "Enable Emergency SOS",
@@ -4475,7 +4475,7 @@
       "filterOffensiveContent": "Filter Offensive Content",
       "showOnlineStatus": "Show Online Status",
       "allowVideoCalls": "Allow Video Calls",
-      "requireVerificationForChat": "Require Verification for Chat",
+      "requireVerificationForChat": "அரட்டைக்கு சரிபார்ப்பைக் கட்டாயமாக்கவும்",
       "save": "Save Settings"
     }
   },
@@ -4569,7 +4569,7 @@
   },
   "calls": {
     "title": "Call Title",
-    "description": "High-quality video and voice calls with your matches",
+    "description": "உங்கள் மேட்ச்களுடன் உயர்தர வீடியோ மற்றும் குரல் அழைப்புகள்.",
     "tabs": {
       "active": "Active Calls",
       "scheduled": "Scheduled",
@@ -4589,12 +4589,12 @@
     },
     "participants": "Participants",
     "addParticipants": "Add Participants",
-    "participantPlaceholder": "Enter user ID or email",
-    "addAtLeastOneParticipant": "Add at least one participant",
+    "participantPlaceholder": "பயனர் ஐடி அல்லது மின்னஞ்சலை உள்ளிடவும்.",
+    "addAtLeastOneParticipant": "குறைந்தது ஒரு பங்கேற்பாளரையாவது சேர்க்கவும்.",
     "startCall": "Start Call",
     "schedule": "Schedule",
     "cancel": "Cancel",
-    "titlePlaceholder": "e.g., Coffee Date Planning",
+    "titlePlaceholder": "எ.கா., காபி சந்திப்பைத் திட்டமிடுதல்",
     "date": "Date",
     "time": "Time",
     "duration": "Duration",
@@ -4602,15 +4602,15 @@
     "searchPlaceholder": "Search calls...",
     "allTypes": "All Types",
     "noActiveCalls": "No active calls",
-    "noActiveCallsDesc": "Start a new call or wait for incoming calls",
+    "noActiveCallsDesc": "புதிய அழைப்பைத் தொடங்கவும் அல்லது வரும் அழைப்புகளுக்காகக் காத்திருக்கவும்.",
     "noScheduledCalls": "No scheduled calls",
-    "noScheduledCallsDesc": "Schedule a call for a future time",
-    "noHistory": "No call history yet",
-    "noHistoryDesc": "Your call history will appear here",
+    "noScheduledCallsDesc": "எதிர்கால நேரத்திற்கு அழைப்பைத் திட்டமிடவும்.",
+    "noHistory": "அழைப்பு வரலாறு இன்னும் இல்லை.",
+    "noHistoryDesc": "உங்கள் அழைப்பு வரலாறு இங்கே தோன்றும்.",
     "connecting": "Connecting...",
-    "waitingForParticipants": "Waiting for participants to join...",
+    "waitingForParticipants": "பங்கேற்பாளர்கள் இணைவதற்காகக் காத்திருக்கிறது…",
     "tapForEmergency": "Tap for emergency",
-    "sosDescription": "This will immediately notify your trusted contacts and our safety team with your location.",
+    "sosDescription": "இது உங்கள் இருப்பிடத்துடன் நம்பகமான தொடர்புகளுக்கும் எங்கள் பாதுகாப்புக் குழுவுக்கும் உடனடியாகத் தகவல் அனுப்பும்.",
     "buttons": {
       "manual": "Manual SOS",
       "checkinMissed": "Check-in Missed",
@@ -4630,7 +4630,7 @@
     "endCall": "End Call",
     "callEnded": "Call ended",
     "active": "Active",
-    "addParticipantsHint": "Add participants from your match list"
+    "addParticipantsHint": "உங்கள் மேட்ச் பட்டியலிலிருந்து பங்கேற்பாளர்களைச் சேர்க்கவும்."
   },
   "monetization": {
     "title": "Premium & Shop",
@@ -5738,24 +5738,24 @@
   "community": {
     "about": "About",
     "aboutThisGroup": "About this group",
-    "beFirstToPost": "Be the first to post",
+    "beFirstToPost": "முதல் பதிவை நீங்களே வெளியிடுங்கள்",
     "category": "Category",
     "createEvent": "Create event",
-    "createFirstGroup": "Create the first group",
+    "createFirstGroup": "முதல் குழுவை உருவாக்கவும்",
     "createGroup": "Create group",
     "created": "Created",
     "description": "Description",
-    "descriptionPlaceholder": "What is this group about?",
+    "descriptionPlaceholder": "இந்தக் குழு எதைப் பற்றியது?",
     "events": "Events",
     "eventsComingSoon": "Events coming soon",
-    "eventsComingSoonDesc": "Group events will show up here.",
+    "eventsComingSoonDesc": "குழு நிகழ்வுகள் இங்கே தோன்றும்.",
     "feed": "Feed",
     "groupName": "Group name",
     "groupNamePlaceholder": "e.g. Mumbai Foodies",
     "groupRules": "Group rules",
     "groups": "Groups",
     "joinGroup": "Join group",
-    "joinToSeePosts": "Join to see posts",
+    "joinToSeePosts": "பதிவுகளைப் பார்க்கக் குழுவில் சேரவும்",
     "leaveGroup": "Leave group",
     "location": "Location",
     "locationPlaceholder": "City or region",
@@ -5763,7 +5763,7 @@
     "members": "Members",
     "membershipType": "Membership",
     "noGroupsFound": "No groups found",
-    "noGroupsFoundDesc": "Try a different search.",
+    "noGroupsFoundDesc": "வேறு தேடலை முயற்சிக்கவும்.",
     "noPostsYet": "No posts yet",
     "post": "Post",
     "privacy": "Privacy",
@@ -5772,7 +5772,7 @@
     "rulesPlaceholder": "One rule per line…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
-    "tagsHelp": "Separate tags with commas",
+    "tagsHelp": "குறிச்சொற்களை காற்புள்ளிகளால் பிரிக்கவும்.",
     "tagsPlaceholder": "hiking, food, movies",
     "writeSomething": "Write something…"
   },

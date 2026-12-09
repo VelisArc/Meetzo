@@ -4083,7 +4083,7 @@
   },
   "wellness": {
     "title": "Wellness Hub",
-    "description": "Track mood, gain insights, and nurture your wellbeing",
+    "description": "اپنے موڈ کو نوٹ کریں، رجحانات سمجھیں اور اپنی خیریت کا خیال رکھیں۔",
     "tabs": {
       "checkin": "Check-in",
       "analytics": "Analytics",
@@ -4091,13 +4091,13 @@
       "calendar": "Calendar"
     },
     "checkin": {
-      "label": "How are you feeling?",
+      "label": "آپ کیسا محسوس کر رہے ہیں؟",
       "selectMood": "Select your mood",
-      "moodPlaceholder": "Tap an emoji to select",
+      "moodPlaceholder": "منتخب کرنے کے لیے ایموجی پر ٹیپ کریں",
       "intensity": "Intensity",
-      "intensityLabel": "Rate your mood from 1-10",
+      "intensityLabel": "اپنے موڈ کو 1 سے 10 تک نمبر دیں",
       "category": "Category",
-      "note": "Add a note (optional)",
+      "note": "نوٹ شامل کریں (اختیاری)",
       "send": "Send Check-in",
       "sending": "Sending..."
     },
@@ -4115,12 +4115,12 @@
     "insights": {
       "title": "Wellness Insights",
       "noInsights": "No insights yet",
-      "insightsDesc": "Complete mood check-ins to receive personalized wellness insights based on your patterns.",
+      "insightsDesc": "موڈ چیک اِن مکمل کریں تاکہ آپ کے رجحانات کی بنیاد پر ذاتی فلاحی بصیرتیں مل سکیں۔",
       "acknowledge": "Mark as read"
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Complete some mood check-ins to see your history."
+      "noData": "اپنی تاریخ دیکھنے کے لیے چند موڈ چیک اِن مکمل کریں۔"
     }
   },
   "profileOptimizer": {
@@ -4220,16 +4220,16 @@
   },
   "virtualEvents": {
     "title": "Virtual Events",
-    "subtitle": "Join live events, speed dating, watch parties, and interactive experiences",
+    "subtitle": "لائیو ایونٹس، اسپیڈ ڈیٹنگ، مل کر دیکھنے کی محفلوں اور انٹرایکٹو تجربات میں شامل ہوں۔",
     "discover": "Discover Events",
     "myEvents": "My Events",
     "createEvent": "Create Event",
     "allTypes": "All Types",
     "allStatus": "All Status",
     "noEventsFound": "No events found",
-    "noEventsFoundDesc": "Try adjusting your filters or search terms",
+    "noEventsFoundDesc": "فلٹرز یا تلاش کے الفاظ تبدیل کر کے دیکھیں۔",
     "noMyEvents": "No events yet",
-    "noMyEventsDesc": "Create your first virtual event to get started",
+    "noMyEventsDesc": "شروع کرنے کے لیے اپنا پہلا ورچوئل ایونٹ بنائیں۔",
     "creating": "Creating...",
     "features": "Features",
     "eventTypes": {
@@ -4287,7 +4287,7 @@
       "matchingMode": "Matching Mode",
       "startEvent": "Start Speed Dating",
       "nextRound": "Next Round",
-      "currentRound": "Round {current} of {total}",
+      "currentRound": "راؤنڈ {current} از {total}",
       "waitingForPartner": "Waiting for partner...",
       "connected": "Connected!",
       "roundEnded": "Round ended",
@@ -4346,7 +4346,7 @@
     "capacity": "Capacity",
     "category": "Category",
     "confirmCancel": "Cancel this event?",
-    "createFailed": "Couldn't create the event",
+    "createFailed": "ایونٹ نہیں بنایا جا سکا۔",
     "credits": "Credits",
     "dateTime": "Date & time",
     "description": "Description",
@@ -4362,7 +4362,7 @@
     "location": "Location",
     "maxParticipants": "Max participants",
     "noEvents": "No events yet",
-    "noEventsDesc": "Be the first to host one.",
+    "noEventsDesc": "پہلے ایونٹ کی میزبانی کریں۔",
     "registrationClosed": "Registration closed",
     "registrationFailed": "Registration failed",
     "requiresApproval": "Requires approval",
@@ -4370,7 +4370,7 @@
     "searchPlaceholder": "Search events…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to join events.",
+    "signInRequiredDesc": "ایونٹس میں شامل ہونے کے لیے سائن اِن کریں۔",
     "spots": "spots left",
     "startTime": "Start time",
     "tags": "Tags",
@@ -4380,26 +4380,26 @@
     "statusLabel": "Status"
   },
   "advancedSafety": {
-    "title": "Safety & Trust Center",
-    "subtitle": "Your safety is our priority. Verify your identity, report concerns, and stay protected.",
+    "title": "حفاظت اور اعتماد کا مرکز",
+    "subtitle": "آپ کی حفاظت ہماری ترجیح ہے۔ اپنی شناخت کی تصدیق کریں، خدشات کی اطلاع دیں اور خود کو محفوظ رکھیں۔",
     "videoVerification": {
       "title": "Video Verification",
-      "description": "Get verified with a live video call to build trust with potential matches",
+      "description": "ممکنہ میچز کے ساتھ اعتماد بڑھانے کے لیے لائیو ویڈیو کال کے ذریعے تصدیق کروائیں۔",
       "startVerification": "Start Verification",
       "inProgress": "Verification in Progress",
       "verified": "Verified",
       "rejected": "Rejected",
       "expired": "Expired",
       "uploadVideo": "Upload Video",
-      "recordInstructions": "Record a 5-10 second video showing your face clearly. Turn your head slowly left and right. Speak the displayed phrase.",
+      "recordInstructions": "5–10 سیکنڈ کی ایسی ویڈیو ریکارڈ کریں جس میں آپ کا چہرہ واضح نظر آئے۔ سر کو آہستہ سے دائیں اور بائیں گھمائیں، پھر دکھایا گیا جملہ بولیں۔",
       "processing": "Processing your video...",
-      "success": "Verification successful! You're now video verified.",
-      "failed": "Verification failed. Please try again.",
-      "requirements": "Requirements: Good lighting, clear face, no filters, stable internet"
+      "success": "تصدیق کامیاب ہو گئی! اب آپ کا پروفائل ویڈیو سے تصدیق شدہ ہے۔",
+      "failed": "تصدیق ناکام ہو گئی۔ دوبارہ کوشش کریں۔",
+      "requirements": "ضروری چیزیں: اچھی روشنی، واضح چہرہ، کوئی فلٹر نہیں، مستحکم انٹرنیٹ کنکشن۔"
     },
     "trustScore": {
       "title": "Trust Score",
-      "description": "Your trustworthiness score based on verification, behavior, and community standing",
+      "description": "تصدیق، رویّے اور کمیونٹی میں حیثیت کی بنیاد پر آپ کا اعتماد اسکور۔",
       "overallScore": "Overall Score",
       "components": {
         "identity": "Identity Verification",
@@ -4415,7 +4415,7 @@
     },
     "reporting": {
       "title": "Report a Concern",
-      "description": "Report harassment, fake profiles, scams, or other safety concerns",
+      "description": "ہراسانی، جعلی پروفائلز، دھوکا دہی یا حفاظت سے متعلق دیگر خدشات کی اطلاع دیں۔",
       "reportUser": "Report User",
       "reportMessage": "Report Message",
       "reportProfile": "Report Profile",
@@ -4433,7 +4433,7 @@
       "reason": "Reason for Report",
       "evidence": "Evidence (screenshots, links)",
       "submit": "Submit Report",
-      "submitted": "Report submitted. Our safety team will review it.",
+      "submitted": "رپورٹ جمع ہو گئی ہے۔ ہماری حفاظتی ٹیم اس کا جائزہ لے گی۔",
       "myReports": "My Reports",
       "status": {
         "pending": "Pending Review",
@@ -4444,7 +4444,7 @@
     },
     "emergencyContacts": {
       "title": "Emergency Contacts",
-      "description": "Add trusted contacts who can be notified during dates or emergencies",
+      "description": "ایسے قابلِ اعتماد رابطے شامل کریں جنہیں ملاقاتوں یا ہنگامی حالات میں اطلاع دی جا سکے۔",
       "addContact": "Add Contact",
       "name": "Name",
       "phone": "Phone Number",
@@ -4456,18 +4456,18 @@
     },
     "checkIn": {
       "title": "Safety Check-In",
-      "description": "Let your trusted contacts know you're safe",
+      "description": "اپنے قابلِ اعتماد رابطوں کو بتائیں کہ آپ محفوظ ہیں۔",
       "checkInNow": "Check In Now",
       "scheduleCheckIn": "Schedule Check-In",
       "autoCheckIn": "Auto Check-In",
       "checkInInterval": "Check-In Interval (minutes)",
       "lastCheckIn": "Last Check-In",
       "overdue": "Check-In Overdue",
-      "escalated": "Escalated to Emergency Contacts"
+      "escalated": "ہنگامی رابطوں کو اطلاع دے دی گئی ہے۔"
     },
     "settings": {
       "title": "Safety Settings",
-      "shareLocationDefault": "Share Location by Default",
+      "shareLocationDefault": "مقام خودکار طور پر شیئر کریں",
       "autoCheckinEnabled": "Enable Auto Check-In",
       "checkinIntervalMinutes": "Check-In Interval (minutes)",
       "emergencySosEnabled": "Enable Emergency SOS",
@@ -4475,7 +4475,7 @@
       "filterOffensiveContent": "Filter Offensive Content",
       "showOnlineStatus": "Show Online Status",
       "allowVideoCalls": "Allow Video Calls",
-      "requireVerificationForChat": "Require Verification for Chat",
+      "requireVerificationForChat": "چیٹ کے لیے تصدیق لازمی قرار دیں",
       "save": "Save Settings"
     }
   },
@@ -4569,7 +4569,7 @@
   },
   "calls": {
     "title": "Call Title",
-    "description": "High-quality video and voice calls with your matches",
+    "description": "اپنے میچز کے ساتھ اعلیٰ معیار کی ویڈیو اور وائس کالز کریں۔",
     "tabs": {
       "active": "Active Calls",
       "scheduled": "Scheduled",
@@ -4589,12 +4589,12 @@
     },
     "participants": "Participants",
     "addParticipants": "Add Participants",
-    "participantPlaceholder": "Enter user ID or email",
-    "addAtLeastOneParticipant": "Add at least one participant",
+    "participantPlaceholder": "صارف کی آئی ڈی یا ای میل درج کریں۔",
+    "addAtLeastOneParticipant": "کم از کم ایک شریک شامل کریں۔",
     "startCall": "Start Call",
     "schedule": "Schedule",
     "cancel": "Cancel",
-    "titlePlaceholder": "e.g., Coffee Date Planning",
+    "titlePlaceholder": "مثال: کافی پر ملاقات کی منصوبہ بندی",
     "date": "Date",
     "time": "Time",
     "duration": "Duration",
@@ -4602,15 +4602,15 @@
     "searchPlaceholder": "Search calls...",
     "allTypes": "All Types",
     "noActiveCalls": "No active calls",
-    "noActiveCallsDesc": "Start a new call or wait for incoming calls",
+    "noActiveCallsDesc": "نئی کال شروع کریں یا آنے والی کال کا انتظار کریں۔",
     "noScheduledCalls": "No scheduled calls",
-    "noScheduledCallsDesc": "Schedule a call for a future time",
-    "noHistory": "No call history yet",
-    "noHistoryDesc": "Your call history will appear here",
+    "noScheduledCallsDesc": "مستقبل کے وقت کے لیے کال شیڈول کریں۔",
+    "noHistory": "ابھی تک کال کی کوئی تاریخ نہیں۔",
+    "noHistoryDesc": "آپ کی کال کی تاریخ یہاں دکھائی دے گی۔",
     "connecting": "Connecting...",
-    "waitingForParticipants": "Waiting for participants to join...",
+    "waitingForParticipants": "شرکا کے شامل ہونے کا انتظار ہے…",
     "tapForEmergency": "Tap for emergency",
-    "sosDescription": "This will immediately notify your trusted contacts and our safety team with your location.",
+    "sosDescription": "یہ آپ کے مقام کے ساتھ آپ کے قابلِ اعتماد رابطوں اور ہماری حفاظتی ٹیم کو فوراً مطلع کرے گا۔",
     "buttons": {
       "manual": "Manual SOS",
       "checkinMissed": "Check-in Missed",
@@ -4630,7 +4630,7 @@
     "endCall": "End Call",
     "callEnded": "Call ended",
     "active": "Active",
-    "addParticipantsHint": "Add participants from your match list"
+    "addParticipantsHint": "اپنی میچ فہرست سے شرکا شامل کریں۔"
   },
   "monetization": {
     "title": "Premium & Shop",
@@ -5738,24 +5738,24 @@
   "community": {
     "about": "About",
     "aboutThisGroup": "About this group",
-    "beFirstToPost": "Be the first to post",
+    "beFirstToPost": "پہلی پوسٹ آپ کریں",
     "category": "Category",
     "createEvent": "Create event",
-    "createFirstGroup": "Create the first group",
+    "createFirstGroup": "پہلا گروپ بنائیں",
     "createGroup": "Create group",
     "created": "Created",
     "description": "Description",
-    "descriptionPlaceholder": "What is this group about?",
+    "descriptionPlaceholder": "یہ گروپ کس بارے میں ہے؟",
     "events": "Events",
     "eventsComingSoon": "Events coming soon",
-    "eventsComingSoonDesc": "Group events will show up here.",
+    "eventsComingSoonDesc": "گروپ کے ایونٹس یہاں دکھائی دیں گے۔",
     "feed": "Feed",
     "groupName": "Group name",
     "groupNamePlaceholder": "e.g. Mumbai Foodies",
     "groupRules": "Group rules",
     "groups": "Groups",
     "joinGroup": "Join group",
-    "joinToSeePosts": "Join to see posts",
+    "joinToSeePosts": "پوسٹس دیکھنے کے لیے گروپ میں شامل ہوں",
     "leaveGroup": "Leave group",
     "location": "Location",
     "locationPlaceholder": "City or region",
@@ -5763,7 +5763,7 @@
     "members": "Members",
     "membershipType": "Membership",
     "noGroupsFound": "No groups found",
-    "noGroupsFoundDesc": "Try a different search.",
+    "noGroupsFoundDesc": "کوئی اور تلاش آزمائیں۔",
     "noPostsYet": "No posts yet",
     "post": "Post",
     "privacy": "Privacy",
@@ -5772,7 +5772,7 @@
     "rulesPlaceholder": "One rule per line…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
-    "tagsHelp": "Separate tags with commas",
+    "tagsHelp": "ٹیگز کو کوما سے الگ کریں۔",
     "tagsPlaceholder": "hiking, food, movies",
     "writeSomething": "Write something…"
   },

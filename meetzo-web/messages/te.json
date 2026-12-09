@@ -4083,7 +4083,7 @@
   },
   "wellness": {
     "title": "Wellness Hub",
-    "description": "Track mood, gain insights, and nurture your wellbeing",
+    "description": "మీ మానసిక స్థితిని నమోదు చేయండి, అలవాట్లను గమనించండి, శ్రేయస్సును పెంపొందించుకోండి.",
     "tabs": {
       "checkin": "Check-in",
       "analytics": "Analytics",
@@ -4091,13 +4091,13 @@
       "calendar": "Calendar"
     },
     "checkin": {
-      "label": "How are you feeling?",
+      "label": "మీకు ఇప్పుడు ఎలా అనిపిస్తోంది?",
       "selectMood": "Select your mood",
-      "moodPlaceholder": "Tap an emoji to select",
+      "moodPlaceholder": "ఎంచుకోవడానికి ఎమోజీని నొక్కండి",
       "intensity": "Intensity",
-      "intensityLabel": "Rate your mood from 1-10",
+      "intensityLabel": "మీ మూడ్‌కు 1–10 మధ్య రేటింగ్ ఇవ్వండి",
       "category": "Category",
-      "note": "Add a note (optional)",
+      "note": "గమనికను జోడించండి (ఐచ్ఛికం)",
       "send": "Send Check-in",
       "sending": "Sending..."
     },
@@ -4115,12 +4115,12 @@
     "insights": {
       "title": "Wellness Insights",
       "noInsights": "No insights yet",
-      "insightsDesc": "Complete mood check-ins to receive personalized wellness insights based on your patterns.",
+      "insightsDesc": "మూడ్ చెక్-ఇన్‌లు పూర్తి చేస్తే, మీ అలవాట్ల ఆధారంగా వ్యక్తిగత వెల్‌నెస్ సూచనలు అందుతాయి.",
       "acknowledge": "Mark as read"
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Complete some mood check-ins to see your history."
+      "noData": "మీ చరిత్రను చూడటానికి కొన్ని మూడ్ చెక్-ఇన్‌లు పూర్తి చేయండి."
     }
   },
   "profileOptimizer": {
@@ -4220,16 +4220,16 @@
   },
   "virtualEvents": {
     "title": "Virtual Events",
-    "subtitle": "Join live events, speed dating, watch parties, and interactive experiences",
+    "subtitle": "లైవ్ ఈవెంట్‌లు, స్పీడ్ డేటింగ్, కలిసి చూసే కార్యక్రమాలు, ఇంటరాక్టివ్ అనుభవాల్లో పాల్గొనండి.",
     "discover": "Discover Events",
     "myEvents": "My Events",
     "createEvent": "Create Event",
     "allTypes": "All Types",
     "allStatus": "All Status",
     "noEventsFound": "No events found",
-    "noEventsFoundDesc": "Try adjusting your filters or search terms",
+    "noEventsFoundDesc": "ఫిల్టర్‌లు లేదా శోధన పదాలను మార్చి చూడండి.",
     "noMyEvents": "No events yet",
-    "noMyEventsDesc": "Create your first virtual event to get started",
+    "noMyEventsDesc": "ప్రారంభించడానికి మీ మొదటి వర్చువల్ ఈవెంట్‌ను సృష్టించండి.",
     "creating": "Creating...",
     "features": "Features",
     "eventTypes": {
@@ -4287,7 +4287,7 @@
       "matchingMode": "Matching Mode",
       "startEvent": "Start Speed Dating",
       "nextRound": "Next Round",
-      "currentRound": "Round {current} of {total}",
+      "currentRound": "{total}లో {current}వ రౌండ్",
       "waitingForPartner": "Waiting for partner...",
       "connected": "Connected!",
       "roundEnded": "Round ended",
@@ -4346,7 +4346,7 @@
     "capacity": "Capacity",
     "category": "Category",
     "confirmCancel": "Cancel this event?",
-    "createFailed": "Couldn't create the event",
+    "createFailed": "ఈవెంట్‌ను సృష్టించలేకపోయాం.",
     "credits": "Credits",
     "dateTime": "Date & time",
     "description": "Description",
@@ -4362,7 +4362,7 @@
     "location": "Location",
     "maxParticipants": "Max participants",
     "noEvents": "No events yet",
-    "noEventsDesc": "Be the first to host one.",
+    "noEventsDesc": "మొదటి ఈవెంట్‌ను మీరే నిర్వహించండి.",
     "registrationClosed": "Registration closed",
     "registrationFailed": "Registration failed",
     "requiresApproval": "Requires approval",
@@ -4370,7 +4370,7 @@
     "searchPlaceholder": "Search events…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to join events.",
+    "signInRequiredDesc": "ఈవెంట్‌లలో చేరడానికి సైన్ ఇన్ చేయండి.",
     "spots": "spots left",
     "startTime": "Start time",
     "tags": "Tags",
@@ -4380,26 +4380,26 @@
     "statusLabel": "Status"
   },
   "advancedSafety": {
-    "title": "Safety & Trust Center",
-    "subtitle": "Your safety is our priority. Verify your identity, report concerns, and stay protected.",
+    "title": "భద్రత మరియు నమ్మక కేంద్రం",
+    "subtitle": "మీ భద్రతే మా ప్రాధాన్యం. మీ గుర్తింపును ధృవీకరించండి, ఆందోళనలను నివేదించండి, సురక్షితంగా ఉండండి.",
     "videoVerification": {
       "title": "Video Verification",
-      "description": "Get verified with a live video call to build trust with potential matches",
+      "description": "లైవ్ వీడియో కాల్ ద్వారా ధృవీకరణ పొందండి; సంభావ్య మ్యాచ్‌లతో నమ్మకాన్ని పెంచుకోండి.",
       "startVerification": "Start Verification",
       "inProgress": "Verification in Progress",
       "verified": "Verified",
       "rejected": "Rejected",
       "expired": "Expired",
       "uploadVideo": "Upload Video",
-      "recordInstructions": "Record a 5-10 second video showing your face clearly. Turn your head slowly left and right. Speak the displayed phrase.",
+      "recordInstructions": "మీ ముఖం స్పష్టంగా కనిపించేలా 5–10 సెకన్ల వీడియో రికార్డ్ చేయండి. తలను నెమ్మదిగా ఎడమ, కుడి వైపులకు తిప్పి, స్క్రీన్‌పై చూపిన వాక్యాన్ని చెప్పండి.",
       "processing": "Processing your video...",
-      "success": "Verification successful! You're now video verified.",
-      "failed": "Verification failed. Please try again.",
-      "requirements": "Requirements: Good lighting, clear face, no filters, stable internet"
+      "success": "ధృవీకరణ విజయవంతమైంది! ఇప్పుడు మీ ప్రొఫైల్ వీడియో ద్వారా ధృవీకరించబడింది.",
+      "failed": "ధృవీకరణ విఫలమైంది. మళ్లీ ప్రయత్నించండి.",
+      "requirements": "అవసరాలు: మంచి వెలుతురు, స్పష్టమైన ముఖం, ఫిల్టర్లు లేకపోవడం, స్థిరమైన ఇంటర్నెట్."
     },
     "trustScore": {
       "title": "Trust Score",
-      "description": "Your trustworthiness score based on verification, behavior, and community standing",
+      "description": "ధృవీకరణ, ప్రవర్తన, కమ్యూనిటీలోని స్థానం ఆధారంగా మీ నమ్మక స్కోరు లెక్కించబడుతుంది.",
       "overallScore": "Overall Score",
       "components": {
         "identity": "Identity Verification",
@@ -4415,7 +4415,7 @@
     },
     "reporting": {
       "title": "Report a Concern",
-      "description": "Report harassment, fake profiles, scams, or other safety concerns",
+      "description": "వేధింపులు, నకిలీ ప్రొఫైల్‌లు, మోసాలు లేదా ఇతర భద్రతా సమస్యలను నివేదించండి.",
       "reportUser": "Report User",
       "reportMessage": "Report Message",
       "reportProfile": "Report Profile",
@@ -4433,7 +4433,7 @@
       "reason": "Reason for Report",
       "evidence": "Evidence (screenshots, links)",
       "submit": "Submit Report",
-      "submitted": "Report submitted. Our safety team will review it.",
+      "submitted": "నివేదిక సమర్పించబడింది. మా భద్రతా బృందం దాన్ని సమీక్షిస్తుంది.",
       "myReports": "My Reports",
       "status": {
         "pending": "Pending Review",
@@ -4444,7 +4444,7 @@
     },
     "emergencyContacts": {
       "title": "Emergency Contacts",
-      "description": "Add trusted contacts who can be notified during dates or emergencies",
+      "description": "డేట్ల సమయంలో లేదా అత్యవసర పరిస్థితుల్లో సమాచారం అందించగల విశ్వసనీయ పరిచయాలను జోడించండి.",
       "addContact": "Add Contact",
       "name": "Name",
       "phone": "Phone Number",
@@ -4456,18 +4456,18 @@
     },
     "checkIn": {
       "title": "Safety Check-In",
-      "description": "Let your trusted contacts know you're safe",
+      "description": "మీరు సురక్షితంగా ఉన్నారని మీ విశ్వసనీయ పరిచయాలకు తెలియజేయండి.",
       "checkInNow": "Check In Now",
       "scheduleCheckIn": "Schedule Check-In",
       "autoCheckIn": "Auto Check-In",
       "checkInInterval": "Check-In Interval (minutes)",
       "lastCheckIn": "Last Check-In",
       "overdue": "Check-In Overdue",
-      "escalated": "Escalated to Emergency Contacts"
+      "escalated": "అత్యవసర పరిచయాలకు సమాచారం పంపబడింది."
     },
     "settings": {
       "title": "Safety Settings",
-      "shareLocationDefault": "Share Location by Default",
+      "shareLocationDefault": "స్థానాన్ని డిఫాల్ట్‌గా పంచుకోండి",
       "autoCheckinEnabled": "Enable Auto Check-In",
       "checkinIntervalMinutes": "Check-In Interval (minutes)",
       "emergencySosEnabled": "Enable Emergency SOS",
@@ -4475,7 +4475,7 @@
       "filterOffensiveContent": "Filter Offensive Content",
       "showOnlineStatus": "Show Online Status",
       "allowVideoCalls": "Allow Video Calls",
-      "requireVerificationForChat": "Require Verification for Chat",
+      "requireVerificationForChat": "చాట్‌కు ముందు ధృవీకరణ తప్పనిసరి చేయండి",
       "save": "Save Settings"
     }
   },
@@ -4569,7 +4569,7 @@
   },
   "calls": {
     "title": "Call Title",
-    "description": "High-quality video and voice calls with your matches",
+    "description": "మీ మ్యాచ్‌లతో అధిక నాణ్యత గల వీడియో, వాయిస్ కాల్స్.",
     "tabs": {
       "active": "Active Calls",
       "scheduled": "Scheduled",
@@ -4589,12 +4589,12 @@
     },
     "participants": "Participants",
     "addParticipants": "Add Participants",
-    "participantPlaceholder": "Enter user ID or email",
-    "addAtLeastOneParticipant": "Add at least one participant",
+    "participantPlaceholder": "వినియోగదారు ID లేదా ఇమెయిల్‌ను నమోదు చేయండి.",
+    "addAtLeastOneParticipant": "కనీసం ఒక పాల్గొనేవారినైనా జోడించండి.",
     "startCall": "Start Call",
     "schedule": "Schedule",
     "cancel": "Cancel",
-    "titlePlaceholder": "e.g., Coffee Date Planning",
+    "titlePlaceholder": "ఉదా., కాఫీ డేట్‌ను ప్లాన్ చేయడం",
     "date": "Date",
     "time": "Time",
     "duration": "Duration",
@@ -4602,15 +4602,15 @@
     "searchPlaceholder": "Search calls...",
     "allTypes": "All Types",
     "noActiveCalls": "No active calls",
-    "noActiveCallsDesc": "Start a new call or wait for incoming calls",
+    "noActiveCallsDesc": "కొత్త కాల్ ప్రారంభించండి లేదా వచ్చే కాల్‌ల కోసం వేచి ఉండండి.",
     "noScheduledCalls": "No scheduled calls",
-    "noScheduledCallsDesc": "Schedule a call for a future time",
-    "noHistory": "No call history yet",
-    "noHistoryDesc": "Your call history will appear here",
+    "noScheduledCallsDesc": "భవిష్యత్తులోని సమయానికి కాల్‌ను షెడ్యూల్ చేయండి.",
+    "noHistory": "ఇంకా కాల్ చరిత్ర లేదు.",
+    "noHistoryDesc": "మీ కాల్ చరిత్ర ఇక్కడ కనిపిస్తుంది.",
     "connecting": "Connecting...",
-    "waitingForParticipants": "Waiting for participants to join...",
+    "waitingForParticipants": "పాల్గొనేవారు చేరే వరకు వేచి ఉంది…",
     "tapForEmergency": "Tap for emergency",
-    "sosDescription": "This will immediately notify your trusted contacts and our safety team with your location.",
+    "sosDescription": "ఇది మీ స్థానంతో సహా మీ విశ్వసనీయ పరిచయాలకు, మా భద్రతా బృందానికి వెంటనే తెలియజేస్తుంది.",
     "buttons": {
       "manual": "Manual SOS",
       "checkinMissed": "Check-in Missed",
@@ -4630,7 +4630,7 @@
     "endCall": "End Call",
     "callEnded": "Call ended",
     "active": "Active",
-    "addParticipantsHint": "Add participants from your match list"
+    "addParticipantsHint": "మీ మ్యాచ్‌ల జాబితా నుంచి పాల్గొనేవారిని జోడించండి."
   },
   "monetization": {
     "title": "Premium & Shop",
@@ -5738,24 +5738,24 @@
   "community": {
     "about": "About",
     "aboutThisGroup": "About this group",
-    "beFirstToPost": "Be the first to post",
+    "beFirstToPost": "మొదటి పోస్ట్‌ను మీరే చేయండి",
     "category": "Category",
     "createEvent": "Create event",
-    "createFirstGroup": "Create the first group",
+    "createFirstGroup": "మొదటి గ్రూప్‌ను సృష్టించండి",
     "createGroup": "Create group",
     "created": "Created",
     "description": "Description",
-    "descriptionPlaceholder": "What is this group about?",
+    "descriptionPlaceholder": "ఈ గ్రూప్ దేని గురించి?",
     "events": "Events",
     "eventsComingSoon": "Events coming soon",
-    "eventsComingSoonDesc": "Group events will show up here.",
+    "eventsComingSoonDesc": "గ్రూప్ ఈవెంట్‌లు ఇక్కడ కనిపిస్తాయి.",
     "feed": "Feed",
     "groupName": "Group name",
     "groupNamePlaceholder": "e.g. Mumbai Foodies",
     "groupRules": "Group rules",
     "groups": "Groups",
     "joinGroup": "Join group",
-    "joinToSeePosts": "Join to see posts",
+    "joinToSeePosts": "పోస్ట్‌లను చూడటానికి చేరండి",
     "leaveGroup": "Leave group",
     "location": "Location",
     "locationPlaceholder": "City or region",
@@ -5763,7 +5763,7 @@
     "members": "Members",
     "membershipType": "Membership",
     "noGroupsFound": "No groups found",
-    "noGroupsFoundDesc": "Try a different search.",
+    "noGroupsFoundDesc": "వేరే శోధనను ప్రయత్నించండి.",
     "noPostsYet": "No posts yet",
     "post": "Post",
     "privacy": "Privacy",
@@ -5772,7 +5772,7 @@
     "rulesPlaceholder": "One rule per line…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
-    "tagsHelp": "Separate tags with commas",
+    "tagsHelp": "ట్యాగ్‌లను కామాలతో వేరు చేయండి.",
     "tagsPlaceholder": "hiking, food, movies",
     "writeSomething": "Write something…"
   },

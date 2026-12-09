@@ -4083,7 +4083,7 @@
   },
   "wellness": {
     "title": "Wellness Hub",
-    "description": "Track mood, gain insights, and nurture your wellbeing",
+    "description": "মনের অবস্থা নথিভুক্ত করুন, অভ্যাস বুঝুন এবং ভালো থাকুন।",
     "tabs": {
       "checkin": "Check-in",
       "analytics": "Analytics",
@@ -4091,13 +4091,13 @@
       "calendar": "Calendar"
     },
     "checkin": {
-      "label": "How are you feeling?",
+      "label": "আপনার কেমন লাগছে?",
       "selectMood": "Select your mood",
-      "moodPlaceholder": "Tap an emoji to select",
+      "moodPlaceholder": "নির্বাচন করতে একটি ইমোজিতে ট্যাপ করুন",
       "intensity": "Intensity",
-      "intensityLabel": "Rate your mood from 1-10",
+      "intensityLabel": "১–১০ স্কেলে আপনার মনের অবস্থা মূল্যায়ন করুন",
       "category": "Category",
-      "note": "Add a note (optional)",
+      "note": "একটি নোট যোগ করুন (ঐচ্ছিক)",
       "send": "Send Check-in",
       "sending": "Sending..."
     },
@@ -4115,12 +4115,12 @@
     "insights": {
       "title": "Wellness Insights",
       "noInsights": "No insights yet",
-      "insightsDesc": "Complete mood check-ins to receive personalized wellness insights based on your patterns.",
+      "insightsDesc": "আপনার অভ্যাসের ভিত্তিতে ব্যক্তিগত সুস্থতার পরামর্শ পেতে মুড চেক-ইন সম্পন্ন করুন।",
       "acknowledge": "Mark as read"
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Complete some mood check-ins to see your history."
+      "noData": "ইতিহাস দেখতে কয়েকটি মুড চেক-ইন সম্পন্ন করুন।"
     }
   },
   "profileOptimizer": {
@@ -4220,16 +4220,16 @@
   },
   "virtualEvents": {
     "title": "Virtual Events",
-    "subtitle": "Join live events, speed dating, watch parties, and interactive experiences",
+    "subtitle": "লাইভ ইভেন্ট, স্পিড ডেটিং, একসঙ্গে দেখার আয়োজন এবং ইন্টার‌্যাকটিভ অভিজ্ঞতায় যোগ দিন।",
     "discover": "Discover Events",
     "myEvents": "My Events",
     "createEvent": "Create Event",
     "allTypes": "All Types",
     "allStatus": "All Status",
     "noEventsFound": "No events found",
-    "noEventsFoundDesc": "Try adjusting your filters or search terms",
+    "noEventsFoundDesc": "ফিল্টার বা সার্চের শব্দগুলো বদলে দেখুন।",
     "noMyEvents": "No events yet",
-    "noMyEventsDesc": "Create your first virtual event to get started",
+    "noMyEventsDesc": "শুরু করতে আপনার প্রথম ভার্চুয়াল ইভেন্ট তৈরি করুন।",
     "creating": "Creating...",
     "features": "Features",
     "eventTypes": {
@@ -4287,7 +4287,7 @@
       "matchingMode": "Matching Mode",
       "startEvent": "Start Speed Dating",
       "nextRound": "Next Round",
-      "currentRound": "Round {current} of {total}",
+      "currentRound": "রাউন্ড {current} / {total}",
       "waitingForPartner": "Waiting for partner...",
       "connected": "Connected!",
       "roundEnded": "Round ended",
@@ -4346,7 +4346,7 @@
     "capacity": "Capacity",
     "category": "Category",
     "confirmCancel": "Cancel this event?",
-    "createFailed": "Couldn't create the event",
+    "createFailed": "ইভেন্ট তৈরি করা যায়নি।",
     "credits": "Credits",
     "dateTime": "Date & time",
     "description": "Description",
@@ -4362,7 +4362,7 @@
     "location": "Location",
     "maxParticipants": "Max participants",
     "noEvents": "No events yet",
-    "noEventsDesc": "Be the first to host one.",
+    "noEventsDesc": "প্রথম ইভেন্টটি আপনিই আয়োজন করুন।",
     "registrationClosed": "Registration closed",
     "registrationFailed": "Registration failed",
     "requiresApproval": "Requires approval",
@@ -4370,7 +4370,7 @@
     "searchPlaceholder": "Search events…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to join events.",
+    "signInRequiredDesc": "ইভেন্টে যোগ দিতে সাইন ইন করুন।",
     "spots": "spots left",
     "startTime": "Start time",
     "tags": "Tags",
@@ -4380,26 +4380,26 @@
     "statusLabel": "Status"
   },
   "advancedSafety": {
-    "title": "Safety & Trust Center",
-    "subtitle": "Your safety is our priority. Verify your identity, report concerns, and stay protected.",
+    "title": "নিরাপত্তা ও আস্থার কেন্দ্র",
+    "subtitle": "আপনার নিরাপত্তাই আমাদের অগ্রাধিকার। পরিচয় যাচাই করুন, উদ্বেগের কথা জানান এবং সুরক্ষিত থাকুন।",
     "videoVerification": {
       "title": "Video Verification",
-      "description": "Get verified with a live video call to build trust with potential matches",
+      "description": "লাইভ ভিডিও কলের মাধ্যমে যাচাই সম্পন্ন করুন এবং সম্ভাব্য ম্যাচদের সঙ্গে আস্থা গড়ে তুলুন।",
       "startVerification": "Start Verification",
       "inProgress": "Verification in Progress",
       "verified": "Verified",
       "rejected": "Rejected",
       "expired": "Expired",
       "uploadVideo": "Upload Video",
-      "recordInstructions": "Record a 5-10 second video showing your face clearly. Turn your head slowly left and right. Speak the displayed phrase.",
+      "recordInstructions": "৫–১০ সেকেন্ডের একটি ভিডিও তুলুন, যাতে আপনার মুখ স্পষ্ট দেখা যায়। ধীরে মাথা বাম ও ডানে ঘোরান। দেখানো বাক্যটি বলুন।",
       "processing": "Processing your video...",
-      "success": "Verification successful! You're now video verified.",
-      "failed": "Verification failed. Please try again.",
-      "requirements": "Requirements: Good lighting, clear face, no filters, stable internet"
+      "success": "যাচাই সফল হয়েছে! এখন আপনার প্রোফাইল ভিডিও-যাচাইকৃত।",
+      "failed": "যাচাই করা যায়নি। আবার চেষ্টা করুন।",
+      "requirements": "শর্ত: ভালো আলো, স্পষ্ট মুখ, কোনো ফিল্টার নয় এবং স্থিতিশীল ইন্টারনেট সংযোগ।"
     },
     "trustScore": {
       "title": "Trust Score",
-      "description": "Your trustworthiness score based on verification, behavior, and community standing",
+      "description": "যাচাইকরণ, আচরণ এবং কমিউনিটিতে আপনার অবস্থানের ভিত্তিতে আপনার আস্থার স্কোর নির্ধারিত হয়।",
       "overallScore": "Overall Score",
       "components": {
         "identity": "Identity Verification",
@@ -4415,7 +4415,7 @@
     },
     "reporting": {
       "title": "Report a Concern",
-      "description": "Report harassment, fake profiles, scams, or other safety concerns",
+      "description": "হয়রানি, ভুয়া প্রোফাইল, প্রতারণা বা নিরাপত্তা-সংক্রান্ত অন্য কোনো উদ্বেগের প্রতিবেদন করুন।",
       "reportUser": "Report User",
       "reportMessage": "Report Message",
       "reportProfile": "Report Profile",
@@ -4433,7 +4433,7 @@
       "reason": "Reason for Report",
       "evidence": "Evidence (screenshots, links)",
       "submit": "Submit Report",
-      "submitted": "Report submitted. Our safety team will review it.",
+      "submitted": "প্রতিবেদন জমা হয়েছে। আমাদের নিরাপত্তা দল এটি পর্যালোচনা করবে।",
       "myReports": "My Reports",
       "status": {
         "pending": "Pending Review",
@@ -4444,7 +4444,7 @@
     },
     "emergencyContacts": {
       "title": "Emergency Contacts",
-      "description": "Add trusted contacts who can be notified during dates or emergencies",
+      "description": "সাক্ষাৎ বা জরুরি অবস্থায় জানানো যায় এমন বিশ্বস্ত যোগাযোগ যোগ করুন।",
       "addContact": "Add Contact",
       "name": "Name",
       "phone": "Phone Number",
@@ -4456,18 +4456,18 @@
     },
     "checkIn": {
       "title": "Safety Check-In",
-      "description": "Let your trusted contacts know you're safe",
+      "description": "আপনার বিশ্বস্ত যোগাযোগদের জানান যে আপনি নিরাপদে আছেন।",
       "checkInNow": "Check In Now",
       "scheduleCheckIn": "Schedule Check-In",
       "autoCheckIn": "Auto Check-In",
       "checkInInterval": "Check-In Interval (minutes)",
       "lastCheckIn": "Last Check-In",
       "overdue": "Check-In Overdue",
-      "escalated": "Escalated to Emergency Contacts"
+      "escalated": "জরুরি যোগাযোগদের জানানো হয়েছে।"
     },
     "settings": {
       "title": "Safety Settings",
-      "shareLocationDefault": "Share Location by Default",
+      "shareLocationDefault": "ডিফল্টভাবে লোকেশন শেয়ার করুন",
       "autoCheckinEnabled": "Enable Auto Check-In",
       "checkinIntervalMinutes": "Check-In Interval (minutes)",
       "emergencySosEnabled": "Enable Emergency SOS",
@@ -4475,7 +4475,7 @@
       "filterOffensiveContent": "Filter Offensive Content",
       "showOnlineStatus": "Show Online Status",
       "allowVideoCalls": "Allow Video Calls",
-      "requireVerificationForChat": "Require Verification for Chat",
+      "requireVerificationForChat": "চ্যাটের আগে পরিচয় যাচাই বাধ্যতামূলক করুন",
       "save": "Save Settings"
     }
   },
@@ -4569,7 +4569,7 @@
   },
   "calls": {
     "title": "Call Title",
-    "description": "High-quality video and voice calls with your matches",
+    "description": "ম্যাচদের সঙ্গে উচ্চমানের ভিডিও ও ভয়েস কল।",
     "tabs": {
       "active": "Active Calls",
       "scheduled": "Scheduled",
@@ -4589,12 +4589,12 @@
     },
     "participants": "Participants",
     "addParticipants": "Add Participants",
-    "participantPlaceholder": "Enter user ID or email",
-    "addAtLeastOneParticipant": "Add at least one participant",
+    "participantPlaceholder": "ব্যবহারকারীর আইডি বা ইমেল লিখুন।",
+    "addAtLeastOneParticipant": "অন্তত একজন অংশগ্রহণকারী যোগ করুন।",
     "startCall": "Start Call",
     "schedule": "Schedule",
     "cancel": "Cancel",
-    "titlePlaceholder": "e.g., Coffee Date Planning",
+    "titlePlaceholder": "যেমন: কফি ডেটের পরিকল্পনা",
     "date": "Date",
     "time": "Time",
     "duration": "Duration",
@@ -4602,15 +4602,15 @@
     "searchPlaceholder": "Search calls...",
     "allTypes": "All Types",
     "noActiveCalls": "No active calls",
-    "noActiveCallsDesc": "Start a new call or wait for incoming calls",
+    "noActiveCallsDesc": "নতুন কল শুরু করুন অথবা ইনকামিং কলের জন্য অপেক্ষা করুন।",
     "noScheduledCalls": "No scheduled calls",
-    "noScheduledCallsDesc": "Schedule a call for a future time",
-    "noHistory": "No call history yet",
-    "noHistoryDesc": "Your call history will appear here",
+    "noScheduledCallsDesc": "ভবিষ্যতের কোনো সময়ের জন্য কল নির্ধারণ করুন।",
+    "noHistory": "এখনও কোনো কলের ইতিহাস নেই।",
+    "noHistoryDesc": "আপনার কলের ইতিহাস এখানে দেখা যাবে।",
     "connecting": "Connecting...",
-    "waitingForParticipants": "Waiting for participants to join...",
+    "waitingForParticipants": "অংশগ্রহণকারীদের যোগ দেওয়ার অপেক্ষায়...",
     "tapForEmergency": "Tap for emergency",
-    "sosDescription": "This will immediately notify your trusted contacts and our safety team with your location.",
+    "sosDescription": "এটি সঙ্গে সঙ্গে আপনার অবস্থানসহ বিশ্বস্ত যোগাযোগ এবং আমাদের নিরাপত্তা দলকে জানাবে।",
     "buttons": {
       "manual": "Manual SOS",
       "checkinMissed": "Check-in Missed",
@@ -4630,7 +4630,7 @@
     "endCall": "End Call",
     "callEnded": "Call ended",
     "active": "Active",
-    "addParticipantsHint": "Add participants from your match list"
+    "addParticipantsHint": "আপনার ম্যাচের তালিকা থেকে অংশগ্রহণকারীদের যোগ করুন।"
   },
   "monetization": {
     "title": "Premium & Shop",
@@ -5738,24 +5738,24 @@
   "community": {
     "about": "About",
     "aboutThisGroup": "About this group",
-    "beFirstToPost": "Be the first to post",
+    "beFirstToPost": "প্রথম পোস্টটি আপনিই করুন",
     "category": "Category",
     "createEvent": "Create event",
-    "createFirstGroup": "Create the first group",
+    "createFirstGroup": "প্রথম গ্রুপটি তৈরি করুন",
     "createGroup": "Create group",
     "created": "Created",
     "description": "Description",
-    "descriptionPlaceholder": "What is this group about?",
+    "descriptionPlaceholder": "এই গ্রুপটি কী নিয়ে?",
     "events": "Events",
     "eventsComingSoon": "Events coming soon",
-    "eventsComingSoonDesc": "Group events will show up here.",
+    "eventsComingSoonDesc": "গ্রুপের ইভেন্টগুলো এখানে দেখা যাবে।",
     "feed": "Feed",
     "groupName": "Group name",
     "groupNamePlaceholder": "e.g. Mumbai Foodies",
     "groupRules": "Group rules",
     "groups": "Groups",
     "joinGroup": "Join group",
-    "joinToSeePosts": "Join to see posts",
+    "joinToSeePosts": "পোস্ট দেখতে যোগ দিন",
     "leaveGroup": "Leave group",
     "location": "Location",
     "locationPlaceholder": "City or region",
@@ -5763,7 +5763,7 @@
     "members": "Members",
     "membershipType": "Membership",
     "noGroupsFound": "No groups found",
-    "noGroupsFoundDesc": "Try a different search.",
+    "noGroupsFoundDesc": "অন্যভাবে খুঁজে দেখুন।",
     "noPostsYet": "No posts yet",
     "post": "Post",
     "privacy": "Privacy",
@@ -5772,7 +5772,7 @@
     "rulesPlaceholder": "One rule per line…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
-    "tagsHelp": "Separate tags with commas",
+    "tagsHelp": "কমা দিয়ে ট্যাগগুলো আলাদা করুন।",
     "tagsPlaceholder": "hiking, food, movies",
     "writeSomething": "Write something…"
   },
