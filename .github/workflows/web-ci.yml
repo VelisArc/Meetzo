@@ -142,6 +142,7 @@ jobs:
           npm run test:payu
           npm run test:account-deletion
           npm run test:accessibility
+          npm run test:db-path
           npm run test:migrations
           npm run test:offline-sync
 

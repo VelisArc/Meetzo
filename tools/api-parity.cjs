@@ -157,11 +157,14 @@ function resolveInterp(raw) {
 function addCall(rawPath, method, where) {
   if (typeof rawPath !== "string" || !rawPath) return;
   let p = rawPath.split("?")[0];
-  p = p.replace(/\{[^}]+\}/g, "*"); // Retrofit `{id}` path placeholders
+  // Resolve TypeScript template expressions before converting Retrofit's
+  // `{id}` placeholders; doing this in the opposite order corrupts `${id}`
+  // into `$*` and creates false missing-route/method reports.
+  p = resolveInterp(p).replace(/\{[^}]+\}/g, "*");
   if (!p.startsWith("/")) p = `/${p}`; // Retrofit base URL is the API origin
   if (!p.includes("/api/")) return;
   if (!p.startsWith("/api")) p = p.slice(p.indexOf("/api/"));
-  p = norm(resolveInterp(p));
+  p = norm(p);
   if (!p.startsWith("/api/")) return;
   calls.push({ path: p, method: (method || "GET").toUpperCase(), where });
 }

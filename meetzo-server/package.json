@@ -27,6 +27,7 @@
     "test:payment-surface": "tsx scripts/test-payment-surface.ts",
     "test:accessibility": "tsx scripts/test-accessibility-preferences.ts",
     "test:date-safety": "tsx scripts/test-date-safety-plans.ts",
+    "test:db-path": "tsx scripts/test-db-path.ts",
     "test:account-deletion": "tsx scripts/test-account-deletion.ts",
     "test:account-media": "tsx scripts/test-account-media.ts",
     "test:feature-flag-migration": "tsx scripts/test-feature-flag-migration.ts",

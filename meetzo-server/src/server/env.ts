@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { createHash } from "node:crypto";
 import { createD1Database, type D1DatabaseAdapter } from "../db/d1.js";
 import { createR2Bucket } from "../storage/r2.js";
-import { config } from "../config.js";
+import { config, ensureDataDirs } from "../config.js";
 import { safeEqual } from "../shared/common.js";
 
 export type { D1DatabaseAdapter };
@@ -114,6 +114,9 @@ let photosBucket: R2BucketAdapter | null = null;
 
 export function getDB(): D1DatabaseAdapter {
   if (!d1Handle) {
+    // Route modules can open the database while the entrypoint is still
+    // evaluating imports, before its startup routine has created these dirs.
+    ensureDataDirs();
     d1Handle = createD1Database(config.dbPath);
   }
   return d1Handle.d1;

@@ -16,6 +16,8 @@
 #   bash tools/deploy-web.sh                     # build + deploy
 #   SKIP_BUILD=1 bash tools/deploy-web.sh        # deploy an export that exists
 #   DRY_RUN=1 bash tools/deploy-web.sh           # check the host, change nothing
+#   SNAPSHOT_EXPORT=0 SKIP_BUILD=1 bash tools/deploy-web.sh
+#                                                 # archive a stable export directly
 #
 # Environment:
 #   SSH_TARGET    user@host that runs the upload and the wrangler CLI
@@ -50,6 +52,7 @@ REMOTE_DIR="${REMOTE_DIR:-/opt/meetzo/webdeploy}"
 REMOTE_TOKEN_FILE="${REMOTE_TOKEN_FILE:-$REMOTE_DIR/.cf-token}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
 DRY_RUN="${DRY_RUN:-0}"
+SNAPSHOT_EXPORT="${SNAPSHOT_EXPORT:-1}"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mFAIL\033[0m %s\n' "$*" >&2; exit 1; }
@@ -102,11 +105,18 @@ say "packaging the export"
 # runs while this one packs rewrites `out/` underneath the tar, and tar then
 # reports "file changed as we read it" for every page — which either ships a
 # half-written site or aborts the deploy. A snapshot cannot change under us.
-STAGE="$(mktemp -d -t meetzo-web-stage-XXXXXX)"
-cp -R "$OUT_DIR" "$STAGE/"
 ARCHIVE="$(mktemp -t meetzo-web-XXXXXX.tar.gz)"
-tar -czf "$ARCHIVE" -C "$STAGE" "$(basename "$OUT_DIR")"
-rm -rf "$STAGE"
+if [ "$SNAPSHOT_EXPORT" = "1" ]; then
+  STAGE="$(mktemp -d -t meetzo-web-stage-XXXXXX)"
+  cp -R "$OUT_DIR" "$STAGE/"
+  tar -czf "$ARCHIVE" -C "$STAGE" "$(basename "$OUT_DIR")"
+  rm -rf "$STAGE"
+else
+  [ "$SNAPSHOT_EXPORT" = "0" ] || die "SNAPSHOT_EXPORT must be 0 or 1"
+  [ "$SKIP_BUILD" = "1" ] || die "SNAPSHOT_EXPORT=0 requires SKIP_BUILD=1 so the export stays stable"
+  say "using the stable existing export directly"
+  tar -czf "$ARCHIVE" -C "$(dirname "$OUT_DIR")" "$(basename "$OUT_DIR")"
+fi
 
 # The archive is listed and counted before it is trusted: a listing that
 # fails, or a file count that does not match the export, means the archive is

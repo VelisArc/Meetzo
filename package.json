@@ -46,7 +46,7 @@
     "audit:deps": "node tools/deps-check.cjs",
     "audit:copy": "node tools/untranslated-copy.cjs --strict",
     "typecheck": "npm run web:typecheck && npm run server:typecheck",
-    "test": "npm run test:accessibility && npm run test:date-safety && npm run test:migrations && npm run test:profile-location && npm run test:quota && npm run test:ecosystem && npm run test:relationship-depth && npm run test:match-questions && npm --prefix meetzo-server run test:account-deletion && npm --prefix meetzo-server run test:account-media && npm --prefix meetzo-server run test:feature-flag-migration",
+    "test": "npm run test:accessibility && npm run test:date-safety && npm --prefix meetzo-server run test:db-path && npm run test:migrations && npm run test:profile-location && npm run test:quota && npm run test:ecosystem && npm run test:relationship-depth && npm run test:match-questions && npm --prefix meetzo-server run test:account-deletion && npm --prefix meetzo-server run test:account-media && npm --prefix meetzo-server run test:feature-flag-migration",
     "verify": "npm run typecheck && npm run lint && npm run audit && npm test"
   },
   "optionalDependencies": {
