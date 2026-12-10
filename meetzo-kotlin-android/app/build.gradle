@@ -47,7 +47,7 @@ android {
         applicationId "online.meetzo.app"
         minSdk 26
         targetSdk 36
-        versionCode 23501
+        versionCode 23502
         versionName "2.35.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
