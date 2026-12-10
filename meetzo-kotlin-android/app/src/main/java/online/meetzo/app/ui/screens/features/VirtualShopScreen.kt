@@ -85,16 +85,33 @@ fun VirtualShopScreen(
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    virtualShopCategories.forEach { (label, category) ->
-                        FilterChip(
-                            selected = state.category == category,
-                            onClick = { if (state.category != category) viewModel.load(category) },
-                            label = { Text(label) },
-                        )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(
+                        selected = !state.showInventory,
+                        onClick = { viewModel.setShowInventory(false) },
+                        label = { Text("Boutique (${state.items.size})") }
+                    )
+                    FilterChip(
+                        selected = state.showInventory,
+                        onClick = { viewModel.setShowInventory(true) },
+                        label = { Text("My Inventory (${state.inventory.size})") }
+                    )
+                }
+            }
+
+            if (!state.showInventory) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        virtualShopCategories.forEach { (label, category) ->
+                            FilterChip(
+                                selected = state.category == category,
+                                onClick = { if (state.category != category) viewModel.load(category) },
+                                label = { Text(label) },
+                            )
+                        }
                     }
                 }
             }
@@ -108,26 +125,70 @@ fun VirtualShopScreen(
                 }
             }
 
-            when {
-                state.loading && state.items.isEmpty() -> item {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+            if (state.showInventory) {
+                if (state.inventory.isEmpty()) {
+                    item {
+                        PremiumEmptyState(
+                            icon = Icons.Default.Inventory2,
+                            title = "Your Inventory Is Empty",
+                            subtitle = "Items you purchase in the Boutique appear here for activation and gifting."
+                        )
+                    }
+                } else {
+                    items(state.inventory, key = { it.id }) { owned ->
+                        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MeetzoGoldLight),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Redeem, contentDescription = null, tint = MeetzoGoldDark)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(owned.item.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Text("Qty ${owned.quantity} · ${owned.item.category.uppercase()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Surface(
+                                    color = if (owned.isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = if (owned.isActive) "Active" else "Owned",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-                !state.loading && state.error == null && state.items.isEmpty() -> item {
-                    PremiumEmptyState(
-                        icon = Icons.Default.ShoppingBag,
-                        title = "No Items in This Category",
-                        subtitle = "Check back soon or switch categories above."
-                    )
-                }
-                else -> items(state.items, key = { it.id }) { item ->
-                    ShopItemCard(
-                        item = item,
-                        currency = state.currencies.firstOrNull { it.id == item.currencyId },
-                        purchasing = state.purchasingId == item.id,
-                        onPurchase = { confirmItem = item },
-                    )
+            } else {
+                when {
+                    state.loading && state.items.isEmpty() -> item {
+                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                    !state.loading && state.error == null && state.items.isEmpty() -> item {
+                        PremiumEmptyState(
+                            icon = Icons.Default.ShoppingBag,
+                            title = "No Items in This Category",
+                            subtitle = "Check back soon or switch categories above."
+                        )
+                    }
+                    else -> items(state.items, key = { it.id }) { item ->
+                        ShopItemCard(
+                            item = item,
+                            currency = state.currencies.firstOrNull { it.id == item.currencyId },
+                            purchasing = state.purchasingId == item.id,
+                            onPurchase = { confirmItem = item },
+                        )
+                    }
                 }
             }
         }
@@ -135,17 +196,19 @@ fun VirtualShopScreen(
 
     confirmItem?.let { item ->
         val currency = state.currencies.firstOrNull { it.id == item.currencyId }
-        AlertDialog(
-            onDismissRequest = { confirmItem = null },
-            title = { Text("Purchase ${item.name}?") },
-            text = { Text("Confirm spending ${formatPrice(item.price, currency)} for this item.") },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.purchase(item)
-                    confirmItem = null
-                }) { Text("Confirm") }
-            },
-            dismissButton = { TextButton(onClick = { confirmItem = null }) { Text("Cancel") } }
+        TwoStepConfirmationDialog(
+            visible = true,
+            title = "Purchase ${item.name}?",
+            stepOneMessage = "This item costs ${formatPrice(item.price, currency)}. Continue to confirm your purchase.",
+            stepTwoTitle = "Confirm Boutique Purchase",
+            stepTwoMessage = "Spend ${formatPrice(item.price, currency)} to add ${item.name} to your inventory?",
+            finalConfirmLabel = "Buy Now",
+            isDestructive = false,
+            onDismiss = { confirmItem = null },
+            onConfirmed = {
+                viewModel.purchase(item)
+                confirmItem = null
+            }
         )
     }
 }

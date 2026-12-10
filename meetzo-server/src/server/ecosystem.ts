@@ -1525,7 +1525,20 @@ async function handleLoyaltyStatus(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
   const status = await getLoyaltyStatus(auth.uid);
-  if (!status) return json(c, { points: 0, tier: "bronze", tierProgress: 0, nextTierPoints: 0, totalLifetimePoints: 0, anniversaryStreak: 0, monthlyEarnings: 0, features: [], nextTierName: "Bronze" });
+  if (!status) {
+    return json(c, {
+      uid: auth.uid,
+      points: 0,
+      tier: "bronze",
+      tierProgress: 0,
+      nextTierPoints: LOYALTY_TIERS[1].minPoints,
+      totalLifetimePoints: 0,
+      anniversaryStreak: 0,
+      monthlyEarnings: 0,
+      features: [...LOYALTY_TIERS[0].features],
+      nextTierName: LOYALTY_TIERS[1].name,
+    });
+  }
   return json(c, status);
 }
 

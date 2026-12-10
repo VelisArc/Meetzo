@@ -27,10 +27,13 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items
 import online.meetzo.app.BuildConfig
+import online.meetzo.app.offline.OfflineDatabase
+import online.meetzo.app.ui.components.TwoStepConfirmationDialog
 import online.meetzo.app.ui.theme.ThemeState
 import online.meetzo.app.utils.AppPreferences
 import online.meetzo.app.utils.I18nManager
 import online.meetzo.app.utils.PLAY_STORE_APP_URL
+import online.meetzo.app.utils.SecureStorage
 import online.meetzo.app.viewmodel.AuthViewModel
 import online.meetzo.app.viewmodel.SettingsViewModel
 
@@ -60,6 +63,17 @@ fun SettingsScreen(
     var themeMode by remember { mutableStateOf(ThemeState.mode) }
     var distanceUnit by remember { mutableStateOf(AppPreferences(context).distanceUnit) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showSignOutConfirm by remember { mutableStateOf(false) }
+    var showClearCacheConfirm by remember { mutableStateOf(false) }
+    var cacheSizeLabel by remember { mutableStateOf("Calculating...") }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val bytes = context.cacheDir?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+            val mb = bytes / (1024.0 * 1024.0)
+            cacheSizeLabel = if (mb < 0.1) "< 0.1 MB" else String.format(java.util.Locale.US, "%.1f MB", mb)
+        }
+    }
 
     LaunchedEffect(Unit) { viewModel.load() }
 
@@ -231,9 +245,29 @@ fun SettingsScreen(
             }
 
             item {
+                SettingsCard(title = "Storage & Local Cache", icon = Icons.Filled.Storage) {
+                    Text(
+                        text = "Cached images, voice temp files, and offline sync tables currently occupy $cacheSizeLabel. Clearing cache keeps your account signed in.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showClearCacheConfirm = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Filled.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Clear Cache & Offline Data")
+                    }
+                }
+            }
+
+            item {
                 SettingsCard(title = "Danger zone", icon = Icons.Filled.Delete) {
                     OutlinedButton(
-                        onClick = { authViewModel.signOut() },
+                        onClick = { showSignOutConfirm = true },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("Sign out") }
@@ -335,6 +369,42 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { showPasswordDialog = false }) { Text("Cancel") } }
         )
     }
+
+    TwoStepConfirmationDialog(
+        visible = showSignOutConfirm,
+        title = "Sign out of Meetzo?",
+        stepOneMessage = "You will be signed out of this device and stop receiving account notifications until you sign back in.",
+        stepTwoTitle = "Confirm sign out",
+        stepTwoMessage = "Proceed to sign out of your Meetzo account on this device?",
+        finalConfirmLabel = "Sign out",
+        onDismiss = { showSignOutConfirm = false },
+        onConfirmed = {
+            showSignOutConfirm = false
+            authViewModel.signOut()
+        }
+    )
+
+    TwoStepConfirmationDialog(
+        visible = showClearCacheConfirm,
+        title = "Clear cache & local data?",
+        stepOneMessage = "This removes cached images, temporary media, and offline Room sync data ($cacheSizeLabel). Your account stays signed in.",
+        stepTwoTitle = "Confirm data cleanup",
+        stepTwoMessage = "Cleared offline drafts and cached media cannot be recovered locally. Clean now?",
+        finalConfirmLabel = "Clear Data",
+        onDismiss = { showClearCacheConfirm = false },
+        onConfirmed = {
+            showClearCacheConfirm = false
+            scope.launch {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { context.cacheDir?.deleteRecursively(); context.cacheDir?.mkdirs() }
+                    runCatching { OfflineDatabase.getInstance(context).clearAllTables() }
+                    runCatching { SecureStorage.getInstanceOrNull()?.setLastSync(0L) }
+                }
+                cacheSizeLabel = "0.0 MB"
+                snackbarHostState.showSnackbar("Cache and offline data cleared.")
+            }
+        }
+    )
 
     if (showDeleteDialog) {
         AlertDialog(

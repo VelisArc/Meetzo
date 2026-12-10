@@ -6,11 +6,13 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
 import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import online.meetzo.app.firebase.MeetzoFirebaseMessagingService
 import online.meetzo.app.networking.ApiClient
 import online.meetzo.app.ui.theme.ThemeState
 import online.meetzo.app.utils.AppPreferences
@@ -48,7 +50,9 @@ class MeetzoApplication : Application(), ImageLoaderFactory {
         DeviceInfo.initialize(this)
         I18nManager.init(this)
         ThemeState.update(AppPreferences(this).themeMode)
+        MeetzoFirebaseMessagingService.ensureNotificationChannels(this)
         initializeFirebase()
+        fetchAndCacheFcmToken()
 
         Log.d(TAG, "Meetzo Application created")
     }
@@ -76,6 +80,19 @@ class MeetzoApplication : Application(), ImageLoaderFactory {
             Log.d(TAG, "Firebase initialized")
         } catch (e: Exception) {
             Log.w(TAG, "Firebase initialization failed: ${e.message}")
+        }
+    }
+
+    private fun fetchAndCacheFcmToken() {
+        runCatching {
+            if (FirebaseApp.getApps(this).isEmpty()) return
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                if (token.isNotBlank() && token.length >= 20) {
+                    SecureStorage.getInstanceOrNull()?.setFcmToken(token)
+                }
+            }
+        }.onFailure {
+            Log.w(TAG, "Unable to fetch FCM token: ${it.message}")
         }
     }
 

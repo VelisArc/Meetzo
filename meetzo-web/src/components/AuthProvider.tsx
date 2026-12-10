@@ -438,8 +438,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
           }
         }
-        setUser(null);
-        setAuthenticated(false);
+        if (res.status === 401 || res.status === 403 || res.status === 404) {
+          setUser(null);
+          setAuthenticated(false);
+        }
         setLoading(false);
       } catch {
         setLoading(false);

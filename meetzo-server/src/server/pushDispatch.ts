@@ -268,7 +268,7 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
           token: target.token,
           notification: { title, body: text },
           data: { url, kind, matchId, fromUid, ...extraData },
-          android: { priority: "high", notification: { channelId: "meetzo-messages", sound: "default" } },
+          android: { priority: "high", notification: { channelId: "meetzo_default", sound: "default" } },
           apns: { payload: { aps: { sound: "default", contentAvailable: true } } },
         });
         if (result.ok) {

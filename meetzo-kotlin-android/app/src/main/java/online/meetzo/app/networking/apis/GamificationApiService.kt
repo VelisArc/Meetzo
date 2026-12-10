@@ -266,6 +266,7 @@ data class BadgeDto(
     @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
     @SerialName("icon") val icon: String = "",
+    @SerialName("rarity") val rarity: String = "common",
     @SerialName("owned") val owned: Boolean = false,
     @SerialName("unlocked") val unlocked: Boolean = false,
     @SerialName("displayed") val displayed: Boolean = false,
@@ -368,6 +369,7 @@ data class RewardDto(
     @SerialName("title") val title: String = "",
     @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
+    @SerialName("cost_xp") val costXp: Int = 0,
     @SerialName("cost_coins") val costCoins: Int = 0,
     @SerialName("cost_gems") val costGems: Int = 0,
     @SerialName("claimed") val claimed: Boolean = false

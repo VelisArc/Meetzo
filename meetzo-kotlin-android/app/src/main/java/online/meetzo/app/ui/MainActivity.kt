@@ -52,8 +52,12 @@ import online.meetzo.app.BuildConfig
 import online.meetzo.app.auth.GoogleSignInHelper
 import online.meetzo.app.networking.apis.ProfileUserData
 import online.meetzo.app.networking.apis.UpdateProfileRequest
+import online.meetzo.app.firebase.MeetzoFirebaseMessagingService
+import online.meetzo.app.networking.ApiClient
 import online.meetzo.app.repository.AuthState
 import online.meetzo.app.socket.ChatSocketManager
+import online.meetzo.app.ui.components.TwoStepConfirmationDialog
+import online.meetzo.app.viewmodel.NotificationsViewModel
 import online.meetzo.app.ui.screens.AuthScreen
 import online.meetzo.app.ui.screens.MainScreen
 import online.meetzo.app.ui.screens.OnboardingScreen
@@ -135,6 +139,7 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val chatViewModel: ChatViewModel = hiltViewModel()
                 val userViewModel: UserViewModel = hiltViewModel()
+                val notificationsViewModel: NotificationsViewModel = hiltViewModel()
                 val authState by authViewModel.authState.observeAsState()
                 val userData by authViewModel.userData.observeAsState()
                 val incomingCall by chatViewModel.incomingCall.observeAsState()
@@ -193,7 +198,6 @@ class MainActivity : ComponentActivity() {
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         authState is AuthState.Authenticated &&
                         profile != null && !needsOnboarding(profile) &&
-                        BuildConfig.FIREBASE_APP_ID.isNotBlank() &&
                         !notificationPermissionPrefs.getBoolean("notification_permission_requested", false)
                     ) {
                         notificationPermissionPrefs.edit()
@@ -209,24 +213,59 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Listen for real-time WebSocket notifications & background messages
+                LaunchedEffect(authState, profileUid) {
+                    if (authState !is AuthState.Authenticated) return@LaunchedEffect
+                    ChatSocketManager.getInstance().events.collect { event ->
+                        when (event) {
+                            is ChatSocketManager.ChatSocketEvent.NotificationEvent -> {
+                                notificationsViewModel.loadUnreadCount()
+                                if (event.event == "notification_created") {
+                                    MeetzoFirebaseMessagingService.showLocalNotification(
+                                        context = this@MainActivity,
+                                        title = "Meetzo",
+                                        body = "You have a new notification",
+                                        url = "/notifications"
+                                    )
+                                }
+                            }
+                            is ChatSocketManager.ChatSocketEvent.NewMessage -> {
+                                val msg = event.message
+                                val currentRoute = navController.currentDestination?.route
+                                val viewingChat = currentRoute == "chat/{matchId}" &&
+                                    navController.currentBackStackEntry?.arguments?.getString("matchId") == msg.matchId
+                                if (msg.senderUid != profileUid && !viewingChat) {
+                                    MeetzoFirebaseMessagingService.showLocalNotification(
+                                        context = this@MainActivity,
+                                        title = "New message",
+                                        body = msg.content.take(120).ifBlank { "Tap to view message" },
+                                        matchId = msg.matchId
+                                    )
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+
                 LaunchedEffect(authState, userData, checkedProfile) {
+                    val currentRoute = navController.currentDestination?.route
                     when (authState) {
                         is AuthState.Authenticated -> {
                             val gateProfile = checkedProfile
                                 ?.takeIf { it.first == userData?.uid }
                                 ?.second ?: return@LaunchedEffect
                             val target = if (needsOnboarding(gateProfile)) "onboarding" else "main"
-                            if (navController.currentDestination?.route == "auth") {
+                            if (currentRoute == "startup" || currentRoute == "auth") {
                                 navController.navigate(target) {
-                                    popUpTo("auth") { inclusive = true }
+                                    popUpTo(currentRoute) { inclusive = true }
                                 }
                             }
                         }
                         is AuthState.Unauthenticated -> {
-                            val route = navController.currentDestination?.route
                             if (
-                                route != null && route != "auth" && route != "support" &&
-                                !route.startsWith("legal/") && !route.startsWith("safety/plan/share")
+                                currentRoute != null && currentRoute != "auth" && currentRoute != "support" &&
+                                !currentRoute.startsWith("legal/") && !currentRoute.startsWith("safety/plan/share")
                             ) {
                                 navController.navigate("auth") {
                                     popUpTo(0) { inclusive = true }
@@ -274,7 +313,34 @@ class MainActivity : ComponentActivity() {
 
                 ProvideFullScreenOverlayHost {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        NavHost(navController = navController, startDestination = "auth") {
+                        NavHost(navController = navController, startDestination = "startup") {
+                        composable("startup") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MaterialTheme.colorScheme.background),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    androidx.compose.foundation.Image(
+                                        painter = androidx.compose.ui.res.painterResource(id = online.meetzo.app.R.drawable.meetzo_logo),
+                                        contentDescription = "Meetzo",
+                                        modifier = Modifier.size(56.dp)
+                                    )
+                                    Text(
+                                        text = "Meetzo",
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                                        fontSize = 26.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                }
+                            }
+                        }
                         composable("auth") {
                             AuthScreen(
                                 onAuthSuccess = { /* Auth state routes after the server profile check. */ },
@@ -532,6 +598,20 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    var showErrorSignOutConfirm by remember { mutableStateOf(false) }
+                    TwoStepConfirmationDialog(
+                        visible = showErrorSignOutConfirm,
+                        title = "Sign out of Meetzo?",
+                        stepOneMessage = "You can retry checking your profile instead of signing out.",
+                        stepTwoTitle = "Confirm sign out",
+                        stepTwoMessage = "This will clear your saved session on this device.",
+                        finalConfirmLabel = "Sign out",
+                        onDismiss = { showErrorSignOutConfirm = false },
+                        onConfirmed = {
+                            showErrorSignOutConfirm = false
+                            authViewModel.signOut()
+                        }
+                    )
                     profileCheckError?.let { message ->
                         AlertDialog(
                             onDismissRequest = { },
@@ -546,7 +626,7 @@ class MainActivity : ComponentActivity() {
                                 }) { Text("Retry") }
                             },
                             dismissButton = {
-                                TextButton(onClick = { authViewModel.signOut() }) { Text("Sign out") }
+                                TextButton(onClick = { showErrorSignOutConfirm = true }) { Text("Sign out") }
                             }
                         )
                     }

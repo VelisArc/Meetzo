@@ -214,7 +214,14 @@ export async function getLoyaltyStatus(uid: string): Promise<LoyaltyBalance | nu
   const tierData = LOYALTY_TIERS.find(t => t.id === tier);
   const nextTier = LOYALTY_TIERS.find(t => t.minPoints > points);
 
-  const tierProgress = tierData ? ((points - tierData.minPoints) / (nextTier?.minPoints - tierData.minPoints || 1000)) * 100 : 0;
+  const span = tierData && nextTier ? Math.max(1, nextTier.minPoints - tierData.minPoints) : 1;
+  const tierProgress = tierData && nextTier ? ((points - tierData.minPoints) / span) * 100 : 100;
+
+  const monthRow = await db.prepare(`
+    SELECT COALESCE(SUM(amount), 0) AS total
+    FROM loyalty_transactions
+    WHERE uid = ? AND amount > 0 AND created_at >= datetime('now', '-30 days')
+  `).bind(uid).first<{ total: number }>().catch(() => ({ total: 0 }));
 
   return {
     uid: row.uid as string,
@@ -224,9 +231,9 @@ export async function getLoyaltyStatus(uid: string): Promise<LoyaltyBalance | nu
     nextTierPoints: nextTier?.minPoints || tierData?.minPoints || 0,
     totalLifetimePoints: Number(row.total_lifetime_points || 0),
     anniversaryStreak: Number(row.anniversary_streak || 0),
-    monthlyEarnings: Number(row.monthly_earnings || 0),
+    monthlyEarnings: Number(monthRow?.total || 0),
     features: [...(tierData?.features || [])] as string[],
-    nextTierName: nextTier?.name || tierData?.name || "Bronze",
+    nextTierName: nextTier?.name || tierData?.name || "Diamond",
   };
 }
 

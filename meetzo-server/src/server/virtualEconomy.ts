@@ -339,22 +339,22 @@ export async function getCurrencies(includeInactive = false): Promise<VirtualCur
 
   return (rows.results || []).map(row => ({
     id: row.id,
-    code: row.code,
+    code: row.code || row.id.replace(/^curr_/i, "").toUpperCase(),
     name: row.name,
     symbol: row.symbol,
-    description: row.description,
-    decimals: row.decimals,
+    description: row.description ?? "",
+    decimals: Number(row.decimals ?? 0) || 0,
     type: row.type as VirtualCurrency["type"],
-    convertible: row.convertible === 1,
-    transferable: row.transferable === 1,
+    convertible: Number(row.convertible ?? 1) === 1,
+    transferable: Number(row.transferable ?? 1) === 1,
     maxBalance: row.max_balance ?? undefined,
     dailyEarnLimit: row.daily_earn_limit ?? undefined,
     iconUrl: row.icon_url ?? undefined,
     color: row.color ?? undefined,
-    displayOrder: row.display_order,
-    isActive: row.is_active === 1,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    displayOrder: Number(row.display_order ?? 0) || 0,
+    isActive: Number(row.is_active ?? 1) === 1,
+    createdAt: row.created_at || "",
+    updatedAt: row.updated_at || row.created_at || "",
   }));
 }
 
@@ -592,22 +592,22 @@ async function getCurrencyById(currencyId: string): Promise<VirtualCurrency | nu
 
   return {
     id: row.id,
-    code: row.code,
+    code: row.code || row.id.replace(/^curr_/i, "").toUpperCase(),
     name: row.name,
     symbol: row.symbol,
-    description: row.description,
-    decimals: row.decimals,
+    description: row.description ?? "",
+    decimals: Number(row.decimals ?? 0) || 0,
     type: row.type as VirtualCurrency["type"],
-    convertible: row.convertible === 1,
-    transferable: row.transferable === 1,
+    convertible: Number(row.convertible ?? 1) === 1,
+    transferable: Number(row.transferable ?? 1) === 1,
     maxBalance: row.max_balance ?? undefined,
     dailyEarnLimit: row.daily_earn_limit ?? undefined,
     iconUrl: row.icon_url ?? undefined,
     color: row.color ?? undefined,
-    displayOrder: row.display_order,
-    isActive: row.is_active === 1,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    displayOrder: Number(row.display_order ?? 0) || 0,
+    isActive: Number(row.is_active ?? 1) === 1,
+    createdAt: row.created_at || "",
+    updatedAt: row.updated_at || row.created_at || "",
   };
 }
 

@@ -3,13 +3,23 @@ package online.meetzo.app.ui.screens.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -50,6 +60,7 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
     var retentionDays by remember { mutableIntStateOf(365) }
     var confirmOtherSessions by remember { mutableStateOf(false) }
     var confirmEverywhere by remember { mutableStateOf(false) }
+    var pendingRevokeSessionId by remember { mutableStateOf<String?>(null) }
     var twoFactorStatus by remember { mutableStateOf<TwoFactorStatusDto?>(null) }
     var twoFactorSetup by remember { mutableStateOf<TwoFactorSetupDto?>(null) }
     var twoFactorCode by remember { mutableStateOf("") }
@@ -151,7 +162,7 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
                                 Text(listOfNotNull(s.platform.takeIf(String::isNotBlank), lastActive.takeIf(String::isNotBlank)).joinToString(" · ") + currentLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (!s.isCurrent) {
-                                TextButton(onClick = { vm.revokeSession(s.id) }, enabled = !saving && authSessions?.canManageOtherSessions == true) {
+                                TextButton(onClick = { pendingRevokeSessionId = s.id }, enabled = !saving && authSessions?.canManageOtherSessions == true) {
                                     Text("Sign out", color = MaterialTheme.colorScheme.error)
                                 }
                             }
@@ -322,34 +333,46 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
         }
     }
 
-    if (confirmOtherSessions) {
-        AlertDialog(
-            onDismissRequest = { confirmOtherSessions = false },
-            title = { Text("Sign out other devices?") },
-            text = { Text("This device will stay signed in. You can sign in again on those devices later.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmOtherSessions = false
-                    vm.revokeOtherSessions()
-                }) { Text("Sign out other devices") }
-            },
-            dismissButton = { TextButton(onClick = { confirmOtherSessions = false }) { Text("Cancel") } }
-        )
-    }
-    if (confirmEverywhere) {
-        AlertDialog(
-            onDismissRequest = { confirmEverywhere = false },
-            title = { Text("Sign out everywhere?") },
-            text = { Text("This will sign out this device and all other devices using your Meetzo account.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmEverywhere = false
-                    vm.revokeAllSessions()
-                }) { Text("Sign out everywhere") }
-            },
-            dismissButton = { TextButton(onClick = { confirmEverywhere = false }) { Text("Cancel") } }
-        )
-    }
+    online.meetzo.app.ui.components.TwoStepConfirmationDialog(
+        visible = pendingRevokeSessionId != null,
+        title = "Sign out device?",
+        stepOneMessage = "The selected device will be disconnected from your Meetzo account.",
+        stepTwoTitle = "Confirm device sign out",
+        stepTwoMessage = "Revoke access for that device now?",
+        finalConfirmLabel = "Sign out device",
+        onDismiss = { pendingRevokeSessionId = null },
+        onConfirmed = {
+            val id = pendingRevokeSessionId
+            pendingRevokeSessionId = null
+            if (!id.isNullOrBlank()) vm.revokeSession(id)
+        }
+    )
+    online.meetzo.app.ui.components.TwoStepConfirmationDialog(
+        visible = confirmOtherSessions,
+        title = "Sign out other devices?",
+        stepOneMessage = "This device will stay signed in while all other active devices are disconnected.",
+        stepTwoTitle = "Confirm signing out other devices",
+        stepTwoMessage = "Every other device will require signing in again. Continue?",
+        finalConfirmLabel = "Sign out other devices",
+        onDismiss = { confirmOtherSessions = false },
+        onConfirmed = {
+            confirmOtherSessions = false
+            vm.revokeOtherSessions()
+        }
+    )
+    online.meetzo.app.ui.components.TwoStepConfirmationDialog(
+        visible = confirmEverywhere,
+        title = "Sign out everywhere?",
+        stepOneMessage = "This will disconnect ALL devices including this one.",
+        stepTwoTitle = "Final confirmation: sign out everywhere",
+        stepTwoMessage = "All active sessions across all devices will terminate immediately. Sign out everywhere?",
+        finalConfirmLabel = "Sign out everywhere",
+        onDismiss = { confirmEverywhere = false },
+        onConfirmed = {
+            confirmEverywhere = false
+            vm.revokeAllSessions()
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -818,16 +841,73 @@ fun IntegrationsScreen(onBack: () -> Unit) {
 fun SupportScreen(onBack: () -> Unit) {
     val vm: SettingsViewModel = hiltViewModel()
     val userVm: UserViewModel = hiltViewModel()
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tickets by remember { mutableStateOf<List<SupportTicketDto>>(emptyList()) }
+    var selectedDetail by remember { mutableStateOf<SupportTicketDetailResponse?>(null) }
+    var selectedCategory by remember { mutableStateOf("bug") }
     var subject by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    var attachments by remember { mutableStateOf<List<String>>(emptyList()) }
+    var replyText by remember { mutableStateOf("") }
+    var replyAttachments by remember { mutableStateOf<List<String>>(emptyList()) }
+    var uploadingTarget by remember { mutableStateOf<String?>(null) }
+    var submitting by remember { mutableStateOf(false) }
     var feedbackText by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf<String?>(null) }
 
     fun reload() {
         scope.launch { vm.getSupportTickets().onSuccess { tickets = it } }
     }
+
+    fun openTicket(ticketId: String) {
+        scope.launch {
+            vm.getSupportTicketDetail(ticketId)
+                .onSuccess { selectedDetail = it }
+                .onFailure { notice = it.message ?: "Unable to load ticket conversation." }
+        }
+    }
+
+    fun uploadPickedUris(uris: List<Uri>, target: String) {
+        if (uris.isEmpty() || uploadingTarget != null) return
+        val existing = if (target == "new") attachments else replyAttachments
+        val remaining = (4 - existing.size).coerceAtLeast(0)
+        if (remaining == 0) {
+            notice = "Maximum 4 screenshots per message."
+            return
+        }
+        scope.launch {
+            uploadingTarget = target
+            val uploaded = mutableListOf<String>()
+            var hadError = false
+            for (uri in uris.take(remaining)) {
+                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                }
+                if (bytes == null || bytes.isEmpty()) {
+                    hadError = true
+                    continue
+                }
+                val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
+                userVm.uploadPhotoBytes(bytes, mime).onSuccess { res ->
+                    if (res.url.isNotBlank()) uploaded.add(res.url) else hadError = true
+                }.onFailure { hadError = true }
+            }
+            if (target == "new") attachments = (attachments + uploaded).distinct().take(4)
+            else replyAttachments = (replyAttachments + uploaded).distinct().take(4)
+            uploadingTarget = null
+            if (uploaded.isNotEmpty()) notice = "Uploaded ${uploaded.size} error screenshot(s)."
+            else if (hadError) notice = "Could not upload image. Please check size/format and try again."
+        }
+    }
+
+    val newImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(4)
+    ) { uris -> uploadPickedUris(uris, "new") }
+
+    val replyImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(4)
+    ) { uris -> uploadPickedUris(uris, "reply") }
 
     LaunchedEffect(Unit) { reload() }
 
@@ -844,36 +924,122 @@ fun SupportScreen(onBack: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            notice?.let { n -> item { Text(n, color = MaterialTheme.colorScheme.primary) } }
+            notice?.let { n ->
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = n,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
             item {
                 SettingsCard("Open Support Ticket", Icons.Filled.SupportAgent) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("bug" to "App Bug", "account" to "Account", "billing" to "Billing", "safety" to "Safety", "other" to "Other").forEach { (key, label) ->
+                            FilterChip(
+                                selected = selectedCategory == key,
+                                onClick = { selectedCategory = key },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("Subject") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Describe your issue") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                newImagePicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            enabled = uploadingTarget == null && attachments.size < 4
+                        ) {
+                            Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (uploadingTarget == "new") "Uploading..." else "Attach Error Image (${attachments.size}/4)")
+                        }
+                    }
+                    if (attachments.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            attachments.forEach { url ->
+                                Box(modifier = Modifier.size(72.dp)) {
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = "Error screenshot",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+                                    )
+                                    IconButton(
+                                        onClick = { attachments = attachments.filterNot { it == url } },
+                                        modifier = Modifier.align(Alignment.TopEnd).size(22.dp)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                                    ) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Remove image", modifier = Modifier.size(14.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = {
+                            if (submitting || uploadingTarget != null) return@Button
+                            submitting = true
                             scope.launch {
-                                vm.createSupportTicket(subject.trim(), "general", message.trim()).onSuccess {
+                                vm.createSupportTicket(subject.trim(), selectedCategory, message.trim(), attachments).onSuccess {
                                     subject = ""
                                     message = ""
-                                    notice = "Ticket submitted!"
+                                    attachments = emptyList()
+                                    notice = "Ticket submitted with details!"
                                     reload()
                                 }.onFailure { err ->
                                     notice = err.message ?: "Unable to submit ticket. Please try again."
                                 }
+                                submitting = false
                             }
                         },
-                        enabled = subject.isNotBlank() && message.isNotBlank(),
+                        enabled = !submitting && uploadingTarget == null && subject.isNotBlank() && message.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Submit Ticket") }
+                    ) { Text(if (submitting) "Submitting..." else "Submit Ticket") }
                 }
             }
+            if (tickets.isNotEmpty()) {
+                item { Text("Your Tickets (${tickets.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            }
             items(tickets, key = { it.id }) { t ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(t.subject, fontWeight = FontWeight.SemiBold)
-                        Text("Status: ${t.status} · ${t.createdAt}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { openTicket(t.id) },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(t.subject, fontWeight = FontWeight.SemiBold)
+                            Text("${t.category.uppercase()} · Status: ${t.status} · ${t.createdAt.take(10)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Filled.ChevronRight, contentDescription = "View thread")
                     }
                 }
             }
@@ -898,6 +1064,117 @@ fun SupportScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    selectedDetail?.let { detail ->
+        val t = detail.ticket
+        AlertDialog(
+            onDismissRequest = { selectedDetail = null },
+            title = { Text(t?.subject ?: "Support Ticket", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    detail.messages.forEach { msg ->
+                        val isMember = msg.sender == "member"
+                        Surface(
+                            color = if (isMember) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(if (isMember) "You" else "Meetzo Support", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Text(msg.message, fontSize = 13.sp)
+                                if (msg.attachments.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        msg.attachments.forEach { imgUrl ->
+                                            AsyncImage(
+                                                model = imgUrl,
+                                                contentDescription = "Ticket attachment",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(84.dp).clip(RoundedCornerShape(8.dp))
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(msg.createdAt.take(16).replace("T", " "), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (t != null && t.status !in listOf("closed", "resolved")) {
+                        OutlinedTextField(
+                            value = replyText,
+                            onValueChange = { replyText = it },
+                            label = { Text("Add a reply") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                replyImagePicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            enabled = uploadingTarget == null && replyAttachments.size < 4,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Filled.AddPhotoAlternate, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (uploadingTarget == "reply") "Uploading..." else "Attach Screenshot (${replyAttachments.size}/4)")
+                        }
+                        if (replyAttachments.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                replyAttachments.forEach { url ->
+                                    Box(Modifier.size(56.dp)) {
+                                        AsyncImage(
+                                            model = url,
+                                            contentDescription = "Reply image",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                        )
+                                        IconButton(
+                                            onClick = { replyAttachments = replyAttachments.filterNot { it == url } },
+                                            modifier = Modifier.align(Alignment.TopEnd).size(18.dp)
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                                        ) {
+                                            Icon(Icons.Filled.Close, null, modifier = Modifier.size(12.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (t != null && t.status !in listOf("closed", "resolved")) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                vm.replySupportTicket(t.id, replyText.trim(), replyAttachments).onSuccess {
+                                    replyText = ""
+                                    replyAttachments = emptyList()
+                                    openTicket(t.id)
+                                    reload()
+                                }.onFailure { notice = it.message ?: "Reply failed" }
+                            }
+                        },
+                        enabled = replyText.isNotBlank() && uploadingTarget == null
+                    ) { Text("Send Reply") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedDetail = null }) { Text("Close") }
+            }
+        )
     }
 }
 

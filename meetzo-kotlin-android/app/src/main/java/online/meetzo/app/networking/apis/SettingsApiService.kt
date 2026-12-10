@@ -390,6 +390,7 @@ data class SupportTicketMessageDto(
     @SerialName("id") val id: String = "",
     @JsonNames("author_role") @SerialName("sender") val sender: String = "",
     @SerialName("message") val message: String = "",
+    @SerialName("attachments") val attachments: List<String> = emptyList(),
     @JsonNames("created_at") @SerialName("createdAt") val createdAt: String = ""
 )
 
@@ -413,12 +414,14 @@ data class SupportTicketDetailResponse(
 data class CreateSupportTicketRequest(
     @SerialName("subject") val subject: String,
     @SerialName("category") val category: String = "general",
-    @SerialName("message") val message: String
+    @SerialName("message") val message: String,
+    @SerialName("attachments") val attachments: List<String> = emptyList()
 )
 
 @Serializable
 data class SupportTicketReplyRequest(
-    @SerialName("message") val message: String
+    @SerialName("message") val message: String,
+    @SerialName("attachments") val attachments: List<String> = emptyList()
 )
 
 internal object FlexibleBoolSerializer : KSerializer<Boolean> {

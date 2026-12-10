@@ -1344,7 +1344,22 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         send(socketId, "error", { message: "Invalid signal" });
         return;
       }
-      sendToUid(targetUid, "webrtc_signal", { matchId, fromUid: uid, type, data });
+      const delivered = sendToUid(targetUid, "webrtc_signal", { matchId, fromUid: uid, type, data });
+      if (type === "call_request" && delivered === 0) {
+        void internalApiFetch(`${config.internalApiUrl}/api/internal/push-send`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
+          body: JSON.stringify({
+            toUid: targetUid,
+            kind: "call",
+            title: "Incoming Meetzo call",
+            body: "Tap to answer your incoming call on Meetzo",
+            fromUid: uid,
+            matchId,
+            url: `/chat?match=${encodeURIComponent(matchId)}`,
+          }),
+        }).catch(() => {});
+      }
       return;
     }
   } catch (err) {

@@ -861,6 +861,8 @@ fun GamificationScreen(onBack: () -> Unit) {
     var challenges by remember { mutableStateOf<List<ChallengeDto>>(emptyList()) }
     var achievements by remember { mutableStateOf<List<AchievementDto>>(emptyList()) }
     var shopItems by remember { mutableStateOf<List<ShopItemDto>>(emptyList()) }
+    var rewardsCatalog by remember { mutableStateOf<List<RewardDto>>(emptyList()) }
+    var badgesCatalog by remember { mutableStateOf<List<BadgeDto>>(emptyList()) }
     var leaderboardPeriod by remember { mutableStateOf("weekly") }
     var leaderboardEntries by remember { mutableStateOf<List<LeaderboardEntryDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -887,9 +889,11 @@ fun GamificationScreen(onBack: () -> Unit) {
             vm.getChallenges().onSuccess { challenges = it }
             vm.getAchievements().onSuccess { achievements = it }
             vm.getShop().onSuccess { if (it.isNotEmpty()) shopItems = it }
+            vm.getRewards().onSuccess { rewardsCatalog = it }
+            vm.getBadges().onSuccess { badgesCatalog = it }
             vm.getLeaderboards(period).onSuccess { res ->
                 val board = res.leaderboards.firstOrNull()?.entries ?: res.entries
-                if (board.isNotEmpty()) leaderboardEntries = board
+                leaderboardEntries = board
             }
             loading = false
         }
@@ -1120,7 +1124,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                         }
 
                         else -> {
-                            item { Text("Boosts & Rewards Shop", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                            item { Text("Boosts & Power-Ups Shop", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
                             if (shopItems.isEmpty()) {
                                 item {
                                     PremiumEmptyState(
@@ -1158,6 +1162,52 @@ fun GamificationScreen(onBack: () -> Unit) {
                                                 }
                                             }, shape = RoundedCornerShape(999.dp)) {
                                                 Text(priceLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (rewardsCatalog.isNotEmpty()) {
+                                item { Text("Redeem Rewards Catalog", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                                items(rewardsCatalog, key = { "rw_${it.id}" }) { rw ->
+                                    val costLabel = when {
+                                        rw.costXp > 0 -> "${rw.costXp} XP"
+                                        rw.costCoins > 0 -> "${rw.costCoins} Coins"
+                                        else -> "Free Claim"
+                                    }
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Icon(Icons.Filled.CardGiftcard, null, tint = MeetzoGoldDark)
+                                            Column(Modifier.weight(1f)) {
+                                                Text(rw.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                                if (rw.description.isNotBlank()) Text(rw.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Button(
+                                                onClick = {
+                                                    scope.launch {
+                                                        vm.claimReward(rw.id)
+                                                            .onSuccess { isError = false; notice = "Claimed ${rw.name}!"; loadAll() }
+                                                            .onFailure { isError = true; notice = it.message ?: "Could not claim reward" }
+                                                    }
+                                                },
+                                                enabled = !rw.claimed,
+                                                shape = RoundedCornerShape(999.dp)
+                                            ) {
+                                                Text(if (rw.claimed) "Claimed" else costLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (badgesCatalog.isNotEmpty()) {
+                                item { Text("Collectible Profile Badges (${badgesCatalog.size})", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                                items(badgesCatalog, key = { "bdg_${it.id}" }) { b ->
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Text(b.icon.ifBlank { "🏅" }, fontSize = 22.sp)
+                                            Column(Modifier.weight(1f)) {
+                                                Text(b.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                                Text("${b.rarity.uppercase()} · ${b.description}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     }

@@ -67,6 +67,7 @@ import online.meetzo.app.ui.components.FeedbackModalDialog
 import online.meetzo.app.ui.components.GlobalFilterSheet
 import online.meetzo.app.ui.components.MeetzoTopBar
 import online.meetzo.app.ui.components.TrialCelebrationDialog
+import online.meetzo.app.ui.components.TwoStepConfirmationDialog
 import online.meetzo.app.ui.screens.activity.ActivityScreen
 import online.meetzo.app.ui.screens.chat.ChatListScreen
 import online.meetzo.app.ui.screens.discovery.DiscoveryScreen
@@ -148,6 +149,24 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
         MainTabItem(I18nManager.t("nav.profile", "Profile"), Icons.Filled.Person)
     )
 
+    val coroutineScope = scope
+    var showSignOutConfirm by remember { mutableStateOf(false) }
+
+    TwoStepConfirmationDialog(
+        visible = showSignOutConfirm,
+        title = "Sign out of Meetzo?",
+        stepOneMessage = "You will be signed out of this device until you log back in.",
+        stepTwoTitle = "Confirm sign out",
+        stepTwoMessage = "Your active session on this device will end. Tap Sign Out to confirm.",
+        finalConfirmLabel = "Sign Out",
+        onDismiss = { showSignOutConfirm = false },
+        onConfirmed = {
+            showSignOutConfirm = false
+            ChatSocketManager.getInstance().disconnect()
+            authViewModel.signOut()
+        }
+    )
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -158,10 +177,7 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
                 onNavigate = { route -> navController.navigate(route) },
                 onOpenFilters = { filterSheetOpen = true },
                 onOpenFeedback = { feedbackOpen = true },
-                onSignOut = {
-                    ChatSocketManager.getInstance().disconnect()
-                    authViewModel.signOut()
-                },
+                onSignOut = { showSignOutConfirm = true },
                 onClose = { scope.launch { drawerState.close() } }
             )
         }

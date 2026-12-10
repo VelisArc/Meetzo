@@ -213,6 +213,8 @@ class WellnessSafetyViewModel @Inject constructor(
     suspend fun getShop() = gamificationRepo.getShop()
     suspend fun purchaseShopItem(id: String, currency: String = "coins") = gamificationRepo.purchaseShopItem(id, currency)
     suspend fun getLeaderboards(period: String = "weekly") = gamificationRepo.getLeaderboards(period)
+    suspend fun getRewards() = gamificationRepo.getRewards()
+    suspend fun claimReward(rewardId: String) = gamificationRepo.claimReward(rewardId)
     suspend fun getLoyaltyStatus() = gamificationRepo.getLoyaltyStatus()
     suspend fun getLoyaltyTransactions() = gamificationRepo.getLoyaltyTransactions()
     suspend fun claimLoyaltyDailyLogin() = gamificationRepo.claimLoyaltyDailyLogin()

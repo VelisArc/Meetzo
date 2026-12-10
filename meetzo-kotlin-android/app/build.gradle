@@ -72,6 +72,10 @@ android {
         if (resolvedFirebaseSenderId) {
             resValue "string", "gcm_defaultSenderId", resolvedFirebaseSenderId.toString()
         }
+        def resolvedFirebaseProjectId = firebaseValue("MEETZO_FIREBASE_PROJECT_ID", firebaseOptions.projectId)
+        if (resolvedFirebaseProjectId) {
+            resValue "string", "project_id", resolvedFirebaseProjectId.toString()
+        }
     }
 
     def projectDebugKeystore = rootProject.file("../../keys/android/debug.keystore")

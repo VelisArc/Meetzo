@@ -27,8 +27,78 @@ class MeetzoFirebaseMessagingService : FirebaseMessagingService() {
     companion object {
         const val TAG = "MeetzoFCM"
         const val CHANNEL_ID = "meetzo_default"
+        const val CHANNEL_MESSAGES_ID = "meetzo-messages"
         const val CHANNEL_NAME = "Meetzo Notifications"
+        const val CHANNEL_MESSAGES_NAME = "Meetzo Messages"
         const val CHANNEL_DESCRIPTION = "Notifications for matches, messages, calls, and updates"
+
+        fun ensureNotificationChannels(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val defaultChannel = NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = CHANNEL_DESCRIPTION
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 250, 250, 250)
+            }
+            val messagesChannel = NotificationChannel(
+                CHANNEL_MESSAGES_ID,
+                CHANNEL_MESSAGES_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Real-time chat messages and call alerts"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 250, 250, 250)
+            }
+            manager.createNotificationChannel(defaultChannel)
+            manager.createNotificationChannel(messagesChannel)
+        }
+
+        fun showLocalNotification(
+            context: Context,
+            title: String,
+            body: String,
+            matchId: String? = null,
+            url: String? = null,
+            notificationId: Int = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+        ) {
+            ensureNotificationChannels(context)
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                if (!matchId.isNullOrBlank()) {
+                    action = "OPEN_CHAT"
+                    putExtra("matchId", matchId)
+                } else if (!url.isNullOrBlank()) {
+                    action = Intent.ACTION_VIEW
+                    data = android.net.Uri.parse(url)
+                }
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setAutoCancel(true)
+                .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setContentIntent(pendingIntent)
+                .setColor(context.getColor(R.color.primary))
+                .build()
+            try {
+                NotificationManagerCompat.from(context).notify(notificationId, notification)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Local notification permission missing: ${e.message}")
+            }
+        }
     }
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -184,18 +254,6 @@ class MeetzoFirebaseMessagingService : FirebaseMessagingService() {
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                CHANNEL_NAME,
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = CHANNEL_DESCRIPTION
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 250, 250, 250)
-            }
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
-        }
+        ensureNotificationChannels(this)
     }
 }

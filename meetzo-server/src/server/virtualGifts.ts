@@ -276,38 +276,38 @@ export async function sendGift(
       `).run(normalizedRecipientUid, normalizedGiftId, timestamp);
 
       const senderName = sender.full_name?.trim() || "Someone";
-      db.raw.prepare(`
-        INSERT INTO notifications
-          (id, uid, category, kind, title, body, url, actor_uid, entity_type, entity_id, dedupe_key, created_at)
-        VALUES (?, ?, 'social', 'gift_received', ?, ?, ?, ?, 'virtual_gift', ?, ?, ?)
-      `).run(
-        crypto.randomUUID(),
-        normalizedRecipientUid,
-        `You received a ${gift.name}`,
-        `${gift.emoji} Gifted by ${senderName}`,
-        `/gifts/${transactionId}`,
-        auth.uid,
-        transactionId,
-        `gift_received:${transactionId}`,
-        timestamp
-      );
 
       return {
+        senderName,
         senderCredits: senderCredits - gift.priceCredits,
         recipientCredits: recipientCredits + gift.priceCredits,
       };
     });
 
     const balances = (tx as unknown as {
-      immediate: () => { senderCredits: number; recipientCredits: number };
+      immediate: () => { senderName: string; senderCredits: number; recipientCredits: number };
     }).immediate();
+
+    await createNotification({
+      uid: normalizedRecipientUid,
+      category: "social",
+      kind: "gift_received",
+      title: `You received a ${gift.name}`,
+      body: `${gift.emoji} Gifted by ${balances.senderName}`,
+      url: `/gifts/${transactionId}`,
+      actorUid: auth.uid,
+      entityType: "virtual_gift",
+      entityId: transactionId,
+      dedupeKey: `gift_received:${transactionId}`,
+    }).catch(() => {});
 
     return json({
       ok: true,
       id: transactionId,
       transactionId,
       gift,
-      ...balances,
+      senderCredits: balances.senderCredits,
+      recipientCredits: balances.recipientCredits,
       timestamp,
     });
   } catch (error) {

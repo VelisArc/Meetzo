@@ -960,6 +960,85 @@ fun AppFeaturesDrawer(
     }
 }
 
+/**
+ * Reusable two-step confirmation dialog to protect destructive actions
+ * (sign out, cache/data clear, revoke sessions, end couple space, delete).
+ */
+@Composable
+fun TwoStepConfirmationDialog(
+    visible: Boolean,
+    title: String,
+    stepOneMessage: String,
+    stepTwoTitle: String = "Final confirmation",
+    stepTwoMessage: String,
+    continueLabel: String = "Continue",
+    finalConfirmLabel: String = "Confirm",
+    isDestructive: Boolean = true,
+    onDismiss: () -> Unit,
+    onConfirmed: () -> Unit
+) {
+    if (!visible) return
+    var step by remember { mutableIntStateOf(1) }
+    LaunchedEffect(visible) { if (visible) step = 1 }
+
+    AlertDialog(
+        onDismissRequest = {
+            step = 1
+            onDismiss()
+        },
+        icon = {
+            Icon(
+                imageVector = if (isDestructive) Icons.Filled.Warning else Icons.Filled.Info,
+                contentDescription = null,
+                tint = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(
+                text = if (step == 1) "$title (Step 1 of 2)" else "$stepTwoTitle (Step 2 of 2)",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(text = if (step == 1) stepOneMessage else stepTwoMessage)
+        },
+        confirmButton = {
+            if (step == 1) {
+                Button(onClick = { step = 2 }) {
+                    Text(continueLabel)
+                }
+            } else {
+                Button(
+                    onClick = {
+                        step = 1
+                        onConfirmed()
+                    },
+                    colors = if (isDestructive) {
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    }
+                ) {
+                    Text(finalConfirmLabel)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                if (step == 2) step = 1 else {
+                    step = 1
+                    onDismiss()
+                }
+            }) {
+                Text(if (step == 2) "Go Back" else "Cancel")
+            }
+        }
+    )
+}
+
 @Composable
 private fun DrawerSectionHeader(title: String) {
     Text(

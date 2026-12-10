@@ -933,31 +933,28 @@ fun ChatScreen(
         )
     }
 
-    if (showUnmatchConfirm) {
-        AlertDialog(
-            onDismissRequest = { showUnmatchConfirm = false },
-            title = { Text("Unmatch?") },
-            text = { Text("This will end your match and remove this conversation.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        matchViewModel.unmatch(matchId)
-                            .onSuccess {
-                                showUnmatchConfirm = false
-                                onBack()
-                            }
-                            .onFailure { err ->
-                                showUnmatchConfirm = false
-                                snackbarHostState.showSnackbar(err.message ?: "Failed to unmatch")
-                            }
+    online.meetzo.app.ui.components.TwoStepConfirmationDialog(
+        visible = showUnmatchConfirm,
+        title = "Unmatch?",
+        stepOneMessage = "This will end your match with this member and hide the conversation.",
+        stepTwoTitle = "Confirm unmatch",
+        stepTwoMessage = "This action cannot be undone. Permanently unmatch now?",
+        finalConfirmLabel = "Unmatch",
+        onDismiss = { showUnmatchConfirm = false },
+        onConfirmed = {
+            scope.launch {
+                matchViewModel.unmatch(matchId)
+                    .onSuccess {
+                        showUnmatchConfirm = false
+                        onBack()
                     }
-                }) { Text("Unmatch", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showUnmatchConfirm = false }) { Text("Cancel") }
+                    .onFailure { err ->
+                        showUnmatchConfirm = false
+                        snackbarHostState.showSnackbar(err.message ?: "Failed to unmatch")
+                    }
             }
-        )
-    }
+        }
+    )
 
     fullScreenImage?.let { (imageUrl, caption) ->
         Dialog(

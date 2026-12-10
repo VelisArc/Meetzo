@@ -158,10 +158,19 @@ class SettingsViewModel @Inject constructor(
     suspend fun getRateLimits() = settingsRepo.getRateLimits()
     suspend fun getSpotlightAnalytics() = settingsRepo.getSpotlightAnalytics()
     suspend fun getSupportTickets() = settingsRepo.getSupportTickets()
-    suspend fun createSupportTicket(subject: String, category: String, message: String) =
-        settingsRepo.createSupportTicket(subject, category, message)
+    suspend fun createSupportTicket(
+        subject: String,
+        category: String,
+        message: String,
+        attachments: List<String> = emptyList()
+    ) =
+        settingsRepo.createSupportTicket(subject, category, message, attachments)
     suspend fun getSupportTicketDetail(id: String) = settingsRepo.getSupportTicketDetail(id)
-    suspend fun replySupportTicket(id: String, message: String) = settingsRepo.replySupportTicket(id, message)
+    suspend fun replySupportTicket(
+        id: String,
+        message: String,
+        attachments: List<String> = emptyList()
+    ) = settingsRepo.replySupportTicket(id, message, attachments)
     suspend fun getAccessibilityPreferences() = settingsRepo.getAccessibilityPreferences()
     suspend fun updateAccessibilityPreferences(req: AccessibilityPrefsUpdateRequest) = settingsRepo.updateAccessibilityPreferences(req)
     suspend fun getAccessibilityPresets() = settingsRepo.getAccessibilityPresets()

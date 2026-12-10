@@ -453,8 +453,22 @@ fun ProfileScreen(navController: NavController) {
         }
 
         item {
+            var showSignOutConfirm by remember { mutableStateOf(false) }
+            online.meetzo.app.ui.components.TwoStepConfirmationDialog(
+                visible = showSignOutConfirm,
+                title = "Sign out of Meetzo?",
+                stepOneMessage = "You will be signed out of your current session on this device.",
+                stepTwoTitle = "Confirm sign out",
+                stepTwoMessage = "Any unsaved local edits will remain uncommitted. Sign out now?",
+                finalConfirmLabel = "Sign Out",
+                onDismiss = { showSignOutConfirm = false },
+                onConfirmed = {
+                    showSignOutConfirm = false
+                    authViewModel.signOut()
+                }
+            )
             OutlinedButton(
-                onClick = { authViewModel.signOut() },
+                onClick = { showSignOutConfirm = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)

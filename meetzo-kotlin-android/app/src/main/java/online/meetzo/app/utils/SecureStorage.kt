@@ -23,6 +23,7 @@ class SecureStorage private constructor(private val context: Context) {
     companion object {
         const val TAG = "SecureStorage"
         private const val PREFS_NAME = "meetzo_secure_prefs"
+        private const val FALLBACK_PREFS_NAME = "meetzo_fallback_prefs"
         private const val MASTER_KEY_ALIAS = "meetzo_master_key"
         
         @Volatile
@@ -53,8 +54,8 @@ class SecureStorage private constructor(private val context: Context) {
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
         } catch (e: Exception) {
-            Log.w(TAG, "EncryptedSharedPreferences failed, falling back to regular: ${e.message}")
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            Log.w(TAG, "EncryptedSharedPreferences failed, falling back to separate prefs: ${e.message}")
+            context.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
         }
     }
     
@@ -83,6 +84,8 @@ class SecureStorage private constructor(private val context: Context) {
     private val KEY_TOKEN_EXPIRY = "token_expiry"
     private val KEY_DEVICE_ID = "device_id"
     private val KEY_USER_ID = "user_id"
+    private val KEY_USER_EMAIL = "user_email"
+    private val KEY_USER_NAME = "user_name"
     private val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
     private val KEY_LAST_SYNC = "last_sync"
     private val KEY_FCM_TOKEN = "fcm_token"
@@ -141,14 +144,12 @@ class SecureStorage private constructor(private val context: Context) {
             try {
                 decrypt(encrypted)
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to decrypt access token, clearing: ${e.message}")
-                clearTokens()
+                Log.w(TAG, "Failed to decrypt access token, clearing only access token: ${e.message}")
+                encryptedPrefs.edit().remove(KEY_ACCESS_TOKEN).apply()
                 null
             }
         } else {
-            // Try legacy key migration
             migrateLegacyTokens()
-            null
         }
     }
     
@@ -225,6 +226,17 @@ class SecureStorage private constructor(private val context: Context) {
         userId?.let { encryptedPrefs.edit().putString(KEY_USER_ID, it).apply() }
             ?: encryptedPrefs.edit().remove(KEY_USER_ID).apply()
     }
+
+    fun setUserProfileSummary(email: String?, name: String?) {
+        val editor = encryptedPrefs.edit()
+        if (email.isNullOrBlank()) editor.remove(KEY_USER_EMAIL) else editor.putString(KEY_USER_EMAIL, email)
+        if (name.isNullOrBlank()) editor.remove(KEY_USER_NAME) else editor.putString(KEY_USER_NAME, name)
+        editor.apply()
+    }
+
+    fun getUserEmail(): String? = encryptedPrefs.getString(KEY_USER_EMAIL, null)
+
+    fun getUserName(): String? = encryptedPrefs.getString(KEY_USER_NAME, null)
     
     // ==================== Biometric ====================
     
@@ -269,7 +281,7 @@ class SecureStorage private constructor(private val context: Context) {
     
     // ==================== Legacy Migration ====================
     
-    private fun migrateLegacyTokens() {
+    private fun migrateLegacyTokens(): String? {
         val legacyPrefs = context.getSharedPreferences("meetzo_prefs", Context.MODE_PRIVATE)
         
         val legacyAccess = legacyPrefs.getString(LEGACY_ACCESS_TOKEN, null)
@@ -283,6 +295,7 @@ class SecureStorage private constructor(private val context: Context) {
                 .remove(LEGACY_REFRESH_TOKEN)
                 .apply()
         }
+        return legacyAccess
     }
     
     // ==================== Clear All ====================

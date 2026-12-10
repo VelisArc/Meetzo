@@ -3,6 +3,8 @@ package online.meetzo.app.repository
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -37,6 +39,14 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     init {
         if (secureStorage.hasValidSession()) {
             _authState.value = AuthState.Authenticated
+            val cachedUid = secureStorage.getUserId()
+            if (!cachedUid.isNullOrBlank()) {
+                _userData.value = UserData(
+                    uid = cachedUid,
+                    email = secureStorage.getUserEmail(),
+                    name = secureStorage.getUserName()
+                )
+            }
             scope.launch {
                 loadCurrentUser()
                 loadPublicConfig()
@@ -66,26 +76,36 @@ class AuthRepository @Inject constructor() : BaseRepository() {
             if (response.isSuccessful && response.body()?.user != null) {
                 val user = response.body()!!.user!!.toUserData()
                 secureStorage.setUserId(user.uid)
+                secureStorage.setUserProfileSummary(user.email, user.name)
                 _userData.postValue(user)
                 _authState.postValue(AuthState.Authenticated)
                 connectRealtime(user.uid)
                 syncFcmTokenIfPresent()
                 user
-            } else {
-                val refreshed = apiClient.refreshAccessToken()
-                if (!refreshed.isNullOrBlank()) {
-                    val retry = authApi.getCurrentUser()
-                    if (retry.isSuccessful && retry.body()?.user != null) {
-                        val user = retry.body()!!.user!!.toUserData()
-                        secureStorage.setUserId(user.uid)
-                        _userData.postValue(user)
-                        _authState.postValue(AuthState.Authenticated)
-                        connectRealtime(user.uid)
-                        syncFcmTokenIfPresent()
-                        return@withContext user
+            } else if (response.code() == 401 || response.code() == 403) {
+                when (apiClient.refreshAccessTokenWithOutcome()) {
+                    is ApiClient.RefreshOutcome.Success -> {
+                        val retry = authApi.getCurrentUser()
+                        if (retry.isSuccessful && retry.body()?.user != null) {
+                            val user = retry.body()!!.user!!.toUserData()
+                            secureStorage.setUserId(user.uid)
+                            secureStorage.setUserProfileSummary(user.email, user.name)
+                            _userData.postValue(user)
+                            _authState.postValue(AuthState.Authenticated)
+                            connectRealtime(user.uid)
+                            syncFcmTokenIfPresent()
+                            return@withContext user
+                        }
+                        if (retry.code() == 401) clearSession()
+                        null
                     }
+                    is ApiClient.RefreshOutcome.InvalidSession -> {
+                        clearSession()
+                        null
+                    }
+                    is ApiClient.RefreshOutcome.TransientError -> null
                 }
-                if (response.code() == 401) clearSession()
+            } else {
                 null
             }
         } catch (e: CancellationException) {
@@ -105,11 +125,27 @@ class AuthRepository @Inject constructor() : BaseRepository() {
 
     private fun syncFcmTokenIfPresent() {
         val fcm = secureStorage.getFcmToken()
-        if (fcm.isNullOrBlank() || fcm.length < 20) return
+        if (!fcm.isNullOrBlank() && fcm.length >= 20) {
+            registerFcmToken(fcm)
+            return
+        }
+        runCatching {
+            val ctx = MeetzoApplication.getInstanceOrNull() ?: return
+            if (FirebaseApp.getApps(ctx).isEmpty()) return
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                if (token.isNotBlank() && token.length >= 20) {
+                    secureStorage.setFcmToken(token)
+                    registerFcmToken(token)
+                }
+            }
+        }
+    }
+
+    private fun registerFcmToken(token: String) {
         scope.launch {
             runCatching {
                 notificationsApi.registerPushDevice(
-                    PushDeviceRegisterRequest(kind = "fcm", platform = "android", token = fcm)
+                    PushDeviceRegisterRequest(kind = "fcm", platform = "android", token = token)
                 )
             }
         }
@@ -211,6 +247,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
         authResponse.refreshToken?.let { secureStorage.setRefreshToken(it) }
         user?.uid?.let {
             secureStorage.setUserId(it)
+            secureStorage.setUserProfileSummary(user.email, user.name)
             connectRealtime(it)
         }
         _userData.postValue(user)
@@ -247,6 +284,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     fun clearSession() {
         secureStorage.clearTokens()
         secureStorage.setUserId(null)
+        secureStorage.setUserProfileSummary(null, null)
         _userData.postValue(null)
         _authState.postValue(AuthState.Unauthenticated)
     }

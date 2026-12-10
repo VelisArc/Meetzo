@@ -177,17 +177,23 @@ class ApiClient(
                         .build()
                 }
 
-                val newToken = refreshAccessTokenBlocking()
-                if (!newToken.isNullOrBlank()) {
-                    return@synchronized response.request.newBuilder()
-                        .header("Authorization", "Bearer $newToken")
-                        .build()
-                } else {
-                    Log.w(TAG, "401 and refresh failed, clearing session")
-                    storage.clearTokens()
-                    _authExpired.tryEmit(Unit)
-                    context.sendBroadcast(Intent("meetzo:auth-expired"))
-                    return@synchronized null
+                when (val outcome = refreshAccessTokenBlockingWithOutcome()) {
+                    is RefreshOutcome.Success -> {
+                        return@synchronized response.request.newBuilder()
+                            .header("Authorization", "Bearer ${outcome.accessToken}")
+                            .build()
+                    }
+                    is RefreshOutcome.InvalidSession -> {
+                        Log.w(TAG, "401 and refresh token rejected, clearing session")
+                        storage.clearTokens()
+                        _authExpired.tryEmit(Unit)
+                        context.sendBroadcast(Intent("meetzo:auth-expired"))
+                        return@synchronized null
+                    }
+                    is RefreshOutcome.TransientError -> {
+                        Log.w(TAG, "401 and refresh hit transient failure; keeping stored tokens")
+                        return@synchronized null
+                    }
                 }
             }
         }
@@ -256,9 +262,15 @@ class ApiClient(
     fun virtualEconomyApi(): VirtualEconomyApiService = retrofit.create(VirtualEconomyApiService::class.java)
     fun mobileApi(): MobileApiService = retrofit.create(MobileApiService::class.java)
 
-    private fun refreshAccessTokenBlocking(): String? {
-        val storage = SecureStorage.getInstanceOrNull() ?: return null
-        val refreshToken = storage.getRefreshToken() ?: return null
+    sealed class RefreshOutcome {
+        data class Success(val accessToken: String) : RefreshOutcome()
+        object InvalidSession : RefreshOutcome()
+        object TransientError : RefreshOutcome()
+    }
+
+    private fun refreshAccessTokenBlockingWithOutcome(): RefreshOutcome {
+        val storage = SecureStorage.getInstanceOrNull() ?: return RefreshOutcome.InvalidSession
+        val refreshToken = storage.getRefreshToken() ?: return RefreshOutcome.InvalidSession
         return try {
             val service = refreshRetrofit.create(AuthApiService::class.java)
             val response = kotlinx.coroutines.runBlocking {
@@ -266,38 +278,39 @@ class ApiClient(
             }
             val body = response.body()
             val access = body?.accessToken
-            if (response.isSuccessful && !access.isNullOrBlank()) {
-                storage.setTokens(access, body.refreshToken ?: refreshToken)
-                access
-            } else {
-                null
+            when {
+                response.isSuccessful && !access.isNullOrBlank() -> {
+                    storage.setTokens(access, body.refreshToken ?: refreshToken)
+                    RefreshOutcome.Success(access)
+                }
+                response.code() == 401 || response.code() == 403 -> RefreshOutcome.InvalidSession
+                else -> RefreshOutcome.TransientError
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Blocking token refresh failed: ${e.message}")
-            null
+            Log.e(TAG, "Blocking token refresh transient error: ${e.message}")
+            RefreshOutcome.TransientError
+        }
+    }
+
+    suspend fun refreshAccessTokenWithOutcome(): RefreshOutcome {
+        val storage = SecureStorage.getInstanceOrNull() ?: return RefreshOutcome.InvalidSession
+        val refreshToken = storage.getRefreshToken() ?: return RefreshOutcome.InvalidSession
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            synchronized(refreshLock) {
+                refreshAccessTokenBlockingWithOutcome()
+            }
         }
     }
 
     suspend fun refreshAccessToken(): String? {
-        val storage = SecureStorage.getInstanceOrNull() ?: return null
-        val refreshToken = storage.getRefreshToken() ?: return null
-
-        try {
-            val service = refreshRetrofit.create(AuthApiService::class.java)
-            val response = service.refreshToken(RefreshTokenRequest(refreshToken))
-            val body = response.body()
-            val access = body?.accessToken
-            if (response.isSuccessful && !access.isNullOrBlank()) {
-                storage.setTokens(access, body.refreshToken ?: refreshToken)
-                return access
+        return when (val outcome = refreshAccessTokenWithOutcome()) {
+            is RefreshOutcome.Success -> outcome.accessToken
+            is RefreshOutcome.InvalidSession -> {
+                SecureStorage.getInstanceOrNull()?.clearTokens()
+                null
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Token refresh failed: ${e.message}")
-            if (e is retrofit2.HttpException && e.code() == 401) {
-                storage.clearTokens()
-            }
+            is RefreshOutcome.TransientError -> null
         }
-        return null
     }
 
     suspend fun getValidAccessToken(): String {

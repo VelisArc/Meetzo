@@ -766,29 +766,6 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
 
   const results = [];
   for (const lb of leaderboards.results || []) {
-    if (lb.metric === "xp" && lb.period === "all_time") {
-      const entries = await getDB().prepare(`
-        SELECT s.uid, s.level, s.total_xp, p.full_name, p.photos, p.verified
-        FROM user_streaks s JOIN profiles p ON p.uid = s.uid
-        WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
-        ORDER BY s.level DESC, s.total_xp DESC, s.uid ASC LIMIT 100
-      `).all<Record<string, unknown>>();
-      const rows = entries.results || [];
-      const own = await getDB().prepare("SELECT level, total_xp FROM user_streaks WHERE uid = ?")
-        .bind(auth.uid).first<{ level: number; total_xp: number }>();
-      const userRank = own ? await getDB().prepare(`
-        SELECT COUNT(*) + 1 AS rank FROM user_streaks s JOIN profiles p ON p.uid = s.uid
-        WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
-          AND (s.level > ? OR (s.level = ? AND (s.total_xp > ? OR (s.total_xp = ? AND s.uid < ?))))
-      `).bind(own.level, own.level, own.total_xp, own.total_xp, auth.uid).first<{ rank: number }>() : null;
-      results.push({
-        ...lb,
-        entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.level || 0) })),
-        userRank: userRank ? { rank: Number(userRank.rank), score: Number(own?.level || 1) } : null,
-      });
-      continue;
-    }
-
     const entries = await getDB().prepare(`
       SELECT le.*, p.full_name, p.photos, p.verified
       FROM leaderboard_entries le
@@ -798,13 +775,66 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
       LIMIT 100
     `).bind(lb.id).all<Record<string, unknown>>();
 
-    // Find user's rank
-    const userEntry = await getDB().prepare("SELECT rank, score FROM leaderboard_entries WHERE leaderboard_id = ? AND uid = ?").bind(lb.id, auth.uid).first<{ rank: number; score: number }>();
+    if ((entries.results?.length || 0) > 0) {
+      const userEntry = await getDB().prepare("SELECT rank, score FROM leaderboard_entries WHERE leaderboard_id = ? AND uid = ?").bind(lb.id, auth.uid).first<{ rank: number; score: number }>();
+      results.push({
+        ...lb,
+        entries: entries.results || [],
+        userRank: userEntry || null
+      });
+      continue;
+    }
+
+    if (lb.metric === "xp") {
+      // Live XP/level standings fallback when materialized entries have not been populated yet.
+      const daysWindow = lb.period === "weekly" ? "-7 days" : lb.period === "monthly" ? "-30 days" : null;
+      if (daysWindow) {
+        const windowed = await getDB().prepare(`
+          SELECT s.uid, s.level, s.total_xp, p.full_name, p.photos, p.verified
+          FROM user_streaks s JOIN profiles p ON p.uid = s.uid
+          WHERE s.updated_at >= datetime('now', ?)
+            AND p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
+          ORDER BY s.total_xp DESC, s.level DESC, s.uid ASC
+          LIMIT 100
+        `).bind(daysWindow).all<Record<string, unknown>>();
+        if ((windowed.results?.length || 0) > 0) {
+          const rows = windowed.results || [];
+          const myIdx = rows.findIndex((r) => String(r.uid) === auth.uid);
+          results.push({
+            ...lb,
+            entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.total_xp || row.level || 0) })),
+            userRank: myIdx >= 0 ? { rank: myIdx + 1, score: Number(rows[myIdx].total_xp || rows[myIdx].level || 0) } : null,
+          });
+          continue;
+        }
+      }
+
+      const fallbackEntries = await getDB().prepare(`
+        SELECT s.uid, s.level, s.total_xp, p.full_name, p.photos, p.verified
+        FROM user_streaks s JOIN profiles p ON p.uid = s.uid
+        WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
+        ORDER BY s.level DESC, s.total_xp DESC, s.uid ASC LIMIT 100
+      `).all<Record<string, unknown>>();
+      const rows = fallbackEntries.results || [];
+      const own = await getDB().prepare("SELECT level, total_xp FROM user_streaks WHERE uid = ?")
+        .bind(auth.uid).first<{ level: number; total_xp: number }>();
+      const userRank = own ? await getDB().prepare(`
+        SELECT COUNT(*) + 1 AS rank FROM user_streaks s JOIN profiles p ON p.uid = s.uid
+        WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
+          AND (s.level > ? OR (s.level = ? AND (s.total_xp > ? OR (s.total_xp = ? AND s.uid < ?))))
+      `).bind(own.level, own.level, own.total_xp, own.total_xp, auth.uid).first<{ rank: number }>() : null;
+      results.push({
+        ...lb,
+        entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.total_xp || row.level || 0) })),
+        userRank: userRank ? { rank: Number(userRank.rank), score: Number(own?.total_xp || own?.level || 1) } : null,
+      });
+      continue;
+    }
 
     results.push({
       ...lb,
-      entries: entries.results || [],
-      userRank: userEntry || null
+      entries: [],
+      userRank: null
     });
   }
 

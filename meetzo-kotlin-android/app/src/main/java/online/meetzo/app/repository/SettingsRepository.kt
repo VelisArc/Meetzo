@@ -99,17 +99,26 @@ class SettingsRepository @Inject constructor() : BaseRepository() {
     suspend fun getSupportTickets(): Result<List<SupportTicketDto>> =
         safeApiCall("Failed to load support tickets") { api.getSupportTickets() }
 
-    suspend fun createSupportTicket(subject: String, category: String, message: String): Result<SupportTicketDto?> =
+    suspend fun createSupportTicket(
+        subject: String,
+        category: String,
+        message: String,
+        attachments: List<String> = emptyList()
+    ): Result<SupportTicketDto?> =
         safeApiCall("Failed to create support ticket") {
-            api.createSupportTicket(CreateSupportTicketRequest(subject, category, message))
+            api.createSupportTicket(CreateSupportTicketRequest(subject, category, message, attachments))
         }
 
     suspend fun getSupportTicketDetail(id: String): Result<SupportTicketDetailResponse> =
         safeApiCall("Failed to load ticket") { api.getSupportTicket(id) }
 
-    suspend fun replySupportTicket(id: String, message: String): Result<Unit> =
+    suspend fun replySupportTicket(
+        id: String,
+        message: String,
+        attachments: List<String> = emptyList()
+    ): Result<Unit> =
         safeUnitCall("Failed to send reply") {
-            api.replySupportTicket(id, SupportTicketReplyRequest(message))
+            api.replySupportTicket(id, SupportTicketReplyRequest(message, attachments))
         }
 
     // Accessibility

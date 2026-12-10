@@ -1,5 +1,6 @@
 package online.meetzo.app.ui.screens.ecosystem
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,6 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,8 +24,13 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.*
+import online.meetzo.app.ui.theme.MeetzoEmerald
+import online.meetzo.app.ui.theme.MeetzoGold
 import online.meetzo.app.ui.theme.MeetzoGoldDark
 import online.meetzo.app.ui.theme.MeetzoGoldLight
+import online.meetzo.app.ui.theme.MeetzoInk
+import online.meetzo.app.ui.theme.MeetzoPlum
+import online.meetzo.app.ui.theme.MeetzoRoyalDark
 import online.meetzo.app.viewmodel.MatchViewModel
 import online.meetzo.app.viewmodel.SocialViewModel
 
@@ -56,6 +64,7 @@ fun CoupleSpaceScreen(
     var showAddMemory by remember { mutableStateOf(false) }
     var showAddMilestone by remember { mutableStateOf(false) }
     var showAddGoal by remember { mutableStateOf(false) }
+    var showEndSpaceConfirm by remember { mutableStateOf(false) }
     var promptDraft by remember { mutableStateOf("") }
 
     fun loadPulse(id: String) {
@@ -120,19 +129,72 @@ fun CoupleSpaceScreen(
             if (loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (spaces.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                        Icon(Icons.Filled.Favorite, null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(10.dp))
-                        Text("No Couple Space yet", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                        Text("Create a shared space for memories, milestones, and goals with a match.")
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = { showCreate = true }) { Text("Create Couple Space") }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        PremiumHeroBanner(
+                            title = "Private Couple Space",
+                            subtitle = "Build your shared timeline with private memories, relationship milestones, shared goals, and weekly connection pulse check-ins.",
+                            badgeText = "VIP Sanctuary",
+                            icon = Icons.Filled.Favorite,
+                            gradientColors = listOf(MeetzoInk, MeetzoPlum, MeetzoRoyalDark),
+                            actionContent = {
+                                Button(
+                                    onClick = { showCreate = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
+                                ) {
+                                    Icon(Icons.Filled.Favorite, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Create Couple Space", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        )
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.PhotoAlbum, null, tint = MeetzoGoldDark)
+                                    Text("Memories", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("Save shared moments & places.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.EmojiEvents, null, tint = MeetzoEmerald)
+                                    Text("Milestones", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("Celebrate anniversaries & firsts.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.Flag, null, tint = MaterialTheme.colorScheme.primary)
+                                    Text("Shared Goals", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("Track bucket list plans together.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            ElevatedCard(Modifier.weight(1f), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.FavoriteBorder, null, tint = Color(0xFFEC4899))
+                                    Text("Couple Pulse", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("Weekly vibe & alignment check-in.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
                     }
                 }
             } else {
                 val space = detail?.space ?: spaces.first()
-                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {
+                ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
                     listOf("Home", "Memories", "Milestones", "Goals", "Pulse").forEachIndexed { idx, label ->
                         Tab(
                             selected = tab == idx,
@@ -142,7 +204,7 @@ fun CoupleSpaceScreen(
                                     loadPulse(space.id)
                                 }
                             },
-                            text = { Text(label, fontSize = 13.sp) }
+                            text = { Text(label, fontSize = 13.sp, fontWeight = if (tab == idx) FontWeight.Bold else FontWeight.Medium) }
                         )
                     }
                 }
@@ -151,43 +213,72 @@ fun CoupleSpaceScreen(
                     when (tab) {
                         0 -> {
                             item {
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(space.title.ifBlank { "Our Space" }, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                                        Text("With ${space.partner?.name ?: "Partner"} · Status: ${space.status}")
-                                        Text("${space.stats.daysTogether} days together · ${space.stats.weeklyStreak} wk streak")
+                                PremiumHeroBanner(
+                                    title = space.title.ifBlank { "Our Couple Space" },
+                                    subtitle = "Connected with ${space.partner?.name ?: "Partner"} · Status: ${space.status.uppercase()}",
+                                    badgeText = if (space.status == "active") "${space.stats.weeklyStreak} wk streak" else space.status.uppercase(),
+                                    icon = Icons.Filled.Favorite,
+                                    gradientColors = listOf(MeetzoInk, MeetzoPlum, MeetzoRoyalDark),
+                                    stats = listOf(
+                                        HeroStat("Days Together", "${space.stats.daysTogether}"),
+                                        HeroStat("Memories", "${memories.size}"),
+                                        HeroStat("Goals Done", "${goals.count { it.status == "completed" }}/${goals.size}")
+                                    ),
+                                    actionContent = {
                                         if (space.status == "pending" && space.myConsent == "pending") {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Button(onClick = { scope.launch { vm.respondConsent(space.id, "accept"); loadAll() } }) { Text("Accept") }
-                                                OutlinedButton(onClick = { scope.launch { vm.respondConsent(space.id, "decline"); loadAll() } }) { Text("Decline") }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                Button(
+                                                    onClick = { scope.launch { vm.respondConsent(space.id, "accept"); loadAll() } },
+                                                    modifier = Modifier.weight(1f),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
+                                                ) { Text("Accept Invite", fontWeight = FontWeight.Bold) }
+                                                OutlinedButton(
+                                                    onClick = { scope.launch { vm.respondConsent(space.id, "decline"); loadAll() } },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Decline") }
                                             }
                                         } else if (space.status == "active") {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(onClick = { scope.launch { vm.pauseSpace(space.id); loadAll() } }) { Text("Pause") }
-                                                OutlinedButton(onClick = { scope.launch { vm.endSpace(space.id); loadAll() } }) { Text("End Space") }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                OutlinedButton(
+                                                    onClick = { scope.launch { vm.pauseSpace(space.id); loadAll() } },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Pause Space", color = Color.White) }
+                                                OutlinedButton(
+                                                    onClick = { showEndSpaceConfirm = true },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("End Space", color = Color(0xFFFCA5A5)) }
                                             }
                                         }
                                     }
-                                }
+                                )
                             }
                             detail?.prompt?.let { prompt ->
                                 item {
-                                    Card(Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text("Today's Couple Prompt", fontWeight = FontWeight.Bold)
-                                            Text(prompt.text, fontSize = 14.sp)
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Icon(Icons.Filled.AutoAwesome, null, tint = MeetzoGoldDark, modifier = Modifier.size(18.dp))
+                                                Text("Daily Couple Prompt", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                            }
+                                            Text(prompt.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                                             if (prompt.myAnswer.isNullOrBlank()) {
-                                                OutlinedTextField(value = promptDraft, onValueChange = { promptDraft = it }, label = { Text("Your answer") }, modifier = Modifier.fillMaxWidth())
+                                                OutlinedTextField(value = promptDraft, onValueChange = { promptDraft = it }, label = { Text("Write your answer") }, modifier = Modifier.fillMaxWidth())
                                                 Button(onClick = {
                                                     scope.launch {
                                                         vm.answerPrompt(space.id, prompt.id, promptDraft.trim())
                                                         promptDraft = ""
                                                         loadDetail(space.id)
                                                     }
-                                                }, enabled = promptDraft.isNotBlank()) { Text("Submit Answer") }
+                                                }, enabled = promptDraft.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Share Answer") }
                                             } else {
-                                                Text("You: ${prompt.myAnswer}", fontSize = 13.sp)
-                                                prompt.partnerAnswer?.let { Text("Partner: $it", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
+                                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                                    Text("You: ${prompt.myAnswer}", fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                                                }
+                                                prompt.partnerAnswer?.let { pAns ->
+                                                    Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                                        Text("${space.partner?.name ?: "Partner"}: $pAns", fontSize = 13.sp, color = MeetzoInk, modifier = Modifier.padding(10.dp))
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -196,48 +287,122 @@ fun CoupleSpaceScreen(
                         }
                         1 -> {
                             item {
-                                Button(onClick = { showAddMemory = true }, modifier = Modifier.fillMaxWidth()) { Text("Add Memory") }
+                                Button(onClick = { showAddMemory = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Filled.AddAPhoto, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Capture Shared Memory", fontWeight = FontWeight.Bold)
+                                }
                             }
-                            items(memories, key = { it.id }) { m ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(14.dp)) {
-                                        Text(m.title, fontWeight = FontWeight.Bold)
-                                        Text(m.body, fontSize = 13.sp)
-                                        Text("${m.memoryOn} · ${m.place}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (memories.isEmpty()) {
+                                item {
+                                    PremiumEmptyState(
+                                        icon = Icons.Filled.PhotoAlbum,
+                                        title = "No Memories Captured Yet",
+                                        subtitle = "Add your favorite trips, dates, or small moments together."
+                                    )
+                                }
+                            } else {
+                                items(memories, key = { it.id }) { m ->
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(m.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                            if (m.body.isNotBlank()) Text(m.body, fontSize = 13.sp)
+                                            Text("${m.memoryOn}${if (m.place.isNotBlank()) " · 📍 ${m.place}" else ""}", fontSize = 12.sp, color = MeetzoGoldDark, fontWeight = FontWeight.Medium)
+                                        }
                                     }
                                 }
                             }
                         }
                         2 -> {
                             item {
-                                Button(onClick = { showAddMilestone = true }, modifier = Modifier.fillMaxWidth()) { Text("Add Milestone") }
+                                Button(onClick = { showAddMilestone = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Filled.EmojiEvents, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Record Milestone", fontWeight = FontWeight.Bold)
+                                }
                             }
-                            items(milestones, key = { it.id }) { ms ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(14.dp)) {
-                                        Text(ms.title, fontWeight = FontWeight.Bold)
-                                        Text(ms.happenedOn, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (milestones.isEmpty()) {
+                                item {
+                                    PremiumEmptyState(
+                                        icon = Icons.Filled.EmojiEvents,
+                                        title = "No Milestones Recorded Yet",
+                                        subtitle = "Celebrate anniversaries, first trips, and meaningful dates."
+                                    )
+                                }
+                            } else {
+                                items(milestones, key = { it.id }) { ms ->
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Box(
+                                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MeetzoGoldLight),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Filled.Celebration, null, tint = MeetzoGoldDark)
+                                            }
+                                            Column(Modifier.weight(1f)) {
+                                                Text(ms.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                                Text(ms.happenedOn, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                         3 -> {
-                            item {
-                                Button(onClick = { showAddGoal = true }, modifier = Modifier.fillMaxWidth()) { Text("Add Shared Goal") }
+                            if (goals.isNotEmpty()) {
+                                val completedCount = goals.count { it.status == "completed" }
+                                item {
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                                        Column(Modifier.padding(14.dp)) {
+                                            AnimatedXpBar(
+                                                label = "Shared Bucket List Progress ($completedCount/${goals.size})",
+                                                current = completedCount,
+                                                target = goals.size.coerceAtLeast(1),
+                                                progressColor = MeetzoEmerald,
+                                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                textColor = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            items(goals, key = { it.id }) { g ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(
-                                            checked = g.status == "completed",
-                                            onCheckedChange = { done ->
-                                                scope.launch {
-                                                    vm.updateGoalStatus(g.id, if (done) "completed" else "open")
-                                                    loadDetail(space.id)
+                            item {
+                                Button(onClick = { showAddGoal = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Filled.Flag, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Add Shared Goal", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (goals.isEmpty()) {
+                                item {
+                                    PremiumEmptyState(
+                                        icon = Icons.Filled.Flag,
+                                        title = "No Shared Goals Yet",
+                                        subtitle = "Add trips, habits, and experiences you want to accomplish together."
+                                    )
+                                }
+                            } else {
+                                items(goals, key = { it.id }) { g ->
+                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = g.status == "completed",
+                                                onCheckedChange = { done ->
+                                                    scope.launch {
+                                                        vm.updateGoalStatus(g.id, if (done) "completed" else "open")
+                                                        loadDetail(space.id)
+                                                    }
                                                 }
+                                            )
+                                            Text(
+                                                g.title,
+                                                fontWeight = if (g.status == "completed") FontWeight.Medium else FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (g.status == "completed") {
+                                                Icon(Icons.Filled.CheckCircle, null, tint = MeetzoEmerald, modifier = Modifier.size(20.dp))
                                             }
-                                        )
-                                        Text(g.title, modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
@@ -300,6 +465,23 @@ fun CoupleSpaceScreen(
             }
         }
     }
+
+    TwoStepConfirmationDialog(
+        visible = showEndSpaceConfirm && selectedId != null,
+        title = "End Couple Space?",
+        stepOneMessage = "Ending this space archives shared memories, milestones, goals, and streak tracking.",
+        stepTwoTitle = "Final confirmation",
+        stepTwoMessage = "Are you sure you want to end this Couple Space?",
+        finalConfirmLabel = "End Space",
+        onDismiss = { showEndSpaceConfirm = false },
+        onConfirmed = {
+            val id = selectedId
+            showEndSpaceConfirm = false
+            if (!id.isNullOrBlank()) {
+                scope.launch { vm.endSpace(id); loadAll() }
+            }
+        }
+    )
 
     if (showCreate) {
         var title by remember { mutableStateOf("") }

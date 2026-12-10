@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.PurchaseRequest
+import online.meetzo.app.networking.apis.UserCurrencyBalanceDto
+import online.meetzo.app.networking.apis.UserInventoryDto
 import online.meetzo.app.networking.apis.VirtualCurrencyDto
 import online.meetzo.app.networking.apis.VirtualEconomyApiService
 import online.meetzo.app.networking.apis.VirtualItemDto
@@ -15,7 +17,10 @@ import online.meetzo.app.networking.apis.VirtualItemDto
 data class VirtualShopUiState(
     val items: List<VirtualItemDto> = emptyList(),
     val currencies: List<VirtualCurrencyDto> = emptyList(),
+    val balances: Map<String, Long> = emptyMap(),
+    val inventory: List<UserInventoryDto> = emptyList(),
     val category: String? = null,
+    val showInventory: Boolean = false,
     val loading: Boolean = false,
     val purchasingId: String? = null,
     val error: String? = null,
@@ -29,13 +34,29 @@ class VirtualShopViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(VirtualShopUiState())
     val uiState = _uiState.asStateFlow()
 
+    fun setShowInventory(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showInventory = show)
+    }
+
     fun load(category: String? = _uiState.value.category) {
         _uiState.value = _uiState.value.copy(category = category, loading = true, error = null)
         viewModelScope.launch {
             try {
                 val items = api.getShopItems(category = category)
-                val currencies = if (_uiState.value.currencies.isEmpty()) api.getCurrencies() else _uiState.value.currencies
-                _uiState.value = _uiState.value.copy(items = items, currencies = currencies, loading = false)
+                val currencies = runCatching { api.getCurrencies() }.getOrDefault(_uiState.value.currencies)
+                val balancesList: List<UserCurrencyBalanceDto> = runCatching { api.getBalances() }.getOrDefault(emptyList())
+                val inventoryList = runCatching { api.getInventory() }.getOrDefault(_uiState.value.inventory)
+                val balMap = balancesList.associate { it.currencyId to it.balance }
+                val enrichedCurrencies = currencies.map { c ->
+                    c.copy(balance = balMap[c.id] ?: c.balance)
+                }
+                _uiState.value = _uiState.value.copy(
+                    items = items,
+                    currencies = enrichedCurrencies,
+                    balances = balMap,
+                    inventory = inventoryList,
+                    loading = false
+                )
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(
                     loading = false,
@@ -50,7 +71,7 @@ class VirtualShopViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(purchasingId = item.id, error = null, message = null)
         viewModelScope.launch {
             try {
-                api.purchaseItem(PurchaseRequest(itemId = item.id, currencyId = item.currencyId))
+                api.purchaseItem(PurchaseRequest(itemId = item.id, quantity = 1, currencyId = item.currencyId))
                 _uiState.value = _uiState.value.copy(
                     purchasingId = null,
                     message = "${item.name} added to your inventory.",
