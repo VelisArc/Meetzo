@@ -1305,6 +1305,7 @@ fun LoyaltyScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf<LoyaltyStatusResponse?>(null) }
     var transactions by remember { mutableStateOf<List<LoyaltyTransactionDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var claimingDailyLogin by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
 
@@ -1372,14 +1373,28 @@ fun LoyaltyScreen(onBack: () -> Unit) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         Button(
                                             onClick = {
+                                                claimingDailyLogin = true
                                                 scope.launch {
-                                                    vm.claimLoyaltyDailyLogin().onSuccess { res ->
-                                                        isError = false
-                                                        notice = if (res.streak > 0) "+${res.resolvedReward} daily points! (${res.streak}d streak)" else "Already checked in today!"
-                                                        loadAll()
-                                                    }.onFailure { isError = true; notice = it.message ?: "Check-in failed" }
+                                                    try {
+                                                        vm.claimLoyaltyDailyLogin().onSuccess { res ->
+                                                            isError = false
+                                                            status = status?.copy(anniversaryStreak = res.streak, dailyLoginClaimed = true)
+                                                            notice = if (res.alreadyLoggedIn || res.resolvedReward == 0) {
+                                                                "Already checked in today!"
+                                                            } else {
+                                                                "+${res.resolvedReward} daily points! (${res.streak}d streak)"
+                                                            }
+                                                            loadAll()
+                                                        }.onFailure {
+                                                            isError = true
+                                                            notice = it.message ?: "Check-in failed"
+                                                        }
+                                                    } finally {
+                                                        claimingDailyLogin = false
+                                                    }
                                                 }
                                             },
+                                            enabled = !claimingDailyLogin && !st.dailyLoginClaimed,
                                             modifier = Modifier.weight(1f),
                                             colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
                                         ) { Text("Daily Check-in", fontWeight = FontWeight.Bold) }

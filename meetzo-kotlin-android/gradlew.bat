@@ -74,12 +74,17 @@ set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
 
 @rem Execute Gradle
 "%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %CMD_LINE_ARGS%
-
-:end
-@rem End local scope for the variables with windows NT shell
-if "%OS%"=="Windows_NT" endlocal
+if %ERRORLEVEL% equ 0 goto end
 
 :fail
-@rem Exit with error code
-if "%OS%"=="Windows_NT" exit /b 1
-exit /b 1
+set EXIT_CODE=%ERRORLEVEL%
+if %EXIT_CODE% equ 0 set EXIT_CODE=1
+if "%OS%"=="Windows_NT" (
+    endlocal
+    exit /b %EXIT_CODE%
+)
+exit /b %EXIT_CODE%
+
+:end
+if "%OS%"=="Windows_NT" endlocal
+exit /b 0

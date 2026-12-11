@@ -7,7 +7,7 @@ import { notifyMessageRetentionChanged, revokeLiveSessions } from "./chat.js";
 import { countryFromLocation, nowIso } from "../shared/common.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { createNotification } from "./notifications.js";
-import { LOYALTY_TIERS, getLoyaltyStatus, getLoyaltyTransactions, processDailyLogin, claimAchievementBonus, processAnniversaryGift, awardLoyaltyPoints } from "./loyaltyProgram.js";
+import { getLoyaltyStatus, getLoyaltyTransactions, processDailyLogin, claimAchievementBonus, processAnniversaryGift } from "./loyaltyProgram.js";
 import { submitMoodCheckin, getMoodAnalytics, getWellnessInsights, acknowledgeInsight, getDailyMoodStats } from "./moodDetection.js";
 import { evaluatePlatformFlag, type PlatformFlagRow } from "./featureFlags.js";
 import { createMatchWithinMonthlyLimit } from "./matchQuota.js";
@@ -1522,29 +1522,16 @@ async function handleEventCancel(c: Ctx): Promise<Response> {
 async function handleLoyaltyStatus(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
-  const status = await getLoyaltyStatus(auth.uid);
-  if (!status) {
-    return json(c, {
-      uid: auth.uid,
-      points: 0,
-      tier: "bronze",
-      tierProgress: 0,
-      nextTierPoints: LOYALTY_TIERS[1].minPoints,
-      totalLifetimePoints: 0,
-      anniversaryStreak: 0,
-      monthlyEarnings: 0,
-      features: [...LOYALTY_TIERS[0].features],
-      nextTierName: LOYALTY_TIERS[1].name,
-    });
-  }
-  return json(c, status);
+  return json(c, await getLoyaltyStatus(auth.uid));
 }
 
 async function handleLoyaltyTransactions(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
-  const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "20")), 100);
-  const offset = Math.max(0, parseInt(c.req.query("offset") || "0"));
+  const requestedLimit = Number.parseInt(c.req.query("limit") ?? "", 10);
+  const requestedOffset = Number.parseInt(c.req.query("offset") ?? "", 10);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(Math.max(1, requestedLimit), 100) : 20;
+  const offset = Number.isSafeInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0;
   const result = await getLoyaltyTransactions(auth.uid, limit, offset);
   return json(c, result);
 }
@@ -1560,7 +1547,7 @@ async function handleClaimAchievement(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
   const body = await c.req.json().catch(() => ({})) as { achievement?: string };
-  if (!body.achievement || typeof body.achievement !== "string") return err("achievement is required", 400);
+  if (typeof body?.achievement !== "string" || !body.achievement) return err("achievement is required", 400);
   const result = await claimAchievementBonus(auth.uid, body.achievement);
   return json(c, result);
 }

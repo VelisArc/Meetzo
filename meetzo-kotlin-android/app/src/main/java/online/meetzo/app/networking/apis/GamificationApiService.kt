@@ -410,6 +410,7 @@ data class LoyaltyStatusResponse(
     @SerialName("nextTierPoints") val nextTierPoints: Int = 0,
     @SerialName("totalLifetimePoints") val totalLifetimePoints: Int = 0,
     @SerialName("anniversaryStreak") val anniversaryStreak: Int = 0,
+    @SerialName("dailyLoginClaimed") val dailyLoginClaimed: Boolean = false,
     @SerialName("monthlyEarnings") val monthlyEarnings: Int = 0,
     @SerialName("features") val features: List<String> = emptyList(),
     @SerialName("nextTierName") val nextTierName: String = ""
@@ -434,7 +435,8 @@ data class LoyaltyDailyLoginResponse(
     @SerialName("ok") val ok: Boolean = true,
     @SerialName("pointsAwarded") val pointsAwarded: Int = 0,
     @SerialName("reward") val reward: Int = 0,
-    @SerialName("streak") val streak: Int = 0
+    @SerialName("streak") val streak: Int = 0,
+    @SerialName("alreadyLoggedIn") val alreadyLoggedIn: Boolean = false
 ) {
     val resolvedReward: Int get() = if (reward > 0) reward else pointsAwarded
 }

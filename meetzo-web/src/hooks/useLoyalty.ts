@@ -1,4 +1,5 @@
-import { useQuery, useMutation, useQueryClient as _useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/components/AuthProvider";
 import { apiFetch } from "@/lib/database";
 
 // Types
@@ -12,6 +13,8 @@ export interface LoyaltyBalance {
   nextTierPoints?: number;
   totalLifetimePoints?: number;
   anniversaryStreak?: number;
+  dailyLoginClaimed?: boolean;
+  nextDailyLoginReward?: number;
   monthlyEarnings?: number;
   features?: string[];
   nextTierName?: string;
@@ -78,23 +81,27 @@ const recordDailyLoginApi = async (): Promise<DailyLoginResponse> => {
   const response = await apiFetch("/api/loyalty/daily-login", {
     method: "POST",
   });
-  if (!response.ok) return { streak: 0, reward: 0 };
+  if (!response.ok) throw new Error(`Daily check-in failed (${response.status})`);
   return response.json();
 };
 
 // Hooks
 export function useLoyaltyStatus() {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["loyalty-status"],
+    queryKey: ["loyalty-status", user?.uid],
     queryFn: getLoyaltyStatusApi,
+    enabled: Boolean(user?.uid),
     staleTime: 60 * 1000, // 1 minute
   });
 }
 
 export function useLoyaltyTransactions(limit = 20, offset = 0) {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["loyalty-transactions", limit, offset],
+    queryKey: ["loyalty-transactions", user?.uid, limit, offset],
     queryFn: () => getLoyaltyTransactionsApi(limit, offset),
+    enabled: Boolean(user?.uid),
     staleTime: 60 * 1000, // 1 minute
   });
 }

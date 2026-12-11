@@ -2,6 +2,12 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.35.4 (2026-12-11)
+
+- Keep loyalty balances, streaks, one-time claims, and transaction history consistent when rewards overlap or are retried.
+- Use the same daily check-in state on web and Android and show the actual upcoming reward on web.
+- Report the true Gradle exit code for Windows builds.
+
 ## v2.35.3 (2026-12-11)
 
 - Limited free accounts to one new match per month, enforced for swipe, event,

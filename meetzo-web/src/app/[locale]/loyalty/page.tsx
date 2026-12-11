@@ -125,9 +125,11 @@ export default function LoyaltyPage() {
       {activeTab === "status" && (
         <div className="grid gap-6 md:grid-cols-2">
           {/* Daily Login Button */}
-          <DailyLoginButton 
+          <DailyLoginButton
+            key={user.uid}
             streak={status?.anniversaryStreak}
-            reward={10}
+            reward={status?.nextDailyLoginReward}
+            claimedToday={status?.dailyLoginClaimed}
             onClaim={handleDailyLogin}
           />
           
@@ -151,9 +153,11 @@ export default function LoyaltyPage() {
 
       {/* Daily Login Tab */}
       {activeTab === "daily" && (
-        <DailyLoginButton 
-          streak={status?.anniversaryStreak || 0}
-          reward={10}
+        <DailyLoginButton
+          key={user.uid}
+          streak={status?.anniversaryStreak}
+          reward={status?.nextDailyLoginReward}
+          claimedToday={status?.dailyLoginClaimed}
           onClaim={handleDailyLogin}
         />
       )}

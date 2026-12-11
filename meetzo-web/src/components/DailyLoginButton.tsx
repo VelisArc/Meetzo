@@ -3,29 +3,28 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Calendar, CheckCircle, RefreshCw, Gift } from "lucide-react";
+import type { DailyLoginResponse } from "@/hooks/useLoyalty";
 
 interface DailyLoginButtonProps {
   streak?: number;
   reward?: number;
-  onClaim?: () => Promise<{ streak?: number; reward?: number; alreadyLoggedIn?: boolean } | void> | void;
+  claimedToday?: boolean;
+  onClaim: () => Promise<DailyLoginResponse>;
 }
 
-export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLoginButtonProps) {
+export function DailyLoginButton({ streak = 0, reward = 10, claimedToday = false, onClaim }: DailyLoginButtonProps) {
   const t = useTranslations("gamification");
   const [isClaiming, setIsClaiming] = useState(false);
-  const [claimed, setClaimed] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const handleClaim = async () => {
-    if (!onClaim) return;
     setIsClaiming(true);
     setStatusMsg(null);
     try {
       const res = await onClaim();
-      setClaimed(true);
-      if (res && Number(res.streak ?? 0) === 0) {
+      if (res.alreadyLoggedIn || res.reward === 0) {
         setStatusMsg(t("dailyLogin.alreadyCheckedIn"));
-      } else if (res?.reward) {
+      } else if (res.reward) {
         setStatusMsg(t("dailyLogin.pointsAwarded", { points: res.reward }));
       }
     } catch {
@@ -35,16 +34,7 @@ export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLogi
     }
   };
 
-  // Milestone rewards
-  const getMilestoneReward = (currentStreak: number): number => {
-    if (currentStreak % 100 === 0) return 1000;
-    if (currentStreak % 30 === 0) return 200;
-    if (currentStreak % 7 === 0) return 50;
-    return reward;
-  };
-
-  const milestoneReward = getMilestoneReward(streak);
-  const isMilestone = streak > 0 && (streak % 7 === 0 || streak % 30 === 0 || streak % 100 === 0);
+  const isMilestone = claimedToday && streak > 0 && (streak % 7 === 0 || streak % 30 === 0 || streak === 100);
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
@@ -66,7 +56,7 @@ export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLogi
             {t("dailyLogin.title")}
           </h3>
           {statusMsg ? (
-            <p className="text-emerald-700 text-sm font-medium">{statusMsg}</p>
+            <p role="status" className="text-sm font-medium">{statusMsg}</p>
           ) : isMilestone ? (
             <p className="text-amber-700 text-sm font-medium">
               {t("dailyLogin.milestoneReached")}
@@ -81,16 +71,16 @@ export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLogi
         {/* Claim Button */}
         <button
           onClick={() => void handleClaim()}
-          disabled={isClaiming || claimed}
+          disabled={isClaiming || claimedToday}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
-            claimed
+            claimedToday
               ? "bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-300 cursor-default"
               : isClaiming
               ? "bg-gray-100 dark:bg-gray-700 text-gray-400 cursor-not-allowed"
               : "bg-blue-600 text-white hover:bg-blue-700"
           }`}
         >
-          {claimed ? (
+          {claimedToday ? (
             <>
               <CheckCircle className="h-4 w-4" />
               <span>{t("dailyLogin.claimed")}</span>
@@ -103,7 +93,7 @@ export function DailyLoginButton({ streak = 0, reward = 10, onClaim }: DailyLogi
           ) : (
             <>
               <Gift className="h-4 w-4" />
-              <span>{t("dailyLogin.points", { points: milestoneReward })}</span>
+              <span>{t("dailyLogin.points", { points: reward })}</span>
             </>
           )}
         </button>
