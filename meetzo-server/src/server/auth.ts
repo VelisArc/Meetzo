@@ -1777,11 +1777,15 @@ export async function handleDeleteOtpVerify(c: AppContext): Promise<Response> {
     await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
     return c.json({ error: "Confirmation code expired. Send a new one." }, 400, corsHeaders(origin));
   }
-  if (otp.attempts >= 5) {
+  const bumped = (await db
+    .prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ? RETURNING attempts")
+    .bind(email)
+    .first()) as { attempts: number } | null;
+  const failedAttempts = Number(bumped?.attempts ?? otp.attempts + 1);
+  if (failedAttempts > 5) {
     return c.json({ error: "Too many wrong attempts. Send a new code." }, 429, corsHeaders(origin));
   }
   if (!safeEqual(hashCode(code), otp.code_hash)) {
-    await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
     return c.json({ error: "Incorrect code." }, 400, corsHeaders(origin));
   }
 

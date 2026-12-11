@@ -1028,7 +1028,7 @@ async function createNotification(uid: string, kind: string, title: string, body
   const db = getDB();
   await db.prepare(`
     INSERT INTO notifications (id, uid, category, kind, title, body, url, actor_uid, entity_type, entity_id, dedupe_key, created_at)
-    VALUES (?, ?, 'collab', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, 'social', ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(crypto.randomUUID(), uid, kind, title, body, url, actorUid, entityType, entityId, `${kind}:${entityId}`, nowIso()).run();
 }
 

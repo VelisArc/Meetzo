@@ -535,10 +535,10 @@ export async function handleEventCheckin(c: Ctx): Promise<Response> {
   const capacityCheck = await db.prepare("SELECT max_attendees FROM ecosystem_events WHERE id = ?").bind(eventId).first<{ max_attendees: number | null }>();
   if (capacityCheck?.max_attendees) {
     const eventOwner = await db.prepare("SELECT uid FROM ecosystem_events WHERE id = ?").bind(eventId).first<{ uid: string }>();
-    if (eventOwner?.uid !== auth.uid) {
+    if (eventOwner?.uid && eventOwner.uid !== auth.uid) {
       await db.prepare(`
         INSERT INTO notifications (id, uid, category, kind, title, body, created_at)
-        VALUES (?, ?, 'events', 'event_checkin', ?, ?, ?)
+        VALUES (?, ?, 'event', 'event_checkin', ?, ?, ?)
       `).bind(crypto.randomUUID(), eventOwner.uid, `New checkin at your event`, `A new member checked in`, now).run();
     }
   }

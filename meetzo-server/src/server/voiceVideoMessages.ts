@@ -842,7 +842,7 @@ async function replyToMessage(messageId: string, messageType: 'voice' | 'video',
 
 // ==================== CALLS ====================
 
-async function initiateCall(initiatorUid: string, data: {
+export async function initiateCall(initiatorUid: string, data: {
   type: 'voice' | 'video';
   participantUids: string[];
   matchId?: string;
@@ -927,7 +927,7 @@ async function initiateCall(initiatorUid: string, data: {
     id, session.type, session.initiatorUid, JSON.stringify(session.participants),
     session.matchId || null, session.groupId || null,
     session.status, session.signalingServer, JSON.stringify(session.iceServers),
-    0, 0, 0, 0, 0, 0, 0, 0, 0, '{}', now, now
+    0, 0, 0, 0, 0, 0, 0, 0, '{}', now, now
   ).run();
 
   // Send call invitations via WebSocket/push
@@ -945,7 +945,7 @@ async function sendCallInvitation(userId: string, session: CallSession): Promise
   // Send push notification
   await db.prepare(`
     INSERT INTO notifications (id, uid, category, kind, title, body, url, data_json, created_at)
-    VALUES (?, ?, 'calls', 'incoming_call', ?, ?, ?, ?, ?)
+    VALUES (?, ?, 'message', 'incoming_call', ?, ?, ?, ?, ?)
   `).bind(
     crypto.randomUUID(), userId,
     `Incoming ${session.type} call`,
@@ -998,7 +998,7 @@ async function answerCall(sessionId: string, userId: string, accepted: boolean):
     if (p.uid !== userId) {
       await db.prepare(`
         INSERT INTO notifications (id, uid, category, kind, title, body, data_json, created_at)
-        VALUES (?, ?, 'calls', ?, ?, ?, ?, ?)
+        VALUES (?, ?, 'message', ?, ?, ?, ?, ?)
       `).bind(
         crypto.randomUUID(), p.uid,
         accepted ? 'call_answered' : 'call_declined',
@@ -1043,7 +1043,7 @@ async function endCall(sessionId: string, userId: string, reason: CallSession['e
     if (p.uid !== userId) {
       await db.prepare(`
         INSERT INTO notifications (id, uid, category, kind, title, body, data_json, created_at)
-        VALUES (?, ?, 'calls', 'call_ended', 'Call Ended', ?, ?, ?)
+        VALUES (?, ?, 'message', 'call_ended', 'Call Ended', ?, ?, ?)
       `).bind(crypto.randomUUID(), p.uid, `${userId} left the call`, JSON.stringify({ sessionId, reason }), now).run();
     }
   }
@@ -1329,7 +1329,7 @@ async function notifyMatchParticipants(matchId: string, senderUid: string, type:
   for (const uid of recipients) {
     await db.prepare(`
       INSERT INTO notifications (id, uid, category, kind, title, body, url, actor_uid, entity_type, entity_id, data_json, created_at)
-      VALUES (?, ?, 'messaging', ?, ?, ?, ?, ?, 'match', ?, ?, ?)
+      VALUES (?, ?, 'message', ?, ?, ?, ?, ?, 'match', ?, ?, ?)
     `).bind(
       crypto.randomUUID(), uid,
       type,
@@ -1635,7 +1635,7 @@ export function registerVoiceVideoRoutes(app: Hono<{ Variables: AppVariables }>)
 
     // Expire old call sessions
     await db.prepare("UPDATE call_sessions SET status = 'failed' WHERE status IN ('ringing', 'connecting') AND datetime(created_at, '+5 minutes') <= ?").bind(now).run();
-  }, 30000); // Every 30 seconds
+  }, 30000).unref?.(); // Every 30 seconds
 }
 
 export default registerVoiceVideoRoutes;

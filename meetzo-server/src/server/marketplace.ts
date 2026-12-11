@@ -984,12 +984,14 @@ async function fulfillDigitalOrder(orderId: string, itemId: string): Promise<voi
     licenseKey: product.digitalAssets.find(a => a.isLicenseKey)?.licenseKeys?.pop()
   };
   
-  // Update order item
-  await db.prepare("UPDATE orders SET items = json_set(items, '$[?].digitalDelivery', ?) WHERE id = ?")
-    .bind(order.items.indexOf(item), JSON.stringify(digitalDelivery), orderId).run();
+  // Update order item (JSON array index must be part of the SQLite JSON path literal)
+  const itemIndex = order.items.indexOf(item);
+  if (!Number.isInteger(itemIndex) || itemIndex < 0) return;
+  await db.prepare(`UPDATE orders SET items = json_set(items, '$[${itemIndex}].digitalDelivery', ?) WHERE id = ?`)
+    .bind(JSON.stringify(digitalDelivery), orderId).run();
   
-  await db.prepare("UPDATE orders SET items = json_set(items, '$[?].fulfillmentStatus', 'fulfilled') WHERE id = ?")
-    .bind(order.items.indexOf(item), orderId).run();
+  await db.prepare(`UPDATE orders SET items = json_set(items, '$[${itemIndex}].fulfillmentStatus', 'fulfilled') WHERE id = ?`)
+    .bind(orderId).run();
 }
 
 /**

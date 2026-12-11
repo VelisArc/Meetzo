@@ -1,21 +1,24 @@
-# Security Policy
+# Meetzo Security Policy
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+| Version | Supported |
+| ------- | --------- |
+| 2.35.x  | Yes       |
+| < 2.35  | No        |
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Security Architecture & Controls
+
+- **Transport & Edge**: TLS 1.2+ enforced end-to-end across Cloudflare (`Full` / `Strict`), Nginx origin proxies, and WireGuard (`wg0`) inter-VM replication links. Direct-to-IP origin requests bypassing Cloudflare's published edge ranges are dropped at Nginx (`444`).
+- **Authentication & Sessions**: Short-lived HS256 access tokens (15m) + rotating refresh tokens (30d) bound to `user_sessions` with per-account `token_version` revocation, `scrypt` (N=16384, r=8, p=1) password hashing, atomic OTP attempt limits, and optional AES-256-GCM encrypted TOTP 2FA with backup codes.
+- **Rate Limiting & Abuse Guard**: Multi-layer edge (Nginx `limit_req`/`limit_conn`) and database-backed fail-closed rate limits (`authAbuseGuard` / `checkRateLimit`) with `Retry-After` headers.
+- **API & Web Headers**: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS (`max-age=63072000; includeSubDomains; preload`), `Cache-Control: no-store, private` on auth/billing/internal endpoints, and strict allowlisted CORS.
+- **Child Safety & Zero-Tolerance Policy**: Zero tolerance for CSAM/CSAE, immediate removal, and escalation to authorities via `safety@meetzo.online` (see `/child-safety`).
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Please report suspected vulnerabilities privately to **security@meetzo.online** with reproduction steps, affected endpoint/client, and impact. Do not open public issues for security vulnerabilities.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- **Initial acknowledgement**: within 48 hours
+- **Triage & remediation target**: critical issues within 72 hours; high/medium issues in the next scheduled release
+- **Credential hygiene**: Rotate any exposed tokens (`GITHUB_PAT`, Cloudflare API tokens, signing secrets, or SSH keys) immediately if leaked.

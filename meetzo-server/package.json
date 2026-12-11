@@ -41,7 +41,8 @@
     "test:analytics-engine": "tsx scripts/test-analytics-engine.ts",
     "test:api-key-platform": "tsx scripts/test-api-key-platform.ts",
     "test:date-debrief": "tsx scripts/test-date-debrief.ts",
-    "test:time-capsules": "tsx scripts/test-time-capsules.ts"
+    "test:time-capsules": "tsx scripts/test-time-capsules.ts",
+    "test:ecosystem-fixes": "tsx scripts/test-ecosystem-fixes.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",

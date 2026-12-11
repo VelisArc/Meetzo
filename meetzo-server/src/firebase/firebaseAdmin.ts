@@ -279,10 +279,15 @@ export async function sendPush(
       await getMessaging(app).send(message as never);
       return { ok: true, project: String(account.project_id || "") };
     } catch (err) {
-      const info = (err as { errorInfo?: { code?: string } })?.errorInfo;
-      const code = info?.code || "";
-      lastError = code || (err instanceof Error ? err.message : String(err));
-      if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") {
+      const info = (err as { errorInfo?: { code?: string }; code?: string })?.errorInfo;
+      const errCode = (err as { code?: string })?.code || info?.code || "";
+      lastError = errCode || (err instanceof Error ? err.message : String(err));
+      const norm = `${errCode} ${lastError}`;
+      if (
+        errCode === "messaging/registration-token-not-registered" ||
+        errCode === "messaging/invalid-registration-token" ||
+        /\b(not[-_ ]?registered|unregistered|invalid[-_ ]registration[-_ ]token|requested entity was not found)\b/i.test(norm)
+      ) {
         staleCount += 1;
       }
     }

@@ -50,8 +50,16 @@ const securityHeaders = [
     value: "on",
   },
   {
+    key: "X-Permitted-Cross-Domain-Policies",
+    value: "none",
+  },
+  {
+    key: "Cross-Origin-Resource-Policy",
+    value: "same-site",
+  },
+  {
     key: "Permissions-Policy",
-    value: "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=(), accelerometer=*",
+    value: "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=(), browsing-topics=(), accelerometer=*",
   },
   {
     key: "Strict-Transport-Security",
@@ -113,7 +121,7 @@ const nextConfig: NextConfig = {
         {
           // Auth-gated app routes must never be indexed, including their
           // locale-prefixed variants (/en/admin, /hi/chat, …).
-          source: "/(.*)/(admin|chat|matches|profile|activity)(/.*)?",
+          source: "/(.*)/(admin|chat|matches|profile|activity|purchases)(/.*)?",
           headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
         },
         {

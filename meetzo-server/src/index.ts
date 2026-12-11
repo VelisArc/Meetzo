@@ -1,4 +1,5 @@
 import "dotenv/config";
+import fs from "node:fs";
 import net from "node:net";
 import type { Server as HttpServer } from "node:http";
 import { Hono } from "hono";
@@ -154,6 +155,31 @@ import { injectInternalSecret } from "./server/env.js";
 
 const app = new Hono<{ Variables: AppVariables }>();
 
+// Global security headers (defense-in-depth alongside Cloudflare & Nginx).
+app.use("*", async (c, next) => {
+  await next();
+  const h = c.res.headers;
+  if (!h.has("X-Content-Type-Options")) h.set("X-Content-Type-Options", "nosniff");
+  if (!h.has("X-Frame-Options")) h.set("X-Frame-Options", "DENY");
+  if (!h.has("Referrer-Policy")) h.set("Referrer-Policy", "no-referrer");
+  if (!h.has("X-Permitted-Cross-Domain-Policies")) h.set("X-Permitted-Cross-Domain-Policies", "none");
+  if (process.env.NODE_ENV === "production" && !h.has("Strict-Transport-Security")) {
+    h.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains");
+  }
+  const reqPath = c.req.path;
+  if (
+    reqPath.startsWith("/api/auth/") ||
+    reqPath.startsWith("/api/otp/") ||
+    reqPath.startsWith("/api/account/") ||
+    reqPath.startsWith("/api/billing/") ||
+    reqPath.startsWith("/internal/") ||
+    reqPath.startsWith("/api/internal/")
+  ) {
+    if (!h.has("Cache-Control")) h.set("Cache-Control", "no-store, private");
+    if (!h.has("Pragma")) h.set("Pragma", "no-cache");
+  }
+});
+
 // Inject internal secret into context
 app.use("*", injectInternalSecret);
 
@@ -227,6 +253,90 @@ app.post("/internal/purge", async (c) => {
   return handleChatInternalPurge(body);
 });
 
+function currentHaRole(): string {
+  try {
+    if (fs.existsSync("/etc/meetzo/ha-role")) {
+      const val = fs.readFileSync("/etc/meetzo/ha-role", "utf8").trim();
+      if (val) return val;
+    }
+  } catch { /* ignore on non-HA / sandboxed hosts */ }
+  return process.env.NODE_ROLE || "primary";
+}
+
+app.get("/internal/db/status", async (c) => {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+  const fs = await import("node:fs");
+  const db = getDB();
+  const pageCount = Number(db.raw.pragma("page_count", { simple: true }) ?? 0);
+  const pageSize = Number(db.raw.pragma("page_size", { simple: true }) ?? 0);
+  const dataVersion = Number(db.raw.pragma("data_version", { simple: true }) ?? 0);
+  const stat = fs.statSync(config.dbPath);
+  const walStat = fs.existsSync(`${config.dbPath}-wal`) ? fs.statSync(`${config.dbPath}-wal`) : null;
+  return c.json({
+    ok: true,
+    nodeId: process.env.NODE_ID || "primary",
+    nodeRole: currentHaRole(),
+    dbPath: config.dbPath,
+    sizeBytes: stat.size,
+    walBytes: walStat ? walStat.size : 0,
+    mtimeMs: stat.mtimeMs,
+    walMtimeMs: walStat ? walStat.mtimeMs : 0,
+    pageCount,
+    pageSize,
+    dataVersion,
+  });
+});
+
+app.post("/internal/db/checkpoint", async (c) => {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+  const result = getDB().raw.pragma("wal_checkpoint(TRUNCATE)");
+  return c.json({ ok: true, result });
+});
+
+app.post("/internal/db/reload", async (c) => {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+  const fs = await import("node:fs");
+  const { createD1Database } = await import("./db/d1.js");
+  const body = (await c.req.json().catch(() => ({}))) as { swapStaging?: boolean };
+  const stagingPath = `${config.dbPath}.staging`;
+
+  if (body.swapStaging !== false && fs.existsSync(stagingPath)) {
+    // Verify integrity of the staged snapshot before touching the live handle.
+    let checkHandle: ReturnType<typeof createD1Database> | null = null;
+    try {
+      checkHandle = createD1Database(stagingPath);
+      const integrity = checkHandle.d1.raw.pragma("integrity_check", { simple: true });
+      if (integrity !== "ok") {
+        return c.json({ ok: false, error: `Staging DB failed integrity_check: ${String(integrity)}` }, 409);
+      }
+      checkHandle.d1.raw.pragma("wal_checkpoint(TRUNCATE)");
+    } finally {
+      checkHandle?.close();
+    }
+
+    closeDB();
+    for (const sidecar of ["-wal", "-shm"]) {
+      if (fs.existsSync(`${config.dbPath}${sidecar}`)) {
+        fs.unlinkSync(`${config.dbPath}${sidecar}`);
+      }
+      if (fs.existsSync(`${stagingPath}${sidecar}`)) {
+        fs.unlinkSync(`${stagingPath}${sidecar}`);
+      }
+    }
+    fs.renameSync(stagingPath, config.dbPath);
+  } else {
+    closeDB();
+  }
+
+  await getDB().prepare("SELECT 1 AS ready").first();
+  return c.json({
+    ok: true,
+    reloadedAt: new Date().toISOString(),
+    nodeId: process.env.NODE_ID || "primary",
+    nodeRole: currentHaRole(),
+  });
+});
+
 // Operational truth, with no secrets in it. Which Firebase projects this
 // process can verify tokens for is the first thing to check when native sign-in
 // or push breaks after a key rotation, and the service account JSON itself is
@@ -251,6 +361,8 @@ app.get("/internal/config", async (c) => {
     version: process.env.APP_VERSION || "unknown",
     node: process.version,
     env: process.env.NODE_ENV || "development",
+    nodeId: process.env.NODE_ID || "primary",
+    nodeRole: currentHaRole(),
     port: config.port,
     internalApiUrl: config.internalApiUrl,
     publicApiUrl: config.publicApiUrl,

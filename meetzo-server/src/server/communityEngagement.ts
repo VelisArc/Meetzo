@@ -85,7 +85,7 @@ export async function handleGroupChallenge(c: Ctx): Promise<Response> {
     VALUES (?, ?, ?, ?, ?, 'active', ?, ?, 'bronze', ?, ?)
   `).bind(
     id, body.circleId, auth.uid, body.challengeType || "daily_checkin",
-    JSON.stringify(body.params || {}), stamp, new Date(Date.now() + 86400000).toISOString(), "bronze", stamp, stamp
+    JSON.stringify(body.params || {}), stamp, new Date(Date.now() + 86400000).toISOString(), stamp, stamp
   ).run();
 
   return json({ ok: true, id, status: "active" }, 201);

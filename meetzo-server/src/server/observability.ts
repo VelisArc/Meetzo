@@ -7,6 +7,7 @@
 
 import { Context } from "hono";
 import crypto from "node:crypto";
+import v8 from "node:v8";
 import { getDB, json, err, checkRateLimit, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { isAdminUser } from "./adminAccess.js";
@@ -655,9 +656,13 @@ export async function handleMetrics(c: Ctx): Promise<Response> {
 
   if (format === "prometheus") {
     const collector = createMetricsCollector("api");
+    const mem = process.memoryUsage();
+    const heapLimit = v8.getHeapStatistics().heap_size_limit || mem.heapTotal;
     // Add system metrics
-    collector.gauge("process_memory_bytes", process.memoryUsage().heapUsed);
-    collector.gauge("process_memory_max_bytes", process.memoryUsage().heapTotal);
+    collector.gauge("process_memory_bytes", mem.heapUsed);
+    collector.gauge("process_heap_total_bytes", mem.heapTotal);
+    collector.gauge("process_rss_bytes", mem.rss);
+    collector.gauge("process_memory_max_bytes", heapLimit);
     collector.gauge("process_uptime_seconds", process.uptime());
 
     return c.text(collector.toPrometheusFormat(), 200, { "Content-Type": "text/plain; version=0.0.4" });
@@ -767,7 +772,8 @@ async function evaluateAlertMetric(rule: AlertRule): Promise<number | null> {
     }
     if (metric.includes("process_memory")) {
       const heap = process.memoryUsage();
-      return heap.heapTotal > 0 ? heap.heapUsed / heap.heapTotal : null;
+      const heapLimit = v8.getHeapStatistics().heap_size_limit || heap.heapTotal;
+      return heapLimit > 0 ? heap.heapUsed / heapLimit : null;
     }
     if (metric.includes("job_queue_lag")) {
       const row = await db.prepare(`

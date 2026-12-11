@@ -9,6 +9,7 @@ import type { Context } from "hono";
 import type { Hono } from "hono";
 import { getDB, json, err, type AppVariables, requireInternal, checkRateLimit } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { isAdminUser } from "./adminAccess.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -244,13 +245,15 @@ export async function handleGetAdminRateLimits(c: AppContext): Promise<Response>
   const auth = c.get("user");
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
 
-  // Check if user is admin (simplified check)
-  const isAdmin = (process.env.ADMIN_UIDS || "").split(",").map(s => s.trim()).includes(auth.uid);
+  // Check if user is admin (checks both admin_roles table and ADMIN_UIDS)
+  const isAdmin = await isAdminUser(auth.uid);
   if (!isAdmin) return err("Admin access required", 403, c.req.header("origin"));
 
   const scope = c.req.query("scope")?.trim();
-  const page = Math.max(0, Math.min(Number(c.req.query("page") || 1), 1000));
-  const limit = Math.min(Number(c.req.query("limit") || 50), 100);
+  const pageRaw = Number(c.req.query("page") || 1);
+  const page = Number.isFinite(pageRaw) ? Math.max(1, Math.min(Math.trunc(pageRaw), 1000)) : 1;
+  const limitRaw = Number(c.req.query("limit") || 50);
+  const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(Math.trunc(limitRaw), 100)) : 50;
   const offset = (page - 1) * limit;
 
   try {

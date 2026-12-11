@@ -82,18 +82,20 @@ export async function awardLoyaltyPoints(
   const newBalance = currentPoints + amount;
   const newTier = getCurrentTier(newBalance);
 
+  const lifetimeDelta = amount > 0 ? amount : 0;
+
   // Upsert balance
   await db.batch([
     db.prepare(`
       INSERT INTO loyalty_balances (uid, points, tier, last_points_update, total_lifetime_points, updated_at)
-      VALUES (?, ?, ?, ?, COALESCE((SELECT total_lifetime_points FROM loyalty_balances WHERE uid = ?), 0) + ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(uid) DO UPDATE SET
         points = excluded.points,
         tier = excluded.tier,
         last_points_update = excluded.last_points_update,
         total_lifetime_points = loyalty_balances.total_lifetime_points + excluded.total_lifetime_points,
         updated_at = excluded.updated_at
-    `).bind(uid, newBalance, newTier, stamp, uid, amount, stamp, stamp),
+    `).bind(uid, newBalance, newTier, stamp, lifetimeDelta, stamp),
     db.prepare(`
       INSERT INTO loyalty_transactions (id, uid, amount, type, description, metadata_json, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -106,30 +108,33 @@ export async function awardLoyaltyPoints(
 // Process daily login streak
 export async function processDailyLogin(uid: string): Promise<{ streak: number; reward: number }> {
   const db = getDB();
-  const today = new Date().toISOString().split("T")[0];
+  const now = new Date();
+  const today = now.toISOString().split("T")[0];
+  const yesterday = new Date(now.getTime() - 86_400_000).toISOString().split("T")[0];
 
   const lastLogin = await db.prepare(
     "SELECT last_login_date, anniversary_streak FROM loyalty_balances WHERE uid = ?"
   ).bind(uid).first<{ last_login_date: string | null; anniversary_streak: number }>();
 
-  let streak = 0;
-  let reward = 10;
-
-  if (lastLogin?.last_login_date !== today) {
-    streak = (lastLogin?.anniversary_streak || 0) + 1;
-    // Weekly streak bonus
-    if (streak % 7 === 0) reward = 50;
-    // Monthly streak bonus
-    if (streak % 30 === 0) reward = 200;
-    // 100-day milestone
-    if (streak === 100) reward = 1000;
-
-    await awardLoyaltyPoints(uid, "daily_login", reward, `Day ${streak} login streak`);
-
-    await db.prepare(`
-      UPDATE loyalty_balances SET last_login_date = ?, anniversary_streak = ? WHERE uid = ?
-    `).bind(today, streak, uid).run();
+  const existingStreak = Number(lastLogin?.anniversary_streak || 0);
+  if (lastLogin?.last_login_date === today) {
+    return { streak: existingStreak, reward: 0 };
   }
+
+  const streak = lastLogin?.last_login_date === yesterday ? existingStreak + 1 : 1;
+  let reward = 10;
+  // Weekly streak bonus
+  if (streak % 7 === 0) reward = 50;
+  // Monthly streak bonus
+  if (streak % 30 === 0) reward = 200;
+  // 100-day milestone
+  if (streak === 100) reward = 1000;
+
+  await awardLoyaltyPoints(uid, "daily_login", reward, `Day ${streak} login streak`);
+
+  await db.prepare(`
+    UPDATE loyalty_balances SET last_login_date = ?, anniversary_streak = ? WHERE uid = ?
+  `).bind(today, streak, uid).run();
 
   return { streak, reward };
 }
@@ -172,18 +177,23 @@ export async function claimAchievementBonus(uid: string, achievement: string): P
     return { claimed: false, points: 0, reason: "Unknown achievement" };
   }
 
+  const currentRow = await db.prepare("SELECT points FROM loyalty_balances WHERE uid = ?")
+    .bind(uid).first<{ points: number }>();
+  const newBalance = Number(currentRow?.points || 0) + achievementData.points;
+  const newTier = getCurrentTier(newBalance);
+
   await db.batch([
     db.prepare(`
-      INSERT INTO loyalty_balances (uid, points, tier, last_points_update, updated_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO loyalty_balances (uid, points, tier, last_points_update, total_lifetime_points, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(uid) DO UPDATE SET
-        points = loyalty_balances.points + ?,
-        tier = (SELECT tier FROM loyalty_balances WHERE uid = ?),
-        last_points_update = ?,
-        updated_at = ?
+        points = excluded.points,
+        tier = excluded.tier,
+        last_points_update = excluded.last_points_update,
+        total_lifetime_points = loyalty_balances.total_lifetime_points + excluded.total_lifetime_points,
+        updated_at = excluded.updated_at
     `).bind(
-      uid, achievementData.points, getCurrentTier(0), stamp, stamp,
-      achievementData.points, uid, stamp, stamp
+      uid, newBalance, newTier, stamp, achievementData.points, stamp
     ),
     db.prepare(`
       INSERT INTO loyalty_achievements (id, uid, achievement_key, points_awarded, claimed_at)
@@ -246,15 +256,21 @@ export async function getLoyaltyTransactions(uid: string, limit = 20, offset = 0
     FROM loyalty_transactions WHERE uid = ? ORDER BY created_at DESC LIMIT ? OFFSET ?
   `).bind(uid, limit, offset).all<Record<string, unknown>>();
 
-  const transactions = (result.results || []).map(row => ({
-    id: row.id as string,
-    uid: row.uid as string,
-    amount: Number(row.amount),
-    type: row.type as PointTransaction["type"],
-    description: row.description as string,
-    metadata: row.metadata_json ? JSON.parse(row.metadata_json as string) : undefined,
-    createdAt: row.created_at as string,
-  }));
+  const transactions = (result.results || []).map(row => {
+    let metadata: Record<string, unknown> | undefined;
+    if (typeof row.metadata_json === "string" && row.metadata_json) {
+      try { metadata = JSON.parse(row.metadata_json) as Record<string, unknown>; } catch { metadata = undefined; }
+    }
+    return {
+      id: row.id as string,
+      uid: row.uid as string,
+      amount: Number(row.amount),
+      type: row.type as PointTransaction["type"],
+      description: row.description as string,
+      metadata,
+      createdAt: row.created_at as string,
+    };
+  });
 
   return {
     transactions,
@@ -310,13 +326,21 @@ export async function processAnniversaryGift(uid: string): Promise<{ giftType: s
 
   if (years < 1) return null;
 
+  const achievementKey = `anniversary_year_${years}`;
+  const claimed = await db.prepare("SELECT id FROM loyalty_achievements WHERE uid = ? AND achievement_key = ?")
+    .bind(uid, achievementKey).first<{ id: string }>();
+  if (claimed) return null;
+
   // Anniversary gifts based on membership years
   let giftPoints = 100;
   if (years >= 3) giftPoints = 500;
   if (years >= 5) giftPoints = 1000;
   if (years >= 10) giftPoints = 2500;
 
-  await awardLoyaltyPoints(uid, "anniversary", giftPoints, `${years}-year membership anniversary`);
+  await db.prepare("INSERT INTO loyalty_achievements (id, uid, achievement_key, points_awarded, claimed_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), uid, achievementKey, giftPoints, stamp).run();
+
+  await awardLoyaltyPoints(uid, "anniversary", giftPoints, `${years}-year membership anniversary`, { years });
 
   return { giftType: "anniversary", points: giftPoints };
 }

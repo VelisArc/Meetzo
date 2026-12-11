@@ -89,7 +89,7 @@ export default function TermsPage() {
       <footer className="bg-gray-50 border-t border-gray-100 py-8">
         <div className="max-w-4xl mx-auto px-6 text-center text-sm text-gray-500">
           <p>{t("allRightsReserved", { year: String(new Date().getFullYear()) })}</p>
-          <p className="mt-1"><Link href="/privacy" className="text-primary hover:underline">{t("privacy")}</Link> • <Link href="/safety" className="text-primary hover:underline">{t("safety")}</Link> • <Link href="/cookies" className="text-primary hover:underline">{t("cookies")}</Link> • <Link href="/guidelines" className="text-primary hover:underline">{t("guidelines")}</Link> • <Link href="/data-deletion" className="text-primary hover:underline">{t("dataDeletion")}</Link> • <Link href="/refund" className="text-primary hover:underline">{t("refund")}</Link></p>
+          <p className="mt-1"><Link href="/privacy" className="text-primary hover:underline">{t("privacy")}</Link> • <Link href="/safety" className="text-primary hover:underline">{t("safety")}</Link> • <Link href="/cookies" className="text-primary hover:underline">{t("cookies")}</Link> • <Link href="/guidelines" className="text-primary hover:underline">{t("guidelines")}</Link> • <Link href="/data-deletion" className="text-primary hover:underline">{t("dataDeletion")}</Link> • <Link href="/refund" className="text-primary hover:underline">{t("refund")}</Link> • <Link href="/support" className="text-primary hover:underline">{t("supportLink")}</Link> • <Link href="/child-safety" className="text-primary hover:underline">{t("childSafetyLink")}</Link></p>
         </div>
       </footer>
     </div>

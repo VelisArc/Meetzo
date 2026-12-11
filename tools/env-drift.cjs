@@ -29,7 +29,7 @@ const PROJECTS = ["meetzo-web", "meetzo-server"];
 const NOT_ENV_VARS = new Set([
   "SIGINT", "SIGTERM", "SIGHUP", "SIGUSR1", "SIGUSR2", "SIGBREAK",
   "HTTP", "HTTPS", "UTF8", "UTF8VN", "SHA256", "SHA1", "MD5", "GET", "POST", "PUT",
-  "PATCH", "DELETE", "HEAD", "OPTIONS", "NONE", "INFO", "WARN", "ERROR", "DEBUG",
+  "PATCH", "DELETE", "HEAD", "OPTIONS", "NONE", "DENY", "INFO", "WARN", "ERROR", "DEBUG",
   "TRACE", "FATAL", "OK", "TRUE", "FALSE", "NULL", "JSON", "BASE64", "HEX",
 ]);
 
