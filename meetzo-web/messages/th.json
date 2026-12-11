@@ -237,7 +237,7 @@
     "yesterday": "เมื่อวาน",
     "send": "ส่ง",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "การวิเคราะห์และเพิ่มประสิทธิภาพโปรไฟล์ด้วย AI",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "สาธารณะ",
     "visibility_private": "ส่วนตัว",
     "visibility_hidden": "ซ่อน",
-    "visibility_invite_only": "เฉพาะคำเชิญ"
+    "visibility_invite_only": "เฉพาะคำเชิญ",
+    "removeAttachment": "ลบไฟล์แนบ"
   },
   "matches": {
     "title": "คู่แมตช์",
@@ -569,7 +570,14 @@
     "suggestOpeners": "ไอเดียเริ่มบทสนทนา",
     "refreshOpeners": "ดูไอเดียใหม่",
     "editBeforeSending": "เลือกประโยคเริ่มต้นเพื่อแก้ไข ระบบจะไม่ส่งจนกว่าคุณจะแตะส่ง",
-    "browseCuratedOpeners": "ดูคำเปิดสนทนา"
+    "browseCuratedOpeners": "ดูคำเปิดสนทนา",
+    "transcribeVoiceNote": "ถอดเสียงข้อความเสียง",
+    "scheduleMessage": "ตั้งเวลาส่งข้อความ",
+    "pendingCount": "{count} รอดำเนินการ",
+    "deliverAt": "ส่งเวลา",
+    "schedulePlaintext": "ตั้งเวลาส่งข้อความธรรมดา",
+    "schedulePlaintextNote": "ข้อความถูกเก็บเป็นข้อความธรรมดาและจะส่งให้คู่จับคู่นี้ตามเวลาที่เลือก คุณสามารถยกเลิกได้ขณะที่ยังรอดำเนินการ",
+    "cancelScheduled": "ยกเลิก"
   },
   "activity": {
     "title": "กิจกรรม",
@@ -954,7 +962,11 @@
     "digitLabel": "หลักที่ {index}",
     "resetCodeGroupLabel": "รหัสรีเซ็ต 6 หลัก",
     "codeIncomplete": "โปรดกรอกรหัสยืนยัน 6 หลักให้ครบถ้วน",
-    "resetCodeIncomplete": "กรอกรหัส 6 หลักให้ครบถ้วน"
+    "resetCodeIncomplete": "กรอกรหัส 6 หลักให้ครบถ้วน",
+    "twoFactorTitle": "การยืนยันตัวตนสองชั้น",
+    "twoFactorDesc": "บัญชีนี้ได้รับการปกป้องด้วยแอปยืนยันตัวตน",
+    "twoFactorCodeLabel": "รหัสยืนยันตัวตนหรือรหัสสำรอง",
+    "twoFactorPlaceholder": "123456 หรือ XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "ความต้องการ",
@@ -1031,7 +1043,8 @@
     "diet": "การรับประทานอาหาร",
     "politics": "การเมือง",
     "smoking": "การสูบบุหรี่",
-    "drinking": "การดื่มแอลกอฮอล์"
+    "drinking": "การดื่มแอลกอฮอล์",
+    "dealBreakersHint": "ใช้สิ่งเหล่านี้เป็นเงื่อนไขตายตัว: หมวดหมู่ที่เลือกแต่ละรายการจำเป็น การเลือกหลายรายการในหมวดเดียวเป็นทางเลือก ล้างการเลือกเมื่อลำดับความสำคัญของคุณเปลี่ยน"
   },
   "report": {
     "report": "รายงาน",
@@ -1085,7 +1098,23 @@
     "shareTitle": "{name} บน Meetzo",
     "shareText": "ดูโปรไฟล์ของ {name} บน Meetzo! ✨",
     "prevPhoto": "รูปก่อนหน้า",
-    "nextPhoto": "รูปถัดไป"
+    "nextPhoto": "รูปถัดไป",
+    "reportProfile": "รายงานโปรไฟล์",
+    "blockProfile": "บล็อกโปรไฟล์",
+    "shareProfile": "แชร์โปรไฟล์",
+    "likedWaiting": "ถูกใจแล้ว — รออีกฝ่ายตอบรับ",
+    "voiceIntroduction": "แนะนำตัวด้วยเสียง",
+    "reasonsIntro": "เหตุผลเหล่านี้เปรียบเทียบรายละเอียดโปรไฟล์ที่คุณทั้งคู่เลือกที่จะแชร์ ไม่ใช่คะแนนความเข้ากันได้หรือคำสัญญาเกี่ยวกับความสัมพันธ์",
+    "reasonsUseful": "เหตุผลเหล่านี้มีประโยชน์ไหม?",
+    "useful": "มีประโยชน์",
+    "notUseful": "ไม่เป็นประโยชน์",
+    "reasonsSaved": "บันทึกแล้ว การจัดอันดับการค้นพบในอนาคตจะนำเรื่องนี้มาพิจารณา",
+    "profileUnavailable": "โปรไฟล์ไม่พร้อมใช้งาน",
+    "profileUnavailableDesc": "โปรไฟล์นี้อาจถูกลบ ตั้งเป็นแบบไม่ระบุตัวตน หรือลิงก์ไม่ถูกต้อง",
+    "aboutMe": "เกี่ยวกับฉัน",
+    "lifestyleTraits": "ไลฟ์สไตล์และลักษณะ",
+    "openInApp": "เปิดในแอป Meetzo",
+    "exploreSingles": "สำรวจคนโสดบน Meetzo"
   },
   "labels": {
     "woman": "หญิง",
@@ -1323,7 +1352,8 @@
     "yearsOld": " ปี",
     "yourNamePreview": "ชื่อของคุณ",
     "namePreviewCaption": "ตัวอย่างโปรไฟล์ — นี่คือลักษณะที่คุณจะเห็นว่าตรงกัน",
-    "nameChangeLater": "คุณสามารถเปลี่ยนแปลงได้ในภายหลังในโปรไฟล์ของคุณ"
+    "nameChangeLater": "คุณสามารถเปลี่ยนแปลงได้ในภายหลังในโปรไฟล์ของคุณ",
+    "cityPlaceholder": "เช่น กรุงเทพฯ เชียงใหม่ ภูเก็ต"
   },
   "verify": {
     "title": "ยืนยันอีเมลของคุณ",
@@ -1688,7 +1718,21 @@
     "cookies": "คุกกี้",
     "guidelines": "แนวปฏิบัติของชุมชน",
     "dataDeletion": "การลบข้อมูล",
-    "refund": "นโยบายการคืนเงิน"
+    "refund": "นโยบายการคืนเงิน",
+    "linksLabel": "ลิงก์ทางกฎหมาย",
+    "supportLink": "การสนับสนุน",
+    "childSafetyLink": "ความปลอดภัยเด็ก",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "คอนโซลผู้ดูแลระบบ",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "แผน แพ็ก และการคืนเงิน",
     "rewardsHub": "รางวัล",
     "coupleSpace": "พื้นที่ร่วมกัน",
-    "coupleSpaceDesc": "พื้นที่ส่วนตัวสำหรับความทรงจำ หมุดหมาย และแผนที่ทำร่วมกัน"
+    "coupleSpaceDesc": "พื้นที่ส่วนตัวสำหรับความทรงจำ หมุดหมาย และแผนที่ทำร่วมกัน",
+    "privacyCenterDesc": "การค้นพบ ตำแหน่ง การเก็บรักษาข้อความ และอุปกรณ์"
   },
   "error": {
     "title": "เกิดข้อผิดพลาด",
@@ -2501,7 +2546,8 @@
     "confirm": "ยืนยันการเช็กอิน",
     "signIn": "เข้าสู่ระบบเพื่อเช็กอิน",
     "footnote": "ลิงก์เช็กอินใช้ได้วัตถุประสงค์เดียวและมีเวลาจำกัด",
-    "error": "ไม่สามารถเช็กอินให้เสร็จสิ้นได้"
+    "error": "ไม่สามารถเช็กอินให้เสร็จสิ้นได้",
+    "eyebrow": "อีเวนต์ Meetzo"
   },
   "trustedContact": {
     "title": "ตอบรับคำเชิญผู้ติดต่อที่ไว้ใจได้",
@@ -2577,7 +2623,7 @@
     "passOwned": "เปิดใช้บัตรผ่านแล้ว",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "ไม่สามารถรับรางวัลได้",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "ลงชื่อเข้าใช้เพื่อติดตามความคืบหน้าของคุณ",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "XP สู่ระดับถัดไป",
+    "dailyLogin": {
+      "dayStreak": "ลำดับรายวัน",
+      "title": "โบนัสเข้าสู่ระบบรายวัน",
+      "alreadyCheckedIn": "เช็คอินวันนี้แล้ว!",
+      "pointsAwarded": "ได้รับ +{points} แต้ม!",
+      "checkInFailed": "เช็คอินตอนนี้ไม่ได้",
+      "milestoneReached": "🎉 ถึงเป้าหมายแล้ว! รับรางวัลโบนัสของคุณ!",
+      "dailyHint": "เข้าสู่ระบบทุกวันเพื่อสะสมแต้มและสร้างลำดับต่อเนื่อง",
+      "claimed": "รับแล้ว!",
+      "processing": "กำลังดำเนินการ...",
+      "points": "+{points} แต้ม"
+    },
+    "achievementsHint": "ทำไมล์สโตนให้สำเร็จเพื่อรับแต้มสะสมโบนัส",
+    "claimButton": "รับเลย",
+    "claimedPoints": "รับ +{points} แต้มสะสมแล้ว!",
+    "claimUnavailable": "รับตอนนี้ไม่ได้",
+    "achievementItems": {
+      "first_match": {
+        "title": "แมตช์แรก",
+        "description": "จับคู่ครั้งแรกของคุณบน Meetzo"
+      },
+      "first_message": {
+        "title": "ข้อความแรก",
+        "description": "ส่งข้อความแรกของคุณให้คู่จับคู่"
+      },
+      "profile_complete": {
+        "title": "โปรไฟล์สมบูรณ์",
+        "description": "กรอกทุกส่วนของโปรไฟล์"
+      },
+      "verified_account": {
+        "title": "บัญชีที่ยืนยันแล้ว",
+        "description": "ยืนยันโปรไฟล์ของคุณ"
+      },
+      "first_super_like": {
+        "title": "ดาว Super Like",
+        "description": "ส่ง Super Like แรกของคุณ"
+      },
+      "100_total_likes": {
+        "title": "มือโปรไลก์",
+        "description": "ส่งไลก์ทั้งหมด 100 ครั้ง"
+      },
+      "500_total_likes": {
+        "title": "คนรักความรัก",
+        "description": "ส่งไลก์ทั้งหมด 500 ครั้ง"
+      },
+      "100_messages": {
+        "title": "นักแชทตัวยง",
+        "description": "ส่งข้อความ 100 รายการ"
+      },
+      "5_referrals": {
+        "title": "นักสร้างเพื่อน",
+        "description": "แนะนำเพื่อนสำเร็จ 5 ราย"
+      },
+      "first_referral": {
+        "title": "ฮีโร่ผู้ช่วยเหลือ",
+        "description": "แนะนำเพื่อนสำเร็จ"
+      }
+    },
+    "profileBadges": "ตราโปรไฟล์",
+    "badgesSelectHint": "เลือกตราสูงสุด 6 อันเพื่อแสดงบนโปรไฟล์ของคุณ",
+    "rewardsCatalog": "แคตตาล็อกรางวัล"
   },
   "accessibilityCenter": {
     "eyebrow": "การช่วยการเข้าถึง",
@@ -3265,7 +3372,7 @@
     "copied": "คัดลอกแล้ว",
     "close": "ปิด",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "ยอดคำขอรายวันแยกตามปลายทางและหมวดหมู่การตอบกลับ",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{requests} คำขอใน {days} วัน",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "ไม่มีคำขอใดถูกบันทึกสำหรับคีย์นี้ในช่วงนี้",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "โหลดข้อมูลการใช้งานไม่ได้ โปรดลองอีกครั้ง",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "จำนวนการใช้งานจะเก็บไว้ {days} วัน ส่วนเนื้อหาคำขอ คิวรีสตริง คีย์ API และที่อยู่ IP จะไม่ถูกจัดเก็บ",
+    "usageRevokedKey": "คีย์นี้ถูกเพิกถอนแล้ว รายงานแสดงเฉพาะประวัติที่เก็บไว้",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "ผู้ช่วย AI ส่วนตัวของคุณเพื่อการออกเดทที่ดีกว่า รับฟีดแบ็กโปรไฟล์ ความช่วยเหลือด้านบทสนทนา ไอเดียเดท และคำแนะนำความสัมพันธ์",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "กำลังโหลดโค้ชเดท AI...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "วิเคราะห์โปรไฟล์ของคุณและรับการปรับปรุงที่นำไปใช้ได้จริง",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "รับคำแนะนำข้อความสำหรับทุกขั้นตอนของบทสนทนา",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "วางแผนเดทที่สมบูรณ์แบบให้เหมาะกับคู่ของคุณ",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "คำแนะนำจากผู้เชี่ยวชาญสำหรับความท้าทายในการออกเดท",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "บทสนทนาต่อเนื่องกับโค้ช AI ของคุณ",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "ติดตามคะแนนโปรไฟล์ของคุณเมื่อเวลาผ่านไป",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "ยังไม่พบจุดแข็ง รันการวิเคราะห์เพื่อดูว่าอะไรเวิร์ก!",
+    "noImprovements": "ไม่จำเป็นต้องปรับปรุงครั้งใหญ่ ทำได้ดีมาก!",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "ยังไม่มีคู่จับคู่ เริ่มปัดเพื่อหาคนที่ใช่!",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "สัญญาณเตือนที่ต้องจับตา",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "เลือกคู่จับคู่และขั้นตอนบทสนทนา แล้วคลิก รับคำแนะนำ",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "เดินป่า กาแฟ ศิลปะ (คั่นด้วยเครื่องหมายจุลภาค)",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "ยังไม่มีแผนเดท",
+    "noPlansDesc": "เลือกคู่จับคู่ ตั้งค่าความชอบ แล้วคลิก วางแผนเดท",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "เช่น 3 เดือน 1 ปี",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "อธิบายสิ่งที่อยู่ในใจของคุณ...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "การสื่อสาร ความไว้วางใจ แผนอนาคต (คั่นด้วยเครื่องหมายจุลภาค)",
+    "issuesHint": "รายการปัญหาที่ระบุคั่นด้วยเครื่องหมายจุลภาค",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "เลือกคู่จับคู่ อธิบายความกังวลของคุณ แล้วคลิก รับคำแนะนำ",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "เริ่มบทสนทนากับโค้ชเดท AI ของคุณในหัวข้อใดก็ได้",
+    "topicPlaceholder": "เช่น วิธีรับมือความประหมาในเดทแรก ฟีดแบ็กโปรไฟล์ ทักษะการสนทนา...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "ป้อนหัวข้อสำหรับเซสชันของคุณ",
+    "fillRequired": "โปรดกรอกทุกช่องที่จำเป็น",
+    "error": "เกิดข้อผิดพลาดบางอย่าง โปรดลองอีกครั้ง",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "คลิก วิเคราะห์โปรไฟล์ เพื่อรับฟีดแบ็กส่วนบุคคลเกี่ยวกับรูปภาพ ประวัติย่อ และโปรไฟล์โดยรวมของคุณ",
+    "noSessionsYet": "ยังไม่มีเซสชันฝึกสอน",
+    "noSessionsDesc": "เริ่มเซสชันเพื่อแชทกับโค้ช AI ของคุณเกี่ยวกับเรื่องเดท",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "ไม่มีชัยชนะด่วนที่นี่",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "เทียบกับคู่จับคู่สูงสุดของคุณ"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "กำลังเปรียบเทียบโปรไฟล์ของคุณกับสมาชิกที่คล้ายกัน…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "ยังไม่มีไอเดียเดท",
+      "datesDesc": "สร้างไอเดียเดทที่เหมาะกับคุณทั้งคู่",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "ข้อมูลเชิงลึกจากบทสนทนาของคุณจะปรากฏที่นี่",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "ความสำเร็จที่คุณบรรลุร่วมกันจะถูกเฉลิมฉลองที่นี่",
+      "patterns": "ยังไม่ตรวจพบรูปแบบ",
+      "patternsDesc": "แชทต่อไป — รูปแบบที่ซ้ำจะโผล่ขึ้นมาเอง"
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "สร้างข้อมูลเชิงลึกแรกของคุณ",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "โหลดโค้ชของคุณไม่ได้ โปรดลองอีกครั้ง",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "ยังไม่มีเซสชันฝึกสอน",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "บทสนทนาของคุณเปิดเผยอะไรเกี่ยวกับสไตล์การสื่อสาร",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "ถามโค้ชของคุณอะไรก็ได้…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "กำลังใจก่อนออกเดท",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "แผนสดใหม่สำหรับเดทครั้งต่อไปของคุณ",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "ปรับปรุงข้อความที่คุณส่ง",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "คำแนะนำสำหรับสถานการณ์ของคุณ",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "ลงชื่อเข้าใช้เพื่อคุยกับโค้ชของคุณ",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "การฝึกสอนส่วนบุคคลสำหรับโปรไฟล์ บทสนทนา และเดทของคุณ",
+    "welcomeTitle": "โค้ชความสัมพันธ์ AI ของคุณ",
+    "datingCoachPlaceholder": "ถามโค้ชเดทของคุณ..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "ผู้ช่วยเดท AI ส่วนตัวของคุณสำหรับการเพิ่มประสิทธิภาพโปรไฟล์ การวิเคราะห์บทสนทนา การวางแผนเดท และกลยุทธ์",
+    "subtitle": "รับคำแนะนำส่วนบุคคลเพื่อเพิ่มความสำเร็จในการออกเดท",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "ยินดีต้อนรับสู่โค้ชเดท AI ของคุณ",
+      "description": "รับคำแนะนำส่วนบุคคลเกี่ยวกับโปรไฟล์ บทสนทนา และกลยุทธ์การออกเดทของคุณ โค้ช AI ของเราวิเคราะห์กิจกรรมของคุณและให้คำแนะนำที่นำไปใช้ได้จริง",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "คำแนะนำด่วนตามกิจกรรมปัจจุบันของคุณ",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "ตอนนี้ไม่มีคำแนะนำเร่งด่วน ทำต่อไปดีมาก!",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "การวิเคราะห์โปรไฟล์ด้วย AI พร้อมคำแนะนำการปรับปรุงเฉพาะเจาะจง",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "เจาะลึกรูปแบบการแชทของคุณกับคู่จับคู่เฉพาะราย",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "ข้อมูลเชิงลึกด้วย AI เกี่ยวกับพลวัตการแชทของคุณ",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "เริ่มปัดเพื่อหาคนที่เชื่อมต่อและวิเคราะห์!",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "ไอเดียเดทที่ AI แนะนำเหมาะกับความสนใจร่วมกันของคุณ",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "คำแนะนำส่วนบุคคลตามความสนใจร่วมกัน",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "เลือกคู่จับคู่เพื่อรับไอเดียเดทส่วนบุคคล"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "คุณยังไม่มีคู่จับคู่ เริ่มปัดเพื่อหาคนของคุณ",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "แผนปฏิบัติการ 4 สัปดาห์ส่วนบุคคลเพื่อความสำเร็จในการออกเดท",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "แชทกับโค้ชเดทส่วนตัวของคุณ",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "สวัสดี! ฉันคือโค้ชเดท AI ของคุณ",
+        "description": "ถามฉันอะไรก็ได้เกี่ยวกับโปรไฟล์ บทสนทนา เดท หรือกลยุทธ์การออกเดทของคุณ ฉันอยู่ที่นี่เพื่อช่วยให้คุณสำเร็จ",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "ถามฉันอะไรก็ได้เกี่ยวกับการออกเดท...",
+      "noMessages": "เริ่มบทสนทนาด้วยการถามคำถาม!",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "บทสนทนาของคุณดูมีสุขภาพดี",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "สรุปว่าบทสนทนานี้เป็นอย่างไร",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "การฝึกสอนส่วนบุคคลสำหรับการออกเดทและความสัมพันธ์",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "คุณยังไม่มีคู่จับคู่",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "สร้างแผนเดทที่เหมาะกับคุณทั้งคู่",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "เขียนบางอย่างตอนนี้ เลือกเวลาที่จะเปิด และให้ตัวคุณในอนาคต (หรือคนที่คุณห่วงใย) ได้รับมันในจังหวะที่พอดี",
+    "signIn": "ลงชื่อเข้าใช้เพื่อผนึกและเปิดแคปซูลเวลาของคุณ",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title} จะเปิดใน {time}",
+    "loadError": "โหลดแคปซูลของคุณไม่ได้",
+    "saveError": "ผนึกแคปซูลนั้นไม่ได้",
+    "actionError": "การดำเนินการนั้นไม่สำเร็จ",
+    "invalidDate": "เลือกวันที่ปลดล็อกที่ถูกต้อง",
+    "sealedNotice": "ผนึกแล้ว จะเปิดเมื่อถึงเวลา",
+    "openedNotice": "เปิดแล้ว ใช้เวลากับมันให้เต็มที่",
+    "confirmCancel": "ถอนแคปซูลนี้? ผู้รับจะไม่เห็นมันเลย",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "แคปซูลสามารถเก็บจดหมาย คำสัญญา รูปภาพ หรือความทรงจำของวันนี้ไว้ได้",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "จะเปิดใน {time} ถ้อยคำข้างในจะถูกเก็บไว้จนถึงตอนนั้น",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "รู้สึกอย่างไร?",
+    "reacted": "การตอบสนองของคุณอยู่กับผู้ส่งแล้ว",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "ผนึกแคปซูลใหม่",
+      "hint": "มีเพียงคุณเท่านั้นที่แก้ไขได้ก่อนเปิด หลังจากนั้นมันเป็นของช่วงเวลานั้น",
+      "recipient": "นี่สำหรับใคร?",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "เขียนสิ่งที่คุณอยากให้เขาอ่านในภายหลัง…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "เพิ่มบันทึก (ไม่บังคับ)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "วันนี้รู้สึกอย่างไร?",
+      "moodLabel": "อารมณ์",
+      "veryLow": "ต่ำมาก",
+      "veryHigh": "สูงมาก",
+      "notePlaceholder": "มีอะไรอยู่ในใจ?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "ยังไม่มีข้อมูล",
+      "noDataDesc": "ทำเช็คอินอารมณ์ครั้งแรกของคุณเพื่อดูการวิเคราะห์",
+      "noMoodData": "ยังไม่มีข้อมูลอารมณ์"
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "บันทึกอารมณ์สักระยะเพื่อดูประวัติของคุณ"
+      "noData": "บันทึกอารมณ์สักระยะเพื่อดูประวัติของคุณ",
+      "checkinsTitle": "{day}: เช็คอิน {count} ครั้ง",
+      "hoverHint": "วางเมาส์เหนือวันเพื่อดูจำนวนเช็คอิน"
+    },
+    "moods": {
+      "happy": "มีความสุข",
+      "sad": "เศร้า",
+      "anxious": "วิตกกังวล",
+      "energetic": "กระปรี้กระเปร่า",
+      "tired": "เหนื่อย",
+      "neutral": "เฉยๆ",
+      "excited": "ตื่นเต้น",
+      "stressed": "เครียด",
+      "relaxed": "ผ่อนคลาย"
+    },
+    "categories": {
+      "emotional": "อารมณ์",
+      "physical": "ร่างกาย",
+      "social": "สังคม",
+      "career": "อาชีพ",
+      "relationships": "ความสัมพันธ์",
+      "personal_growth": "การเติบโตส่วนบุคคล",
+      "stress": "ความเครียด",
+      "sleep": "การนอน",
+      "diet": "อาหาร",
+      "exercise": "การออกกำลังกาย",
+      "mindfulness": "สติ"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "การวิเคราะห์และเพิ่มประสิทธิภาพโปรไฟล์ด้วย AI",
+    "loadError": "โหลดตัวเพิ่มประสิทธิภาพไม่ได้",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "และข้อเสนอแนะอีก {count} รายการ"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "กำลังดึงข้อมูลเปรียบเทียบจากโปรไฟล์ชั้นนำ",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "ไม่มีชัยชนะด่วนให้ใช้"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "รับคำแนะนำจาก AI เพื่อปรับปรุงโปรไฟล์ของคุณ",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "สะสมแต้ม ปลดล็อกรางวัล และติดตามความคืบหน้า",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "ประวัติแต้มของคุณจะปรากฏที่นี่",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "ปลดล็อกความสำเร็จขณะสำรวจ Meetzo",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "เครดิตบูสต์พิเศษ • การจับคู่แบบมีลำดับความสำคัญ",
+      "gold": "Super Like รายวัน • การสนับสนุน VIP • กิจกรรมพิเศษ",
+      "platinum": "บูสต์รายสัปดาห์ • คำชมฟรี • การเข้าถึงฟีเจอร์ก่อนใคร",
+      "diamond": "Super Like ไม่จำกัด • พ่อสื่อส่วนตัว • กิจกรรมในโลกจริง"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "อีก {points} แต้มถึง {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "ต้องลงชื่อเข้าใช้",
+    "signInRequiredDesc": "โปรดลงชื่อเข้าใช้เพื่อดูสถานะความภักดีและรับรางวัล",
+    "diamondBenefitsTitle": "🎉 สิทธิประโยชน์ Diamond!",
+    "diamondUnlocked": "ยินดีด้วย! คุณปลดล็อกสิทธิประโยชน์ระดับ Diamond สุดพิเศษแล้ว:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "ป้อนชื่ออีเวนต์",
+      "descriptionPlaceholder": "อธิบายอีเวนต์ของคุณ...",
+      "tagsPlaceholder": "แท็ก1, แท็ก2, แท็ก3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "กำลังโหลดกิจกรรมเสมือน...",
+    "gridView": "มุมมองกริด",
+    "listView": "มุมมองรายการ"
   },
   "advancedSafety": {
     "title": "ศูนย์ความปลอดภัยและความไว้วางใจ",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "ข้อมูลเชิงลึกจาก AI เกี่ยวกับรูปแบบการออกเดท ศักยภาพในการจับคู่ และคำแนะนำส่วนบุคคล",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "ยังไม่พบจุดแข็ง ทำโปรไฟล์ให้สมบูรณ์และมีส่วนร่วมมากขึ้นเพื่อเห็นจุดแข็งของคุณ!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "ไม่พบโอกาสสำคัญ คุณทำได้ดีมาก!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "อัตราการตอบกลับข้อความถัดไป",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "วันที่ผ่านไปตั้งแต่เข้าสู่ระบบครั้งล่าสุด",
+      "daysSinceLastMatch": "วันที่ผ่านไปตั้งแต่จับคู่ล่าสุด",
+      "daysSinceLastMessage": "วันที่ผ่านไปตั้งแต่ส่งข้อความล่าสุด"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "อัปเกรดประสบการณ์ของคุณด้วยฟีเจอร์พรีเมียม สกุลเงินเสมือน และไอเทมสุดพิเศษ",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "ยกเลิกเมื่อสิ้นสุดระยะเวลา",
+      "confirmCancel": "คุณแน่ใจหรือไม่ว่าต้องการยกเลิก?",
+      "confirmPause": "คุณแน่ใจหรือไม่ว่าต้องการหยุดพัก? คุณจะเสียสิทธิ์เข้าถึงฟีเจอร์พรีเมียม",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "ซื้อเหรียญ เพชร บูสต์ และไอเทมพิเศษ",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "ธีมโปรไฟล์และตรา",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "รหัสไม่ถูกต้องหรือหมดอายุ",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "กำลังตรวจสอบ"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "สำรวจและทดสอบโมดูลแพลตฟอร์มขั้นสูงทั้งหมดในที่เดียว",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "คุณต้องลงชื่อเข้าใช้เพื่อเข้าถึงโมดูลระบบนิเวศ",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "คำแนะนำ ML แบบไฮบริดพร้อมการกรองแบบร่วมมือ แบบอิงเนื้อหา และแบบบริบท",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "ตลาดสินค้าดิจิทัลพร้อมสกุลเงินเสมือน การสมัครสมาชิก และเครื่องมือครีเอเตอร์",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "ราคา: ต่ำไปสูง",
+        "priceDesc": "ราคา: สูงไปต่ำ"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "สูงสุด {max} ต่อผู้ใช้",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "การซื้อล้มเหลว โปรดลองอีกครั้ง",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "ลองปรับตัวกรองหรือคำค้นหาของคุณ",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "การปล่อยแบบค่อยเป็นค่อยไป กฎการกำหนดเป้าหมาย การรวมทดสอบ A/B และการประเมินแบบเรียลไทม์",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "ลองปรับตัวกรองหรือการค้นหาของคุณ",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "การจัดการการเชื่อมต่อ การค้นพบร่วมกัน คะแนนอิทธิพล คะแนนความไว้วางใจ และคำแนะนำกราฟ",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "เริ่มสร้างเครือข่ายของคุณด้วยการเพิ่มการเชื่อมต่อ",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "ไม่พบการเชื่อมต่อร่วมกัน",
+      "noMutualConnectionsDesc": "เชื่อมต่อกับผู้คนมากขึ้นเพื่อค้นพบการเชื่อมต่อร่วมกัน",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "ยังไม่ได้ตรวจสอบคะแนนความไว้วางใจ",
+      "noTrustScoresDesc": "ป้อน ID ผู้ใช้เพื่อตรวจสอบคะแนนความไว้วางใจของพวกเขา"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "ตัวชี้วัดรายได้ กลุ่มการรักษาผู้ใช้ การวิเคราะห์กรวย ข้อมูลเชิงลึกอัตโนมัติ และแดชบอร์ดแบบกำหนดเอง",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "รายได้เฉลี่ยต่อผู้ใช้",
+        "arppu": "รายได้เฉลี่ยต่อผู้ใช้ที่ชำระเงิน",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "การรักษาผู้ใช้เฉลี่ยสัปดาห์ที่ 1",
+        "avgWeek4Retention": "การรักษาผู้ใช้เฉลี่ยสัปดาห์ที่ 4",
+        "avgWeek12Retention": "การรักษาผู้ใช้เฉลี่ยสัปดาห์ที่ 12"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "สร้างกรวยในการตั้งค่าการวิเคราะห์",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "รันการวิเคราะห์กลุ่มเพื่อดูข้อมูล",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "รันการสร้างข้อมูลเชิงลึกเพื่อดูคำแนะนำอัตโนมัติ"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "การตรวจจับด้วย ML ขั้นตอนการตรวจสอบโดยมนุษย์ การบังคับใช้ นโยบาย และรายงานความโปร่งใส",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "ป้อนข้อความใดๆ เพื่อดูว่านโยบายการดูแลของเราจะประเมินอย่างไร",
+      "placeholder": "ป้อนข้อความที่จะวิเคราะห์...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "ไมโครเซอร์วิสแบบโมดูลาร์พร้อมการปรับใช้แยกอิสระ",
+        "item2": "สถาปัตยกรรมแบบขับเคลื่อนด้วยเหตุการณ์พร้อมรองรับ WebSocket แบบเรียลไทม์",
+        "item3": "ประเภท TypeScript ที่ใช้ร่วมกันในทุกบริการ"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "คำแนะนำด้วย AI พร้อมโมเดล ML แบบไฮบริด",
+        "item2": "ตลาดพร้อมสกุลเงินเสมือนและเศรษฐกิจครีเอเตอร์",
+        "item3": "แฟล็กฟีเจอร์พร้อมการปล่อยแบบค่อยเป็นค่อยไปและการทดสอบ A/B",
+        "item4": "กราฟสังคมพร้อมการให้คะแนนอิทธิพลและตัวชี้วัดความไว้วางใจ"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "API แบบ REST + WebSocket สำหรับทุกโมดูล",
+        "item2": "การยืนยันตัวตนที่ใช้ร่วมกันและบริบทผู้ใช้",
+        "item3": "การสตรีมเหตุการณ์แบบเรียลไทม์ข้ามบริการ"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "ระบบแนะนำหลายกลยุทธ์พร้อมการกรองแบบร่วมมือ การกรองแบบอิงเนื้อหา และแนวทางแบบไฮบริด"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "จุดตรวจที่เป็นส่วนตัวและตรงไปตรงมาหลังแต่ละเดท — คุณรู้สึกอย่างไร อะไรจุดประกาย และคุณต้องการอะไรต่อไป แชร์กับคู่ของคุณเฉพาะเมื่อทั้งคู่เลือกเท่านั้น",
+    "signIn": "ลงชื่อเข้าใช้เพื่อทบทวนเดทของคุณ",
+    "loadError": "โหลดบททบทวนของคุณไม่ได้",
+    "saveError": "บันทึกบททบทวนนั้นไม่ได้",
+    "deleteError": "ลบบททบทวนนั้นไม่ได้",
+    "mutualError": "โหลดมุมมองร่วมกันตอนนี้ไม่ได้",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "บันทึกแล้ว ข้อมูลตรงไปตรงมา เก็บไว้อย่างอ่อนโยน",
+    "savedLowComfort": "บันทึกแล้ว สิ่งที่เกิดขึ้นสำคัญ — หากคุณรู้สึกไม่ปลอดภัย โปรดติดต่อทันที",
+    "pickPartner": "เลือกว่าบททบทวนนี้เกี่ยวกับใคร",
+    "confirmDelete": "ลบบททบทวนนี้? การกระทำนี้ย้อนกลับไม่ได้",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "ดูเหมือนเดทนี้จะไม่รู้สึกปลอดภัย คุณสำคัญกว่าความสุภาพ",
+    "safetyLink": "เปิดศูนย์ความปลอดภัย",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "ใหม่สุดก่อน แตะไอคอนแชร์เพื่อสลับการมองเห็นของคู่ในแต่ละรายการ",
+      "empty": "ยังไม่มีบททบทวน รายการแรกของคุณใช้เวลาไม่ถึงนาที",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "บททบทวนอีกไม่กี่รายการ และแนวโน้มประกายจะปรากฏที่นี่",
+      "trendUp": "ประกายกำลังพุ่งขึ้น (+{value} เทียบกับห้าครั้งก่อนหน้าของคุณ)",
+      "trendDown": "ประกายกำลังลดลง (−{value} เทียบกับห้าครั้งก่อนหน้าของคุณ)",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count} บททบทวนที่ธงไว้ว่ามีความกังวลเรื่องความสบายใจ",
+      "tags": "แท็กที่ปรากฏสำหรับคุณ",
+      "tagStat": "{count}× · อารมณ์เฉลี่ย {mood}",
+      "noTags": "แท็กบททบทวนของคุณเพื่อเห็นรูปแบบที่นี่",
+      "notes": "ข้อมูลของคุณกำลังบอกอะไร",
+      "noNotes": "รูปแบบจะโผล่มาเมื่อคุณทบทวน"
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "เมื่อทั้งคู่แชร์บททบทวนสำหรับเดทเดียวกัน ทั้งคู่จะได้เห็นการอ่านการสอดคล้องกันอย่างอ่อนโยน — ไม่ใช่โน้ตดิบเลย",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "เฉพาะอารมณ์ พลังงาน ประกาย คำตัดสิน และแท็กเท่านั้นที่จะถูกแชร์ โน้ตและความสบายใจจะเป็นส่วนตัวเสมอ",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "เปิดเผย {count} เดทร่วมกันแล้ว",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "ทั้งคู่ต้องแชร์บททบทวนสำหรับเดทเดียวกัน เมื่อทั้งคู่ทำแล้ว มันจะปรากฏที่นี่โดยอัตโนมัติ",
+      "deltas": "Δ อารมณ์ {mood} · Δ พลังงาน {energy} · Δ ประกาย {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "กลุ่มจะปรากฏเมื่อมีสมาชิกเข้าร่วมเพียงพอ",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "กำหนดกรวยเพื่อดูการวิเคราะห์การแปลง",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "ข้อมูลเชิงลึกจะปรากฏเมื่อข้อมูลสะสมมากขึ้น",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "การวิเคราะห์ผลิตภัณฑ์และการเติบโต",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "ลบลิงก์โซเชียลนี้?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "การรับรองจากสมาชิกคนอื่นจะปรากฏที่นี่",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "ลงชื่อเข้าใช้เพื่อจัดการหลักฐานทางสังคมของคุณ",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "สร้างความไว้วางใจด้วยการยืนยันและการรับรอง",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "สมาชิกคนอื่นไว้ใจโปรไฟล์นี้มากแค่ไหน",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "ป้อน ID ผู้ใช้",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "สมาชิกคนนี้มีอิทธิพลในเครือข่ายมากแค่ไหน",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "เชื่อมต่อกับผู้คนเพื่อขยายเครือข่ายของคุณ",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "ไม่พบการเชื่อมต่อร่วมกันกับสมาชิกคนนี้",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "คำแนะนำจะปรากฏเมื่อเครือข่ายของคุณเติบโต",
+    "noTrustScores": "ยังไม่มีคะแนนความไว้วางใจ",
+    "noTrustScoresDesc": "คะแนนความไว้วางใจจะปรากฏที่นี่เมื่อคำนวณแล้ว",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "ลองค้นหาหรือหมวดหมู่อื่น",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "ราคา: ต่ำไปสูง",
+      "priceDesc": "ราคา: สูงไปต่ำ"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "ใช้เครดิตกับสไตล์โปรไฟล์และสิทธิพิเศษ",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "พบกับพี่เลี้ยงและผู้เชี่ยวชาญของเรา",
+    "creatorsSubtitle": "เชื่อมต่อกับครีเอเตอร์ผู้มีประสบการณ์ที่สามารถชี้แนะเส้นทางของคุณบน Meetzo",
+    "searchCreatorsPlaceholder": "ค้นหาครีเอเตอร์...",
+    "allSpecialties": "ทุกความเชี่ยวชาญ",
+    "datingCoach": "โค้ชเดท",
+    "communication": "การสื่อสาร",
+    "verifiedBadge": "ยืนยันแล้ว",
+    "reviewsCount": "{count} รีวิว",
+    "sessionsCount": "{count} เซสชัน",
+    "close": "ปิด",
+    "messageCreator": "ส่งข้อความถึง {name}",
+    "message": "ข้อความ",
+    "viewProfile": "ดูโปรไฟล์",
+    "noCreatorsFound": "ไม่พบครีเอเตอร์ที่ตรงกับการค้นหาของคุณ",
+    "loadCreatorsError": "เกิดข้อผิดพลาดในการโหลดครีเอเตอร์: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "สร้างแฟล็กเพื่อเริ่มต้น",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "จัดการการปล่อยฟีเจอร์และการทดลอง",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "หนึ่งกฎต่อหนึ่งบรรทัด…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "คั่นแท็กด้วยเครื่องหมายจุลภาค",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "กำลังโหลดคำเชิญ",
+    "joinRequestsFor": "คำขอเข้าร่วมสำหรับ {name}",
+    "membershipRequests": "คำขอเป็นสมาชิก",
+    "membershipRequestsDesc": "ตรวจสอบคนที่ขอเข้าร่วมกลุ่มนี้"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "โหลดการประเมินไม่ได้",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "ยังไม่มีข้อมูลบุคลิกภาพ",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo สำหรับ Android",
+    "title": "รับ Meetzo บน Google Play",
+    "redirecting": "กำลังพาคุณไปยังแอป Meetzo Android อย่างเป็นทางการบน Google Play Store",
+    "button": "ดาวน์โหลดบน Google Play",
+    "continueWeb": "ดำเนินการต่อบน Meetzo Web"
+  },
+  "ecosystemDemo": {
+    "loading": "กำลังโหลด...",
+    "title": "เดโมฟีเจอร์ระบบนิเวศ",
+    "requiresAuth": "ต้องยืนยันตัวตน",
+    "footerNote": "ทุกเอนด์พอยต์ต้องมีการยืนยันตัวตน JWT ที่ถูกต้อง ใช้ API explorer หรือรวมเข้ากับแอปของคุณ",
+    "tabPersonality": "บุคลิกภาพ AI",
+    "tabSocial": "กราฟสังคม",
+    "tabCreator": "เศรษฐกิจครีเอเตอร์",
+    "tabAnalytics": "การวิเคราะห์เชิงคาดการณ์",
+    "tabHealth": "สุขภาพความสัมพันธ์",
+    "tabSafety": "ความปลอดภัยขั้นสูง",
+    "personalityEmpty": "คลิก \"โหลดข้อมูล\" เพื่อดูโปรไฟล์บุคลิกภาพของคุณ",
+    "traitOpenness": "ความเปิดกว้าง",
+    "traitConscientiousness": "ความรับผิดชอบ",
+    "traitExtraversion": "การแสดงออก",
+    "traitAgreeableness": "ความเป็นมิตร",
+    "traitEmotionalStability": "ความมั่นคงทางอารมณ์",
+    "mbtiType": "ประเภท MBTI",
+    "attachmentStyle": "รูปแบบความผูกพัน",
+    "loveLanguage": "ภาษาแห่งความรัก",
+    "communication": "การสื่อสาร",
+    "conflictStyle": "รูปแบบการจัดการความขัดแย้ง",
+    "personalizedInsights": "ข้อมูลเชิงลึกส่วนบุคคล",
+    "categoryLabel": "หมวดหมู่: {category}",
+    "noFriendRecs": "ยังไม่มีคำแนะนำเพื่อน ทำโปรไฟล์ให้สมบูรณ์เพื่อรับคำแนะนำส่วนบุคคล",
+    "recommendedConnections": "การเชื่อมต่อที่แนะนำ",
+    "userLabel": "ผู้ใช้ {id}...",
+    "matchScore": "แมตช์: {score}%",
+    "connect": "เชื่อมต่อ",
+    "creatorEmpty": "เป็นครีเอเตอร์เพื่อดูแดชบอร์ดการวิเคราะห์ของคุณ",
+    "subscribers": "ผู้ติดตาม",
+    "revenue": "รายได้",
+    "churnRate": "อัตราการเลิกใช้",
+    "topContent": "เนื้อหาอันดับต้น",
+    "topPerformingContent": "เนื้อหาประสิทธิภาพสูงสุด",
+    "contentStats": "{views} การดู · ${earnings} ที่ได้รับ",
+    "loadingChurn": "กำลังโหลดการคาดการณ์การเลิกใช้...",
+    "churnRiskTitle": "การประเมินความเสี่ยงในการเลิกใช้",
+    "churnRiskDesc": "ความน่าจะเป็นที่ผู้ใช้จะเลิกใช้ใน 30 วันข้างหน้า",
+    "keyRiskFactors": "ปัจจัยเสี่ยงหลัก",
+    "recommendedActions": "การกระทำที่แนะนำ",
+    "healthEmptyTitle": "เลือกคู่รักเพื่อดูสุขภาพความสัมพันธ์",
+    "healthEmptyDesc": "ฟีเจอร์นี้ต้องมีการเชื่อมต่อคู่รักที่ใช้งานอยู่",
+    "healthScoreTitle": "คะแนนสุขภาพความสัมพันธ์",
+    "healthScoreDesc": "การประเมินความผาสุกโดยรวม",
+    "activeAlerts": "การแจ้งเตือนที่ใช้งานอยู่",
+    "severityLabel": "ความรุนแรง: {severity}/10",
+    "loadingSafety": "กำลังโหลดคะแนนความปลอดภัย...",
+    "safetyScoreTitle": "คะแนนความปลอดภัย",
+    "safetyScoreDesc": "คะแนนความปลอดภัยบนแพลตฟอร์มของคุณ",
+    "earnedBadges": "ตราที่ได้รับ",
+    "scoreLabel": "คะแนน: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "ปิดประกาศ",
+    "maintenance": "{product} กำลังอัปเดต บางฟีเจอร์อาจใช้ไม่ได้ชั่วครู่"
+  },
+  "connectionReadiness": {
+    "title": "ความพร้อมในการเชื่อมต่อ",
+    "description": "การทบทวนส่วนตัวเพื่อช่วยให้คุณสังเกตว่าอะไรพร้อมแล้วและอะไรอาจต้องใช้เวลามากกว่า คำตอบของคุณจะไม่ถูกแชร์กับคู่จับคู่",
+    "refresh": "รีเฟรชเช็คอินความพร้อม",
+    "scaleHint": "เลือกคำตอบหนึ่งข้อสำหรับแต่ละข้อความ 1 = ไม่เลยสักนิด · 5 = มาก",
+    "scoreOf": "{score} จาก 5",
+    "attemptsLabel": "เช็คอินที่ทำเสร็จ: {count}",
+    "save": "บันทึกเช็คอินส่วนตัว",
+    "saving": "กำลังบันทึก…",
+    "latestLabel": "การทบทวนล่าสุด: {score}% · {archetype}",
+    "loadError": "โหลดเช็คอินความพร้อมของคุณไม่ได้",
+    "saveError": "บันทึกเช็คอินของคุณไม่ได้",
+    "savedNotice": "บันทึกเช็คอินส่วนตัวของคุณแล้ว",
+    "updateRequired": "การประเมินนี้ต้องอัปเดตแอปก่อนจึงจะทำเสร็จได้ โปรดลองอีกครั้งภายหลัง",
+    "questions": {
+      "rq_past_peace": "ฉันทำใจยอมรับส่วนสำคัญของประวัติความสัมพันธ์ในอดีตของตัวเองได้แล้ว",
+      "rq_knowing_self": "ฉันรู้ชัดเจนว่าตัวเองเป็นใครและต้องการอะไรในความสัมพันธ์",
+      "rq_life_stability": "ชีวิตปัจจุบันของฉันรู้สึกมั่นคงพอที่จะให้พื้นที่กับความสัมพันธ์",
+      "rq_emotional_availability": "ฉันรู้สึกพร้อมทางอารมณ์ที่จะรู้จักคนใหม่",
+      "rq_calm_disagreement": "ฉันสามารถผ่านความขัดแย้งได้อย่างสงบและเคารพกัน",
+      "rq_time_energy": "ฉันมีเวลากับพลังงานที่จะลงทุนในการออกเดท",
+      "rq_trust_judgment": "ฉันไว้วางใจการตัดสินใจของตัวเองเมื่อรู้จักคนใหม่",
+      "rq_needs_communication": "ฉันสื่อสารความต้องการและขอบเขตของตัวเองได้ชัดเจน"
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "ลงชื่อเข้าใช้ด้วยบัญชีเจ้าหน้าที่ที่ได้รับอนุญาต",
+    "restrictedWorkspace": "พื้นที่ทำงานเจ้าหน้าที่แบบจำกัด",
+    "recentAudit": "การตรวจสอบการดูแลล่าสุด",
+    "waitingOnUser": "รอผู้ใช้",
+    "operationsTitle": "การดำเนินงาน Meetzo",
+    "signalsNote": "สัญญาณเป็นเพียงเครื่องมือช่วยในการตรวจสอบ การแบนบัญชีต้องใช้การตัดสินใจของมนุษย์และยังคงมีช่องทางอุทธรณ์",
+    "replyPlaceholder": "ตอบกลับ (ไม่บังคับ)",
+    "operationsSubtitle": "การตัดสินใจเคส การปล่อยแบบแบ่งขั้นตอน สัญญาณผลิตภัณฑ์ และสถานะ worker"
+  },
+  "spotlightAnalytics": {
+    "title": "การวิเคราะห์สปอตไลท์",
+    "subtitle": "ติดตามประสิทธิภาพตำแหน่งสปอตไลท์ของคุณ",
+    "exportReport": "ส่งออกรายงาน",
+    "lastDays": "ช่วง {days} วันที่ผ่านมา",
+    "viewTitle": "ดูการวิเคราะห์สปอตไลท์",
+    "viewDesc": "เลือกสปอตไลท์เพื่อดูการวิเคราะห์โดยละเอียด",
+    "yourSessions": "เซสชันสปอตไลท์ของคุณ",
+    "chooseSession": "เลือกเซสชัน",
+    "sessionOption": "{date} · {minutes} นาที · {impressions} การแสดงผล",
+    "spotlightIdPlaceholder": "ป้อน ID สปอตไลท์หรือวางลิงก์...",
+    "viewAnalytics": "ดูการวิเคราะห์",
+    "sessionsLoadError": "โหลดเซสชันสปอตไลท์ของคุณไม่ได้ คุณยังคงป้อน ID เซสชันได้",
+    "noSpotlightSelected": "ยังไม่ได้เลือกสปอตไลท์",
+    "selectSpotlightHint": "เลือกสปอตไลท์ด้านบนเพื่อดูการวิเคราะห์",
+    "impressions": "การแสดงผล",
+    "uniqueViewers": "ผู้ชมเฉพาะราย",
+    "profileViews": "ยอดดูโปรไฟล์",
+    "matches": "คู่จับคู่",
+    "failedToLoad": "โหลดการวิเคราะห์ล้มเหลว",
+    "engagementRate": "อัตราการมีส่วนร่วม",
+    "engagementDesc": "คลิกโปรไฟล์หารด้วยการแสดงผลในช่วงที่เลือก"
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "โปรดลงชื่อเข้าใช้เพื่อเข้าถึงการจัดการ API",
+    "subtitle": "จัดการคีย์ API แฟล็กฟีเจอร์ และการทดลอง",
+    "keysTitle": "คีย์ API",
+    "loadingKeys": "กำลังโหลดคีย์ API...",
+    "loadError": "เกิดข้อผิดพลาดในการโหลดคีย์ API: {error}",
+    "noKeys": "ไม่พบคีย์ API สร้างด้านล่าง",
+    "scopesLabel": "ขอบเขต: {scopes}",
+    "createdLabel": "สร้างเมื่อ: {date}",
+    "revoke": "เพิกถอน",
+    "createKeyTitle": "สร้างคีย์ใหม่",
+    "keyNamePlaceholder": "ชื่อคีย์",
+    "selectScopes": "เลือกขอบเขต",
+    "createKeyButton": "สร้างคีย์ API",
+    "flagsTitle": "แฟล็กฟีเจอร์",
+    "loadingFlags": "กำลังโหลดแฟล็กฟีเจอร์...",
+    "enabled": "เปิดใช้งาน",
+    "experimentsTitle": "การทดลอง",
+    "loadingExperiments": "กำลังโหลดการทดลอง...",
+    "assign": "มอบหมาย",
+    "defaultKeyName": "คีย์ API ใหม่"
+  },
+  "wallet": {
+    "title": "กระเป๋าของฉัน",
+    "signInRequired": "โปรดลงชื่อเข้าใช้เพื่อเข้าถึงกระเป๋าของคุณ",
+    "subtitle": "รับ ใช้ และติดตามยอดสกุลเงินเสมือนของคุณ",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "โทเค็นของขวัญ",
+    "earnByParticipating": "รับจากการมีส่วนร่วมอย่างแข็งขัน",
+    "coinUse": "ใช้สำหรับบูสต์ ของขวัญ และฟีเจอร์พรีเมียม",
+    "weeklyBonus": "โบนัสรายสัปดาห์",
+    "weeklyBonusRemaining": "เหลือ 700 เหรียญ",
+    "claimBonus": "รับโบนัส",
+    "viewHistory": "ดูประวัติ",
+    "sendToFriends": "ส่งให้เพื่อนและคู่จับคู่",
+    "sendAsGifts": "ส่งเป็นของขวัญให้คู่จับคู่ของคุณ",
+    "sendGift": "ส่งของขวัญ",
+    "transactionHistory": "ประวัติธุรกรรม",
+    "quickActions": "การกระทำด่วน",
+    "quickActionsDesc": "รับหรือใช้เหรียญได้ทันที",
+    "dailyLogin": "เข้าสู่ระบบรายวัน",
+    "earnCoinsAmount": "รับ {count} เหรียญ",
+    "claimNow": "รับเลย",
+    "completeProfile": "ทำโปรไฟล์ให้สมบูรณ์",
+    "completed": "เสร็จแล้ว",
+    "viewMatches": "ดูคู่จับคู่",
+    "view": "ดู",
+    "recentActivity": "กิจกรรมล่าสุด",
+    "recentActivityDesc": "รายได้และการใช้จ่ายเหรียญล่าสุดของคุณ",
+    "balanceLabel": "ยอดคงเหลือ: {balance}",
+    "noTransactions": "ยังไม่มีประวัติธุรกรรม",
+    "loadError": "เกิดข้อผิดพลาดในการโหลดกระเป๋า: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "คำแนะนำชุมชน",
+    "signInDesc": "โปรดลงชื่อเข้าใช้เพื่อรับคำแนะนำส่วนบุคคล",
+    "title": "ชุมชนที่แนะนำ",
+    "subtitle": "ชุมชนที่เราคิดว่าคุณจะชอบตามความสนใจและการเชื่อมต่อของคุณ",
+    "loadError": "เกิดข้อผิดพลาดในการโหลดคำแนะนำ: {error}",
+    "members": "{count} สมาชิก",
+    "activity": "กิจกรรม {score}",
+    "whyRecommended": "ทำไมถึงแนะนำ:",
+    "joined": "เข้าร่วมแล้ว",
+    "joining": "กำลังเข้าร่วม…",
+    "joinCommunity": "เข้าร่วมชุมชน",
+    "share": "แชร์",
+    "noRecommendations": "ยังไม่มีคำแนะนำ",
+    "noRecommendationsDesc": "ทำโปรไฟล์ให้สมบูรณ์และมีส่วนร่วมกับแอปเพื่อรับคำแนะนำชุมชนส่วนบุคคล",
+    "completeProfile": "ทำโปรไฟล์ของคุณให้สมบูรณ์",
+    "joinedNotice": "เข้าร่วม {name} แล้ว",
+    "alreadyMemberNotice": "คุณเป็นสมาชิกของ {name} อยู่แล้ว",
+    "joinError": "เข้าร่วมชุมชนนี้ไม่ได้ โปรดลองอีกครั้ง",
+    "linkCopied": "คัดลอกลิงก์แล้ว",
+    "copyLinkHint": "คัดลอกลิงก์หน้าจากแถบที่อยู่ของคุณเพื่อแชร์"
   }
 }

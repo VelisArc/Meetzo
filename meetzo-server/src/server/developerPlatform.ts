@@ -17,6 +17,7 @@ import crypto from "node:crypto";
 import { Context } from "hono";
 import { getDB, json, err, checkRateLimit, requireInternal, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { parseWebhookUrl, postWebhook } from "./webhookDeliveries.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 
@@ -311,14 +312,10 @@ export async function handleCreateWebhook(c: Ctx): Promise<Response> {
     return err("URL and events are required", 400);
   }
 
-  // Validate URL
-  try {
-    const url = new URL(body.url);
-    if (!["https:"].includes(url.protocol)) {
-      return err("Webhook URL must use HTTPS", 400);
-    }
-  } catch {
-    return err("Invalid webhook URL", 400);
+  // Validate URL with the same SSRF guard used for deliveries: HTTPS only,
+  // public hostname (no IP literals, localhost, or private suffixes).
+  if (!parseWebhookUrl(body.url)) {
+    return err("Webhook URL must be a public HTTPS URL", 400);
   }
 
   const id = crypto.randomUUID();
@@ -392,7 +389,10 @@ export async function handleUpdateWebhook(c: Ctx): Promise<Response> {
   const params: unknown[] = [];
 
   if (body.url !== undefined) {
-    try { new URL(body.url); } catch { return err("Invalid webhook URL", 400); }
+    // Same HTTPS/public-host rule as create — the previous check accepted any
+    // parseable URL (http://127.0.0.1:…), which turned the delivery fetch
+    // into an SSRF primitive against internal services.
+    if (!parseWebhookUrl(body.url)) return err("Webhook URL must be a public HTTPS URL", 400);
     updates.push("url = ?");
     params.push(body.url);
   }
@@ -476,6 +476,12 @@ async function deliverWebhook(
     return { success: false, error: "Event not subscribed" };
   }
 
+  // Re-validate at delivery time (rows written before the create/update
+  // guards existed may hold unsafe URLs) and deliver through the pinned-IP
+  // poster so DNS cannot rebind between validation and connect.
+  const target = parseWebhookUrl(webhook.url);
+  if (!target) return { success: false, error: "Webhook URL is not a valid public HTTPS URL" };
+
   const deliveryId = crypto.randomUUID();
   const now = nowIso();
   const secret = String(webhook.secret);
@@ -492,35 +498,28 @@ async function deliverWebhook(
   const signature = crypto.createHmac("sha256", secret).update(JSON.stringify(payload)).digest("hex");
 
   try {
-    const response = await fetch(String(webhook.url), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Webhook-Signature": `sha256=${signature}`,
-        "X-Webhook-Event": event,
-        "X-Webhook-Delivery": deliveryId,
-        "User-Agent": "Meetzo-Webhooks/1.0",
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10_000),
+    const { status: responseStatus, body: responseBody } = await postWebhook(target, JSON.stringify(payload), {
+      "Content-Type": "application/json",
+      "X-Webhook-Signature": `sha256=${signature}`,
+      "X-Webhook-Event": event,
+      "X-Webhook-Delivery": deliveryId,
+      "User-Agent": "Meetzo-Webhooks/1.0",
     });
-
-    const responseBody = await response.text().catch(() => "");
-    const success = response.ok;
+    const success = responseStatus >= 200 && responseStatus < 300;
 
     await db.prepare(`
       UPDATE webhook_deliveries
       SET status = ?, response_status = ?, response_body = ?, updated_at = ?
       WHERE id = ?
-    `).bind(success ? "delivered" : "failed", response.status, responseBody.slice(0, 1000), nowIso(), deliveryId).run();
+    `).bind(success ? "delivered" : "failed", responseStatus, responseBody.slice(0, 1000), nowIso(), deliveryId).run();
 
     await db.prepare(`
       UPDATE webhooks
       SET last_triggered_at = ?, last_status = ?, updated_at = ?
       WHERE id = ?
-    `).bind(nowIso(), response.status, nowIso(), webhookId).run();
+    `).bind(nowIso(), responseStatus, nowIso(), webhookId).run();
 
-    return { success, status: response.status };
+    return { success, status: responseStatus };
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : "Unknown error";
 

@@ -45,6 +45,7 @@ interface EntityVersion {
 
 // In-memory sync state per client (in production, use Redis/distributed cache)
 const clientSyncStates = new Map<string, SyncState>();
+let lastCleanupAtMs = 0;
 const entityVersions = new Map<string, EntityVersion>();
 
 const MAX_PENDING_OPERATIONS = 1000;
@@ -366,8 +367,10 @@ export async function handleCrossPlatformSync(c: Ctx): Promise<Response> {
     const newOps = await fetchOperationsSince(clientId, sinceTimestamp, body.entityTypes);
     state.lastSyncTimestamp = nowIso();
 
-    // Cleanup old operations periodically
-    if (Math.random() < 0.01) {
+    // Cleanup old operations at most once per hour (was a 1% dice roll per
+    // sync request, so cleanup timing depended on traffic luck).
+    if (Date.now() - lastCleanupAtMs >= 3_600_000) {
+      lastCleanupAtMs = Date.now();
       void cleanupOldOperations();
     }
 

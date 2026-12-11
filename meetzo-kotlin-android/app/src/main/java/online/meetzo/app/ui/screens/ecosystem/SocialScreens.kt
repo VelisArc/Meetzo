@@ -535,9 +535,13 @@ fun CoupleSpaceScreen(
                 TextButton(onClick = {
                     val today = java.time.LocalDate.now().toString()
                     scope.launch {
-                        vm.createMemory(selectedId!!, title.trim(), body.trim(), today, place.trim())
-                        showAddMemory = false
-                        loadDetail(selectedId!!)
+                        val sid = selectedId ?: return@launch
+                        vm.createMemory(sid, title.trim(), body.trim(), today, place.trim())
+                            .onSuccess {
+                                showAddMemory = false
+                                loadDetail(sid)
+                            }
+                            .onFailure { notice = it.message ?: "Could not save memory" }
                     }
                 }, enabled = title.isNotBlank()) { Text("Save") }
             },
@@ -555,9 +559,13 @@ fun CoupleSpaceScreen(
                 TextButton(onClick = {
                     val today = java.time.LocalDate.now().toString()
                     scope.launch {
-                        vm.createMilestone(selectedId!!, title.trim(), today)
-                        showAddMilestone = false
-                        loadDetail(selectedId!!)
+                        val sid = selectedId ?: return@launch
+                        vm.createMilestone(sid, title.trim(), today)
+                            .onSuccess {
+                                showAddMilestone = false
+                                loadDetail(sid)
+                            }
+                            .onFailure { notice = it.message ?: "Could not save milestone" }
                     }
                 }, enabled = title.isNotBlank()) { Text("Save") }
             },
@@ -574,9 +582,13 @@ fun CoupleSpaceScreen(
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        vm.createGoal(selectedId!!, title.trim())
-                        showAddGoal = false
-                        loadDetail(selectedId!!)
+                        val sid = selectedId ?: return@launch
+                        vm.createGoal(sid, title.trim())
+                            .onSuccess {
+                                showAddGoal = false
+                                loadDetail(sid)
+                            }
+                            .onFailure { notice = it.message ?: "Could not save goal" }
                     }
                 }, enabled = title.isNotBlank()) { Text("Save") }
             },
@@ -1383,6 +1395,8 @@ fun EventsScreen(onBack: () -> Unit) {
     var communityEvents by remember { mutableStateOf<List<EventDto>>(emptyList()) }
     var notice by remember { mutableStateOf<String?>(null) }
     var showCreate by remember { mutableStateOf(false) }
+    var checkinEvent by remember { mutableStateOf<EventDto?>(null) }
+    var checkinToken by remember { mutableStateOf("") }
 
     fun loadAll() {
         scope.launch {
@@ -1411,23 +1425,44 @@ fun EventsScreen(onBack: () -> Unit) {
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("Quick Start Speed Dating Mixer") }
             }
-            val combined = (events + communityEvents).distinctBy { it.id }
+            // The two lists come from different backends with different
+            // contracts: community events RSVP via /community/events/:id/rsvp
+            // and check in with a host-issued token, while general Meetzo
+            // events only support location check-in (no RSVP endpoint).
+            // Tag each row with its source so actions hit the right API —
+            // previously every row got community RSVP + location check-in.
+            val combined = (communityEvents.map { it to true } + events.map { it to false }).distinctBy { it.first.id }
             if (combined.isEmpty()) item { Text("No upcoming events found.") }
-            items(combined, key = { it.id }) { ev ->
+            items(combined, key = { it.first.id }) { (ev, isCommunity) ->
+                val joined = ev.myRsvp == "going" || ev.myRsvp == "waitlisted" || ev.myRsvp == "checked_in"
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(ev.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("${ev.location} · ${ev.startsAt}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${if (isCommunity) "Community" else "Meetzo"} · ${ev.location} · ${ev.startsAt}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (ev.description.isNotBlank()) Text(ev.description, fontSize = 13.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                scope.launch {
-                                    vm.rsvpCommunityEvent(ev.id, "going").onSuccess { notice = "RSVP Going!" }
-                                }
-                            }) { Text("RSVP Going") }
+                            if (isCommunity) {
+                                Button(onClick = {
+                                    scope.launch {
+                                        vm.rsvpCommunityEvent(ev.id, if (joined) "cancel" else "going")
+                                            .onSuccess {
+                                                notice = if (joined) "RSVP cancelled" else "RSVP Going!"
+                                                loadAll()
+                                            }
+                                            .onFailure { notice = it.message ?: "Could not update RSVP" }
+                                    }
+                                }) { Text(if (joined) "Cancel RSVP" else "RSVP Going") }
+                            }
                             OutlinedButton(onClick = {
-                                scope.launch {
-                                    vm.checkinToEvent(ev.id, ev.location).onSuccess { notice = "Checked in!" }
+                                if (isCommunity) {
+                                    checkinToken = ""
+                                    checkinEvent = ev
+                                } else {
+                                    scope.launch {
+                                        vm.checkinToEvent(ev.id, ev.location)
+                                            .onSuccess { notice = "Checked in!" }
+                                            .onFailure { notice = it.message ?: "Check-in failed" }
+                                    }
                                 }
                             }) { Text("Check In") }
                         }
@@ -1456,12 +1491,43 @@ fun EventsScreen(onBack: () -> Unit) {
                     val start = java.time.Instant.now().plusSeconds(172_800).toString()
                     scope.launch {
                         vm.createCommunityEvent(CreateCommunityEventRequest(title.trim(), desc.trim(), "social", loc.trim(), loc.trim(), start))
-                        showCreate = false
-                        loadAll()
+                            .onSuccess {
+                                showCreate = false
+                                notice = "Event created"
+                                loadAll()
+                            }
+                            .onFailure { notice = it.message ?: "Could not create event" }
                     }
                 }, enabled = title.isNotBlank() && loc.isNotBlank()) { Text("Create") }
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+        )
+    }
+
+    checkinEvent?.let { ev ->
+        AlertDialog(
+            onDismissRequest = { checkinEvent = null },
+            title = { Text("Check in to ${ev.title}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter the check-in code shown by the host (QR code at the venue).")
+                    OutlinedTextField(value = checkinToken, onValueChange = { checkinToken = it.trim() }, label = { Text("Check-in code") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        vm.checkinCommunityEvent(ev.id, checkinToken.trim())
+                            .onSuccess {
+                                notice = "Checked in to ${ev.title}!"
+                                checkinEvent = null
+                                loadAll()
+                            }
+                            .onFailure { notice = it.message ?: "Check-in failed" }
+                    }
+                }, enabled = checkinToken.isNotBlank()) { Text("Check In") }
+            },
+            dismissButton = { TextButton(onClick = { checkinEvent = null }) { Text("Cancel") } }
         )
     }
 }
@@ -1476,6 +1542,7 @@ fun CommunityScreen(onBack: () -> Unit) {
     var communities by remember { mutableStateOf<List<CommunityDto>>(emptyList()) }
     var challenges by remember { mutableStateOf<List<CommunityChallengeDto>>(emptyList()) }
     var showCreatePost by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
 
     fun loadAll() {
         scope.launch {
@@ -1502,6 +1569,7 @@ fun CommunityScreen(onBack: () -> Unit) {
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
                 }
             }
+            notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             when (tab) {
                 0 -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(posts, key = { it.id }) { post ->
@@ -1577,8 +1645,11 @@ fun CommunityScreen(onBack: () -> Unit) {
                 Button(onClick = {
                     scope.launch {
                         vm.createCommunityPost(title.trim(), content.trim())
-                        showCreatePost = false
-                        loadAll()
+                            .onSuccess {
+                                showCreatePost = false
+                                loadAll()
+                            }
+                            .onFailure { notice = it.message ?: "Could not publish post" }
                     }
                 }, enabled = content.isNotBlank()) { Text("Post") }
             },
@@ -1595,6 +1666,8 @@ fun MentorshipScreen(onBack: () -> Unit) {
     var mentors by remember { mutableStateOf<List<MentorDto>>(emptyList()) }
     var requests by remember { mutableStateOf<List<MentorshipRequestDto>>(emptyList()) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var selectedMentor by remember { mutableStateOf<MentorDto?>(null) }
+    var topicInput by remember { mutableStateOf("") }
 
     fun loadAll() {
         scope.launch {
@@ -1625,11 +1698,8 @@ fun MentorshipScreen(onBack: () -> Unit) {
                             m.bio?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         Button(onClick = {
-                            scope.launch {
-                                vm.requestMentorship(m.uid, listOf("Confidence", "Communication"))
-                                    .onSuccess { notice = "Mentorship requested!"; loadAll() }
-                                    .onFailure { notice = it.message }
-                            }
+                            topicInput = ""
+                            selectedMentor = m
                         }) { Text("Request") }
                     }
                 }
@@ -1647,5 +1717,39 @@ fun MentorshipScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    selectedMentor?.let { mentor ->
+        AlertDialog(
+            onDismissRequest = { selectedMentor = null },
+            title = { Text("Request mentorship") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("What would you like help with? Separate topics with commas.")
+                    OutlinedTextField(
+                        value = topicInput,
+                        onValueChange = { topicInput = it },
+                        label = { Text("Topics (e.g. Confidence, Communication)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val topics = topicInput.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                    scope.launch {
+                        vm.requestMentorship(mentor.uid, topics)
+                            .onSuccess {
+                                notice = "Mentorship requested!"
+                                selectedMentor = null
+                                loadAll()
+                            }
+                            .onFailure { notice = it.message }
+                    }
+                }, enabled = topicInput.isNotBlank()) { Text("Send request") }
+            },
+            dismissButton = { TextButton(onClick = { selectedMentor = null }) { Text("Cancel") } }
+        )
     }
 }

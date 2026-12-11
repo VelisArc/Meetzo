@@ -148,7 +148,7 @@
     "yesterday": "நேற்று",
     "send": "அனுப்பு",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "AI இயக்கப்படும் சுயவிவர பகுப்பாய்வு மற்றும் மேம்படுத்தல்",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -376,7 +376,8 @@
     "visibility_public": "பொது",
     "visibility_private": "தனிப்பட்ட",
     "visibility_hidden": "மறைக்கப்பட்டது",
-    "visibility_invite_only": "அழைப்பு மட்டும்"
+    "visibility_invite_only": "அழைப்பு மட்டும்",
+    "removeAttachment": "இணைப்பை நீக்கு"
   },
   "chat": {
     "title": "செய்திகள்",
@@ -480,7 +481,14 @@
     "suggestOpeners": "உரையாடலைத் தொடங்கும் யோசனைகள்",
     "refreshOpeners": "புதிய யோசனைகள்",
     "editBeforeSending": "திருத்தத் தொடக்க உரையைத் தேர்ந்தெடுக்கவும்; அனுப்பு என்பதைத் தட்டும் வரை எதுவும் அனுப்பப்படாது.",
-    "browseCuratedOpeners": "உரையாடல் தொடக்கங்களைக் காண்க"
+    "browseCuratedOpeners": "உரையாடல் தொடக்கங்களைக் காண்க",
+    "transcribeVoiceNote": "குரல் குறிப்பை எழுத்தாக்கம் செய்",
+    "scheduleMessage": "செய்தியைத் திட்டமிடு",
+    "pendingCount": "{count} நிலுவையில்",
+    "deliverAt": "வழங்கும் நேரம்",
+    "schedulePlaintext": "சாதாரண உரைச் செய்தியைத் திட்டமிடு",
+    "schedulePlaintextNote": "செய்தி சாதாரண உரையாகச் சேமிக்கப்பட்டு தேர்ந்தெடுக்கப்பட்ட நேரத்தில் இந்தப் பொருத்தத்திற்கு வழங்கப்படும். நிலுவையில் இருக்கும்போது நீங்கள் அதை ரத்து செய்யலாம்.",
+    "cancelScheduled": "ரத்து செய்"
   },
   "activity": {
     "title": "செயல்பாடு",
@@ -865,7 +873,11 @@
     "digitLabel": "இலக்கம் {index}",
     "resetCodeGroupLabel": "6 இலக்க மீட்டமைப்புக் குறியீடு",
     "codeIncomplete": "6 இலக்கச் சரிபார் குறியீட்டையும் முழுமையாக உள்ளிடவும்.",
-    "resetCodeIncomplete": "6 இலக்கக் குறியீட்டையும் முழுமையாக உள்ளிடவும்."
+    "resetCodeIncomplete": "6 இலக்கக் குறியீட்டையும் முழுமையாக உள்ளிடவும்.",
+    "twoFactorTitle": "இரு-காரணி அங்கீகாரம்",
+    "twoFactorDesc": "இந்தக் கணக்கு அங்கீகாரப் பயன்பாட்டால் பாதுகாக்கப்பட்டுள்ளது.",
+    "twoFactorCodeLabel": "அங்கீகாரம் அல்லது காப்புக் குறியீடு",
+    "twoFactorPlaceholder": "123456 அல்லது XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "விருப்பங்கள்",
@@ -942,7 +954,8 @@
     "diet": "உணவுமுறை",
     "politics": "அரசியல்",
     "smoking": "புகைத்தல்",
-    "drinking": "குடித்தல்"
+    "drinking": "குடித்தல்",
+    "dealBreakersHint": "இவற்றைத் தடுப்பவைகளாகப் பயன்படுத்துங்கள்: தேர்ந்தெடுக்கப்பட்ட ஒவ்வொரு வகையும் தேவை. ஒரு வகையில் பல தேர்வுகள் மாற்றுகள். உங்கள் முன்னுரிமைகள் மாறும்போது தேர்வை நீக்கவும்."
   },
   "report": {
     "report": "புகார் செய்",
@@ -996,7 +1009,23 @@
     "shareTitle": "Meetzo-வில் {name}",
     "shareText": "Meetzo-வில் {name}-இன் சுயவிவரத்தைப் பாருங்கள்! ✨",
     "prevPhoto": "முந்தைய புகைப்படம்",
-    "nextPhoto": "அடுத்த புகைப்படம்"
+    "nextPhoto": "அடுத்த புகைப்படம்",
+    "reportProfile": "சுயவிவரத்தைப் புகாரளி",
+    "blockProfile": "சுயவிவரத்தைத் தடு",
+    "shareProfile": "சுயவிவரத்தைப் பகிர்",
+    "likedWaiting": "விரும்பப்பட்டது — அவர்கள் ஏற்கக் காத்திருக்கிறது",
+    "voiceIntroduction": "குரல் அறிமுகம்",
+    "reasonsIntro": "இந்தக் காரணங்கள் நீங்கள் இருவரும் பகிரத் தேர்ந்த சுயவிவர விவரங்களை ஒப்பிடுகின்றன. அவை பொருத்த மதிப்பெண் அல்ல, உறவைப் பற்றிய வாக்குறுதியும் அல்ல.",
+    "reasonsUseful": "இந்தக் காரணங்கள் பயனுள்ளதாக இருந்ததா?",
+    "useful": "பயனுள்ளது",
+    "notUseful": "பயனில்லை",
+    "reasonsSaved": "சேமிக்கப்பட்டது; எதிர்காலக் கண்டுபிடிப்பு தரவரிசை இதைக் கருத்தில் கொள்ளும்.",
+    "profileUnavailable": "சுயவிவரம் கிடைக்கவில்லை",
+    "profileUnavailableDesc": "இந்தச் சுயவிவரம் நீக்கப்பட்டிருக்கலாம், மறைநிலையில் இருக்கலாம், அல்லது இணைப்பு செல்லாது.",
+    "aboutMe": "என்னைப் பற்றி",
+    "lifestyleTraits": "வாழ்க்கை முறை மற்றும் பண்புகள்",
+    "openInApp": "Meetzo பயன்பாட்டில் திற",
+    "exploreSingles": "Meetzoவில் தனிநபர்களை ஆராயவும்"
   },
   "labels": {
     "woman": "பெண்",
@@ -1234,7 +1263,8 @@
     "yearsOld": "வயது",
     "yourNamePreview": "நான் உங்களை அழைக்கலாமா?",
     "namePreviewCaption": "சுயவிவர முன்னோட்டம் — இப்படித்தான் நீங்கள் பொருத்தமாகத் தோன்றுவீர்கள்.",
-    "nameChangeLater": "இதை உங்கள் சுயவிவரத்தில் பின்னர் மாற்றலாம்."
+    "nameChangeLater": "இதை உங்கள் சுயவிவரத்தில் பின்னர் மாற்றலாம்.",
+    "cityPlaceholder": "எ.கா. சென்னை, மதுரை, கோவை"
   },
   "verify": {
     "title": "உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்",
@@ -1599,7 +1629,21 @@
     "cookies": "குக்கீகள்",
     "guidelines": "சமூக வழிகாட்டுதல்கள்",
     "dataDeletion": "தரவு நீக்கம்",
-    "refund": "பணத்தைத் திரும்பப் பெறும் கொள்கை"
+    "refund": "பணத்தைத் திரும்பப் பெறும் கொள்கை",
+    "linksLabel": "சட்ட இணைப்புகள்",
+    "supportLink": "ஆதரவு",
+    "childSafetyLink": "குழந்தை பாதுகாப்பு",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "நிர்வாக கன்சோல்",
@@ -1883,7 +1927,8 @@
     "myPurchasesDesc": "திட்டங்கள், பேக்குகள், பணமாற்றங்கள்",
     "rewardsHub": "வெகுமதிகள்",
     "coupleSpace": "பகிரப்பட்ட இடம்",
-    "coupleSpaceDesc": "பகிர்ந்த நினைவுகள், மைல்கற்கள், திட்டங்களுக்கான தனிப்பட்ட இடம்."
+    "coupleSpaceDesc": "பகிர்ந்த நினைவுகள், மைல்கற்கள், திட்டங்களுக்கான தனிப்பட்ட இடம்.",
+    "privacyCenterDesc": "கண்டுபிடிப்பு, இருப்பிடம், செய்தித் தக்கவைப்பு மற்றும் சாதனங்கள்"
   },
   "error": {
     "title": "ஏதோ தவறு நடந்தது",
@@ -2501,7 +2546,8 @@
     "confirm": "செக்-இன் உறுதிப்படுத்தவும்",
     "signIn": "செக் இன் செய்ய உள்நுழையவும்",
     "footnote": "செக்-இன் இணைப்பு ஒரே நோக்கத்திற்கும் நேர வரம்பிற்கு உட்பட்டதும் ஆகும்.",
-    "error": "செக்-இன் முடிக்க முடியவில்லை."
+    "error": "செக்-இன் முடிக்க முடியவில்லை.",
+    "eyebrow": "Meetzo நிகழ்வு"
   },
   "trustedContact": {
     "title": "நம்பகமான தொடர்பு அழைப்பை ஏற்கவும்",
@@ -2577,7 +2623,7 @@
     "passOwned": "பாஸ் செயல்பாட்டில் உள்ளது",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "வெகுமதியைப் பெற முடியவில்லை",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "உங்கள் முன்னேற்றத்தைக் கண்காணிக்க உள்நுழையவும்.",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "அடுத்த நிலைக்கு XP",
+    "dailyLogin": {
+      "dayStreak": "தொடர் நாட்கள்",
+      "title": "தினசரி உள்நுழைவு போனஸ்",
+      "alreadyCheckedIn": "இன்று ஏற்கனவே சரிபார்க்கப்பட்டது!",
+      "pointsAwarded": "+{points} புள்ளிகள் வழங்கப்பட்டன!",
+      "checkInFailed": "இப்போது சரிபார்க்க முடியவில்லை.",
+      "milestoneReached": "🎉 மைல்கல் அடைந்தது! உங்கள் போனஸ் வெகுமதியைப் பெறுங்கள்!",
+      "dailyHint": "புள்ளிகளைச் சம்பாதித்து தொடரை உருவாக்க தினமும் உள்நுழையவும்",
+      "claimed": "பெறப்பட்டது!",
+      "processing": "செயலாக்குகிறது...",
+      "points": "+{points} புள்ளிகள்"
+    },
+    "achievementsHint": "போனஸ் விசுவாசப் புள்ளிகளைப் பெற மைல்கற்களை முடிக்கவும்.",
+    "claimButton": "பெறுங்கள்",
+    "claimedPoints": "+{points} விசுவாசப் புள்ளிகள் பெறப்பட்டன!",
+    "claimUnavailable": "இப்போது பெற முடியாது.",
+    "achievementItems": {
+      "first_match": {
+        "title": "முதல் பொருத்தம்",
+        "description": "Meetzoவில் உங்கள் முதல் பொருத்தத்தைப் பெறுங்கள்"
+      },
+      "first_message": {
+        "title": "முதல் செய்தி",
+        "description": "பொருத்தத்திற்கு உங்கள் முதல் செய்தியை அனுப்பவும்"
+      },
+      "profile_complete": {
+        "title": "சுயவிவரம் நிறைவு",
+        "description": "அனைத்துச் சுயவிவரப் பகுதிகளையும் நிரப்பவும்"
+      },
+      "verified_account": {
+        "title": "சரிபார்க்கப்பட்ட கணக்கு",
+        "description": "உங்கள் சுயவிவரத்தைச் சரிபார்க்கவும்"
+      },
+      "first_super_like": {
+        "title": "Super Like நட்சத்திரம்",
+        "description": "உங்கள் முதல் Super Likeஐ அனுப்பவும்"
+      },
+      "100_total_likes": {
+        "title": "லைக் நிபுணர்",
+        "description": "மொத்தம் 100 லைக்குகளை அனுப்பவும்"
+      },
+      "500_total_likes": {
+        "title": "காதல் ஆர்வலர்",
+        "description": "மொத்தம் 500 லைக்குகளை அனுப்பவும்"
+      },
+      "100_messages": {
+        "title": "அரட்டைத் துணை",
+        "description": "100 செய்திகளை அனுப்பவும்"
+      },
+      "5_referrals": {
+        "title": "நண்பர் கட்டுபவர்",
+        "description": "5 வெற்றிகரமான பரிந்துரைகளைப் பெறுங்கள்"
+      },
+      "first_referral": {
+        "title": "உதவி வீரர்",
+        "description": "நண்பரை வெற்றிகரமாகப் பரிந்துரைக்கவும்"
+      }
+    },
+    "profileBadges": "சுயவிவர பேட்ஜுகள்",
+    "badgesSelectHint": "உங்கள் சுயவிவரத்தில் காட்ட அதிகபட்சம் 6 பேட்ஜுகளைத் தேர்ந்தெடுக்கவும்",
+    "rewardsCatalog": "வெகுமதிப் பட்டியல்"
   },
   "accessibilityCenter": {
     "eyebrow": "அணுகல்தன்மை",
@@ -3265,7 +3372,7 @@
     "copied": "நகலெடுக்கப்பட்டது",
     "close": "மூடு",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "இறுதிப்புள்ளி மற்றும் பதில் வகையின்படி தினசரி கோரிக்கைகளின் மொத்தம்.",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{days} நாட்களில் {requests} கோரிக்கைகள்",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "இந்தக் காலத்தில் இந்த விசைக்கு கோரிக்கைகள் எதுவும் பதிவு செய்யப்படவில்லை.",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "பயன்பாட்டுத் தரவை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "பயன்பாட்டு எண்ணிக்கைகள் {days} நாட்களுக்குத் தக்கவைக்கப்படுகின்றன. கோரிக்கை உடல்கள், வினவல் சரங்கள், API விசைகள் மற்றும் IP முகவரிகள் சேமிக்கப்படுவதில்லை.",
+    "usageRevokedKey": "இந்த விசை திரும்பப் பெறப்பட்டது; அறிக்கை தக்கவைக்கப்பட்ட வரலாற்றை மட்டுமே காட்டுகிறது.",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "சிறந்த டேட்டிங்கிற்கான உங்கள் தனிப்பட்ட AI உதவியாளர். சுயவிவரக் கருத்து, உரையாடல் உதவி, டேட் யோசனைகள் மற்றும் உறவு ஆலோசனையைப் பெறுங்கள்.",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "AI டேட்டிங் பயிற்சியாளரை ஏற்றுகிறது...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "உங்கள் சுயவிவரத்தைப் பகுப்பாய்வு செய்து செயல்படக்கூடிய மேம்பாடுகளைப் பெறுங்கள்",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "எந்த உரையாடல் நிலைக்கும் செய்திப் பரிந்துரைகளைப் பெறுங்கள்",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "உங்கள் பொருத்தத்திற்கேற்ப சரியான டேட்டைத் திட்டமிடுங்கள்",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "டேட்டிங் சவால்களுக்கான நிபுணர் வழிகாட்டுதல்",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "உங்கள் AI பயிற்சியாளருடன் தொடரும் உரையாடல்கள்",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "காலப்போக்கில் உங்கள் சுயவிவர மதிப்பெண்ணைக் கண்காணியுங்கள்",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "இன்னும் பலங்கள் கண்டறியப்படவில்லை. என்ன வேலை செய்கிறது என்பதைக் காண பகுப்பாய்வை இயக்கவும்!",
+    "noImprovements": "பெரிய மேம்பாடுகள் தேவையில்லை. அருமையான வேலை!",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "இன்னும் பொருத்தங்கள் இல்லை. ஒருவரைக் கண்டறிய ஸ்வைப் செய்யத் தொடங்குங்கள்!",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "கவனிக்க வேண்டிய எச்சரிக்கைக் கொடிகள்",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "பொருத்தத்தையும் உரையாடல் நிலையையும் தேர்ந்து, பரிந்துரைகளைப் பெறு என்பதைக் கிளிக் செய்யவும்",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "ஹைக்கிங், காபி, கலை (கமாவால் பிரிக்கவும்)",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "இன்னும் டேட் திட்டங்கள் இல்லை",
+    "noPlansDesc": "பொருத்தத்தைத் தேர்ந்து, விருப்பங்களை அமைத்து, டேட்டைத் திட்டமிடு என்பதைக் கிளிக் செய்யவும்",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "எ.கா., 3 மாதங்கள், 1 ஆண்டு",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "உங்கள் மனதில் உள்ளதை விவரிக்கவும்...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "தொடர்பு, நம்பிக்கை, எதிர்காலத் திட்டங்கள் (கமாவால் பிரிக்கவும்)",
+    "issuesHint": "குறிப்பிட்ட பிரச்சினைகளின் கமா-பிரித்த பட்டியல்",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "பொருத்தத்தைத் தேர்ந்து, உங்கள் கவலையை விவரித்து, ஆலோசனையைப் பெறு என்பதைக் கிளிக் செய்யவும்",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "எந்தத் தலைப்பிலும் உங்கள் AI டேட்டிங் பயிற்சியாளருடன் உரையாடலைத் தொடங்குங்கள்",
+    "topicPlaceholder": "எ.கா., முதல் டேட் பதற்றத்தை எவ்வாறு கையாள்வது, சுயவிவரக் கருத்து, உரையாடல் திறன்கள்...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "உங்கள் அமர்வுக்கு தலைப்பை உள்ளிடவும்",
+    "fillRequired": "தயவுசெய்து தேவையான அனைத்துப் புலங்களையும் நிரப்பவும்",
+    "error": "ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்.",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "உங்கள் புகைப்படங்கள், விவரம் மற்றும் ஒட்டுமொத்த சுயவிவரம் குறித்துத் தனிப்பயன் கருத்தைப் பெற சுயவிவரத்தைப் பகுப்பாய்வு செய் என்பதைக் கிளிக் செய்யவும்",
+    "noSessionsYet": "இன்னும் பயிற்சி அமர்வுகள் இல்லை",
+    "noSessionsDesc": "டேட்டிங் தொடர்பான எதிலும் உங்கள் AI பயிற்சியாளருடன் அரட்டையடிக்க அமர்வைத் தொடங்குங்கள்",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "இங்கே விரைவான வெற்றி எதுவும் கிடைக்கவில்லை",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "உங்கள் சிறந்த பொருத்தங்களுடன் ஒப்பிடவும்"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "ஒத்த உறுப்பினர்களுடன் உங்கள் சுயவிவரத்தை ஒப்பிடுகிறது…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "இன்னும் டேட் யோசனைகள் இல்லை",
+      "datesDesc": "நீங்கள் இருவருக்கும் ஏற்ற டேட் யோசனைகளை உருவாக்குங்கள்.",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "உங்கள் உரையாடல்களிலிருந்து நுண்ணறிவுகள் இங்கே தோன்றும்.",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "நீங்கள் இணைந்து அடையும் மைல்கற்கள் இங்கே கொண்டாடப்படும்.",
+      "patterns": "இன்னும் முறைகள் கண்டறியப்படவில்லை",
+      "patternsDesc": "அரட்டையடித்துக்கொண்டிருங்கள் — தொடரும் முறைகள் தானாகவே வெளிப்படும்."
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "உங்கள் முதல் நுண்ணறிவை உருவாக்குங்கள்",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "உங்கள் பயிற்சியாளரை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "இன்னும் பயிற்சி அமர்வுகள் இல்லை",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "உங்கள் உரையாடல்கள் தொடர்பு பாணியைப் பற்றி என்ன வெளிப்படுத்துகின்றன.",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "உங்கள் பயிற்சியாளரிடம் எதையும் கேளுங்கள்…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "டேட்டிற்கு முன் ஊக்கமளிக்கும் பேச்சு",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "உங்கள் அடுத்த டேட்டிற்கு புதிய திட்டங்கள்",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "நீங்கள் அனுப்புவதை மேம்படுத்துங்கள்",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "உங்கள் சூழ்நிலைக்கான வழிகாட்டுதல்",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "உங்கள் பயிற்சியாளருடன் பேச உள்நுழையவும்.",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "உங்கள் சுயவிவரம், உரையாடல்கள் மற்றும் டேட்களுக்கான தனிப்பட்ட பயிற்சி.",
+    "welcomeTitle": "உங்கள் AI உறவுப் பயிற்சியாளர்",
+    "datingCoachPlaceholder": "உங்கள் டேட்டிங் பயிற்சியாளரிடம் கேளுங்கள்..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "சுயவிவர மேம்படுத்தல், உரையாடல் பகுப்பாய்வு, டேட் திட்டமிடல் மற்றும் உத்திக்கான உங்கள் தனிப்பட்ட AI டேட்டிங் உதவியாளர்",
+    "subtitle": "உங்கள் டேட்டிங் வெற்றியை மேம்படுத்த தனிப்பயன் வழிகாட்டுதலைப் பெறுங்கள்",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "உங்கள் AI டேட்டிங் பயிற்சியாளருக்கு வரவேற்கிறோம்",
+      "description": "உங்கள் சுயவிவரம், உரையாடல்கள் மற்றும் டேட்டிங் உத்தி குறித்துத் தனிப்பயன் வழிகாட்டுதலைப் பெறுங்கள். எங்கள் AI பயிற்சியாளர் உங்கள் செயல்பாட்டைப் பகுப்பாய்வு செய்து செயல்படக்கூடிய பரிந்துரைகளை வழங்குகிறார்.",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "உங்கள் தற்போதைய செயல்பாட்டின் அடிப்படையில் விரைவான பரிந்துரைகள்",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "இப்போதைக்கு அவசரப் பரிந்துரைகள் இல்லை. நல்ல வேலையைத் தொடருங்கள்!",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "குறிப்பிட்ட மேம்பாட்டுப் பரிந்துரைகளுடன் உங்கள் சுயவிவரத்தின் AI இயக்கப்படும் பகுப்பாய்வு",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "குறிப்பிட்ட பொருத்தங்களுடனான உங்கள் அரட்டை முறைகளை ஆழமாக ஆராயுங்கள்",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "உங்கள் அரட்டை இயக்கவியல் பற்றிய AI இயக்கப்படும் நுண்ணறிவுகள்",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "பகுப்பாய்வு செய்ய இணைப்புகளைக் கண்டறிய ஸ்வைப் செய்யத் தொடங்குங்கள்!",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "உங்கள் பகிரப்பட்ட ஆர்வங்களுக்கேற்ப AI பரிந்துரைத்த டேட் யோசனைகள்",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "பகிரப்பட்ட ஆர்வங்களின் அடிப்படையில் தனிப்பயன் பரிந்துரைகள்",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "தனிப்பயன் டேட் யோசனைகளைப் பெற பொருத்தத்தைத் தேர்ந்தெடுக்கவும்"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "உங்களுக்கு இன்னும் பொருத்தங்கள் இல்லை. உங்கள் மக்களைக் கண்டறிய ஸ்வைப் செய்யத் தொடங்குங்கள்.",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "டேட்டிங் வெற்றிக்கான உங்கள் தனிப்பட்ட 4 வாரச் செயல்திட்டம்",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "உங்கள் தனிப்பட்ட டேட்டிங் பயிற்சியாளருடன் அரட்டையடியுங்கள்",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "வணக்கம்! நான் உங்கள் AI டேட்டிங் பயிற்சியாளர்",
+        "description": "உங்கள் சுயவிவரம், உரையாடல்கள், டேட்கள் அல்லது டேட்டிங் உத்தி பற்றி என்னிடம் எதையும் கேளுங்கள். வெற்றிபெற உங்களுக்கு உதவ நான் இங்கே இருக்கிறேன்.",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "டேட்டிங் பற்றி என்னிடம் எதையும் கேளுங்கள்...",
+      "noMessages": "கேள்வி கேட்டு உரையாடலைத் தொடங்குங்கள்!",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "உங்கள் உரையாடல்கள் ஆரோக்கியமாகத் தெரிகின்றன.",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "இந்த உரையாடல் எப்படிச் செல்கிறது என்பதன் சுருக்கம்.",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "டேட்டிங் மற்றும் உறவுகளுக்கான தனிப்பட்ட பயிற்சி",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "உங்களுக்கு இன்னும் பொருத்தங்கள் இல்லை.",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "நீங்கள் இருவருக்கும் ஏற்ற டேட் திட்டங்களை உருவாக்குங்கள்.",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "இப்போது ஏதாவது எழுதுங்கள், எப்போது திறக்கும் என்பதைத் தேர்ந்தெடுங்கள், எதிர்கால உங்களுக்கும் (அல்லது நீங்கள் அக்கறை காட்டும் ஒருவருக்கும்) சரியான தருணத்தில் அது கிடைக்கட்டும்.",
+    "signIn": "உங்கள் நேரக் காப்ஸூல்களை முத்திரையிடவும் திறக்கவும் உள்நுழையவும்.",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title} {time} இல் திறக்கும்",
+    "loadError": "உங்கள் காப்ஸூல்களை ஏற்ற முடியவில்லை.",
+    "saveError": "அந்த காப்ஸூலை முத்திரையிட முடியவில்லை.",
+    "actionError": "அந்தச் செயல் நடக்கவில்லை.",
+    "invalidDate": "செல்லுபடியாகும் திறப்புத் தேதியைத் தேர்ந்தெடுக்கவும்.",
+    "sealedNotice": "முத்திரையிடப்பட்டது. தருணம் வரும்போது திறக்கும்.",
+    "openedNotice": "திறக்கப்பட்டது. உங்கள் நேரத்தை எடுத்துக்கொள்ளுங்கள்.",
+    "confirmCancel": "இந்த காப்ஸூலைத் திரும்பப் பெறவா? பெறுநர் அதை ஒருபோதும் காணமாட்டார்.",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "காப்ஸூலில் ஒரு கடிதம், ஒரு வாக்குறுதி, ஒரு புகைப்படம் அல்லது இன்றைய நினைவை வைத்திருக்கலாம்.",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "இது {time} இல் திறக்கும். உள்ளே உள்ள சொற்கள் அதுவரை பாதுகாக்கப்படும்.",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "எப்படி உணர்ந்தீர்கள்?",
+    "reacted": "உங்கள் எதிர்வினை அனுப்புநரிடம் உள்ளது.",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "புதிய காப்ஸூலை முத்திரையிடுங்கள்",
+      "hint": "திறப்பதற்கு முன் நீங்கள் மட்டுமே அதைத் திருத்த முடியும். அதன் பிறகு, அது தருணத்திற்குச் சொந்தமானது.",
+      "recipient": "இது யாருக்காக?",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "பின்னர் அவர்கள் படிக்க வேண்டியதை எழுதுங்கள்…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "குறிப்பைச் சேர்க்கவும் (விருப்பம்)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "இன்று எப்படி உணர்கிறீர்கள்?",
+      "moodLabel": "மனநிலை",
+      "veryLow": "மிகக் குறைவு",
+      "veryHigh": "மிக அதிகம்",
+      "notePlaceholder": "மனதில் ஏதாவது உள்ளதா?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "இன்னும் தரவு இல்லை",
+      "noDataDesc": "பகுப்பாய்வுகளைக் காண உங்கள் முதல் மனநிலை சரிபார்ப்பை முடிக்கவும்.",
+      "noMoodData": "இன்னும் மனநிலைத் தரவு கிடைக்கவில்லை."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "வரலாற்றைக் காண சில மனநிலைப் பதிவுகளை நிறைவு செய்யவும்."
+      "noData": "வரலாற்றைக் காண சில மனநிலைப் பதிவுகளை நிறைவு செய்யவும்.",
+      "checkinsTitle": "{day}: {count} சரிபார்ப்புகள்",
+      "hoverHint": "சரிபார்ப்பு எண்ணிக்கையைக் காண நாட்களின் மீது வட்டமிடவும்"
+    },
+    "moods": {
+      "happy": "மகிழ்ச்சி",
+      "sad": "சோகம்",
+      "anxious": "பதற்றம்",
+      "energetic": "ஆற்றலுடன்",
+      "tired": "சோர்வு",
+      "neutral": "நடுநிலை",
+      "excited": "உற்சாகம்",
+      "stressed": "மன அழுத்தம்",
+      "relaxed": "நிம்மதி"
+    },
+    "categories": {
+      "emotional": "உணர்ச்சி",
+      "physical": "உடல்",
+      "social": "சமூகம்",
+      "career": "தொழில்",
+      "relationships": "உறவுகள்",
+      "personal_growth": "தனிப்பட்ட வளர்ச்சி",
+      "stress": "மன அழுத்தம்",
+      "sleep": "தூக்கம்",
+      "diet": "உணவு",
+      "exercise": "உடற்பயிற்சி",
+      "mindfulness": "மனவிழிப்புணர்வு"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "AI இயக்கப்படும் சுயவிவர பகுப்பாய்வு மற்றும் மேம்படுத்தல்",
+    "loadError": "மேம்படுத்தியை ஏற்ற முடியவில்லை",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "மற்றும் மேலும் {count} பரிந்துரைகள்"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "சிறந்த செயல்திறன் கொண்டவர்களின் அளவுகோல் தரவைப் பெறுகிறது",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "விரைவான வெற்றி எதுவும் கிடைக்கவில்லை"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "உங்கள் சுயவிவரத்தை மேம்படுத்த AI இயக்கப்படும் பரிந்துரைகளைப் பெறுங்கள்",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "புள்ளிகளைச் சம்பாதியுங்கள், வெகுமதிகளைத் திறங்கள், உங்கள் முன்னேற்றத்தைக் கண்காணியுங்கள்",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "உங்கள் புள்ளிகளின் வரலாறு இங்கே தோன்றும்.",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Meetzoவை ஆராயும்போது சாதனைகளைத் திறங்கள்.",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "கூடுதல் ஊக்கக் கடன்கள் • முன்னுரிமை பொருத்தம்",
+      "gold": "தினசரி Super Like • VIP ஆதரவு • பிரத்யேக நிகழ்வுகள்",
+      "platinum": "வாராந்திர ஊக்கம் • இலவச பாராட்டுகள் • அம்சங்களுக்கு முன்கூட்டிய அணுகல்",
+      "diamond": "வரம்பற்ற Super Likes • தனிப்பட்ட பொருத்தர் • நிஜ நிகழ்வுகள்"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{tier} வரை {points} புள்ளிகள் மீதம்",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "உள்நுழைவு தேவை",
+    "signInRequiredDesc": "உங்கள் விசுவாச நிலையைக் காணவும் வெகுமதிகளைச் சம்பாதிக்கவும் உள்நுழையவும்.",
+    "diamondBenefitsTitle": "🎉 Diamond நன்மைகள்!",
+    "diamondUnlocked": "வாழ்த்துக்கள்! நீங்கள் பிரத்யேக Diamond நிலை நன்மைகளைத் திறந்துவிட்டீர்கள்:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "நிகழ்வுத் தலைப்பை உள்ளிடவும்",
+      "descriptionPlaceholder": "உங்கள் நிகழ்வை விவரிக்கவும்...",
+      "tagsPlaceholder": "குறிச்சொல்1, குறிச்சொல்2, குறிச்சொல்3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "மெய்நிகர் நிகழ்வுகளை ஏற்றுகிறது...",
+    "gridView": "கட்டம் காட்சி",
+    "listView": "பட்டியல் காட்சி"
   },
   "advancedSafety": {
     "title": "பாதுகாப்பு மற்றும் நம்பிக்கை மையம்",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "உங்கள் டேட்டிங் முறைகள், பொருத்த வாய்ப்பு மற்றும் தனிப்பயனாக்கப்பட்ட பரிந்துரைகள் பற்றிய AI நுண்ணறிவுகள்",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "இன்னும் பலங்கள் கண்டறியப்படவில்லை. உங்கள் பலங்களைக் காண சுயவிவரத்தை நிறைவு செய்து மேலும் ஈடுபடுங்கள்!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "பெரிய வாய்ப்புகள் எதுவும் கண்டறியப்படவில்லை. நீங்கள் சிறப்பாகச் செய்கிறீர்கள்!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "அடுத்த செய்திக்கான பதில் வீதம்",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "கடைசி உள்நுழைவிலிருந்து நாட்கள்",
+      "daysSinceLastMatch": "கடைசி பொருத்தத்திலிருந்து நாட்கள்",
+      "daysSinceLastMessage": "கடைசி செய்தியிலிருந்து நாட்கள்"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "பிரீமியம் அம்சங்கள், மெய்நிகர் நாணயம் மற்றும் பிரத்யேக பொருட்களுடன் உங்கள் அனுபவத்தை மேம்படுத்துங்கள்",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "காலத்தின் முடிவில் ரத்து செய்",
+      "confirmCancel": "ரத்து செய்ய விரும்புகிறீர்களா?",
+      "confirmPause": "இடைநிறுத்த விரும்புகிறீர்களா? பிரீமியம் அம்சங்களுக்கான அணுகலை இழப்பீர்கள்.",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "நாணயங்கள், ரத்தினங்கள், ஊக்கங்கள் மற்றும் பிரத்யேக பொருட்களை வாங்குங்கள்",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "சுயவிவர தீம்கள் மற்றும் பேட்ஜ்கள்",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "தவறான அல்லது காலாவதியான குறியீடு",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "மதிப்பாய்வில்"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "அனைத்து மேம்பட்ட தளத் தொகுதிகளையும் ஒரே இடத்தில் ஆராய்ந்து சோதியுங்கள்",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "சுற்றுச்சூழல் தொகுதிகளை அணுக உள்நுழைய வேண்டும்",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "கூட்டுறவு வடிகட்டுதல், உள்ளடக்க அடிப்படையிலான மற்றும் சூழல் பேண்டிட்களுடன் கலப்பு ML பரிந்துரைகள்",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "மெய்நிகர் நாணயம், சந்தாக்கள் மற்றும் படைப்பாளர் கருவிகளுடன் டிஜிட்டல் பொருட்கள் சந்தை",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "விலை: குறைந்ததிலிருந்து அதிகம்",
+        "priceDesc": "விலை: அதிகத்திலிருந்து குறைந்தது"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "பயனருக்கு அதிகபட்சம் {max}",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "வாங்குதல் தோல்வியடைந்தது. மீண்டும் முயற்சிக்கவும்.",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "உங்கள் வடிப்பான்கள் அல்லது தேடல் சொற்களைச் சரிசெய்ய முயற்சிக்கவும்",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "முற்போக்கான வெளியீடுகள், இலக்கு விதிகள், A/B சோதனை ஒருங்கிணைப்பு மற்றும் நிகழ்நேர மதிப்பீடு",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "உங்கள் வடிப்பான்கள் அல்லது தேடலைச் சரிசெய்ய முயற்சிக்கவும்",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "இணைப்பு மேலாண்மை, பரஸ்பர கண்டுபிடிப்பு, செல்வாக்கு மதிப்பெண்கள், நம்பிக்கை மதிப்பெண்கள் மற்றும் வரைபட பரிந்துரைகள்",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "இணைப்புகளைச் சேர்ப்பதன் மூலம் உங்கள் வலையமைப்பை உருவாக்கத் தொடங்குங்கள்",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "பரஸ்பர இணைப்புகள் எதுவும் கிடைக்கவில்லை",
+      "noMutualConnectionsDesc": "பரஸ்பர இணைப்புகளைக் கண்டறிய மேலும் மக்களுடன் இணையுங்கள்",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "இன்னும் நம்பிக்கை மதிப்பெண்கள் சரிபார்க்கப்படவில்லை",
+      "noTrustScoresDesc": "அவர்களின் நம்பிக்கை மதிப்பெண்ணைச் சரிபார்க்க பயனர் ஐடியை உள்ளிடவும்"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "வருவாய் அளவீடுகள், தக்கவைப்பு குழுக்கள், வடிவ பகுப்பாய்வு, தானியங்கி நுண்ணறிவுகள் மற்றும் தனிப்பயன் டாஷ்போர்டுகள்",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "பயனருக்கு சராசரி வருவாய்",
+        "arppu": "பணம் செலுத்தும் பயனருக்கு சராசரி வருவாய்",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "சராசரி வாரம் 1 தக்கவைப்பு",
+        "avgWeek4Retention": "சராசரி வாரம் 4 தக்கவைப்பு",
+        "avgWeek12Retention": "சராசரி வாரம் 12 தக்கவைப்பு"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "பகுப்பாய்வு அமைப்புகளில் வடிவங்களை உருவாக்குங்கள்",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "தரவைக் காண குழு பகுப்பாய்வை இயக்கவும்",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "தானியங்கி பரிந்துரைகளைக் காண நுண்ணறிவு உருவாக்கத்தை இயக்கவும்"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "ML அடிப்படையிலான கண்டறிதல், மனித மதிப்பாய்வு பணிப்பாய்வுகள், கொள்கை அமலாக்கம் மற்றும் வெளிப்படைத்தன்மை அறிக்கைகள்",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "எங்கள் மிதவாதக் கொள்கைகள் எந்த உரையையும் எவ்வாறு மதிப்பிடும் என்பதைக் காண எந்த உரையையும் உள்ளிடவும்",
+      "placeholder": "பகுப்பாய்வு செய்ய உரையை உள்ளிடவும்...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "சுயாதீன வரிசைப்படுத்தலுடன் மட்டுப்படுத்தப்பட்ட நுண்சேவைகள்",
+        "item2": "நிகழ்நேர WebSocket ஆதரவுடன் நிகழ்வு-உந்துதல் கட்டமைப்பு",
+        "item3": "அனைத்துச் சேவைகளிலும் பகிரப்பட்ட TypeScript வகைகள்"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "கலப்பு ML மாதிரிகளுடன் AI இயக்கப்படும் பரிந்துரைகள்",
+        "item2": "மெய்நிகர் நாணயம் மற்றும் படைப்பாளர் பொருளாதாரத்துடன் சந்தை",
+        "item3": "முற்போக்கான வெளியீடுகள் மற்றும் A/B சோதனையுடன் அம்சக் கொடிகள்",
+        "item4": "செல்வாக்கு மதிப்பீடு மற்றும் நம்பிக்கை அளவீடுகளுடன் சமூக வரைபடம்"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "அனைத்துத் தொகுதிகளுக்கும் REST + WebSocket APIகள்",
+        "item2": "பகிரப்பட்ட அங்கீகாரம் மற்றும் பயனர் சூழல்",
+        "item3": "சேவைகள் முழுவதும் நிகழ்நேர நிகழ்வு ஸ்ட்ரீமிங்"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "கூட்டுறவு வடிகட்டுதல், உள்ளடக்க அடிப்படையிலான வடிகட்டுதல் மற்றும் கலப்பு அணுகுமுறைகளுடன் பல-உத்தி பரிந்துரை அமைப்பு"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "ஒவ்வொரு டேட்டிற்கும் பிறகு தனிப்பட்ட, நேர்மையான சரிபார்ப்பு — நீங்கள் எப்படி உணர்ந்தீர்கள், எது தீப்பொறியைத் தூண்டியது, அடுத்து உங்களுக்கு என்ன தேவை. நீங்கள் இருவரும் தேர்ந்தெடுக்கும்போது மட்டுமே உங்கள் பொருத்தத்துடன் பகிருங்கள்.",
+    "signIn": "உங்கள் டேட்களைப் பற்றி சிந்திக்க உள்நுழையவும்.",
+    "loadError": "உங்கள் பிரதிபலிப்புகளை ஏற்ற முடியவில்லை.",
+    "saveError": "அந்தப் பிரதிபலிப்பைச் சேமிக்க முடியவில்லை.",
+    "deleteError": "அந்தப் பிரதிபலிப்பை நீக்க முடியவில்லை.",
+    "mutualError": "இப்போது பரஸ்பரக் காட்சியை ஏற்ற முடியவில்லை.",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "சேமிக்கப்பட்டது. நேர்மையான தரவு, மென்மையாகப் பாதுகாக்கப்பட்டது.",
+    "savedLowComfort": "சேமிக்கப்பட்டது. நடந்தது முக்கியம் — நீங்கள் பாதுகாப்பற்றதாக உணர்ந்தால், இப்போதே தொடர்பு கொள்ளவும்.",
+    "pickPartner": "இந்தப் பிரதிபலிப்பு யாரைப் பற்றியது என்பதைத் தேர்ந்தெடுக்கவும்.",
+    "confirmDelete": "இந்தப் பிரதிபலிப்பை நீக்கவா? இதை மீட்டெடுக்க முடியாது.",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "இந்த டேட் பாதுகாப்பாக உணரவில்லை போல் தெரிகிறது. பணிவைவிட நீங்கள் முக்கியம்.",
+    "safetyLink": "பாதுகாப்பு மையத்தைத் திறக்கவும்",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "புதியது முதலில். ஒவ்வொரு உள்ளீட்டிற்கும் பங்குதாரர் தெரிவுநிலையை மாற்ற பகிர் ஐகானைத் தட்டவும்.",
+      "empty": "இன்னும் எதுவும் பிரதிபலிக்கப்படவில்லை. உங்கள் முதல் உள்ளீடு ஒரு நிமிடத்திற்கும் குறைவாகவே எடுக்கும்.",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "மேலும் சில பிரதிபலிப்புகள், இங்கே தீப்பொறிப் போக்கு தோன்றும்.",
+      "trendUp": "தீப்பொறி உயர்கிறது (+{value} உங்கள் முந்தைய ஐந்துடன் ஒப்பிடும்போது).",
+      "trendDown": "தீப்பொறி குறைகிறது (−{value} உங்கள் முந்தைய ஐந்துடன் ஒப்பிடும்போது).",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count} பிரதிபலிப்பு(கள்) ஆறுதல் கவலையைக் குறித்தன.",
+      "tags": "உங்களுக்குத் தோன்றும் குறிச்சொற்கள்",
+      "tagStat": "{count}× · சராசரி மனநிலை {mood}",
+      "noTags": "முறைகளைக் காண உங்கள் பிரதிபலிப்புகளைக் குறிச்சொல்லுங்கள்.",
+      "notes": "உங்கள் தரவு என்ன சொல்கிறது",
+      "noNotes": "நீங்கள் பிரதிபலிக்கும்போது முறைகள் வெளிப்படும்."
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "நீங்கள் இருவரும் ஒரே டேட்டிற்குப் பிரதிபலிப்புகளைப் பகிரும்போது, நீங்கள் இருவரும் மென்மையான சீரமைப்பு வாசிப்பைக் காண்பீர்கள் — மூலக் குறிப்புகளை ஒருபோதும் அல்ல.",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "மனநிலை, ஆற்றல், தீப்பொறி, தீர்ப்பு மற்றும் குறிச்சொற்கள் மட்டுமே பகிரப்படும். குறிப்புகளும் ஆறுதலும் எப்போதும் தனிப்பட்டவை.",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "{count} பரஸ்பர டேட்(கள்) வெளியிடப்பட்டன",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "ஒரே டேட்டிற்கு நீங்கள் இருவரும் பிரதிபலிப்பைப் பகிர வேண்டும். இருவரும் செய்தவுடன், அது இங்கே தானாகவே தோன்றும்.",
+      "deltas": "Δ மனநிலை {mood} · Δ ஆற்றல் {energy} · Δ தீப்பொறி {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "போதுமான உறுப்பினர்கள் சேர்ந்தவுடன் குழுக்கள் தோன்றும்.",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "மாற்று பகுப்பாய்வைக் காண வடிவத்தை வரையறுக்கவும்.",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "தரவு குவியும்போது நுண்ணறிவுகள் தோன்றும்.",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "தயாரிப்பு பகுப்பாய்வு மற்றும் வளர்ச்சி",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "இந்த சமூக இணைப்பை அகற்றவா?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "மற்ற உறுப்பினர்களின் ஆதரவுகள் இங்கே தோன்றும்.",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "உங்கள் சமூக சான்றை நிர்வகிக்க உள்நுழையவும்.",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "சரிபார்ப்புகள் மற்றும் ஆதரவுகளுடன் நம்பிக்கையை வளருங்கள்",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "மற்ற உறுப்பினர்கள் இந்த சுயவிவரத்தை எவ்வளவு நம்புகிறார்கள்",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "பயனர் ஐடியை உள்ளிடவும்",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "இந்த உறுப்பினர் வலையமைப்பில் எவ்வளவு செல்வாக்கு கொண்டுள்ளார்",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "உங்கள் வலையமைப்பை வளர மக்களுடன் இணையுங்கள்.",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "இந்த உறுப்பினருடன் பரஸ்பர இணைப்புகள் எதுவும் கிடைக்கவில்லை.",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "உங்கள் வலையமைப்பு வளரும்போது பரிந்துரைகள் தோன்றும்.",
+    "noTrustScores": "இன்னும் நம்பிக்கை மதிப்பெண்கள் இல்லை",
+    "noTrustScoresDesc": "கணக்கிடப்பட்டவுடன் நம்பிக்கை மதிப்பெண்கள் இங்கே தோன்றும்.",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "வேறு தேடல் அல்லது வகையை முயற்சிக்கவும்.",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "விலை: குறைந்ததிலிருந்து அதிகம்",
+      "priceDesc": "விலை: அதிகத்திலிருந்து குறைந்தது"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "சுயவிவர பாணி மற்றும் சலுகைகளுக்கு கடன்களைச் செலவிடுங்கள்",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "எங்கள் வழிகாட்டிகள் மற்றும் நிபுணர்களைச் சந்தியுங்கள்",
+    "creatorsSubtitle": "Meetzoவில் உங்கள் பயணத்திற்கு வழிகாட்டக்கூடிய அனுபவமிக்க படைப்பாளர்களுடன் இணையுங்கள்",
+    "searchCreatorsPlaceholder": "படைப்பாளர்களைத் தேடவும்...",
+    "allSpecialties": "அனைத்துச் சிறப்புகள்",
+    "datingCoach": "டேட்டிங் பயிற்சியாளர்",
+    "communication": "தொடர்பு",
+    "verifiedBadge": "சரிபார்க்கப்பட்டது",
+    "reviewsCount": "{count} மதிப்புரைகள்",
+    "sessionsCount": "{count} அமர்வுகள்",
+    "close": "மூடு",
+    "messageCreator": "{name}க்கு செய்தி அனுப்பவும்",
+    "message": "செய்தி",
+    "viewProfile": "சுயவிவரத்தைக் காணவும்",
+    "noCreatorsFound": "உங்கள் தேடலுக்குப் பொருந்தும் படைப்பாளர்கள் கிடைக்கவில்லை.",
+    "loadCreatorsError": "படைப்பாளர்களை ஏற்றுவதில் பிழை: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "தொடங்க கொடியை உருவாக்குங்கள்.",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "அம்ச வெளியீடுகள் மற்றும் சோதனைகளை நிர்வகியுங்கள்",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "ஒரு வரிக்கு ஒரு விதி…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "குறிச்சொற்களை காற்புள்ளிகளால் பிரிக்கவும்.",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "அழைப்புகளை ஏற்றுகிறது",
+    "joinRequestsFor": "{name}க்கான சேர்க்கைக் கோரிக்கைகள்",
+    "membershipRequests": "உறுப்பினர் கோரிக்கைகள்",
+    "membershipRequestsDesc": "இந்தக் குழுவில் சேரக் கேட்டவர்களை மதிப்பாய்வு செய்யவும்."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "மதிப்பீட்டை ஏற்ற முடியவில்லை",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "இன்னும் ஆளுமைத் தரவு இல்லை",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Androidக்கான Meetzo",
+    "title": "Google Play-இல் Meetzoவைப் பெறுங்கள்",
+    "redirecting": "அதிகாரப்பூர்வ Meetzo Android பயன்பாட்டிற்கு Google Play Storeக்கு அனுப்பப்படுகிறீர்கள்.",
+    "button": "Google Play-இல் பதிவிறக்கவும்",
+    "continueWeb": "Meetzo Web-இல் தொடரவும்"
+  },
+  "ecosystemDemo": {
+    "loading": "ஏற்றுகிறது...",
+    "title": "சுற்றுச்சூழல் அம்ச டெமோ",
+    "requiresAuth": "அங்கீகாரம் தேவை",
+    "footerNote": "அனைத்து இறுதிப்புள்ளிகளுக்கும் செல்லுபடியாகும் JWT அங்கீகாரம் தேவை. API ஆராயியைப் பயன்படுத்தவும் அல்லது உங்கள் பயன்பாட்டில் ஒருங்கிணைக்கவும்.",
+    "tabPersonality": "AI ஆளுமை",
+    "tabSocial": "சமூக வரைபடம்",
+    "tabCreator": "படைப்பாளர் பொருளாதாரம்",
+    "tabAnalytics": "முன்கணிப்புப் பகுப்பாய்வுகள்",
+    "tabHealth": "உறவு ஆரோக்கியம்",
+    "tabSafety": "மேம்பட்ட பாதுகாப்பு",
+    "personalityEmpty": "உங்கள் ஆளுமைச் சுயவிவரத்தைக் காண \"தரவை ஏற்று\" என்பதைக் கிளிக் செய்யவும்",
+    "traitOpenness": "திறந்த மனது",
+    "traitConscientiousness": "கடமை உணர்வு",
+    "traitExtraversion": "வெளிப்படைத்தன்மை",
+    "traitAgreeableness": "இணக்கம்",
+    "traitEmotionalStability": "உணர்ச்சி நிலைத்தன்மை",
+    "mbtiType": "MBTI வகை",
+    "attachmentStyle": "பிணைப்பு பாணி",
+    "loveLanguage": "காதல் மொழி",
+    "communication": "தொடர்பு",
+    "conflictStyle": "மோதல் பாணி",
+    "personalizedInsights": "தனிப்பயன் நுண்ணறிவுகள்",
+    "categoryLabel": "வகை: {category}",
+    "noFriendRecs": "இன்னும் நண்பர் பரிந்துரைகள் இல்லை. தனிப்பயன் பரிந்துரைகளைப் பெற உங்கள் சுயவிவரத்தை நிறைவு செய்யவும்.",
+    "recommendedConnections": "பரிந்துரைக்கப்பட்ட இணைப்புகள்",
+    "userLabel": "பயனர் {id}...",
+    "matchScore": "பொருத்தம்: {score}%",
+    "connect": "இணைக்கவும்",
+    "creatorEmpty": "உங்கள் பகுப்பாய்வு டாஷ்போர்டைக் காண படைப்பாளராகுங்கள்",
+    "subscribers": "சந்தாதாரர்கள்",
+    "revenue": "வருவாய்",
+    "churnRate": "சர்ன் வீதம்",
+    "topContent": "சிறந்த உள்ளடக்கம்",
+    "topPerformingContent": "சிறந்த செயல்திறன் உள்ளடக்கம்",
+    "contentStats": "{views} பார்வைகள் · ${earnings} சம்பாதிக்கப்பட்டது",
+    "loadingChurn": "சர்ன் முன்கணிப்பை ஏற்றுகிறது...",
+    "churnRiskTitle": "சர்ன் அபாய மதிப்பீடு",
+    "churnRiskDesc": "அடுத்த 30 நாட்களில் பயனர் விலகும் வாய்ப்பு",
+    "keyRiskFactors": "முக்கிய அபாயக் காரணிகள்",
+    "recommendedActions": "பரிந்துரைக்கப்பட்ட நடவடிக்கைகள்",
+    "healthEmptyTitle": "உறவு ஆரோக்கியத்தைக் காண தம்பதியைத் தேர்ந்தெடுக்கவும்",
+    "healthEmptyDesc": "இந்த அம்சத்திற்குச் செயலில் உள்ள தம்பதி இணைப்பு தேவை",
+    "healthScoreTitle": "உறவு ஆரோக்கிய மதிப்பெண்",
+    "healthScoreDesc": "ஒட்டுமொத்த நல்வாழ்வு மதிப்பீடு",
+    "activeAlerts": "செயலில் உள்ள எச்சரிக்கைகள்",
+    "severityLabel": "தீவிரம்: {severity}/10",
+    "loadingSafety": "பாதுகாப்பு மதிப்பெண்ணை ஏற்றுகிறது...",
+    "safetyScoreTitle": "பாதுகாப்பு மதிப்பெண்",
+    "safetyScoreDesc": "உங்கள் தளப் பாதுகாப்பு மதிப்பீடு",
+    "earnedBadges": "பெற்ற பேட்ஜுகள்",
+    "scoreLabel": "மதிப்பெண்: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "அறிவிப்பை மூடு",
+    "maintenance": "{product} புதுப்பிக்கப்படுகிறது. சில அம்சங்கள் சிறிது நேரம் கிடைக்காமல் போகலாம்."
+  },
+  "connectionReadiness": {
+    "title": "இணைப்புத் தயார்நிலை",
+    "description": "எது தயாராக உள்ளது, எதற்கு மேலும் நேரம் தேவைப்படலாம் என்பதைக் கவனிக்க உதவும் தனிப்பட்ட பிரதிபலிப்பு. உங்கள் பதில்கள் பொருத்தங்களுடன் பகிரப்படுவதில்லை.",
+    "refresh": "தயார்நிலைச் சரிபார்ப்பைப் புதுப்பி",
+    "scaleHint": "ஒவ்வொரு கூற்றுக்கும் ஒரு பதிலைத் தேர்ந்தெடுக்கவும். 1 = சிறிதும் இல்லை · 5 = மிகவும்",
+    "scoreOf": "5 இல் {score}",
+    "attemptsLabel": "முடிக்கப்பட்ட சரிபார்ப்புகள்: {count}",
+    "save": "தனிப்பட்ட சரிபார்ப்பைச் சேமி",
+    "saving": "சேமிக்கிறது…",
+    "latestLabel": "சமீபத்திய பிரதிபலிப்பு: {score}% · {archetype}",
+    "loadError": "உங்கள் தயார்நிலைச் சரிபார்ப்பை ஏற்ற முடியவில்லை.",
+    "saveError": "உங்கள் சரிபார்ப்பைச் சேமிக்க முடியவில்லை.",
+    "savedNotice": "உங்கள் தனிப்பட்ட சரிபார்ப்பு சேமிக்கப்பட்டது.",
+    "updateRequired": "இந்த மதிப்பீட்டை முடிக்க பயன்பாட்டுப் புதுப்பிப்பு தேவை. பின்னர் மீண்டும் முயற்சிக்கவும்.",
+    "questions": {
+      "rq_past_peace": "கடந்த உறவு வரலாற்றின் முக்கியமான பகுதிகளுடன் நான் சமாதானம் அடைந்துள்ளேன்.",
+      "rq_knowing_self": "நான் யார், உறவில் எனக்கு என்ன வேண்டும் என்பதைத் தெளிவாக அறிவேன்.",
+      "rq_life_stability": "என் தற்போதைய வாழ்க்கை உறவுக்கு இடம் கொடுக்கப் போதுமான நிலையாக உணர்கிறது.",
+      "rq_emotional_availability": "புதிய ஒருவரை அறிந்துகொள்ள உணர்ச்சி ரீதியாகக் கிடைக்கக்கூடியவனாக உணர்கிறேன்.",
+      "rq_calm_disagreement": "கருத்து வேறுபாடுகளை அமைதியாகவும் மரியாதையுடனும் கடக்க முடியும்.",
+      "rq_time_energy": "டேட்டிங்கில் முதலீடு செய்ய நேரமும் ஆற்றலும் உள்ளது.",
+      "rq_trust_judgment": "புதிய நபரை அறியும்போது என் தீர்ப்பில் நம்பிக்கை வைக்கிறேன்.",
+      "rq_needs_communication": "என் தேவைகளையும் எல்லைகளையும் தெளிவாகத் தெரிவிக்க முடியும்."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "அங்கீகரிக்கப்பட்ட பணியாளர் கணக்குடன் உள்நுழையவும்.",
+    "restrictedWorkspace": "கட்டுப்படுத்தப்பட்ட பணியாளர் பணிமனை",
+    "recentAudit": "சமீபத்திய மிதவாதத் தணிக்கை",
+    "waitingOnUser": "பயனருக்காகக் காத்திருக்கிறது",
+    "operationsTitle": "Meetzo செயல்பாடுகள்",
+    "signalsNote": "சிக்னல்கள் மதிப்பாய்வு உதவிகள் மட்டுமே. கணக்குத் தடைகளுக்கு மனித முடிவு தேவை, மேல்முறையீட்டு வழி பராமரிக்கப்படுகிறது.",
+    "replyPlaceholder": "பதில் (விருப்பத்தேர்வு)",
+    "operationsSubtitle": "வழக்கு முடிவுகள், படிப்படியான வெளியீடுகள், தயாரிப்பு சிக்னல்கள் மற்றும் பணியாளர் நிலை."
+  },
+  "spotlightAnalytics": {
+    "title": "ஸ்பாட்லைட் பகுப்பாய்வுகள்",
+    "subtitle": "உங்கள் ஸ்பாட்லைட் இடங்களின் செயல்திறனைக் கண்காணியுங்கள்",
+    "exportReport": "அறிக்கையை ஏற்றுமதி செய்",
+    "lastDays": "கடந்த {days} நாட்கள்",
+    "viewTitle": "ஸ்பாட்லைட் பகுப்பாய்வுகளைக் காணவும்",
+    "viewDesc": "விரிவான பகுப்பாய்வுகளைக் காண ஸ்பாட்லைட்டைத் தேர்ந்தெடுக்கவும்",
+    "yourSessions": "உங்கள் ஸ்பாட்லைட் அமர்வுகள்",
+    "chooseSession": "அமர்வைத் தேர்ந்தெடுக்கவும்",
+    "sessionOption": "{date} · {minutes} நிமிடம் · {impressions} தோற்றங்கள்",
+    "spotlightIdPlaceholder": "ஸ்பாட்லைட் ஐடியை உள்ளிடவும் அல்லது இணைப்பை ஒட்டவும்...",
+    "viewAnalytics": "பகுப்பாய்வுகளைக் காணவும்",
+    "sessionsLoadError": "உங்கள் ஸ்பாட்லைட் அமர்வுகளை ஏற்ற முடியவில்லை. நீங்கள் இன்னும் அமர்வு ஐடியை உள்ளிடலாம்.",
+    "noSpotlightSelected": "ஸ்பாட்லைட் எதுவும் தேர்ந்தெடுக்கப்படவில்லை",
+    "selectSpotlightHint": "பகுப்பாய்வுகளைக் காண மேலே ஸ்பாட்லைட்டைத் தேர்ந்தெடுக்கவும்",
+    "impressions": "தோற்றங்கள்",
+    "uniqueViewers": "தனித்துவமான பார்வையாளர்கள்",
+    "profileViews": "சுயவிவரப் பார்வைகள்",
+    "matches": "பொருத்தங்கள்",
+    "failedToLoad": "பகுப்பாய்வுகளை ஏற்ற முடியவில்லை",
+    "engagementRate": "ஈடுபாட்டு வீதம்",
+    "engagementDesc": "தேர்ந்தெடுக்கப்பட்ட காலத்திற்கான தோற்றங்களால் வகுக்கப்பட்ட சுயவிவரக் கிளிக்குகள்."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "API நிர்வாகத்தை அணுக உள்நுழையவும்.",
+    "subtitle": "API விசைகள், அம்சக் கொடிகள் மற்றும் சோதனைகளை நிர்வகிக்கவும்",
+    "keysTitle": "API விசைகள்",
+    "loadingKeys": "API விசைகளை ஏற்றுகிறது...",
+    "loadError": "API விசைகளை ஏற்றுவதில் பிழை: {error}",
+    "noKeys": "API விசைகள் எதுவும் கிடைக்கவில்லை. கீழே ஒன்றை உருவாக்கவும்.",
+    "scopesLabel": "நோக்கங்கள்: {scopes}",
+    "createdLabel": "உருவாக்கப்பட்டது: {date}",
+    "revoke": "திரும்பப் பெறு",
+    "createKeyTitle": "புதிய விசையை உருவாக்கு",
+    "keyNamePlaceholder": "விசையின் பெயர்",
+    "selectScopes": "நோக்கங்களைத் தேர்ந்தெடுக்கவும்",
+    "createKeyButton": "API விசையை உருவாக்கு",
+    "flagsTitle": "அம்சக் கொடிகள்",
+    "loadingFlags": "அம்சக் கொடிகளை ஏற்றுகிறது...",
+    "enabled": "இயக்கப்பட்டது",
+    "experimentsTitle": "சோதனைகள்",
+    "loadingExperiments": "சோதனைகளை ஏற்றுகிறது...",
+    "assign": "ஒதுக்கு",
+    "defaultKeyName": "புதிய API விசை"
+  },
+  "wallet": {
+    "title": "என் பணப்பை",
+    "signInRequired": "உங்கள் பணப்பையை அணுக உள்நுழையவும்.",
+    "subtitle": "உங்கள் மெய்நிகர் நாணய இருப்பைச் சம்பாதித்து, செலவிட்டு, கண்காணியுங்கள்",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "பரிசு டோக்கன்கள்",
+    "earnByParticipating": "செயலில் பங்கேற்பதன் மூலம் சம்பாதியுங்கள்",
+    "coinUse": "ஊக்கங்கள், பரிசுகள் மற்றும் பிரீமியம் அம்சங்களுக்குப் பயன்படுத்துங்கள்",
+    "weeklyBonus": "வாராந்திர போனஸ்",
+    "weeklyBonusRemaining": "700 நாணயங்கள் மீதம்",
+    "claimBonus": "போனஸைப் பெறுங்கள்",
+    "viewHistory": "வரலாற்றைக் காணவும்",
+    "sendToFriends": "நண்பர்கள் மற்றும் பொருத்தங்களுக்கு அனுப்பவும்",
+    "sendAsGifts": "உங்கள் பொருத்தங்களுக்குப் பரிசாக அனுப்பவும்",
+    "sendGift": "பரிசை அனுப்பவும்",
+    "transactionHistory": "பரிவர்த்தனை வரலாறு",
+    "quickActions": "விரைவு நடவடிக்கைகள்",
+    "quickActionsDesc": "நாணயங்களை உடனடியாகச் சம்பாதிக்கவும் அல்லது செலவிடவும்",
+    "dailyLogin": "தினசரி உள்நுழைவு",
+    "earnCoinsAmount": "{count} நாணயங்கள் சம்பாதியுங்கள்",
+    "claimNow": "இப்போது பெறுங்கள்",
+    "completeProfile": "சுயவிவரத்தை நிறைவு செய்",
+    "completed": "முடிந்தது",
+    "viewMatches": "பொருத்தங்களைக் காணவும்",
+    "view": "காணவும்",
+    "recentActivity": "சமீபத்திய செயல்பாடு",
+    "recentActivityDesc": "உங்கள் சமீபத்திய நாணய வருவாய் மற்றும் செலவு",
+    "balanceLabel": "இருப்பு: {balance}",
+    "noTransactions": "இன்னும் பரிவர்த்தனை வரலாறு இல்லை",
+    "loadError": "பணப்பையை ஏற்றுவதில் பிழை: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "சமூகப் பரிந்துரைகள்",
+    "signInDesc": "தனிப்பயன் பரிந்துரைகளைப் பெற உள்நுழையவும்.",
+    "title": "பரிந்துரைக்கப்பட்ட சமூகங்கள்",
+    "subtitle": "உங்கள் ஆர்வங்கள் மற்றும் இணைப்புகளின் அடிப்படையில் நீங்கள் விரும்புவீர்கள் என்று நாங்கள் நினைக்கும் சமூகங்கள்",
+    "loadError": "பரிந்துரைகளை ஏற்றுவதில் பிழை: {error}",
+    "members": "{count} உறுப்பினர்கள்",
+    "activity": "{score} செயல்பாடு",
+    "whyRecommended": "ஏன் பரிந்துரைக்கப்பட்டது:",
+    "joined": "சேர்ந்தாயிற்று",
+    "joining": "சேருகிறது…",
+    "joinCommunity": "சமூகத்தில் சேரவும்",
+    "share": "பகிரவும்",
+    "noRecommendations": "இன்னும் பரிந்துரைகள் இல்லை",
+    "noRecommendationsDesc": "தனிப்பயன் சமூகப் பரிந்துரைகளைப் பெற உங்கள் சுயவிவரத்தை நிறைவு செய்து பயன்பாட்டுடன் ஈடுபடுங்கள்.",
+    "completeProfile": "உங்கள் சுயவிவரத்தை நிறைவு செய்யவும்",
+    "joinedNotice": "{name} இல் சேர்ந்தீர்கள்",
+    "alreadyMemberNotice": "நீங்கள் ஏற்கனவே {name} இன் உறுப்பினர்",
+    "joinError": "இந்தச் சமூகத்தில் சேர முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "linkCopied": "இணைப்பு நகலெடுக்கப்பட்டது",
+    "copyLinkHint": "பகிர முகவரிப் பட்டியிலிருந்து பக்க இணைப்பை நகலெடுக்கவும்"
   }
 }

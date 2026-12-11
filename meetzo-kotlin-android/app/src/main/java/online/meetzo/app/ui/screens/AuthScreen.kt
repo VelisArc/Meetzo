@@ -70,6 +70,7 @@ fun AuthScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val errorMessage by viewModel.errorMessage.observeAsState()
     val statusMessage by viewModel.statusMessage.observeAsState()
+    val twoFactorChallenge by viewModel.twoFactorChallenge.observeAsState()
 
     var isSignUp by remember { mutableStateOf(false) }
     var useOtpLogin by remember { mutableStateOf(false) }
@@ -80,6 +81,7 @@ fun AuthScreen(
     var showPassword by remember { mutableStateOf(false) }
     var showOtpDialog by remember { mutableStateOf(false) }
     var otpCode by remember { mutableStateOf("") }
+    var twoFactorCode by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
 
     var showResetDialog by remember { mutableStateOf(false) }
@@ -631,6 +633,54 @@ fun AuthScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showOtpDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Two-factor step: shown whenever the server held the session for 2FA
+    // (password/OTP/Google logins funnel through applyAuthResponse). Without
+    // this dialog, accounts with 2FA enabled could never sign in here.
+    if (twoFactorChallenge != null) {
+        AlertDialog(
+            onDismissRequest = {
+                twoFactorCode = ""
+                viewModel.clearTwoFactorChallenge()
+            },
+            title = { Text("Two-factor authentication") },
+            text = {
+                Column {
+                    Text("Enter the 6-digit code from your authenticator app, or one of your recovery codes.")
+                    OutlinedTextField(
+                        value = twoFactorCode,
+                        onValueChange = { twoFactorCode = it.filter { c -> c.isLetterOrDigit() || c == '-' }.uppercase().take(16) },
+                        label = { Text("Authentication code") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    )
+                    if (!errorMessage.isNullOrBlank()) {
+                        Text(
+                            text = errorMessage.orEmpty(),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.verifyTwoFactorLogin(twoFactorCode) },
+                    enabled = twoFactorCode.length >= 6 && !isLoading
+                ) { Text("Verify") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        twoFactorCode = ""
+                        viewModel.clearTwoFactorChallenge()
+                    }
+                ) { Text("Cancel") }
             }
         )
     }

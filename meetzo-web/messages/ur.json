@@ -148,7 +148,7 @@
     "yesterday": "کل",
     "send": "بھیجیں",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "AI سے چلنے والا پروفائل تجزیہ اور بہتری",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -376,7 +376,8 @@
     "visibility_public": "عوامی",
     "visibility_private": "نجی",
     "visibility_hidden": "پوشیدہ",
-    "visibility_invite_only": "صرف دعوت"
+    "visibility_invite_only": "صرف دعوت",
+    "removeAttachment": "منسلکہ ہٹائیں"
   },
   "chat": {
     "title": "پیغامات",
@@ -480,7 +481,14 @@
     "suggestOpeners": "بات شروع کرنے کی تجاویز",
     "refreshOpeners": "نئے خیالات دیکھیں",
     "editBeforeSending": "ترمیم کے لیے ایک جملہ چنیں؛ بھیجیں دبانے تک کچھ نہیں بھیجا جائے گا۔",
-    "browseCuratedOpeners": "گفتگو کے آغاز دیکھیں"
+    "browseCuratedOpeners": "گفتگو کے آغاز دیکھیں",
+    "transcribeVoiceNote": "صوتی نوٹ نقل کریں",
+    "scheduleMessage": "پیغام شیڈول کریں",
+    "pendingCount": "{count} زیرِ التوا",
+    "deliverAt": "ترسیل کا وقت",
+    "schedulePlaintext": "سادہ متن پیغام شیڈول کریں",
+    "schedulePlaintextNote": "پیغام سادہ متن کے طور پر محفوظ کیا جاتا ہے اور منتخب وقت پر اس میچ کو بھیجا جاتا ہے۔ زیرِ التوا رہتے ہوئے آپ اسے منسوخ کر سکتے ہیں۔",
+    "cancelScheduled": "منسوخ کریں"
   },
   "activity": {
     "title": "سرگرمی",
@@ -865,7 +873,11 @@
     "digitLabel": "ہندسہ {index}",
     "resetCodeGroupLabel": "6 ہندسوں کا ری سیٹ کوڈ",
     "codeIncomplete": "براہ کرم مکمل 6 ہندسوں کا تصدیقی کوڈ درج کریں۔",
-    "resetCodeIncomplete": "مکمل 6 ہندسوں کا کوڈ درج کریں۔"
+    "resetCodeIncomplete": "مکمل 6 ہندسوں کا کوڈ درج کریں۔",
+    "twoFactorTitle": "دو مرحلہ توثیق",
+    "twoFactorDesc": "یہ اکاؤنٹ تصدیقی ایپ سے محفوظ ہے۔",
+    "twoFactorCodeLabel": "تصدیقی یا بیک اپ کوڈ",
+    "twoFactorPlaceholder": "123456 یا XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "ترجیحات",
@@ -942,7 +954,8 @@
     "diet": "خوراک",
     "politics": "سیاست",
     "smoking": "سگریٹ نوشی",
-    "drinking": "شراب نوشی"
+    "drinking": "شراب نوشی",
+    "dealBreakersHint": "انہیں فیصلہ کن شرائط کے طور پر استعمال کریں: منتخب کردہ ہر زمرہ لازمی ہے۔ ایک زمرے میں متعدد انتخاب متبادل ہیں۔ جب ترجیحات بدلیں تو انتخاب صاف کریں۔"
   },
   "report": {
     "report": "رپورٹ",
@@ -996,7 +1009,23 @@
     "shareTitle": "Meetzo پر {name}",
     "shareText": "Meetzo پر {name} کا پروفائل دیکھیں! ✨",
     "prevPhoto": "پچھلی تصویر",
-    "nextPhoto": "اگلی تصویر"
+    "nextPhoto": "اگلی تصویر",
+    "reportProfile": "پروفائل رپورٹ کریں",
+    "blockProfile": "پروفائل بلاک کریں",
+    "shareProfile": "پروفائل شیئر کریں",
+    "likedWaiting": "پسند کیا — ان کی قبولیت کا انتظار",
+    "voiceIntroduction": "آواز تعارف",
+    "reasonsIntro": "یہ وجوہات ان پروفائل تفصیلات کا موازنہ کرتی ہیں جو آپ دونوں نے شیئر کرنا منتخب کیں۔ یہ مطابقت اسکور یا تعلق کا وعدہ نہیں ہیں۔",
+    "reasonsUseful": "کیا یہ وجوہات مفید تھیں؟",
+    "useful": "مفید",
+    "notUseful": "مفید نہیں",
+    "reasonsSaved": "محفوظ ہو گیا؛ مستقبل کی دریافت درجہ بندی اسے مدنظر رکھے گی۔",
+    "profileUnavailable": "پروفائل دستیاب نہیں",
+    "profileUnavailableDesc": "یہ پروفائل ہٹا دی گئی ہو سکتی ہے، گمنام موڈ میں ہو سکتی ہے، یا لنک غلط ہے۔",
+    "aboutMe": "میرے بارے میں",
+    "lifestyleTraits": "طرزِ زندگی اور خصوصیات",
+    "openInApp": "Meetzo ایپ میں کھولیں",
+    "exploreSingles": "Meetzo پر سنگلز تلاش کریں"
   },
   "labels": {
     "woman": "خاتون",
@@ -1234,7 +1263,8 @@
     "yearsOld": "سالہ",
     "yourNamePreview": "آپ کا نام",
     "namePreviewCaption": "پروفائل کا پیش نظارہ — اس طرح آپ مماثل نظر آئیں گے ۔",
-    "nameChangeLater": "آپ اسے بعد میں اپنی پروفائل میں تبدیل کر سکتے ہیں ۔"
+    "nameChangeLater": "آپ اسے بعد میں اپنی پروفائل میں تبدیل کر سکتے ہیں ۔",
+    "cityPlaceholder": "مثلاً کراچی، لاہور، اسلام آباد"
   },
   "verify": {
     "title": "اپنی ای میل کی تصدیق کریں",
@@ -1599,7 +1629,21 @@
     "cookies": "کوکیز",
     "guidelines": "کمیونٹی رہنما اصول",
     "dataDeletion": "ڈیٹا حذف کرنا",
-    "refund": "رقم واپسی کی پالیسی"
+    "refund": "رقم واپسی کی پالیسی",
+    "linksLabel": "قانونی لنکس",
+    "supportLink": "سپورٹ",
+    "childSafetyLink": "بچوں کی حفاظت",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "ایڈمن کنسول",
@@ -1883,7 +1927,8 @@
     "myPurchasesDesc": "پلان، پیک اور ریفنڈ",
     "rewardsHub": "انعامات",
     "coupleSpace": "مشترکہ جگہ",
-    "coupleSpaceDesc": "مشترکہ یادوں، سنگِ میل اور منصوبوں کے لیے نجی جگہ۔"
+    "coupleSpaceDesc": "مشترکہ یادوں، سنگِ میل اور منصوبوں کے لیے نجی جگہ۔",
+    "privacyCenterDesc": "دریافت، مقام، پیغام برقرار رکھنا اور آلات"
   },
   "error": {
     "title": "کچھ غلط ہو گیا",
@@ -2501,7 +2546,8 @@
     "confirm": "چیک ان کی تصدیق کریں",
     "signIn": "چیک ان کے لیے سائن ان کریں",
     "footnote": "چیک ان لنک ایک مقصد کے لیے اور وقت کی حد کے ساتھ ہے۔",
-    "error": "چیک ان مکمل نہیں ہو سکا۔"
+    "error": "چیک ان مکمل نہیں ہو سکا۔",
+    "eyebrow": "Meetzo ایونٹ"
   },
   "trustedContact": {
     "title": "قابلِ اعتبار رابطے کی دعوت قبول کریں",
@@ -2577,7 +2623,7 @@
     "passOwned": "پاس فعال ہے",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "انعام حاصل نہیں ہو سکا",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "اپنی پیش رفت دیکھنے کے لیے سائن ان کریں۔",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "اگلی سطح تک XP",
+    "dailyLogin": {
+      "dayStreak": "دنوں کی ترتیب",
+      "title": "روزانہ لاگ ان بونس",
+      "alreadyCheckedIn": "آج پہلے ہی چیک ان ہو گیا ہے!",
+      "pointsAwarded": "+{points} پوائنٹس ملے!",
+      "checkInFailed": "ابھی چیک ان نہیں ہو سکا۔",
+      "milestoneReached": "🎉 سنگِ میل حاصل! اپنا بونس انعام حاصل کریں!",
+      "dailyHint": "پوائنٹس کمانے اور ترتیب بنانے کے لیے روزانہ لاگ ان کریں",
+      "claimed": "حاصل کر لیا!",
+      "processing": "کارروائی جاری ہے...",
+      "points": "+{points} پوائنٹس"
+    },
+    "achievementsHint": "بونس لائلٹی پوائنٹس حاصل کرنے کے لیے سنگِ میل مکمل کریں۔",
+    "claimButton": "حاصل کریں",
+    "claimedPoints": "+{points} لائلٹی پوائنٹس حاصل کیے!",
+    "claimUnavailable": "ابھی حاصل نہیں ہو سکتا۔",
+    "achievementItems": {
+      "first_match": {
+        "title": "پہلا میچ",
+        "description": "Meetzo پر اپنا پہلا میچ حاصل کریں"
+      },
+      "first_message": {
+        "title": "پہلا پیغام",
+        "description": "کسی میچ کو اپنا پہلا پیغام بھیجیں"
+      },
+      "profile_complete": {
+        "title": "مکمل پروفائل",
+        "description": "پروفائل کے تمام حصے پُر کریں"
+      },
+      "verified_account": {
+        "title": "تصدیق شدہ اکاؤنٹ",
+        "description": "اپنے پروفائل کی تصدیق کرائیں"
+      },
+      "first_super_like": {
+        "title": "Super Like ستارہ",
+        "description": "اپنا پہلا Super Like بھیجیں"
+      },
+      "100_total_likes": {
+        "title": "لائک پرو",
+        "description": "کل 100 لائکس بھیجیں"
+      },
+      "500_total_likes": {
+        "title": "محبت کا شوقین",
+        "description": "کل 500 لائکس بھیجیں"
+      },
+      "100_messages": {
+        "title": "باتونی ساتھی",
+        "description": "100 پیغامات بھیجیں"
+      },
+      "5_referrals": {
+        "title": "دوست ساز",
+        "description": "5 کامیاب ریفرلز حاصل کریں"
+      },
+      "first_referral": {
+        "title": "مددگار ہیرو",
+        "description": "کسی دوست کو کامیابی سے ریفر کریں"
+      }
+    },
+    "profileBadges": "پروفائل بیجز",
+    "badgesSelectHint": "اپنے پروفائل پر دکھانے کے لیے زیادہ سے زیادہ 6 بیجز منتخب کریں",
+    "rewardsCatalog": "انعامات کی فہرست"
   },
   "accessibilityCenter": {
     "eyebrow": "رسائی",
@@ -3265,7 +3372,7 @@
     "copied": "کاپی ہو گئی",
     "close": "بند کریں",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "اینڈ پوائنٹ اور جوابی زمرے کے لحاظ سے روزانہ کی درخواستوں کے کل اعداد۔",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{days} دنوں میں {requests} درخواستیں",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "اس مدت میں اس کلید کے لیے کوئی درخواست درج نہیں ہوئی۔",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "استعمال کا ڈیٹا لوڈ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "استعمال کی گنتی {days} دن تک رکھی جاتی ہے۔ درخواست کے اجسام، سوالات کی تار، API کلیدیں اور IP پتے محفوظ نہیں کیے جاتے۔",
+    "usageRevokedKey": "یہ کلید منسوخ کر دی گئی ہے؛ رپورٹ میں صرف محفوظ تاریخ دکھائی جاتی ہے۔",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "بہتر ڈیٹنگ کے لیے آپ کا ذاتی AI اسسٹنٹ۔ پروفائل فیڈبیک، گفتگو میں مدد، ڈیٹ آئیڈیاز اور رشتوں کے مشورے پائیں۔",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "AI ڈیٹنگ کوچ لوڈ ہو رہا ہے...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "اپنے پروفائل کا تجزیہ کریں اور قابلِ عمل بہتری پائیں",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "کسی بھی گفتگو کے مرحلے کے لیے پیغامات کی تجاویز پائیں",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "اپنے میچ کے مطابق بہترین ڈیٹ کا منصوبہ بنائیں",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "ڈیٹنگ کے چیلنجز کے لیے ماہر رہنمائی",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "اپنے AI کوچ کے ساتھ جاری گفتگوئیں",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "وقت کے ساتھ اپنے پروفائل اسکور پر نظر رکھیں",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "ابھی تک کوئی خوبی پہچانی نہیں گئی۔ کیا کام کر رہا ہے یہ دیکھنے کے لیے تجزیہ چلائیں!",
+    "noImprovements": "بڑی بہتری کی ضرورت نہیں۔ بہت خوب!",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "ابھی تک کوئی میچ نہیں۔ کوئی ملنے کے لیے سوائپ کرنا شروع کریں!",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "دیکھنے کے لیے خطرے کے اشارے",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "ایک میچ اور گفتگو کا مرحلہ منتخب کریں، پھر تجاویز پائیں پر کلک کریں",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "ہائیکنگ، کافی، آرٹ (کامے سے الگ کریں)",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "ابھی تک کوئی ڈیٹ کا منصوبہ نہیں",
+    "noPlansDesc": "ایک میچ منتخب کریں، ترجیحات مقرر کریں اور ڈیٹ کا منصوبہ بنائیں پر کلک کریں",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "مثلاً، 3 ماہ، 1 سال",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "آپ کے ذہن میں جو ہے بیان کریں...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "مواصلات، اعتماد، مستقبل کے منصوبے (کامے سے الگ کریں)",
+    "issuesHint": "مخصوص مسائل کی کامے سے الگ فہرست",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "ایک میچ منتخب کریں، اپنی تشویش بیان کریں اور مشورہ پائیں پر کلک کریں",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "کسی بھی موضوع پر اپنے AI ڈیٹنگ کوچ سے گفتگو شروع کریں",
+    "topicPlaceholder": "مثلاً، پہلی ڈیٹ کی گھبراہٹ سے کیسے نمٹیں، پروفائل فیڈبیک، گفتگو کی مہارت...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "اپنے سیشن کے لیے موضوع درج کریں",
+    "fillRequired": "براہ کرم تمام ضروری خانے پُر کریں",
+    "error": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "اپنی تصاویر، بائیو اور مجموعی پروفائل پر ذاتی فیڈبیک کے لیے پروفائل کا تجزیہ کریں پر کلک کریں",
+    "noSessionsYet": "ابھی تک کوئی کوچنگ سیشن نہیں",
+    "noSessionsDesc": "ڈیٹنگ سے متعلق کسی بھی چیز پر اپنے AI کوچ سے بات کرنے کے لیے سیشن شروع کریں",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "یہاں کوئی فوری بہتری دستیاب نہیں",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "بمقابلہ آپ کے بہترین میچز"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "اسی جیسے اراکین کے خلاف آپ کے پروفائل کا موزانہ کیا جا رہا ہے…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "ابھی تک کوئی ڈیٹ آئیڈیا نہیں",
+      "datesDesc": "آپ دونوں کے لیے مخصوص ڈیٹ آئیڈیاز بنائیں۔",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "آپ کی گفتگوؤں سے بصیرتیں یہاں ظاہر ہوں گی۔",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "ایک ساتھ حاصل شدہ سنگِ میل یہاں منائے جائیں گے۔",
+      "patterns": "ابھی تک کوئی نمونے نہیں ملے",
+      "patternsDesc": "بات چیت جاری رکھیں — دہرائے جانے والے نمونے خود سامنے آئیں گے۔"
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "اپنی پہلی بصیرت بنائیں",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "آپ کے کوچ کو لوڈ نہیں کیا جا سکا۔ براہ کرم دوبارہ کوشش کریں۔",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "ابھی تک کوئی کوچنگ سیشن نہیں",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "آپ کی گفتگوئیں مواصلات کے انداز کے بارے میں کیا ظاہر کرتی ہیں۔",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "اپنے کوچ سے کچھ بھی پوچھیں…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "ڈیٹ سے پہلے حوصلہ افزائی",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "آپ کی اگلی ڈیٹ کے لیے تازہ منصوبے",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "جو آپ بھیجتے ہیں اسے بہتر بنائیں",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "آپ کی صورتحال کے لیے رہنمائی",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "اپنے کوچ سے بات کرنے کے لیے سائن ان کریں۔",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "آپ کے پروفائل، گفتگوؤں اور ڈیٹس کے لیے ذاتی کوچنگ۔",
+    "welcomeTitle": "آپ کا AI رشتہ کوچ",
+    "datingCoachPlaceholder": "اپنے ڈیٹنگ کوچ سے پوچھیں..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "پروفائل کی بہتری، گفتگو کے تجزیے، ڈیٹ کی منصوبہ بندی اور حکمت عملی کے لیے آپ کا ذاتی AI ڈیٹنگ اسسٹنٹ",
+    "subtitle": "اپنے ڈیٹنگ کی کامیابی کو بہتر بنانے کے لیے ذاتی رہنمائی پائیں",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "آپ کے AI ڈیٹنگ کوچ میں خوش آمدید",
+      "description": "اپنے پروفائل، گفتگوؤں اور ڈیٹنگ حکمت عملی پر ذاتی رہنمائی پائیں۔ ہمارا AI کوچ آپ کی سرگرمی کا تجزیہ کر کے قابلِ عمل سفارشات دیتا ہے۔",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "آپ کی موجودہ سرگرمی پر مبنی فوری سفارشات",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "اس وقت کوئی فوری سفارش نہیں۔ اچھا کام جاری رکھیں!",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "مخصوص بہتری کی سفارشات کے ساتھ آپ کے پروفائل کا AI سے چلنے والا تجزیہ",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "مخصوص میچز کے ساتھ آپ کے چیٹ طرز کا گہرا جائزہ",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "آپ کی چیٹ حرکیات کے بارے میں AI سے چلنے والی بصیرتیں",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "تجزیے کے لیے رابطے تلاش کرنے کے لیے سوائپ کرنا شروع کریں!",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "آپ کے مشترکہ دلچسپیوں کے مطابق AI کی تجویز کردہ ڈیٹ آئیڈیاز",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "مشترکہ دلچسپیوں پر مبنی ذاتی تجاویز",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "ذاتی ڈیٹ آئیڈیاز کے لیے ایک میچ منتخب کریں"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "آپ کے پاس ابھی تک کوئی میچ نہیں۔ اپنے لوگوں کو تلاش کرنے کے لیے سوائپ کرنا شروع کریں۔",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "ڈیٹنگ کامیابی کے لیے آپ کا ذاتی 4 ہفتے کا عمل کا منصوبہ",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "اپنے ذاتی ڈیٹنگ کوچ سے بات کریں",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "ہائے! میں آپ کا AI ڈیٹنگ کوچ ہوں",
+        "description": "اپنے پروفائل، گفتگوؤں، ڈیٹس یا ڈیٹنگ حکمت عملی کے بارے میں مجھ سے کچھ بھی پوچھیں۔ میں آپ کو کامیاب ہونے میں مدد کے لیے حاضر ہوں۔",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "ڈیٹنگ کے بارے میں مجھ سے کچھ بھی پوچھیں...",
+      "noMessages": "سوال پوچھ کر گفتگو شروع کریں!",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "آپ کی گفتگوئیں صحت مند لگ رہی ہیں۔",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "اس گفتگو کے چلنے کا خلاصہ۔",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "ڈیٹنگ اور رشتوں کے لیے ذاتی کوچنگ",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "آپ کے پاس ابھی تک کوئی میچ نہیں۔",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "آپ دونوں کے لیے مخصوص ڈیٹ کے منصوبے بنائیں۔",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "ابھی کچھ لکھیں، منتخب کریں کہ کب کھلے، اور مستقبل کے آپ (یا جس کی آپ پرواہ کرتے ہیں) کو بالکل ٹھیک لمحے میں موصول ہونے دیں۔",
+    "signIn": "اپنے ٹائم کیپسول سیل اور کھولنے کے لیے سائن ان کریں۔",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title} {time} میں کھلے گا",
+    "loadError": "ہم آپ کے کیپسول لوڈ نہیں کر سکے۔",
+    "saveError": "ہم وہ کیپسول سیل نہیں کر سکے۔",
+    "actionError": "وہ کارروائی مکمل نہیں ہوئی۔",
+    "invalidDate": "درست کھلنے کی تاریخ منتخب کریں۔",
+    "sealedNotice": "سیل کر دیا گیا۔ وقت آنے پر کھلے گا۔",
+    "openedNotice": "کھول دیا گیا۔ سکون سے دیکھیں۔",
+    "confirmCancel": "اس کیپسول کو واپس لیں؟ وصول کنندہ اسے کبھی نہیں دیکھے گا۔",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "ایک کیپسول میں خط، وعدہ، تصویر یا آج کی یاد ہو سکتی ہے۔",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "یہ {time} میں کھلے گا۔ اندر کے الفاظ تب تک رکھے جائیں گے۔",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "کیسا لگا؟",
+    "reacted": "آپ کا ردِعمل بھیجنے والے کے پاس ہے۔",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "ایک نیا کیپسول سیل کریں",
+      "hint": "کھلنے سے پہلے صرف آپ اس میں ترمیم کر سکتے ہیں۔ اس کے بعد یہ لمحے کا ہے۔",
+      "recipient": "یہ کس کے لیے ہے؟",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "وہ بات لکھیں جو آپ چاہتے ہیں وہ بعد میں پڑھیں…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "نوٹ شامل کریں (اختیاری)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "آج کیسا محسوس ہو رہا ہے؟",
+      "moodLabel": "موڈ",
+      "veryLow": "بہت کم",
+      "veryHigh": "بہت زیادہ",
+      "notePlaceholder": "ذہن میں کچھ ہے؟"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "ابھی تک کوئی ڈیٹا نہیں",
+      "noDataDesc": "تجزیات دیکھنے کے لیے اپنا پہلا موڈ چیک ان مکمل کریں۔",
+      "noMoodData": "ابھی تک موڈ کا کوئی ڈیٹا دستیاب نہیں۔"
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "اپنی تاریخ دیکھنے کے لیے چند موڈ چیک اِن مکمل کریں۔"
+      "noData": "اپنی تاریخ دیکھنے کے لیے چند موڈ چیک اِن مکمل کریں۔",
+      "checkinsTitle": "{day}: {count} چیک ان",
+      "hoverHint": "چیک ان کی گنتی دیکھنے کے لیے دنوں پر کرسر گھمائیں"
+    },
+    "moods": {
+      "happy": "خوش",
+      "sad": "اداس",
+      "anxious": "پریشان",
+      "energetic": "توانا",
+      "tired": "تھکا ہوا",
+      "neutral": "غیر جانبدار",
+      "excited": "پرجوش",
+      "stressed": "تناؤ میں",
+      "relaxed": "پرسکون"
+    },
+    "categories": {
+      "emotional": "جذباتی",
+      "physical": "جسمانی",
+      "social": "سماجی",
+      "career": "کیریئر",
+      "relationships": "تعلقات",
+      "personal_growth": "ذاتی ترقی",
+      "stress": "تناؤ",
+      "sleep": "نیند",
+      "diet": "غذا",
+      "exercise": "ورزش",
+      "mindfulness": "ذہنی آگاہی"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "AI سے چلنے والا پروفائل تجزیہ اور بہتری",
+    "loadError": "اصلاح کار لوڈ نہیں ہو سکا",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "اور مزید {count} تجاویز"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "بہترین کارکردگی والوں کے اعداد و شمار لائے جا رہے ہیں",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "کوئی فوری بہتری دستیاب نہیں"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "اپنے پروفائل کو بہتر بنانے کے لیے AI کی تجاویز پائیں",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "نقاط کمائیں، انعامات کھولیں اور اپنی پیش رفت دیکھیں",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "آپ کے نقاط کی تاریخ یہاں نظر آئے گی۔",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Meetzo تلاش کرتے ہوئے کامیابیاں کھولیں۔",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "اضافی بوسٹ کریڈٹ • ترجیحی میچنگ",
+      "gold": "روزانہ Super Like • VIP سپورٹ • خصوصی تقریبات",
+      "platinum": "ہفتہ وار بوسٹ • مفت تعریفیں • فیچرز تک جلد رسائی",
+      "diamond": "لامحدود Super Likes • ذاتی میچ میکر • حقیقی تقریبات"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{tier} تک {points} پوائنٹس باقی",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "سائن ان ضروری ہے",
+    "signInRequiredDesc": "اپنی لائلٹی حیثیت دیکھنے اور انعامات کمانے کے لیے براہ کرم سائن ان کریں۔",
+    "diamondBenefitsTitle": "🎉 Diamond فوائد!",
+    "diamondUnlocked": "مبارک ہو! آپ نے خصوصی Diamond درجے کے فوائد کھول دیے ہیں:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "ایونٹ کا عنوان درج کریں",
+      "descriptionPlaceholder": "اپنے ایونٹ کی وضاحت کریں...",
+      "tagsPlaceholder": "ٹیگ1، ٹیگ2، ٹیگ3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "ورچوئل ایونٹس لوڈ ہو رہے ہیں...",
+    "gridView": "گرڈ ویو",
+    "listView": "فہرست ویو"
   },
   "advancedSafety": {
     "title": "حفاظت اور اعتماد کا مرکز",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "آپ کے ڈیٹنگ طرز، میچ کے امکان اور ذاتی سفارشات کے بارے میں AI سے چلنے والی بصیرتیں",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "ابھی تک کوئی خوبی پہچانی نہیں گئی۔ اپنی خوبی دیکھنے کے لیے پروفائل مکمل کریں اور زیادہ جڑیں!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "کوئی بڑا موقع شناخت نہیں ہوا۔ آپ بہت اچھا کر رہے ہیں!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "اگلے پیغام پر جواب کی شرح",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "آخری لاگ ان سے دن",
+      "daysSinceLastMatch": "آخری میچ سے دن",
+      "daysSinceLastMessage": "آخری پیغام سے دن"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "پریمیم فیچرز، ورچوئل کرنسی اور خصوصی اشیاء کے ساتھ اپنا تجربہ اپ گریڈ کریں",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "مدت کے اختتام پر منسوخ کریں",
+      "confirmCancel": "کیا آپ واقعی منسوخ کرنا چاہتے ہیں؟",
+      "confirmPause": "کیا آپ واقعی روکنا چاہتے ہیں؟ آپ پریمیم فیچرز تک رسائی کھو دیں گے۔",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "سکے، جواہرات، بوسٹ اور خصوصی اشیاء خریدیں",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "پروفائل تھیمز اور بیجز",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "غلط یا ختم شدہ کوڈ",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "جائزے کے تحت"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "ایک ہی جگہ تمام جدید پلیٹ فارم ماڈیولز دیکھیں اور آزمائیں",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "ایکو سسٹم ماڈیولز تک رسائی کے لیے سائن ان ہونا ضروری ہے",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "تعاونی فلٹرنگ، مواد پر مبنی اور سیاق و سباق والے بینڈٹس کے ساتھ ہائبرڈ ML سفارشات",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "ورچوئل کرنسی، سبسکرپشنز اور کریئیٹر ٹولز کے ساتھ ڈیجیٹل اشیاء کی مارکیٹ پلیس",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "قیمت: کم سے زیادہ",
+        "priceDesc": "قیمت: زیادہ سے کم"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "فی صارف زیادہ سے زیادہ {max}",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "خریداری ناکام ہو گئی۔ براہ کرم دوبارہ کوشش کریں۔",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "اپنے فلٹرز یا تلاش کی شرائط بدل کر دیکھیں",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "تدریجی رول آؤٹس، ٹارگٹنگ قواعد، A/B ٹیسٹنگ انضمام اور ریئل ٹائم جائزہ",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "اپنے فلٹرز یا تلاش تبدیل کر کے دیکھیں",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "کنکشنز کا انتظام، باہمی دریافت، اثر کے اسکور، اعتماد کے اسکور اور گراف سفارشات",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "کنکشنز شامل کر کے اپنا نیٹ ورک بنانا شروع کریں",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "کوئی باہمی کنکشن نہیں ملا",
+      "noMutualConnectionsDesc": "باہمی کنکشنز دریافت کرنے کے لیے مزید لوگوں سے جڑیں",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "ابھی تک کوئی اعتماد اسکور چیک نہیں ہوا",
+      "noTrustScoresDesc": "ان کا اعتماد اسکور دیکھنے کے لیے صارف ID درج کریں"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "آمدنی کے میٹرکس، برقرار رکھنے کے کوہورٹس، فنل تجزیہ، خودکار بصیرتیں اور حسبِ ضرورت ڈیش بورڈز",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "فی صارف اوسط آمدنی",
+        "arppu": "ادائیگی کرنے والے فی صارف اوسط آمدنی",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "اوسط ہفتہ 1 برقرار",
+        "avgWeek4Retention": "اوسط ہفتہ 4 برقرار",
+        "avgWeek12Retention": "اوسط ہفتہ 12 برقرار"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "اینالٹکس سیٹنگز میں فنلز بنائیں",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "ڈیٹا دیکھنے کے لیے کوہورٹ تجزیہ چلائیں",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "خودکار سفارشات دیکھنے کے لیے بصیرت سازی چلائیں"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "ML پر مبنی شناخت، انسانی جائزے کے ورک فلو، پالیسی کا نفاذ اور شفافیت کی رپورٹنگ",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "ہماری تعدیلی پالیسیاں کسی متن کا جائزہ کیسے لیں گی یہ دیکھنے کے لیے کوئی بھی متن درج کریں",
+      "placeholder": "تجزیے کے لیے متن درج کریں...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "آزاد تعیناتی کے ساتھ ماڈیولر مائیکرو سروسز",
+        "item2": "ریئل ٹائم WebSocket سپورٹ کے ساتھ ایونٹ پر مبنی فن تعمیر",
+        "item3": "تمام سروسز میں مشترکہ TypeScript اقسام"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "ہائبرڈ ML ماڈلز کے ساتھ AI سے چلنے والی سفارشات",
+        "item2": "ورچوئل کرنسی اور کریئیٹر معیشت کے ساتھ مارکیٹ پلیس",
+        "item3": "تدریجی رول آؤٹس اور A/B ٹیسٹنگ کے ساتھ فیچر فلیگز",
+        "item4": "اثر اسکورنگ اور اعتماد میٹرکس کے ساتھ سماجی گراف"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "تمام ماڈیولز کے لیے REST + WebSocket APIs",
+        "item2": "مشترکہ توثیق اور صارف کا سیاق",
+        "item3": "سروسز کے درمیان ریئل ٹائم ایونٹ اسٹریمنگ"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "تعاونی فلٹرنگ، مواد پر مبنی فلٹرنگ اور ہائبرڈ طریقوں کے ساتھ کثیر حکمت عملی سفارشی نظام"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "ہر ڈیٹ کے بعد ایک نجی، ایماندار جائزہ — آپ کو کیسا محسوس ہوا، کیا چمک پیدا ہوئی، اور آگے آپ کو کیا چاہیے۔ صرف تب اپنے میچ کے ساتھ شیئر کریں جب آپ دونوں منتخب کریں۔",
+    "signIn": "اپنی ڈیٹس پر غوروفکر کے لیے سائن ان کریں۔",
+    "loadError": "ہم آپ کے تاثرات لوڈ نہیں کر سکے۔",
+    "saveError": "ہم وہ تاثر محفوظ نہیں کر سکے۔",
+    "deleteError": "وہ تاثر حذف نہیں ہو سکا۔",
+    "mutualError": "ہم اس وقت باہمی منظر لوڈ نہیں کر سکے۔",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "محفوظ کر دیا گیا۔ ایماندار ڈیٹا، نرمی سے رکھا گیا۔",
+    "savedLowComfort": "محفوظ کر دیا گیا۔ جو ہوا وہ اہم ہے — اگر آپ کو غیر محفوظ محسوس ہو تو براہ کرم ابھی رابطہ کریں۔",
+    "pickPartner": "منتخب کریں یہ تاثر کس کے بارے میں ہے۔",
+    "confirmDelete": "یہ تاثر حذف کریں؟ یہ واپس نہیں ہو سکتا۔",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "لگتا ہے یہ ڈیٹ محفوظ محسوس نہیں ہوئی۔ آپ شائستگی سے زیادہ اہم ہیں۔",
+    "safetyLink": "حفاظتی مرکز کھولیں",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "تازہ ترین پہلے۔ فی اندراج پارٹنر کی مرئیت ٹوگل کرنے کے لیے شیئر آئیکن کو تھپتھپائیں۔",
+      "empty": "ابھی تک کچھ منعکس نہیں ہوا۔ آپ کی پہلی اندراج میں ایک منٹ سے کم لگے گا۔",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "کچھ اور تاثرات، اور یہاں چمک کا رجحان ظاہر ہوگا۔",
+      "trendUp": "چمک بڑھ رہی ہے (+{value} آپ کے پچھلے پانچ کے مقابلے میں)۔",
+      "trendDown": "چمک گھٹ رہی ہے (−{value} آپ کے پچھلے پانچ کے مقابلے میں)۔",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count} تاثر(ات) میں سکون کا اندیشہ ظاہر ہوا۔",
+      "tags": "آپ کے لیے ظاہر ہونے والے ٹیگز",
+      "tagStat": "{count}× · اوسط مزاج {mood}",
+      "noTags": "نمونے دیکھنے کے لیے اپنے تاثرات کو ٹیگ کریں۔",
+      "notes": "آپ کا ڈیٹا کیا کہہ رہا ہے",
+      "noNotes": "جیسے جیسے آپ غوروفکر کریں گے نمونے سامنے آئیں گے۔"
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "جب آپ دونوں ایک ہی ڈیٹ کے لیے تاثرات شیئر کریں گے تو آپ دونوں کو نرم مطابقت کا خلاصہ نظر آئے گا — کبھی خام نوٹس نہیں۔",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "صرف مزاج، توانائی، چمک، فیصلہ اور ٹیگز کبھی شیئر ہوتے ہیں۔ نوٹس اور سکون ہمیشہ نجی رہتے ہیں۔",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "{count} باہمی ڈیٹ(یں) ظاہر",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "ایک ہی ڈیٹ کے لیے آپ دونوں کو ایک تاثر شیئر کرنا ہوگا۔ جیسے ہی دونوں کریں گے یہ خود یہاں ظاہر ہو جائے گا۔",
+      "deltas": "Δ مزاج {mood} · Δ توانائی {energy} · Δ چمک {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "کافی اراکین شامل ہوتے ہی کوہورٹس ظاہر ہوں گے۔",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "تبدیلی تجزیات دیکھنے کے لیے فنل کی تعریف کریں۔",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "ڈیٹا جمع ہوتے ہی بصیرتیں ظاہر ہوں گی۔",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "پراڈکٹ اینالٹکس اور ترقی",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "یہ سماجی لنک ہٹائیں؟",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "دیگر اراکین کی تائید یہاں ظاہر ہوگی۔",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "اپنا سماجی ثبوت سنبھالنے کے لیے سائن ان کریں۔",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "تصدیق اور تائید کے ساتھ اعتماد بنائیں",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "دیگر اراکین اس پروفائل پر کتنا اعتماد کرتے ہیں",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "صارف ID درج کریں",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "اس رکن کا نیٹ ورک میں کتنا اثر ہے",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "اپنا نیٹ ورک بڑھانے کے لیے لوگوں سے جڑیں۔",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "اس رکن کے ساتھ کوئی باہمی کنکشن نہیں ملا۔",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "آپ کا نیٹ ورک بڑھتے ہی سفارشات ظاہر ہوں گی۔",
+    "noTrustScores": "ابھی تک کوئی اعتماد اسکور نہیں",
+    "noTrustScoresDesc": "حساب ہوتے ہی اعتماد کے اسکور یہاں ظاہر ہوں گے۔",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "کوئی اور تلاش یا زمرہ آزمائیں۔",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "قیمت: کم سے زیادہ",
+      "priceDesc": "قیمت: زیادہ سے کم"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "پروفائل کی شان اور مراعات پر کریڈٹس خرچ کریں",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "ہمارے سرپرستوں اور ماہرین سے ملیں",
+    "creatorsSubtitle": "تجربہ کار کریئیٹرز سے جڑیں جو Meetzo پر آپ کے سفر کی رہنمائی کر سکتے ہیں",
+    "searchCreatorsPlaceholder": "کریئیٹرز تلاش کریں...",
+    "allSpecialties": "تمام خصوصیات",
+    "datingCoach": "ڈیٹنگ کوچ",
+    "communication": "رابطہ",
+    "verifiedBadge": "تصدیق شدہ",
+    "reviewsCount": "{count} جائزے",
+    "sessionsCount": "{count} سیشنز",
+    "close": "بند کریں",
+    "messageCreator": "{name} کو پیغام بھیجیں",
+    "message": "پیغام",
+    "viewProfile": "پروفائل دیکھیں",
+    "noCreatorsFound": "آپ کی تلاش سے مماثل کوئی کریئیٹر نہیں ملا۔",
+    "loadCreatorsError": "کریئیٹرز لوڈ کرنے میں خرابی: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "شروع کرنے کے لیے فلیگ بنائیں۔",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "فیچر رول آؤٹس اور تجربات سنبھالیں",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "فی سطر ایک اصول…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "ٹیگز کو کوما سے الگ کریں۔",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "دعوتیں لوڈ ہو رہی ہیں",
+    "joinRequestsFor": "{name} کے لیے شمولیت کی درخواستیں",
+    "membershipRequests": "رکنیت کی درخواستیں",
+    "membershipRequestsDesc": "ان لوگوں کا جائزہ لیں جنہوں نے اس گروپ میں شامل ہونے کو کہا ہے۔"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "جائزہ لوڈ نہیں ہو سکا",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "ابھی تک کوئی شخصیت کا ڈیٹا نہیں",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Android کے لیے Meetzo",
+    "title": "Google Play پر Meetzo حاصل کریں",
+    "redirecting": "آپ کو Google Play Store پر سرکاری Meetzo Android ایپ کی طرف بھیجا جا رہا ہے۔",
+    "button": "Google Play سے ڈاؤن لوڈ کریں",
+    "continueWeb": "Meetzo Web پر جاری رکھیں"
+  },
+  "ecosystemDemo": {
+    "loading": "لوڈ ہو رہا ہے...",
+    "title": "ایکو سسٹم فیچرز ڈیمو",
+    "requiresAuth": "تصدیق درکار ہے",
+    "footerNote": "تمام اینڈ پوائنٹس کے لیے درست JWT تصدیق درکار ہے۔ API ایکسپلورر استعمال کریں یا اپنی ایپ میں ضم کریں۔",
+    "tabPersonality": "AI شخصیت",
+    "tabSocial": "سماجی گراف",
+    "tabCreator": "کریئیٹر معیشت",
+    "tabAnalytics": "پیشین گوئی تجزیات",
+    "tabHealth": "تعلق کی صحت",
+    "tabSafety": "اعلیٰ حفاظت",
+    "personalityEmpty": "\"ڈیٹا لوڈ کریں\" پر کلک کر کے اپنا شخصیت پروفائل دیکھیں",
+    "traitOpenness": "کھلا پن",
+    "traitConscientiousness": "ذمہ داری",
+    "traitExtraversion": "باہر پن",
+    "traitAgreeableness": "میل جول",
+    "traitEmotionalStability": "جذباتی استحکام",
+    "mbtiType": "MBTI کی قسم",
+    "attachmentStyle": "منسلک ہونے کا انداز",
+    "loveLanguage": "محبت کی زبان",
+    "communication": "رابطہ",
+    "conflictStyle": "اختلاف کا انداز",
+    "personalizedInsights": "ذاتی بصیرتیں",
+    "categoryLabel": "زمرہ: {category}",
+    "noFriendRecs": "ابھی تک دوستوں کی سفارش نہیں۔ ذاتی تجاویز کے لیے اپنا پروفائل مکمل کریں۔",
+    "recommendedConnections": "تجویز کردہ رابطے",
+    "userLabel": "صارف {id}...",
+    "matchScore": "میچ: {score}%",
+    "connect": "جڑیں",
+    "creatorEmpty": "اپنا تجزیاتی ڈیش بورڈ دیکھنے کے لیے کریئیٹر بنیں",
+    "subscribers": "سبسکرائبرز",
+    "revenue": "آمدنی",
+    "churnRate": "چھوڑنے کی شرح",
+    "topContent": "بہترین مواد",
+    "topPerformingContent": "بہترین کارکردگی والا مواد",
+    "contentStats": "{views} ویوز · ${earnings} کمائے",
+    "loadingChurn": "چھوڑنے کی پیشین گوئی لوڈ ہو رہی ہے...",
+    "churnRiskTitle": "چھوڑنے کے خطرے کا جائزہ",
+    "churnRiskDesc": "اگلے 30 دنوں میں صارف کے چھوڑنے کا امکان",
+    "keyRiskFactors": "کلیدی خطرے کے عوامل",
+    "recommendedActions": "تجویز کردہ اقدامات",
+    "healthEmptyTitle": "تعلق کی صحت دیکھنے کے لیے جوڑا منتخب کریں",
+    "healthEmptyDesc": "اس فیچر کے لیے فعال جوڑے کا رابطہ درکار ہے",
+    "healthScoreTitle": "تعلق صحت اسکور",
+    "healthScoreDesc": "مجموعی فلاح کا جائزہ",
+    "activeAlerts": "فعال انتباہات",
+    "severityLabel": "شدت: {severity}/10",
+    "loadingSafety": "حفاظتی اسکور لوڈ ہو رہا ہے...",
+    "safetyScoreTitle": "حفاظتی اسکور",
+    "safetyScoreDesc": "آپ کی پلیٹ فارم حفاظتی درجہ بندی",
+    "earnedBadges": "حاصل شدہ بیجز",
+    "scoreLabel": "اسکور: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "اعلان بند کریں",
+    "maintenance": "{product} اپ ڈیٹ ہو رہی ہے۔ کچھ فیچرز مختصراً دستیاب نہیں ہو سکتے۔"
+  },
+  "connectionReadiness": {
+    "title": "رابطے کی تیاری",
+    "description": "ایک نجی غور و فکر جو آپ کو یہ محسوس کرنے میں مدد دے کہ کیا تیار ہے اور کسے مزید وقت درکار ہے۔ آپ کے جوابات میچوں کے ساتھ شیئر نہیں ہوتے۔",
+    "refresh": "تیاری چیک ان ریفریش کریں",
+    "scaleHint": "ہر بیان کے لیے ایک جواب منتخب کریں۔ 1 = بالکل نہیں · 5 = بہت زیادہ",
+    "scoreOf": "5 میں سے {score}",
+    "attemptsLabel": "مکمل چیک ان: {count}",
+    "save": "نجی چیک ان محفوظ کریں",
+    "saving": "محفوظ ہو رہا ہے…",
+    "latestLabel": "تازہ ترین غور: {score}% · {archetype}",
+    "loadError": "آپ کا تیاری چیک ان لوڈ نہیں ہو سکا۔",
+    "saveError": "آپ کا چیک ان محفوظ نہیں ہو سکا۔",
+    "savedNotice": "آپ کا نجی چیک ان محفوظ ہو گیا ہے۔",
+    "updateRequired": "اس جائزے کو مکمل کرنے کے لیے ایپ اپ ڈیٹ درکار ہے۔ براہ کرم بعد میں دوبارہ کوشش کریں۔",
+    "questions": {
+      "rq_past_peace": "میں نے اپنے ماضی کے تعلقات کی تاریخ کے اہم حصوں سے صلح کر لی ہے۔",
+      "rq_knowing_self": "مجھے واضح معلوم ہے کہ میں کون ہوں اور تعلق میں کیا چاہتا/چاہتی ہوں۔",
+      "rq_life_stability": "میری موجودہ زندگی تعلق کے لیے جگہ بنانے کے لیے کافی مستحکم محسوس ہوتی ہے۔",
+      "rq_emotional_availability": "میں کسی نئے شخص کو جاننے کے لیے جذباتی طور پر دستیاب محسوس کرتا/کرتی ہوں۔",
+      "rq_calm_disagreement": "میں اختلافات کو سکون اور احترام سے عبور کر سکتا/سکتی ہوں۔",
+      "rq_time_energy": "میرے پاس ڈیٹنگ میں لگانے کے لیے وقت اور توانائی ہے۔",
+      "rq_trust_judgment": "کسی نئے شخص کو جاننے پر میں اپنے فیصلے پر بھروسہ کرتا/کرتی ہوں۔",
+      "rq_needs_communication": "میں اپنی ضروریات اور حدود واضح طور پر بتا سکتا/سکتی ہوں۔"
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "مجاز عملے کے اکاؤنٹ سے سائن ان کریں۔",
+    "restrictedWorkspace": "محدود عملہ ورک اسپیس",
+    "recentAudit": "حالیہ تعدیلی آڈٹ",
+    "waitingOnUser": "صارف کا انتظار",
+    "operationsTitle": "Meetzo آپریشنز",
+    "signalsNote": "اشارے صرف جائزے کے معاون ہیں۔ اکاؤنٹ پابندیوں کے لیے انسانی فیصلہ درکار ہے اور اپیل کا راستہ برقرار رہتا ہے۔",
+    "replyPlaceholder": "جواب (اختیاری)",
+    "operationsSubtitle": "کیس کے فیصلے، مرحلہ وار ریلیز، پروڈکٹ سگنلز اور ورکر کی صحت۔"
+  },
+  "spotlightAnalytics": {
+    "title": "اسپاٹ لائٹ تجزیات",
+    "subtitle": "اپنی اسپاٹ لائٹ جگہوں کی کارکردگی پر نظر رکھیں",
+    "exportReport": "رپورٹ برآمد کریں",
+    "lastDays": "پچھلے {days} دن",
+    "viewTitle": "اسپاٹ لائٹ تجزیات دیکھیں",
+    "viewDesc": "تفصیلی تجزیات دیکھنے کے لیے اسپاٹ لائٹ منتخب کریں",
+    "yourSessions": "آپ کے اسپاٹ لائٹ سیشنز",
+    "chooseSession": "سیشن منتخب کریں",
+    "sessionOption": "{date} · {minutes} منٹ · {impressions} تاثرات",
+    "spotlightIdPlaceholder": "اسپاٹ لائٹ ID درج کریں یا لنک پیسٹ کریں...",
+    "viewAnalytics": "تجزیات دیکھیں",
+    "sessionsLoadError": "آپ کے اسپاٹ لائٹ سیشنز لوڈ نہیں ہو سکے۔ آپ پھر بھی سیشن ID درج کر سکتے ہیں۔",
+    "noSpotlightSelected": "کوئی اسپاٹ لائٹ منتخب نہیں",
+    "selectSpotlightHint": "تجزیات دیکھنے کے لیے اوپر سے اسپاٹ لائٹ منتخب کریں",
+    "impressions": "تاثرات",
+    "uniqueViewers": "منفرد ناظرین",
+    "profileViews": "پروفائل ویوز",
+    "matches": "میچز",
+    "failedToLoad": "تجزیات لوڈ نہیں ہو سکیں",
+    "engagementRate": "مصروفیت کی شرح",
+    "engagementDesc": "منتخب مدت کے تاثرات پر تقسیم پروفائل کلکس۔"
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "API انتظام تک رسائی کے لیے براہ کرم سائن ان کریں۔",
+    "subtitle": "API کلیدیں، فیچر فلیگز اور تجربات کا انتظام کریں",
+    "keysTitle": "API کلیدیں",
+    "loadingKeys": "API کلیدیں لوڈ ہو رہی ہیں...",
+    "loadError": "API کلیدیں لوڈ کرنے میں خرابی: {error}",
+    "noKeys": "کوئی API کلید نہیں ملی۔ نیچے ایک بنائیں۔",
+    "scopesLabel": "دائرے: {scopes}",
+    "createdLabel": "بنائی گئی: {date}",
+    "revoke": "منسوخ کریں",
+    "createKeyTitle": "نئی کلید بنائیں",
+    "keyNamePlaceholder": "کلید کا نام",
+    "selectScopes": "دائرے منتخب کریں",
+    "createKeyButton": "API کلید بنائیں",
+    "flagsTitle": "فیچر فلیگز",
+    "loadingFlags": "فیچر فلیگز لوڈ ہو رہے ہیں...",
+    "enabled": "فعال",
+    "experimentsTitle": "تجربات",
+    "loadingExperiments": "تجربات لوڈ ہو رہے ہیں...",
+    "assign": "تفویض کریں",
+    "defaultKeyName": "نئی API کلید"
+  },
+  "wallet": {
+    "title": "میرا بٹوہ",
+    "signInRequired": "اپنے بٹوے تک رسائی کے لیے براہ کرم سائن ان کریں۔",
+    "subtitle": "اپنی ورچوئل کرنسی کے بیلنس کو کمائیں، خرچ کریں اور دیکھیں",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "گفٹ ٹوکنز",
+    "earnByParticipating": "فعال شرکت سے کمائیں",
+    "coinUse": "بوسٹس، تحائف اور پریمیم فیچرز کے لیے استعمال کریں",
+    "weeklyBonus": "ہفتہ وار بونس",
+    "weeklyBonusRemaining": "700 سکے باقی",
+    "claimBonus": "بونس حاصل کریں",
+    "viewHistory": "تاریخ دیکھیں",
+    "sendToFriends": "دوستوں اور میچوں کو بھیجیں",
+    "sendAsGifts": "اپنے میچوں کو تحائف کے طور پر بھیجیں",
+    "sendGift": "تحفہ بھیجیں",
+    "transactionHistory": "لین دین کی تاریخ",
+    "quickActions": "فوری اقدامات",
+    "quickActionsDesc": "سکے فوری کمائیں یا خرچ کریں",
+    "dailyLogin": "روزانہ لاگ ان",
+    "earnCoinsAmount": "{count} سکے کمائیں",
+    "claimNow": "ابھی حاصل کریں",
+    "completeProfile": "پروفائل مکمل کریں",
+    "completed": "مکمل",
+    "viewMatches": "میچز دیکھیں",
+    "view": "دیکھیں",
+    "recentActivity": "حالیہ سرگرمی",
+    "recentActivityDesc": "آپ کی حالیہ سکے کمائی اور خرچ",
+    "balanceLabel": "بیلنس: {balance}",
+    "noTransactions": "ابھی تک لین دین کی تاریخ نہیں",
+    "loadError": "بٹوہ لوڈ کرنے میں خرابی: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "کمیونٹی سفارشات",
+    "signInDesc": "ذاتی سفارشات کے لیے براہ کرم سائن ان کریں۔",
+    "title": "تجویز کردہ کمیونٹیز",
+    "subtitle": "آپ کی دلچسپیوں اور رابطوں کی بنیاد پر وہ کمیونٹیز جو ہمیں لگتا ہے آپ کو پسند آئیں گی",
+    "loadError": "سفارشات لوڈ کرنے میں خرابی: {error}",
+    "members": "{count} اراکین",
+    "activity": "{score} سرگرمی",
+    "whyRecommended": "تجویز کی وجہ:",
+    "joined": "شامل ہو گئے",
+    "joining": "شامل ہو رہے ہیں…",
+    "joinCommunity": "کمیونٹی میں شامل ہوں",
+    "share": "شیئر کریں",
+    "noRecommendations": "ابھی تک کوئی سفارش نہیں",
+    "noRecommendationsDesc": "ذاتی کمیونٹی سفارشات کے لیے اپنا پروفائل مکمل کریں اور ایپ سے جڑیں۔",
+    "completeProfile": "اپنا پروفائل مکمل کریں",
+    "joinedNotice": "{name} میں شامل ہو گئے",
+    "alreadyMemberNotice": "آپ پہلے سے {name} کے رکن ہیں",
+    "joinError": "اس کمیونٹی میں شامل نہیں ہو سکے۔ براہ کرم دوبارہ کوشش کریں۔",
+    "linkCopied": "لنک کلپ بورڈ پر کاپی ہو گیا",
+    "copyLinkHint": "شیئر کرنے کے لیے ایڈریس بار سے صفحے کا لنک کاپی کریں"
   }
 }

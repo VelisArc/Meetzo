@@ -1670,6 +1670,7 @@ function Archive({ size = 16, className }: { size?: number; className?: string }
 }
 
 function SessionModal({ session, onClose, onSendMessage, message, setMessage, sending }: { session: CoachSession; onClose: () => void; onSendMessage: () => void; message: string; setMessage: (v: string) => void; sending: boolean }) {
+  const t = useTranslations("aiCoach");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden animate-in zoom-in-95">
@@ -1709,7 +1710,7 @@ function SessionModal({ session, onClose, onSendMessage, message, setMessage, se
               value={message}
               onChange={e => setMessage(e.target.value)}
               onKeyDown={e => e.key === "Enter" && !sending && onSendMessage()}
-              placeholder="Ask your dating coach..."
+              placeholder={t("datingCoachPlaceholder")}
               className="flex-1 input-field"
               disabled={sending}
             />

@@ -1,5 +1,7 @@
 package online.meetzo.app.ui.screens.activity
 
+import android.net.Uri
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -11,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +28,8 @@ import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.ProfileAvatar
 import online.meetzo.app.ui.components.ProfileDetailSheet
 import online.meetzo.app.ui.screens.matches.formatRelativeTime
+import online.meetzo.app.viewmodel.AuthViewModel
+import online.meetzo.app.viewmodel.MatchViewModel
 import online.meetzo.app.viewmodel.UserViewModel
 
 private data class ActivityPersonCard(
@@ -38,6 +43,13 @@ private data class ActivityPersonCard(
 @Composable
 fun ActivityScreen(navController: NavController) {
     val viewModel: UserViewModel = hiltViewModel()
+    val matchViewModel: MatchViewModel = hiltViewModel()
+    val authViewModel: AuthViewModel = hiltViewModel()
+    val matches by matchViewModel.matches.observeAsState(emptyList())
+    val myAuthUser by authViewModel.userData.observeAsState()
+    val matchedUidToMatchId = remember(matches, myAuthUser?.uid) {
+        matches.associate { it.resolvePartnerUid(myAuthUser?.uid) to it.id }.filterKeys { it.isNotBlank() }
+    }
     val scope = rememberCoroutineScope()
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -57,10 +69,12 @@ fun ActivityScreen(navController: NavController) {
     fun loadAll() {
         scope.launch {
             loading = true
+            val matchesJob = async { matchViewModel.loadMatches() }
             val recRes = viewModel.getLikes(null).getOrNull() ?: emptyList()
             val sentRes = viewModel.getLikes("sent").getOrNull() ?: emptyList()
             val viewsRes = viewModel.getProfileViews().getOrNull() ?: emptyList()
             val compRes = viewModel.getCompliments().getOrNull() ?: emptyList()
+            matchesJob.await()
 
             receivedLikes = recRes
             sentLikes = sentRes
@@ -226,16 +240,23 @@ fun ActivityScreen(navController: NavController) {
                                 }
                             }
                             if (selectedTab in listOf(0, 1, 4)) {
-                                IconButton(onClick = {
-                                    scope.launch {
-                                        viewModel.swipe(item.uid, "like").onSuccess { resp ->
-                                            if (resp.matched) matchedId = resp.matchId
-                                            statusMsg = if (resp.matched) "It's a Match!" else "Liked back!"
-                                            loadAll()
-                                        }
+                                val existingMatchId = matchedUidToMatchId[item.uid]
+                                if (!existingMatchId.isNullOrBlank()) {
+                                    IconButton(onClick = { navController.navigate("chat/${Uri.encode(existingMatchId)}") }) {
+                                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = "Message match", tint = MaterialTheme.colorScheme.primary)
                                     }
-                                }) {
-                                    Icon(Icons.Filled.Favorite, contentDescription = "Like back", tint = MaterialTheme.colorScheme.primary)
+                                } else {
+                                    IconButton(onClick = {
+                                        scope.launch {
+                                            viewModel.swipe(item.uid, "like").onSuccess { resp ->
+                                                if (resp.matched) matchedId = resp.matchId
+                                                statusMsg = if (resp.matched) "It's a Match!" else "Liked back!"
+                                                loadAll()
+                                            }
+                                        }
+                                    }) {
+                                        Icon(Icons.Filled.Favorite, contentDescription = "Like back", tint = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }
@@ -246,8 +267,15 @@ fun ActivityScreen(navController: NavController) {
     }
 
     detailUser?.let { p ->
+        var detailLikeState by remember(p.uid) { mutableStateOf<LikeStateResponse?>(null) }
+        LaunchedEffect(p.uid) {
+            detailLikeState = viewModel.getLikeState(p.uid).dataOrNull
+        }
+        val resolvedMatchId = matchedUidToMatchId[p.uid] ?: detailLikeState?.matchId
         ProfileDetailSheet(
             profile = p,
+            isMatched = !resolvedMatchId.isNullOrBlank(),
+            likeState = detailLikeState,
             onDismiss = { detailUser = null },
             onLike = {
                 scope.launch {
@@ -263,6 +291,7 @@ fun ActivityScreen(navController: NavController) {
                     loadAll()
                 }
             },
+            onMessage = resolvedMatchId?.let { id -> { navController.navigate("chat/${Uri.encode(id)}") } },
             onReport = { reason, details ->
                 scope.launch { viewModel.reportUser(p.uid, reason, details) }
             },
@@ -280,7 +309,7 @@ fun ActivityScreen(navController: NavController) {
             confirmButton = {
                 Button(onClick = {
                     matchedId = null
-                    navController.navigate("chat/$id")
+                    navController.navigate("chat/${Uri.encode(id)}")
                 }) { Text("Open Chat") }
             },
             dismissButton = {

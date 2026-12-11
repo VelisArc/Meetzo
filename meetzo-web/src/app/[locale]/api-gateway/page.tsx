@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useSession } from "@/hooks/useSession";
 import { useApiKeys, useFeatureFlags, useExperiments, useAssignExperimentVariant } from "@/hooks/useAdvancedApi";
 import { useState } from "react";
 
 export default function ApiGatewayPage() {
+  const t = useTranslations("apiGateway");
   const { user } = useSession();
   const { apiKeys, createApiKey, revokeApiKey, isLoading, error } = useApiKeys();
   const { data: featureFlags = [], isLoading: flagsLoading } = useFeatureFlags();
@@ -19,8 +21,8 @@ export default function ApiGatewayPage() {
   if (!user) {
     return (
       <div className="max-w-4xl mx-auto py-8 px-4">
-        <h1 className="text-2xl font-bold mb-4">API Gateway</h1>
-        <p className="text-muted-foreground">Please sign in to access API management.</p>
+        <h1 className="text-2xl font-bold mb-4">{t("title")}</h1>
+        <p className="text-muted-foreground">{t("signInRequired")}</p>
       </div>
     );
   }
@@ -49,7 +51,7 @@ export default function ApiGatewayPage() {
   const handleCreateKey = async () => {
     const scopes = newKeyScopes.length > 0 ? newKeyScopes : ["analytics:read"];
     try {
-      await createApiKey({ name: newKeyName || "New API Key", scopes });
+      await createApiKey({ name: newKeyName || t("defaultKeyName"), scopes });
       setNewKeyName("");
       setNewKeyScopes([]);
     } catch (e) {
@@ -60,22 +62,22 @@ export default function ApiGatewayPage() {
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 space-y-8">
       <div>
-        <h1 className="text-3xl font-bold mb-2">API Gateway</h1>
-        <p className="text-muted-foreground">Manage API keys, feature flags, and experiments</p>
+        <h1 className="text-3xl font-bold mb-2">{t("title")}</h1>
+        <p className="text-muted-foreground">{t("subtitle")}</p>
       </div>
 
       {/* API Keys Section */}
       <section className="bg-card rounded-lg border p-6">
-        <h2 className="text-xl font-semibold mb-4">API Keys</h2>
-        
+        <h2 className="text-xl font-semibold mb-4">{t("keysTitle")}</h2>
+
         {isLoading ? (
-          <p>Loading API keys...</p>
+          <p>{t("loadingKeys")}</p>
         ) : error ? (
-          <p className="text-destructive">Error loading API keys: {error}</p>
+          <p className="text-destructive">{t("loadError", { error: String(error) })}</p>
         ) : (
           <div className="space-y-4">
             {apiKeys.length === 0 ? (
-              <p className="text-muted-foreground">No API keys found. Create one below.</p>
+              <p className="text-muted-foreground">{t("noKeys")}</p>
             ) : (
               <div className="grid gap-4">
                 {apiKeys.map(key => (
@@ -83,17 +85,17 @@ export default function ApiGatewayPage() {
                     <div>
                       <p className="font-medium">{key.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        Scopes: {key.scopes.join(", ")}
+                        {t("scopesLabel", { scopes: key.scopes.join(", ") })}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Created: {new Date(key.createdAt).toLocaleDateString()}
+                        {t("createdLabel", { date: new Date(key.createdAt).toLocaleDateString() })}
                       </p>
                     </div>
                     <button
                       onClick={() => revokeApiKey(key.id)}
                       className="text-destructive hover:underline text-sm"
                     >
-                      Revoke
+                      {t("revoke")}
                     </button>
                   </div>
                 ))}
@@ -104,17 +106,17 @@ export default function ApiGatewayPage() {
 
         {/* Create Key Form */}
         <div className="mt-6 pt-6 border-t">
-          <h3 className="text-lg font-medium mb-4">Create New Key</h3>
+          <h3 className="text-lg font-medium mb-4">{t("createKeyTitle")}</h3>
           <div className="space-y-4">
             <input
               type="text"
-              placeholder="Key Name"
+              placeholder={t("keyNamePlaceholder")}
               value={newKeyName}
               onChange={e => setNewKeyName(e.target.value)}
               className="w-full p-2 border rounded"
             />
             <div>
-              <p className="text-sm font-medium mb-2">Select Scopes</p>
+              <p className="text-sm font-medium mb-2">{t("selectScopes")}</p>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
                 {availableScopes.map(scope => (
                   <label key={scope} className="flex items-center gap-2">
@@ -133,7 +135,7 @@ export default function ApiGatewayPage() {
               disabled={isLoading || newKeyScopes.length === 0}
               className="bg-primary text-primary-foreground px-4 py-2 rounded hover:opacity-90"
             >
-              Create API Key
+              {t("createKeyButton")}
             </button>
           </div>
         </div>
@@ -141,10 +143,10 @@ export default function ApiGatewayPage() {
 
       {/* Feature Flags Section */}
       <section className="bg-card rounded-lg border p-6">
-        <h2 className="text-xl font-semibold mb-4">Feature Flags</h2>
-        
+        <h2 className="text-xl font-semibold mb-4">{t("flagsTitle")}</h2>
+
         {flagsLoading ? (
-          <p>Loading feature flags...</p>
+          <p>{t("loadingFlags")}</p>
         ) : (
           <div className="grid gap-4">
             {featureFlags.map(flag => (
@@ -154,7 +156,7 @@ export default function ApiGatewayPage() {
                   <p className="text-sm text-muted-foreground">{flag.key}</p>
                 </div>
                 <label className="flex items-center gap-2">
-                  <span className="text-sm">Enabled</span>
+                  <span className="text-sm">{t("enabled")}</span>
                   <input
                     type="checkbox"
                     checked={flag.enabled}
@@ -170,10 +172,10 @@ export default function ApiGatewayPage() {
 
       {/* Experiments Section */}
       <section className="bg-card rounded-lg border p-6">
-        <h2 className="text-xl font-semibold mb-4">Experiments</h2>
-        
+        <h2 className="text-xl font-semibold mb-4">{t("experimentsTitle")}</h2>
+
         {expLoading ? (
-          <p>Loading experiments...</p>
+          <p>{t("loadingExperiments")}</p>
         ) : (
           <div className="space-y-4">
             {experiments.map(exp => (
@@ -188,7 +190,7 @@ export default function ApiGatewayPage() {
                         onClick={() => assignVariant(exp.key, user?.uid || "")}
                         className="text-xs bg-primary text-primary-foreground px-2 py-1 rounded"
                       >
-                        Assign
+                        {t("assign")}
                       </button>
                     </div>
                   ))}

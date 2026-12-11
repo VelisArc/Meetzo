@@ -346,7 +346,7 @@ export default function ProfileDetailSheet({
                     <button
                       onClick={() => { setShowReport(true); setReportDone(false); setReportReason(""); setReportDetails(""); }}
                       className="flex items-center gap-1 text-[9px] font-bold text-white/90 hover:text-white hover:bg-white/20 px-2 py-0.5 rounded-full transition-all"
-                      title="Report Profile"
+                      title={td("reportProfile")}
                     >
                       <Flag size={9} className="text-rose-400" />
                       <span>{tr("report")}</span>
@@ -373,7 +373,7 @@ export default function ProfileDetailSheet({
                             ? "text-emerald-400 hover:text-emerald-300 hover:bg-white/20"
                             : "text-white/90 hover:text-white hover:bg-white/20"
                         }`}
-                        title="Block Profile"
+                        title={td("blockProfile")}
                       >
                         <Ban size={9} className={blocked ? "text-emerald-400" : "text-rose-400"} />
                         <span>{blocking ? tc("loading") : blocked ? tc("unblocked") : tc("block")}</span>
@@ -451,7 +451,7 @@ export default function ProfileDetailSheet({
 
                 {profile.voiceIntroUrl && (
                   <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-violet-800">Voice introduction</p>
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-violet-800">{td("voiceIntroduction")}</p>
                     {profile.voiceIntroMime?.startsWith("video/")
                       ? <video controls playsInline src={profile.voiceIntroUrl} className="max-h-72 w-full rounded-xl bg-black" />
                       : <audio controls src={profile.voiceIntroUrl} className="w-full" />}
@@ -609,12 +609,12 @@ export default function ProfileDetailSheet({
                   ) : (
                     <p className="text-xs text-primary-muted italic">{td("noMatchInfo")}</p>
                   )}
-                  <p className="mt-3 text-[10px] leading-relaxed text-gray-500">These reasons compare profile details you both chose to share. They are not a compatibility score or a promise about a relationship.</p>
+                  <p className="mt-3 text-[10px] leading-relaxed text-gray-500">{td("reasonsIntro")}</p>
                   {currentUid && currentUid !== profile.uid && <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="mr-1 text-[11px] text-gray-600">Were these reasons useful?</span>
-                    <button type="button" disabled={feedbackBusy} onClick={() => void submitCompatibilityFeedback("useful")} aria-pressed={compatibilityFeedback === "useful"} className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${compatibilityFeedback === "useful" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-gray-200 text-gray-600"}`}><ThumbsUp size={13} />Useful</button>
-                    <button type="button" disabled={feedbackBusy} onClick={() => void submitCompatibilityFeedback("not_useful")} aria-pressed={compatibilityFeedback === "not_useful"} className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${compatibilityFeedback === "not_useful" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><ThumbsDown size={13} />Not useful</button>
-                    {compatibilityFeedback && <span className="text-[10px] text-emerald-700">Saved; future discovery ranking will take this into account.</span>}
+                    <span className="mr-1 text-[11px] text-gray-600">{td("reasonsUseful")}</span>
+                    <button type="button" disabled={feedbackBusy} onClick={() => void submitCompatibilityFeedback("useful")} aria-pressed={compatibilityFeedback === "useful"} className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${compatibilityFeedback === "useful" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-gray-200 text-gray-600"}`}><ThumbsUp size={13} />{td("useful")}</button>
+                    <button type="button" disabled={feedbackBusy} onClick={() => void submitCompatibilityFeedback("not_useful")} aria-pressed={compatibilityFeedback === "not_useful"} className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${compatibilityFeedback === "not_useful" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><ThumbsDown size={13} />{td("notUseful")}</button>
+                    {compatibilityFeedback && <span className="text-[10px] text-emerald-700">{td("reasonsSaved")}</span>}
                   </div>}
                 </div>
 
@@ -779,21 +779,21 @@ export default function ProfileDetailSheet({
                     <button
                       onClick={handleShareProfile}
                       className="flex h-10 w-10 items-center justify-center bg-white text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-full transition-all duration-200 shadow-md shadow-gray-500/10"
-                      title="Share Profile"
+                      title={td("shareProfile")}
                     >
                       {shareCopied ? <Check size={18} className="text-emerald-500" strokeWidth={2.5} /> : <Share2 size={18} strokeWidth={2} />}
                     </button>
                   </>
                 ) : likeState?.iLiked ? (
                   <>
-                    <div className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 text-emerald-600 text-xs font-semibold rounded-full" title="Liked — waiting for them to accept">
+                    <div className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 text-emerald-600 text-xs font-semibold rounded-full" title={td("likedWaiting")}>
                       <Check size={14} strokeWidth={3} />
                       {td("liked")}
                     </div>
                     <button
                       onClick={handleShareProfile}
                       className="flex h-10 w-10 items-center justify-center bg-white text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-full transition-all duration-200 shadow-md shadow-gray-500/10"
-                      title="Share Profile"
+                      title={td("shareProfile")}
                     >
                       {shareCopied ? <Check size={18} className="text-emerald-500" strokeWidth={2.5} /> : <Share2 size={18} strokeWidth={2} />}
                     </button>
@@ -825,7 +825,7 @@ export default function ProfileDetailSheet({
                     <button
                       onClick={handleShareProfile}
                       className="flex h-10 w-10 items-center justify-center bg-white text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-full transition-all duration-200 shadow-md shadow-gray-500/10"
-                      title="Share Profile"
+                      title={td("shareProfile")}
                     >
                       {shareCopied ? <Check size={18} className="text-emerald-500" strokeWidth={2.5} /> : <Share2 size={18} strokeWidth={2} />}
                     </button>
@@ -850,7 +850,7 @@ export default function ProfileDetailSheet({
                     <button
                       onClick={handleShareProfile}
                       className="flex h-10 w-10 items-center justify-center bg-white text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-full transition-all duration-200 shadow-md shadow-gray-500/10"
-                      title="Share Profile"
+                      title={td("shareProfile")}
                     >
                       {shareCopied ? <Check size={18} className="text-emerald-500" strokeWidth={2.5} /> : <Share2 size={18} strokeWidth={2} />}
                     </button>

@@ -287,7 +287,8 @@ export async function sendEmailOTP(email: string): Promise<{ success: boolean; e
     return { success: false, error: "Email service not configured" };
   }
 
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  // CSPRNG: Math.random() codes are predictable from observed outputs.
+  const code = crypto.randomInt(100000, 1000000).toString();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   const codeHash = hashCode(code);
 

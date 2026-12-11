@@ -29,7 +29,7 @@ import { registerAIFeaturesRoutes } from "./server/aiFeatures.js";
 import { registerRelationshipDepthRoutes } from "./server/relationshipDepth.js";
 import { registerProfilePromptRoutes } from "./server/profilePromptAnswers.js";
 import { registerIcebreakerRoutes } from "./server/icebreakers.js";
-import { registerApiIntegrationsRoutes, authenticateDeveloperApiKey, handleDeveloperApiMe, handleDeveloperApiActivity, handleDeveloperApiOpenApi } from "./server/apiIntegrations.js";
+import { registerApiIntegrationsRoutes } from "./server/apiIntegrations.js";
 import { registerGamificationRoutes } from "./server/gamification.js";
 import { registerMeetupConciergeRoutes } from "./server/meetupConcierge.js";
 import { registerCoupleSpaceRoutes, startCoupleSpaceReminders, stopCoupleSpaceReminders } from "./server/coupleSpace.js";
@@ -120,6 +120,8 @@ import { registerOfflineSyncRoutes } from "./server/offlineSync.js";
 import { registerTestingInfrastructureRoutes } from "./server/testingInfrastructure.js";
 import { registerDocumentationHubRoutes } from "./server/documentationHub.js";
 import { registerObservabilityRoutes } from "./server/observability.js";
+import { registerFeatureFlagRoutes } from "./server/featureFlags.js";
+import { registerAdminEcosystemRoutes } from "./server/adminEcosystemRoutes.js";
 
 import {
   requireUser,
@@ -407,14 +409,11 @@ registerProfilePromptRoutes(app);
 registerIcebreakerRoutes(app);
 registerAIFeaturesRoutes(app);
 registerApiIntegrationsRoutes(app);
-// Developer API v1 — authenticated by API key, not by session. Scoped to the
-// three public endpoints so the rest of /api/v1 keeps its own handling.
-app.use("/api/v1/me", authenticateDeveloperApiKey);
-app.use("/api/v1/me/activity", authenticateDeveloperApiKey);
-app.use("/api/v1/openapi.json", authenticateDeveloperApiKey);
-app.get("/api/v1/me", handleDeveloperApiMe);
-app.get("/api/v1/me/activity", handleDeveloperApiActivity);
-app.get("/api/v1/openapi.json", handleDeveloperApiOpenApi);
+// Developer API v1 (/api/v1/me, /me/activity, /openapi.json) is registered
+// inside registerApiIntegrationsRoutes with authenticateDeveloperApiKey.
+// A duplicate registration used to live here; Hono matched the first copy,
+// so this block was dead code and a maintenance trap (edits here silently
+// did nothing).
 registerGamificationRoutes(app);
 registerMeetupConciergeRoutes(app);
 registerCoupleSpaceRoutes(app);
@@ -582,6 +581,13 @@ registerAdvancedMonetizationRoutes(app);
 // Presence & AI matching engine routes (imported above, mounted cleanly with 0 conflicts)
 registerAIMatchingEngineRoutes(app);
 registerPresenceRoutes(app);
+
+// Feature-flag evaluation/overrides and admin ecosystem (creators,
+// currencies) — clients already call these; they were missing at runtime
+// (404) because no mounted module owned the paths. Profile completeness
+// is owned by api.ts handleProfileCompleteness.
+registerFeatureFlagRoutes(app);
+registerAdminEcosystemRoutes(app);
 
 // ---------------------------------------------------------------------------
 // 404 handler

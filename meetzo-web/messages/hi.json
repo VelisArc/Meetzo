@@ -148,7 +148,7 @@
     "yesterday": "कल",
     "send": "भेजें",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "AI-संचालित प्रोफ़ाइल विश्लेषण और सुधार",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -376,7 +376,8 @@
     "visibility_public": "सार्वजनिक",
     "visibility_private": "निजी",
     "visibility_hidden": "छिपा हुआ",
-    "visibility_invite_only": "केवल निमंत्रण"
+    "visibility_invite_only": "केवल निमंत्रण",
+    "removeAttachment": "अटैचमेंट हटाएँ"
   },
   "chat": {
     "title": "मैसेज",
@@ -480,7 +481,14 @@
     "suggestOpeners": "बात शुरू करने के सुझाव",
     "refreshOpeners": "नए सुझाव पाएँ",
     "editBeforeSending": "सुझाव चुनकर उसे संपादित करें; भेजें दबाने तक कुछ नहीं भेजा जाएगा।",
-    "browseCuratedOpeners": "बातचीत की शुरुआत देखें"
+    "browseCuratedOpeners": "बातचीत की शुरुआत देखें",
+    "transcribeVoiceNote": "वॉइस नोट ट्रांसक्राइब करें",
+    "scheduleMessage": "मैसेज शेड्यूल करें",
+    "pendingCount": "{count} लंबित",
+    "deliverAt": "इस समय भेजें",
+    "schedulePlaintext": "प्लेनटेक्स्ट मैसेज शेड्यूल करें",
+    "schedulePlaintextNote": "मैसेज प्लेनटेक्स्ट में संग्रहीत होता है और चुने गए समय पर इस मैच को भेजा जाता है। लंबित रहने तक आप इसे रद्द कर सकते हैं।",
+    "cancelScheduled": "रद्द करें"
   },
   "activity": {
     "title": "गतिविधि",
@@ -865,7 +873,11 @@
     "digitLabel": "अंक {index}",
     "resetCodeGroupLabel": "6 अंकों का रीसेट कोड",
     "codeIncomplete": "कृपया पूरा 6 अंकों का सत्यापन कोड दर्ज करें।",
-    "resetCodeIncomplete": "पूरा 6 अंकों का कोड दर्ज करें।"
+    "resetCodeIncomplete": "पूरा 6 अंकों का कोड दर्ज करें।",
+    "twoFactorTitle": "दो-चरणीय प्रमाणीकरण",
+    "twoFactorDesc": "यह खाता ऑथेंटिकेटर ऐप से सुरक्षित है।",
+    "twoFactorCodeLabel": "प्रमाणीकरण या बैकअप कोड",
+    "twoFactorPlaceholder": "123456 या XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "पसंद",
@@ -942,7 +954,8 @@
     "diet": "आहार",
     "politics": "राजनीति",
     "smoking": "धूम्रपान",
-    "drinking": "शराब"
+    "drinking": "शराब",
+    "dealBreakersHint": "इन्हें डील-ब्रेकर के रूप में उपयोग करें: चुनी गई हर श्रेणी आवश्यक है। एक श्रेणी में कई विकल्प वैकल्पिक हैं। प्राथमिकताएँ बदलने पर विकल्प साफ़ करें।"
   },
   "report": {
     "report": "रिपोर्ट",
@@ -996,7 +1009,23 @@
     "shareTitle": "Meetzo पर {name}",
     "shareText": "Meetzo पर {name} की प्रोफ़ाइल देखें! ✨",
     "prevPhoto": "पिछली तस्वीर",
-    "nextPhoto": "अगली तस्वीर"
+    "nextPhoto": "अगली तस्वीर",
+    "reportProfile": "प्रोफ़ाइल रिपोर्ट करें",
+    "blockProfile": "प्रोफ़ाइल ब्लॉक करें",
+    "shareProfile": "प्रोफ़ाइल शेयर करें",
+    "likedWaiting": "पसंद किया — उनके स्वीकार करने की प्रतीक्षा में",
+    "voiceIntroduction": "वॉइस परिचय",
+    "reasonsIntro": "ये कारण उन प्रोफ़ाइल विवरणों की तुलना करते हैं जिन्हें आप दोनों ने शेयर करना चुना है। ये संगतता स्कोर या रिश्ते का वादा नहीं हैं।",
+    "reasonsUseful": "क्या ये कारण उपयोगी थे?",
+    "useful": "उपयोगी",
+    "notUseful": "उपयोगी नहीं",
+    "reasonsSaved": "सेव हो गया; भविष्य की खोज रैंकिंग में इसका ध्यान रखा जाएगा।",
+    "profileUnavailable": "प्रोफ़ाइल अनुपलब्ध है",
+    "profileUnavailableDesc": "यह प्रोफ़ाइल हटा दी गई हो सकती है, गुप्त मोड में हो सकती है, या लिंक अमान्य है।",
+    "aboutMe": "मेरे बारे में",
+    "lifestyleTraits": "लाइफ़स्टाइल और गुण",
+    "openInApp": "Meetzo ऐप में खोलें",
+    "exploreSingles": "Meetzo पर सिंगल्स देखें"
   },
   "labels": {
     "woman": "महिला",
@@ -1234,7 +1263,8 @@
     "yearsOld": "साल की उम्र",
     "yourNamePreview": "Your name plz",
     "namePreviewCaption": "प्रोफ़ाइल पूर्वावलोकन — इस तरह आप मेल खाते दिखाई देंगे।",
-    "nameChangeLater": "आप इसे बाद में अपनी प्रोफ़ाइल में बदल सकते हैं।"
+    "nameChangeLater": "आप इसे बाद में अपनी प्रोफ़ाइल में बदल सकते हैं।",
+    "cityPlaceholder": "जैसे मुंबई, दिल्ली, पुणे"
   },
   "verify": {
     "title": "अपना ईमेल सत्यापित करें",
@@ -1599,7 +1629,21 @@
     "cookies": "कुकीज़",
     "guidelines": "सामुदायिक दिशानिर्देश",
     "dataDeletion": "डेटा हटाना",
-    "refund": "रिफंड नीति"
+    "refund": "रिफंड नीति",
+    "linksLabel": "कानूनी लिंक",
+    "supportLink": "सहायता",
+    "childSafetyLink": "बाल सुरक्षा",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "एडमिन कंसोल",
@@ -1883,7 +1927,8 @@
     "myPurchasesDesc": "प्लान, पैक और रिफंड",
     "rewardsHub": "पुरस्कार",
     "coupleSpace": "साझा स्पेस",
-    "coupleSpaceDesc": "साझा यादों, पड़ावों और योजनाओं के लिए निजी जगह।"
+    "coupleSpaceDesc": "साझा यादों, पड़ावों और योजनाओं के लिए निजी जगह।",
+    "privacyCenterDesc": "खोज, स्थान, मैसेज संरक्षण और डिवाइस"
   },
   "error": {
     "title": "कुछ गलत हो गया",
@@ -2501,7 +2546,8 @@
     "confirm": "चेक-इन की पुष्टि करें",
     "signIn": "चेक इन करने के लिए साइन इन करें",
     "footnote": "चेक-इन लिंक एक ही काम के लिए और सीमित समय के लिए है।",
-    "error": "चेक-इन पूरा नहीं हो सका।"
+    "error": "चेक-इन पूरा नहीं हो सका।",
+    "eyebrow": "Meetzo इवेंट"
   },
   "trustedContact": {
     "title": "विश्वसनीय संपर्क आमंत्रण स्वीकार करें",
@@ -2577,7 +2623,7 @@
     "passOwned": "पास सक्रिय है",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "इनाम क्लेम नहीं हो सका",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "अपनी प्रगति देखने के लिए साइन इन करें।",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "अगले लेवल के लिए XP",
+    "dailyLogin": {
+      "dayStreak": "दिनों की स्ट्रीक",
+      "title": "रोज़ लॉगिन बोनस",
+      "alreadyCheckedIn": "आज पहले ही चेक-इन हो गया है!",
+      "pointsAwarded": "+{points} पॉइंट मिले!",
+      "checkInFailed": "अभी चेक-इन नहीं हो सका।",
+      "milestoneReached": "🎉 माइलस्टोन हासिल! अपना बोनस इनाम क्लेम करें!",
+      "dailyHint": "पॉइंट कमाने और स्ट्रीक बनाने के लिए रोज़ लॉगिन करें",
+      "claimed": "क्लेम हो गया!",
+      "processing": "प्रोसेस हो रहा है...",
+      "points": "+{points} पॉइंट"
+    },
+    "achievementsHint": "बोनस लॉयल्टी पॉइंट क्लेम करने के लिए माइलस्टोन पूरे करें।",
+    "claimButton": "क्लेम करें",
+    "claimedPoints": "+{points} लॉयल्टी पॉइंट मिले!",
+    "claimUnavailable": "अभी क्लेम नहीं हो सका।",
+    "achievementItems": {
+      "first_match": {
+        "title": "पहला मैच",
+        "description": "Meetzo पर अपना पहला मैच पाएँ"
+      },
+      "first_message": {
+        "title": "पहला मैसेज",
+        "description": "किसी मैच को अपना पहला मैसेज भेजें"
+      },
+      "profile_complete": {
+        "title": "प्रोफ़ाइल पूरी",
+        "description": "प्रोफ़ाइल के सभी हिस्से भरें"
+      },
+      "verified_account": {
+        "title": "सत्यापित खाता",
+        "description": "अपनी प्रोफ़ाइल सत्यापित कराएँ"
+      },
+      "first_super_like": {
+        "title": "Super Like स्टार",
+        "description": "अपना पहला Super Like भेजें"
+      },
+      "100_total_likes": {
+        "title": "Like प्रो",
+        "description": "कुल 100 Likes भेजें"
+      },
+      "500_total_likes": {
+        "title": "Love प्रेमी",
+        "description": "कुल 500 Likes भेजें"
+      },
+      "100_messages": {
+        "title": "बातूनी साथी",
+        "description": "100 मैसेज भेजें"
+      },
+      "5_referrals": {
+        "title": "दोस्त निर्माता",
+        "description": "5 सफल रेफ़रल लाएँ"
+      },
+      "first_referral": {
+        "title": "मददगार हीरो",
+        "description": "सफलतापूर्वक किसी दोस्त को रेफ़र करें"
+      }
+    },
+    "profileBadges": "प्रोफ़ाइल बैज",
+    "badgesSelectHint": "अपनी प्रोफ़ाइल पर दिखाने के लिए अधिकतम 6 बैज चुनें",
+    "rewardsCatalog": "रिवॉर्ड कैटलॉग"
   },
   "accessibilityCenter": {
     "eyebrow": "सुलभता",
@@ -3265,7 +3372,7 @@
     "copied": "कॉपी हो गई",
     "close": "बंद करें",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "एंडपॉइंट और प्रतिक्रिया श्रेणी के अनुसार दैनिक अनुरोधों का कुल योग।",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{days} दिनों में {requests} अनुरोध",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "इस अवधि में इस कुंजी के लिए कोई अनुरोध दर्ज नहीं हुआ।",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "उपयोग डेटा लोड नहीं हो सका। फिर से कोशिश करें।",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "उपयोग गणना {days} दिनों तक रखी जाती है। अनुरोध बॉडी, क्वेरी स्ट्रिंग, API कुंजियाँ और IP पते संग्रहीत नहीं किए जाते।",
+    "usageRevokedKey": "यह कुंजी रद्द कर दी गई है; रिपोर्ट में केवल रखी गई हिस्ट्री दिखती है।",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3808,7 +3915,8 @@
     "tryAnalysis": "Run analysis",
     "view": "View",
     "welcomeDesc": "आपकी प्रोफ़ाइल, बातचीत और डेट के लिए निजी कोचिंग।",
-    "welcomeTitle": "आपका AI रिश्ता कोच"
+    "welcomeTitle": "आपका AI रिश्ता कोच",
+    "datingCoachPlaceholder": "अपने डेटिंग कोच से पूछें..."
   },
   "coach": {
     "title": "AI Dating Coach",
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "एक नोट जोड़ें (वैकल्पिक)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "आज कैसा महसूस हो रहा है?",
+      "moodLabel": "मूड",
+      "veryLow": "बहुत कम",
+      "veryHigh": "बहुत ज़्यादा",
+      "notePlaceholder": "मन में कुछ है?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "अभी कोई डेटा नहीं है",
+      "noDataDesc": "एनालिटिक्स देखने के लिए अपना पहला मूड चेक-इन करें।",
+      "noMoodData": "अभी कोई मूड डेटा उपलब्ध नहीं है।"
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "अपना इतिहास देखने के लिए कुछ मूड चेक-इन पूरे करें।"
+      "noData": "अपना इतिहास देखने के लिए कुछ मूड चेक-इन पूरे करें।",
+      "checkinsTitle": "{day}: {count} चेक-इन",
+      "hoverHint": "चेक-इन गिनती देखने के लिए दिनों पर होवर करें"
+    },
+    "moods": {
+      "happy": "खुश",
+      "sad": "उदास",
+      "anxious": "चिंतित",
+      "energetic": "ऊर्जावान",
+      "tired": "थका हुआ",
+      "neutral": "तटस्थ",
+      "excited": "उत्साहित",
+      "stressed": "तनावग्रस्त",
+      "relaxed": "आराम से"
+    },
+    "categories": {
+      "emotional": "भावनात्मक",
+      "physical": "शारीरिक",
+      "social": "सामाजिक",
+      "career": "करियर",
+      "relationships": "रिश्ते",
+      "personal_growth": "व्यक्तिगत विकास",
+      "stress": "तनाव",
+      "sleep": "नींद",
+      "diet": "खान-पान",
+      "exercise": "व्यायाम",
+      "mindfulness": "माइंडफ़ुलनेस"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "AI-संचालित प्रोफ़ाइल विश्लेषण और सुधार",
+    "loadError": "ऑप्टिमाइज़र लोड नहीं हो सका",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "और {count} और सुझाव"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "शीर्ष प्रदर्शन करने वालों के बेंचमार्क डेटा से तुलना की जा रही है",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "कोई त्वरित सुधार उपलब्ध नहीं है"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "अपनी प्रोफ़ाइल सुधारने के लिए AI-संचालित सुझाव पाएँ",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "पॉइंट कमाएँ, इनाम अनलॉक करें और अपनी प्रगति देखें",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "आपके पॉइंट की हिस्ट्री यहाँ दिखेगी।",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Meetzo एक्सप्लोर करते हुए उपलब्धियाँ अनलॉक करें।",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "अतिरिक्त बूस्ट क्रेडिट • प्राथमिकता मैचिंग",
+      "gold": "रोज़ Super Like • VIP सहायता • विशेष इवेंट",
+      "platinum": "साप्ताहिक बूस्ट • मुफ़्त कॉम्प्लिमेंट • शुरुआती फ़ीचर एक्सेस",
+      "diamond": "असीमित Super Likes • पर्सनल मैचमेकर • असली दुनिया के इवेंट"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{tier} के लिए {points} पॉइंट शेष",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "साइन इन आवश्यक है",
+    "signInRequiredDesc": "अपनी लॉयल्टी स्थिति देखने और इनाम कमाने के लिए कृपया साइन इन करें।",
+    "diamondBenefitsTitle": "🎉 Diamond के फायदे!",
+    "diamondUnlocked": "बधाई हो! आपने विशेष Diamond टियर के फायदे अनलॉक कर दिए हैं:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "इवेंट का शीर्षक डालें",
+      "descriptionPlaceholder": "अपने इवेंट का वर्णन करें...",
+      "tagsPlaceholder": "टैग1, टैग2, टैग3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "वर्चुअल इवेंट लोड हो रहे हैं...",
+    "gridView": "ग्रिड दृश्य",
+    "listView": "सूची दृश्य"
   },
   "advancedSafety": {
     "title": "सुरक्षा और विश्वास केंद्र",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "आपके डेटिंग पैटर्न, मैच संभावना और निजी सिफ़ारिशों के बारे में AI-संचालित जानकारी",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "अभी कोई मज़बूती नहीं पहचानी गई। अपनी मज़बूती देखने के लिए प्रोफ़ाइल पूरी करें और ज़्यादा जुड़ें!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "कोई बड़ा अवसर नहीं पहचाना गया। आप बढ़िया कर रहे हैं!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "अगले मैसेज पर प्रतिक्रिया दर",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "अंतिम लॉगिन के दिन",
+      "daysSinceLastMatch": "अंतिम मैच के दिन",
+      "daysSinceLastMessage": "अंतिम मैसेज के दिन"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "प्रीमियम फ़ीचर, वर्चुअल करेंसी और विशेष आइटम के साथ अपना अनुभव अपग्रेड करें",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "अवधि समाप्ति पर रद्द करें",
+      "confirmCancel": "क्या आप वाकई रद्द करना चाहते हैं?",
+      "confirmPause": "क्या आप वाकई रोकना चाहते हैं? आप प्रीमियम फ़ीचर खो देंगे।",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "कॉइन, जेम, बूस्ट और विशेष आइटम ख़रीदें",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "प्रोफ़ाइल थीम और बैज",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "अमान्य या समाप्त कोड",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "समीक्षा में"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "सभी उन्नत प्लेटफ़ॉर्म मॉड्यूल एक ही जगह देखें और आज़माएँ",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "इकोसिस्टम मॉड्यूल देखने के लिए साइन इन होना ज़रूरी है",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "सहयोगी फ़िल्टरिंग, कंटेंट-आधारित और संदर्भ-आधारित बैंडिट के साथ हाइब्रिड ML सिफ़ारिशें",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "वर्चुअल करेंसी, सब्सक्रिप्शन और क्रिएटर टूल के साथ डिजिटल वस्तुओं का बाज़ार",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "कीमत: कम से ज़्यादा",
+        "priceDesc": "कीमत: ज़्यादा से कम"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "प्रति उपयोगकर्ता अधिकतम {max}",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "ख़रीद विफल रही। कृपया फिर से कोशिश करें।",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "अपने फ़िल्टर या खोज शब्द बदलकर देखें",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "प्रगतिशील रोलआउट, टार्गेटिंग नियम, A/B टेस्टिंग इंटीग्रेशन और रियल-टाइम मूल्यांकन",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "अपने फ़िल्टर या खोज समायोजित करके देखें",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "कनेक्शन प्रबंधन, आपसी खोज, प्रभाव स्कोर, भरोसा स्कोर और ग्राफ़ सिफ़ारिशें",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "कनेक्शन जोड़कर अपना नेटवर्क बनाना शुरू करें",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "कोई आपसी कनेक्शन नहीं मिला",
+      "noMutualConnectionsDesc": "आपसी कनेक्शन खोजने के लिए और लोगों से जुड़ें",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "अभी कोई भरोसा स्कोर नहीं जाँचा गया",
+      "noTrustScoresDesc": "भरोसा स्कोर देखने के लिए उपयोगकर्ता ID डालें"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "राजस्व मेट्रिक्स, रिटेंशन कोहोर्ट, फ़नल विश्लेषण, स्वचालित जानकारी और कस्टम डैशबोर्ड",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "प्रति उपयोगकर्ता औसत राजस्व",
+        "arppu": "भुगतान करने वाले प्रति उपयोगकर्ता औसत राजस्व",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "औसत सप्ताह 1 रिटेंशन",
+        "avgWeek4Retention": "औसत सप्ताह 4 रिटेंशन",
+        "avgWeek12Retention": "औसत सप्ताह 12 रिटेंशन"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "एनालिटिक्स सेटिंग में फ़नल बनाएँ",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "डेटा देखने के लिए कोहोर्ट विश्लेषण चलाएँ",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "स्वचालित सिफ़ारिशें देखने के लिए इनसाइट जनरेशन चलाएँ"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "ML-आधारित पहचान, मानव समीक्षा वर्कफ़्लो, नीति प्रवर्तन और पारदर्शिता रिपोर्टिंग",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "हमारी मॉडरेशन नीतियाँ किसी टेक्स्ट का मूल्यांकन कैसे करेंगी, यह देखने के लिए कोई भी टेक्स्ट डालें",
+      "placeholder": "विश्लेषण के लिए टेक्स्ट डालें…",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "स्वतंत्र डिप्लॉयमेंट के साथ मॉड्यूलर माइक्रोसर्विसेज़",
+        "item2": "रियल-टाइम WebSocket सहायता के साथ इवेंट-ड्रिवन आर्किटेक्चर",
+        "item3": "सभी सेवाओं में साझा TypeScript टाइप"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "हाइब्रिड ML मॉडल के साथ AI-संचालित सिफ़ारिशें",
+        "item2": "वर्चुअल करेंसी और क्रिएटर इकोनॉमी के साथ बाज़ार",
+        "item3": "प्रगतिशील रोलआउट और A/B टेस्टिंग के साथ फ़ीचर फ़्लैग",
+        "item4": "प्रभाव स्कोरिंग और भरोसा मेट्रिक्स के साथ सोशल ग्राफ़"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "सभी मॉड्यूल के लिए REST + WebSocket API",
+        "item2": "साझा प्रमाणीकरण और उपयोगकर्ता संदर्भ",
+        "item3": "सेवाओं में रियल-टाइम इवेंट स्ट्रीमिंग"
       }
     },
     "analyze": "Analyze",
@@ -5363,7 +5516,7 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "सहयोगी फ़िल्टरिंग, कंटेंट-आधारित फ़िल्टरिंग और हाइब्रिड तरीक़ों के साथ मल्टी-स्ट्रैटेजी सिफ़ारिश प्रणाली"
   },
   "debrief": {
     "eyebrow": "After every date",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "पर्याप्त सदस्य जुड़ते ही कोहोर्ट यहाँ दिखेंगे।",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "कन्वर्ज़न एनालिटिक्स देखने के लिए फ़नल परिभाषित करें।",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "डेटा जमा होते ही इनसाइट यहाँ दिखेंगे।",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "प्रोडक्ट एनालिटिक्स और ग्रोथ",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "यह सोशल लिंक हटाएँ?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "दूसरे सदस्यों के समर्थन यहाँ दिखेंगे।",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "अपना सोशल प्रूफ़ प्रबंधित करने के लिए साइन इन करें।",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "सत्यापन और समर्थन के साथ भरोसा बनाएँ",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "दूसरे सदस्य इस प्रोफ़ाइल पर कितना भरोसा करते हैं",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "उपयोगकर्ता ID डालें",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "इस सदस्य का नेटवर्क में कितना प्रभाव है",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "अपना नेटवर्क बढ़ाने के लिए लोगों से जुड़ें।",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "इस सदस्य के साथ कोई आपसी कनेक्शन नहीं मिला।",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "आपका नेटवर्क बढ़ते ही सिफ़ारिशें दिखेंगी।",
+    "noTrustScores": "अभी कोई भरोसा स्कोर नहीं है",
+    "noTrustScoresDesc": "गणना होते ही भरोसा स्कोर यहाँ दिखेंगे।",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "कोई और खोज या श्रेणी आज़माएँ।",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "कीमत: कम से ज़्यादा",
+      "priceDesc": "कीमत: ज़्यादा से कम"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "प्रोफ़ाइल स्टाइल और सुविधाओं पर क्रेडिट ख़र्च करें",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "हमारे मेंटर और विशेषज्ञों से मिलें",
+    "creatorsSubtitle": "अनुभवी क्रिएटर्स से जुड़ें जो Meetzo पर आपकी यात्रा में मार्गदर्शन कर सकते हैं",
+    "searchCreatorsPlaceholder": "क्रिएटर्स खोजें...",
+    "allSpecialties": "सभी विशेषताएँ",
+    "datingCoach": "डेटिंग कोच",
+    "communication": "संचार",
+    "verifiedBadge": "सत्यापित",
+    "reviewsCount": "{count} समीक्षाएँ",
+    "sessionsCount": "{count} सेशन",
+    "close": "बंद करें",
+    "messageCreator": "{name} को मैसेज करें",
+    "message": "मैसेज करें",
+    "viewProfile": "प्रोफ़ाइल देखें",
+    "noCreatorsFound": "आपकी खोज से मेल खाते कोई क्रिएटर नहीं मिले।",
+    "loadCreatorsError": "क्रिएटर्स लोड करने में त्रुटि: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "शुरू करने के लिए फ़्लैग बनाएँ।",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "फ़ीचर रोलआउट और प्रयोग प्रबंधित करें",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "प्रति पंक्ति एक नियम…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "टैग को कॉमा से अलग करें।",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "आमंत्रण लोड हो रहे हैं",
+    "joinRequestsFor": "{name} के लिए शामिल होने के अनुरोध",
+    "membershipRequests": "सदस्यता अनुरोध",
+    "membershipRequestsDesc": "उन लोगों की समीक्षा करें जिन्होंने इस समूह में शामिल होने को कहा है।"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "आकलन लोड नहीं हो सका",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "अभी कोई व्यक्तित्व डेटा नहीं है",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Android के लिए Meetzo",
+    "title": "Google Play पर Meetzo पाएँ",
+    "redirecting": "आपको आधिकारिक Meetzo Android ऐप पर Google Play Store पर भेजा जा रहा है।",
+    "button": "Google Play पर डाउनलोड करें",
+    "continueWeb": "Meetzo Web पर जारी रखें"
+  },
+  "ecosystemDemo": {
+    "loading": "लोड हो रहा है...",
+    "title": "इकोसिस्टम फ़ीचर डेमो",
+    "requiresAuth": "प्रमाणीकरण आवश्यक है",
+    "footerNote": "सभी एंडपॉइंट के लिए मान्य JWT प्रमाणीकरण आवश्यक है। API एक्सप्लोरर का उपयोग करें या अपने ऐप में एकीकृत करें।",
+    "tabPersonality": "AI व्यक्तित्व",
+    "tabSocial": "सोशल ग्राफ़",
+    "tabCreator": "क्रिएटर इकोनॉमी",
+    "tabAnalytics": "पूर्वानुमान एनालिटिक्स",
+    "tabHealth": "रिश्ते का स्वास्थ्य",
+    "tabSafety": "उन्नत सुरक्षा",
+    "personalityEmpty": "अपना व्यक्तित्व प्रोफ़ाइल देखने के लिए \"Load Data\" पर क्लिक करें",
+    "traitOpenness": "खुलापन",
+    "traitConscientiousness": "कर्तव्यपरायणता",
+    "traitExtraversion": "बहिर्मुखता",
+    "traitAgreeableness": "सहमतिपूर्णता",
+    "traitEmotionalStability": "भावनात्मक स्थिरता",
+    "mbtiType": "MBTI प्रकार",
+    "attachmentStyle": "लगाव शैली",
+    "loveLanguage": "प्रेम भाषा",
+    "communication": "संचार",
+    "conflictStyle": "टकराव शैली",
+    "personalizedInsights": "व्यक्तिगत अंतर्दृष्टि",
+    "categoryLabel": "श्रेणी: {category}",
+    "noFriendRecs": "अभी कोई मित्र सिफ़ारिश नहीं है। व्यक्तिगत सुझाव पाने के लिए अपनी प्रोफ़ाइल पूरी करें।",
+    "recommendedConnections": "अनुशंसित कनेक्शन",
+    "userLabel": "उपयोगकर्ता {id}...",
+    "matchScore": "मैच: {score}%",
+    "connect": "जुड़ें",
+    "creatorEmpty": "अपना एनालिटिक्स डैशबोर्ड देखने के लिए क्रिएटर बनें",
+    "subscribers": "सब्सक्राइबर",
+    "revenue": "राजस्व",
+    "churnRate": "चर्न दर",
+    "topContent": "शीर्ष कंटेंट",
+    "topPerformingContent": "सर्वश्रेष्ठ प्रदर्शन करने वाला कंटेंट",
+    "contentStats": "{views} व्यूज़ · ${earnings} कमाए",
+    "loadingChurn": "चर्न पूर्वानुमान लोड हो रहा है...",
+    "churnRiskTitle": "चर्न जोखिम आकलन",
+    "churnRiskDesc": "अगले 30 दिनों में उपयोगकर्ता के छोड़ने की संभावना",
+    "keyRiskFactors": "मुख्य जोखिम कारक",
+    "recommendedActions": "अनुशंसित कार्रवाइयाँ",
+    "healthEmptyTitle": "रिश्ते का स्वास्थ्य देखने के लिए जोड़ी चुनें",
+    "healthEmptyDesc": "इस फ़ीचर के लिए सक्रिय जोड़ी कनेक्शन आवश्यक है",
+    "healthScoreTitle": "रिश्ते के स्वास्थ्य का स्कोर",
+    "healthScoreDesc": "समग्र कल्याण आकलन",
+    "activeAlerts": "सक्रिय अलर्ट",
+    "severityLabel": "गंभीरता: {severity}/10",
+    "loadingSafety": "सुरक्षा स्कोर लोड हो रहा है...",
+    "safetyScoreTitle": "सुरक्षा स्कोर",
+    "safetyScoreDesc": "आपकी प्लेटफ़ॉर्म सुरक्षा रेटिंग",
+    "earnedBadges": "मिले हुए बैज",
+    "scoreLabel": "स्कोर: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "घोषणा बंद करें",
+    "maintenance": "{product} अपडेट हो रहा है। कुछ फ़ीचर कुछ समय के लिए अनुपलब्ध हो सकते हैं।"
+  },
+  "connectionReadiness": {
+    "title": "कनेक्शन की तैयारी",
+    "description": "एक निजी चिंतन जिससे आप समझ सकें कि क्या तैयार है और क्या थोड़ा समय चाहता है। आपके जवाब मैचों के साथ शेयर नहीं होते।",
+    "refresh": "तैयारी चेक-इन रीफ़्रेश करें",
+    "scaleHint": "हर कथन के लिए एक जवाब चुनें। 1 = बिल्कुल नहीं · 5 = बहुत ज़्यादा",
+    "scoreOf": "5 में से {score}",
+    "attemptsLabel": "पूरे किए गए चेक-इन: {count}",
+    "save": "निजी चेक-इन सेव करें",
+    "saving": "सेव हो रहा है…",
+    "latestLabel": "नवीनतम चिंतन: {score}% · {archetype}",
+    "loadError": "आपका तैयारी चेक-इन लोड नहीं हो सका।",
+    "saveError": "आपका चेक-इन सेव नहीं हो सका।",
+    "savedNotice": "आपका निजी चेक-इन सेव हो गया है।",
+    "updateRequired": "इस आकलन को पूरा करने के लिए ऐप अपडेट चाहिए। कृपया बाद में फिर कोशिश करें।",
+    "questions": {
+      "rq_past_peace": "मैंने अपने पिछले रिश्तों के इतिहास के महत्वपूर्ण हिस्सों से समझौता कर लिया है।",
+      "rq_knowing_self": "मुझे साफ़ पता है कि मैं कौन हूँ और रिश्ते में क्या चाहता/चाहती हूँ।",
+      "rq_life_stability": "मेरी मौजूदा ज़िंदगी इतनी स्थिर है कि रिश्ते के लिए जगह बन सके।",
+      "rq_emotional_availability": "मैं किसी नए व्यक्ति को जानने के लिए भावनात्मक रूप से उपलब्ध महसूस करता/करती हूँ।",
+      "rq_calm_disagreement": "मैं असहमतियों को शांति और सम्मान से सुलझा सकता/सकती हूँ।",
+      "rq_time_energy": "मेरे पास डेटिंग में लगाने के लिए समय और ऊर्जा है।",
+      "rq_trust_judgment": "जब मैं किसी नए व्यक्ति को जानता/जानती हूँ तो अपने निर्णय पर भरोसा करता/करती हूँ।",
+      "rq_needs_communication": "मैं अपनी ज़रूरतें और सीमाएँ साफ़-साफ़ बता सकता/सकती हूँ।"
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "अधिकृत स्टाफ खाते से साइन इन करें।",
+    "restrictedWorkspace": "प्रतिबंधित स्टाफ वर्कस्पेस",
+    "recentAudit": "हाल का मॉडरेशन ऑडिट",
+    "waitingOnUser": "उपयोगकर्ता की प्रतीक्षा में",
+    "operationsTitle": "Meetzo संचालन",
+    "signalsNote": "सिग्नल केवल समीक्षा सहायक हैं। खाता प्रतिबंध के लिए मानवीय निर्णय आवश्यक है और अपील का रास्ता बना रहता है।",
+    "replyPlaceholder": "उत्तर (वैकल्पिक)",
+    "operationsSubtitle": "केस निर्णय, चरणबद्ध रिलीज़, उत्पाद सिग्नल और वर्कर स्वास्थ्य।"
+  },
+  "spotlightAnalytics": {
+    "title": "Spotlight एनालिटिक्स",
+    "subtitle": "अपने Spotlight प्लेसमेंट का प्रदर्शन देखें",
+    "exportReport": "रिपोर्ट निर्यात करें",
+    "lastDays": "पिछले {days} दिन",
+    "viewTitle": "Spotlight एनालिटिक्स देखें",
+    "viewDesc": "विस्तृत एनालिटिक्स देखने के लिए Spotlight चुनें",
+    "yourSessions": "आपके Spotlight सेशन",
+    "chooseSession": "कोई सेशन चुनें",
+    "sessionOption": "{date} · {minutes} मिनट · {impressions} इम्प्रेशन",
+    "spotlightIdPlaceholder": "Spotlight ID डालें या लिंक पेस्ट करें...",
+    "viewAnalytics": "एनालिटिक्स देखें",
+    "sessionsLoadError": "आपके Spotlight सेशन लोड नहीं हो सके। आप फिर भी सेशन ID डाल सकते हैं।",
+    "noSpotlightSelected": "कोई Spotlight चुना नहीं गया",
+    "selectSpotlightHint": "एनालिटिक्स देखने के लिए ऊपर से Spotlight चुनें",
+    "impressions": "इम्प्रेशन",
+    "uniqueViewers": "अनोखे दर्शक",
+    "profileViews": "प्रोफ़ाइल व्यूज़",
+    "matches": "मैच",
+    "failedToLoad": "एनालिटिक्स लोड नहीं हो सका",
+    "engagementRate": "इंगेजमेंट दर",
+    "engagementDesc": "चुनी गई अवधि के लिए इम्प्रेशन से विभाजित प्रोफ़ाइल क्लिक।"
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "API प्रबंधन देखने के लिए कृपया साइन इन करें।",
+    "subtitle": "API कुंजियाँ, फ़ीचर फ़्लैग और प्रयोग प्रबंधित करें",
+    "keysTitle": "API कुंजियाँ",
+    "loadingKeys": "API कुंजियाँ लोड हो रही हैं...",
+    "loadError": "API कुंजियाँ लोड करने में त्रुटि: {error}",
+    "noKeys": "कोई API कुंजी नहीं मिली। नीचे एक बनाएँ।",
+    "scopesLabel": "स्कोप: {scopes}",
+    "createdLabel": "बनाई गई: {date}",
+    "revoke": "रद्द करें",
+    "createKeyTitle": "नई कुंजी बनाएँ",
+    "keyNamePlaceholder": "कुंजी का नाम",
+    "selectScopes": "स्कोप चुनें",
+    "createKeyButton": "API कुंजी बनाएँ",
+    "flagsTitle": "फ़ीचर फ़्लैग",
+    "loadingFlags": "फ़ीचर फ़्लैग लोड हो रहे हैं...",
+    "enabled": "सक्षम",
+    "experimentsTitle": "प्रयोग",
+    "loadingExperiments": "प्रयोग लोड हो रहे हैं...",
+    "assign": "असाइन करें",
+    "defaultKeyName": "नई API कुंजी"
+  },
+  "wallet": {
+    "title": "मेरा वॉलेट",
+    "signInRequired": "अपना वॉलेट देखने के लिए कृपया साइन इन करें।",
+    "subtitle": "अपना वर्चुअल करेंसी बैलेंस कमाएँ, खर्च करें और ट्रैक करें",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "गिफ़्ट टोकन",
+    "earnByParticipating": "सक्रिय भागीदारी से कमाएँ",
+    "coinUse": "बूस्ट, गिफ़्ट और प्रीमियम फ़ीचर के लिए उपयोग करें",
+    "weeklyBonus": "साप्ताहिक बोनस",
+    "weeklyBonusRemaining": "700 कॉइन शेष",
+    "claimBonus": "बोनस क्लेम करें",
+    "viewHistory": "हिस्ट्री देखें",
+    "sendToFriends": "दोस्तों और मैचों को भेजें",
+    "sendAsGifts": "अपने मैचों को गिफ़्ट के रूप में भेजें",
+    "sendGift": "गिफ़्ट भेजें",
+    "transactionHistory": "लेन-देन हिस्ट्री",
+    "quickActions": "त्वरित कार्य",
+    "quickActionsDesc": "तुरंत कॉइन कमाएँ या खर्च करें",
+    "dailyLogin": "रोज़ लॉगिन",
+    "earnCoinsAmount": "{count} कॉइन कमाएँ",
+    "claimNow": "अभी क्लेम करें",
+    "completeProfile": "प्रोफ़ाइल पूरी करें",
+    "completed": "पूरी हो गई",
+    "viewMatches": "मैच देखें",
+    "view": "देखें",
+    "recentActivity": "हाल की गतिविधि",
+    "recentActivityDesc": "आपकी हाल की कॉइन कमाई और खर्च",
+    "balanceLabel": "बैलेंस: {balance}",
+    "noTransactions": "अभी कोई लेन-देन हिस्ट्री नहीं है",
+    "loadError": "वॉलेट लोड करने में त्रुटि: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "समुदाय सिफ़ारिशें",
+    "signInDesc": "व्यक्तिगत सिफ़ारिशें पाने के लिए कृपया साइन इन करें।",
+    "title": "अनुशंसित समुदाय",
+    "subtitle": "आपकी रुचियों और कनेक्शन के आधार पर समुदाय जो आपको पसंद आ सकते हैं",
+    "loadError": "सिफ़ारिशें लोड करने में त्रुटि: {error}",
+    "members": "{count} सदस्य",
+    "activity": "{score} गतिविधि",
+    "whyRecommended": "क्यों अनुशंसित है:",
+    "joined": "शामिल हो गए",
+    "joining": "शामिल हो रहे हैं…",
+    "joinCommunity": "समुदाय में शामिल हों",
+    "share": "शेयर करें",
+    "noRecommendations": "अभी कोई सिफ़ारिश नहीं है",
+    "noRecommendationsDesc": "व्यक्तिगत समुदाय सिफ़ारिशें पाने के लिए अपनी प्रोफ़ाइल पूरी करें और ऐप में जुड़ें।",
+    "completeProfile": "अपनी प्रोफ़ाइल पूरी करें",
+    "joinedNotice": "{name} से जुड़ गए",
+    "alreadyMemberNotice": "आप पहले से ही {name} के सदस्य हैं",
+    "joinError": "इस समुदाय में शामिल नहीं हो सके। कृपया फिर से कोशिश करें।",
+    "linkCopied": "लिंक क्लिपबोर्ड पर कॉपी हो गया",
+    "copyLinkHint": "शेयर करने के लिए एड्रेस बार से पेज लिंक कॉपी करें"
   }
 }

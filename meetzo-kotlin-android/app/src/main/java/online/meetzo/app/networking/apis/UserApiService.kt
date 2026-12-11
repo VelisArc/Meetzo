@@ -218,13 +218,10 @@ interface UserApiService {
     @Headers("Content-Type: application/json")
     suspend fun exportAccountData(): Response<JsonElement>
 
-    @POST("api/events")
-    @Headers("Content-Type: application/json")
-    suspend fun trackEvents(@Body request: TrackEventsRequest): Response<OkResponse>
-
-    @POST("api/login-log")
-    @Headers("Content-Type: application/json")
-    suspend fun recordLoginLog(): Response<OkResponse>
+    // NOTE: dead POST api/events (analytics intake) and POST api/login-log
+    // declarations were removed: they had zero callers, and POST api/events
+    // colliding with GET api/events (event listing) made the contract
+    // misleading. Re-add with a real caller if event intake is wired up.
 }
 
 // ==================== DTOs ====================
@@ -484,7 +481,10 @@ data class LikeItem(
 @Serializable
 data class LikeStateResponse(
     @SerialName("iLiked") val iLiked: Boolean = false,
-    @SerialName("likedMe") val likedMe: Boolean = false
+    @SerialName("likedMe") val likedMe: Boolean = false,
+    @SerialName("superLike") val superLike: Boolean = false,
+    @SerialName("matched") val matched: Boolean = false,
+    @SerialName("matchId") val matchId: String? = null
 )
 
 @Serializable
@@ -624,9 +624,4 @@ data class BlockedUser(
 @Serializable
 data class DeleteAccountProofRequest(
     @SerialName("proof") val proof: String
-)
-
-@Serializable
-data class TrackEventsRequest(
-    @SerialName("events") val events: List<Map<String, JsonElement>>
 )

@@ -1,6 +1,7 @@
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.json.Json
+import online.meetzo.app.model.AIContentModels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -159,5 +160,79 @@ class ApiSerializationTest {
         val health = json.decodeFromString<RelationshipHealthResponse>("""{"score":84,"summary":{"status":"strong","totalAssessments":3}}""")
         assertEquals(84, health.score)
         assertTrue(health.summary.contains("strong"))
+    }
+
+    @Test
+    fun `gamification achievements shop story studio viewers safety and like state decode server shapes`() {
+        val dashboardRaw = """
+            {
+              "achievements": [
+                {
+                  "id": "ach_1",
+                  "key": "first_chat",
+                  "name": "Icebreaker",
+                  "description": "Start a rich conversation.",
+                  "category": "chat",
+                  "tier": "bronze",
+                  "icon": "message",
+                  "isActive": 1,
+                  "xp_reward": 50,
+                  "earned": {"earnedAt": "2026-12-10T10:00:00Z", "progress": 100}
+                }
+              ]
+            }
+        """.trimIndent()
+        val achs = json.decodeFromString<AchievementsResponse>(dashboardRaw)
+        assertEquals(1, achs.achievements.size)
+        val ach = achs.achievements.first()
+        assertEquals("bronze", ach.tier)
+        assertTrue(ach.isActive)
+        assertEquals("2026-12-10T10:00:00Z", ach.resolvedEarnedAt)
+        assertEquals(50, ach.resolvedXpReward)
+
+        val shopRaw = """
+            {
+              "items": [
+                {
+                  "id": "boost_2h",
+                  "key": "boost_2h",
+                  "name": "Two-hour profile boost",
+                  "icon": "sparkles",
+                  "coinPrice": 100,
+                  "category": "boost",
+                  "purchase": {"quantity": 2}
+                }
+              ]
+            }
+        """.trimIndent()
+        val shop = json.decodeFromString<ShopResponse>(shopRaw)
+        assertEquals(1, shop.items.size)
+        assertEquals(100, shop.items.first().resolvedPriceCoins)
+        assertEquals(2, shop.items.first().resolvedPurchasedQuantity)
+
+        val storyOk = json.decodeFromString<AIContentModels.OkResponse>("""{"story":{"id":"st_99","visibility":"matches"}}""")
+        assertTrue(storyOk.ok)
+
+        val viewers = json.decodeFromString<StoryViewsResponse>(
+            """{"views":[{"viewer_uid":"u2","viewer_name":"Dixita","viewer_verified":"unverified","viewed_at":"2026-12-10T09:00:00Z"},{"viewer_uid":"u3","viewer_name":"Aarav","viewer_verified":"verified","viewed_at":"2026-12-10T09:05:00Z"}]}"""
+        )
+        assertFalse(viewers.views[0].viewerVerified)
+        assertTrue(viewers.views[1].viewerVerified)
+
+        val contact = json.decodeFromString<EmergencyContactDto>(
+            """{"id":"ec_1","name":"Mom","phone":"9999999999","can_receive_location":1,"can_receive_sos_alerts":0,"is_verified":1}"""
+        )
+        assertTrue(contact.canReceiveLocation)
+        assertFalse(contact.canReceiveSosAlerts)
+        assertTrue(contact.isVerified)
+
+        val likeState = json.decodeFromString<LikeStateResponse>(
+            """{"iLiked":true,"likedMe":true,"superLike":false,"matched":true,"matchId":"m_42"}"""
+        )
+        assertTrue(likeState.matched)
+        assertEquals("m_42", likeState.matchId)
+
+        val likeAct = json.decodeFromString<LikeActivity>("""{"id":123,"fromUid":"u2","toUid":"u1","isSuperLike":false}""")
+        assertEquals("123", likeAct.id)
     }
 }

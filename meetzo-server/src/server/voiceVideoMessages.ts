@@ -1090,25 +1090,69 @@ async function processTranscription(jobId: string): Promise<void> {
   await db.prepare("UPDATE transcription_jobs SET status = 'processing' WHERE id = ?").bind(jobId).run();
 
   try {
-    // This would call actual ASR service (Whisper, Google Speech-to-Text, etc.)
-    // Mock result for now
     const messageTable = job.message_type === 'voice' ? 'voice_messages' : 'video_messages';
     const message = await db.prepare(`SELECT audio_url, video_url, duration FROM ${messageTable} WHERE id = ?`).bind(job.message_id).first<{ audio_url: string; video_url: string; duration: number }>();
     
     if (!message) throw new Error('Message not found');
 
-    // Simulate transcription
-    const mockTranscript = `This is a mock transcription of a ${job.message_type} message that is ${message.duration} seconds long.`;
-    
+    // Real speech-to-text via Google Speech (same provider/key as
+    // ecosystem.ts handleTranscription). The previous implementation
+    // persisted a fabricated "mock transcription" onto the message with
+    // 0.95 confidence — users were shown invented transcripts as fact.
+    const speechKey = process.env.GOOGLE_SPEECH_API_KEY || "";
+    if (!speechKey) throw new Error('Speech-to-text provider is not configured');
+
+    const audioSource = message.audio_url || message.video_url || "";
+    if (!/^https?:\/\//i.test(audioSource)) throw new Error('Message audio is not available for transcription');
+    const audioResponse = await fetch(audioSource, { signal: AbortSignal.timeout(30_000) });
+    if (!audioResponse.ok) throw new Error('Message audio could not be fetched for transcription');
+    const audioBytes = Buffer.from(await audioResponse.arrayBuffer());
+    if (!audioBytes.length || audioBytes.length > 10_000_000) throw new Error('Message audio must be 10 MB or smaller');
+
+    const mimeType = (audioResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+    const encoding = mimeType === "audio/webm" ? "WEBM_OPUS" : mimeType === "audio/ogg" ? "OGG_OPUS"
+      : mimeType === "audio/mpeg" || mimeType === "audio/mp3" || mimeType === "audio/mp4" || mimeType === "audio/m4a" || mimeType === "audio/x-m4a" ? "MP3"
+      : mimeType === "audio/flac" ? "FLAC" : mimeType === "audio/wav" || mimeType === "audio/x-wav" ? "LINEAR16" : "";
+    if (!encoding) throw new Error('Unsupported audio format for transcription');
+
+    const rawLanguage = (job.language || "en").trim() || "en";
+    const languageCode = /^[a-z]{2,3}$/.test(rawLanguage) ? `${rawLanguage}-${rawLanguage === "en" ? "US" : rawLanguage.toUpperCase()}` : rawLanguage;
+    if (!/^[a-z]{2,3}-[A-Z]{2}$/.test(languageCode)) throw new Error('Unsupported transcription language');
+
+    const speechUrl = new URL("https://speech.googleapis.com/v1/speech:recognize");
+    speechUrl.searchParams.set("key", speechKey);
+    const speechResponse = await fetch(speechUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        config: { encoding, languageCode, enableAutomaticPunctuation: true, enableWordTimeOffsets: true },
+        audio: { content: audioBytes.toString("base64") },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!speechResponse.ok) throw new Error('Speech recognition could not process this message');
+    const speechData = await speechResponse.json() as {
+      results?: Array<{ alternatives?: Array<{ transcript?: string; confidence?: number; words?: Array<{ word: string; startTime?: string | { seconds?: string | number; nanos?: number }; endTime?: string | { seconds?: string | number; nanos?: number }; confidence?: number }> }> }>;
+    };
+    const topAlternative = speechData.results?.[0]?.alternatives?.[0];
+    const transcript = (speechData.results || []).map((r) => r.alternatives?.[0]?.transcript || "").filter(Boolean).join(" ").trim();
+    if (!transcript) throw new Error('Speech recognition returned no transcript');
+
+    const toSeconds = (value: string | { seconds?: string | number; nanos?: number } | undefined): number => {
+      if (typeof value === "string") { const n = Number(value); return Number.isFinite(n) ? n : 0; }
+      if (value && typeof value === "object") return Number(value.seconds || 0) + Number(value.nanos || 0) / 1e9;
+      return 0;
+    };
+
     const result: TranscriptionResult = {
-      text: mockTranscript,
-      language: job.language || 'en',
-      confidence: 0.95,
-      words: mockTranscript.split(' ').map((word, i) => ({
-        word,
-        startTime: i * 0.5,
-        endTime: (i + 1) * 0.5,
-        confidence: 0.95,
+      text: transcript,
+      language: languageCode,
+      confidence: typeof topAlternative?.confidence === "number" ? topAlternative.confidence : 0,
+      words: (topAlternative?.words || []).map((w) => ({
+        word: w.word,
+        startTime: toSeconds(w.startTime),
+        endTime: toSeconds(w.endTime),
+        confidence: typeof w.confidence === "number" ? w.confidence : 0,
       })),
     };
 
@@ -1160,15 +1204,30 @@ async function processTranslation(jobId: string): Promise<void> {
   await db.prepare("UPDATE translation_jobs SET status = 'processing' WHERE id = ?").bind(jobId).run();
 
   try {
-    // This would call actual translation service
-    // Mock result
     const messageTable = job.message_type === 'voice' ? 'voice_messages' : 'video_messages';
     const message = await db.prepare(`SELECT transcript FROM ${messageTable} WHERE id = ?`).bind(job.message_id).first<{ transcript: string }>();
     
     if (!message?.transcript) throw new Error('No transcript to translate');
 
-    // Mock translation
-    const translated = `[Translated to ${job.target_language}] ${message.transcript}`;
+    // Real translation via Google Translate (same provider/key as
+    // ecosystem.ts handleTranslation). The previous implementation stored
+    // "[Translated to xx] <original text>" as the translation result.
+    const translateKey = process.env.GOOGLE_TRANSLATE_API_KEY || "";
+    if (!translateKey) throw new Error('Translation provider is not configured');
+    if (!/^[a-z]{2,3}(?:-[A-Z]{2})?$/.test(job.target_language)) throw new Error('Unsupported translation language');
+
+    const translateUrl = new URL("https://translation.googleapis.com/language/translate/v2");
+    translateUrl.searchParams.set("key", translateKey);
+    const translateResponse = await fetch(translateUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: message.transcript, target: job.target_language, format: "text" }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!translateResponse.ok) throw new Error('Translation provider could not complete this translation');
+    const translateData = await translateResponse.json() as { data?: { translations?: Array<{ translatedText?: string }> } };
+    const translated = translateData.data?.translations?.[0]?.translatedText || "";
+    if (!translated) throw new Error('Translation provider returned no text');
 
     await db.prepare("UPDATE translation_jobs SET status = 'completed', result = ?, completed_at = ? WHERE id = ?")
       .bind(translated, now, jobId).run();

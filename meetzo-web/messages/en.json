@@ -465,7 +465,8 @@
     "visibility_public": "Public",
     "visibility_private": "Private",
     "visibility_hidden": "Hidden",
-    "visibility_invite_only": "Invite only"
+    "visibility_invite_only": "Invite only",
+    "removeAttachment": "Remove attachment"
   },
   "chat": {
     "title": "Messages",
@@ -569,7 +570,14 @@
     "suggestOpeners": "Suggested openers",
     "refreshOpeners": "Get new ideas",
     "editBeforeSending": "Choose an opener to edit it; nothing is sent until you tap Send.",
-    "browseCuratedOpeners": "Browse conversation starters"
+    "browseCuratedOpeners": "Browse conversation starters",
+    "transcribeVoiceNote": "Transcribe voice note",
+    "scheduleMessage": "Schedule message",
+    "pendingCount": "{count} pending",
+    "deliverAt": "Deliver at",
+    "schedulePlaintext": "Schedule plaintext message",
+    "schedulePlaintextNote": "The message is stored as plaintext and delivered to this match at the selected time. You can cancel it while it is pending.",
+    "cancelScheduled": "Cancel"
   },
   "activity": {
     "title": "Activity",
@@ -1034,7 +1042,11 @@
     "digitLabel": "Digit {index}",
     "resetCodeGroupLabel": "6-digit reset code",
     "codeIncomplete": "Please enter the complete 6-digit verification code.",
-    "resetCodeIncomplete": "Enter the complete 6-digit code."
+    "resetCodeIncomplete": "Enter the complete 6-digit code.",
+    "twoFactorTitle": "Two-factor authentication",
+    "twoFactorDesc": "This account is protected with an authenticator app.",
+    "twoFactorCodeLabel": "Authentication or backup code",
+    "twoFactorPlaceholder": "123456 or XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "Preferences",
@@ -1111,7 +1123,8 @@
     "diet": "Diet",
     "politics": "Politics",
     "smoking": "Smoking",
-    "drinking": "Drinking"
+    "drinking": "Drinking",
+    "dealBreakersHint": "Use these as deal-breakers: each selected category is required. Multiple choices in one category are alternatives. Clear a choice whenever your priorities change."
   },
   "report": {
     "report": "Report",
@@ -1165,7 +1178,23 @@
     "shareTitle": "{name} on Meetzo",
     "shareText": "Check out {name}'s profile on Meetzo! ✨",
     "prevPhoto": "Previous photo",
-    "nextPhoto": "Next photo"
+    "nextPhoto": "Next photo",
+    "reportProfile": "Report Profile",
+    "blockProfile": "Block Profile",
+    "shareProfile": "Share Profile",
+    "likedWaiting": "Liked — waiting for them to accept",
+    "voiceIntroduction": "Voice introduction",
+    "reasonsIntro": "These reasons compare profile details you both chose to share. They are not a compatibility score or a promise about a relationship.",
+    "reasonsUseful": "Were these reasons useful?",
+    "useful": "Useful",
+    "notUseful": "Not useful",
+    "reasonsSaved": "Saved; future discovery ranking will take this into account.",
+    "profileUnavailable": "Profile Unavailable",
+    "profileUnavailableDesc": "This profile may have been removed, set to incognito, or the link is invalid.",
+    "aboutMe": "About Me",
+    "lifestyleTraits": "Lifestyle & Traits",
+    "openInApp": "Open in Meetzo App",
+    "exploreSingles": "Explore Singles on Meetzo"
   },
   "labels": {
     "woman": "Woman",
@@ -1403,7 +1432,8 @@
       "retry": "Tap here to retry GPS detection",
       "highAccuracy": "High-accuracy location locked ({value} precision)."
     },
-    "uploading": "Uploading..."
+    "uploading": "Uploading...",
+    "cityPlaceholder": "e.g. Mumbai, New York, London"
   },
   "verify": {
     "title": "Verify your email",
@@ -1768,7 +1798,21 @@
     "cookies": "Cookies",
     "guidelines": "Community Guidelines",
     "dataDeletion": "Data Deletion",
-    "refund": "Refund Policy"
+    "refund": "Refund Policy",
+    "linksLabel": "Legal links",
+    "supportLink": "Support",
+    "childSafetyLink": "Child Safety",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "Admin Console",
@@ -2029,7 +2073,8 @@
     "myPurchasesDesc": "Plans, packs and refunds",
     "rewardsHub": "Rewards & progress",
     "coupleSpace": "Couple Space",
-    "coupleSpaceDesc": "A private place for shared memories, milestones and plans."
+    "coupleSpaceDesc": "A private place for shared memories, milestones and plans.",
+    "privacyCenterDesc": "Discovery, location, message retention and devices"
   },
   "appeal": {
     "back": "Back",
@@ -2576,7 +2621,8 @@
     "confirm": "Confirm check-in",
     "signIn": "Sign in to check in",
     "footnote": "Check-in link is single purpose and time limited.",
-    "error": "Check-in could not be completed."
+    "error": "Check-in could not be completed.",
+    "eyebrow": "Meetzo event"
   },
   "trustedContact": {
     "title": "Accept a trusted contact invitation",
@@ -2683,7 +2729,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "XP to next level",
+    "dailyLogin": {
+      "dayStreak": "Day Streak",
+      "title": "Daily Login Bonus",
+      "alreadyCheckedIn": "Already checked in today!",
+      "pointsAwarded": "+{points} pts awarded!",
+      "checkInFailed": "Could not check in right now.",
+      "milestoneReached": "🎉 Milestone reached! Claim your bonus reward!",
+      "dailyHint": "Log in every day to earn points and build your streak",
+      "claimed": "Claimed!",
+      "processing": "Processing...",
+      "points": "+{points} pts"
+    },
+    "achievementsHint": "Complete milestones to claim bonus loyalty points.",
+    "claimButton": "Claim",
+    "claimedPoints": "Claimed +{points} loyalty points!",
+    "claimUnavailable": "Unable to claim right now.",
+    "achievementItems": {
+      "first_match": {
+        "title": "First Match",
+        "description": "Get your first match on Meetzo"
+      },
+      "first_message": {
+        "title": "First Message",
+        "description": "Send your first message to a match"
+      },
+      "profile_complete": {
+        "title": "Profile Complete",
+        "description": "Fill out all profile sections"
+      },
+      "verified_account": {
+        "title": "Verified Account",
+        "description": "Get your profile verified"
+      },
+      "first_super_like": {
+        "title": "Super Like Star",
+        "description": "Send your first Super Like"
+      },
+      "100_total_likes": {
+        "title": "Like Pro",
+        "description": "Send 100 total likes"
+      },
+      "500_total_likes": {
+        "title": "Love Enthusiast",
+        "description": "Send 500 total likes"
+      },
+      "100_messages": {
+        "title": "Chatty Companion",
+        "description": "Send 100 messages"
+      },
+      "5_referrals": {
+        "title": "Friend Builder",
+        "description": "Get 5 successful referrals"
+      },
+      "first_referral": {
+        "title": "Helper Hero",
+        "description": "Successfully refer a friend"
+      }
+    },
+    "profileBadges": "Profile Badges",
+    "badgesSelectHint": "Select up to 6 badges to showcase on your profile",
+    "rewardsCatalog": "Rewards Catalog"
   },
   "accessibilityCenter": {
     "eyebrow": "ACCESSIBILITY",
@@ -3546,7 +3653,8 @@
     "tryAnalysis": "Run analysis",
     "view": "View",
     "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeTitle": "Your AI relationship coach",
+    "datingCoachPlaceholder": "Ask your dating coach..."
   },
   "coach": {
     "title": "AI Dating Coach",
@@ -3837,7 +3945,12 @@
       "category": "Category",
       "note": "Add a note (optional)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "How are you feeling today?",
+      "moodLabel": "Mood",
+      "veryLow": "Very Low",
+      "veryHigh": "Very High",
+      "notePlaceholder": "Anything on your mind?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -3848,7 +3961,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "No Data Yet",
+      "noDataDesc": "Complete your first mood check-in to see analytics.",
+      "noMoodData": "No mood data available yet."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -3858,7 +3974,33 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Complete some mood check-ins to see your history."
+      "noData": "Complete some mood check-ins to see your history.",
+      "checkinsTitle": "{day}: {count} check-ins",
+      "hoverHint": "Hover over days to see check-in count"
+    },
+    "moods": {
+      "happy": "Happy",
+      "sad": "Sad",
+      "anxious": "Anxious",
+      "energetic": "Energetic",
+      "tired": "Tired",
+      "neutral": "Neutral",
+      "excited": "Excited",
+      "stressed": "Stressed",
+      "relaxed": "Relaxed"
+    },
+    "categories": {
+      "emotional": "Emotional",
+      "physical": "Physical",
+      "social": "Social",
+      "career": "Career",
+      "relationships": "Relationships",
+      "personal_growth": "Personal Growth",
+      "stress": "Stress",
+      "sleep": "Sleep",
+      "diet": "Diet",
+      "exercise": "Exercise",
+      "mindfulness": "Mindfulness"
     }
   },
   "profileOptimizer": {
@@ -3954,7 +4096,11 @@
     "nextTier": "Next Tier",
     "progressToNext": "{points} pts to {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "Sign in Required",
+    "signInRequiredDesc": "Please sign in to view your loyalty status and earn rewards.",
+    "diamondBenefitsTitle": "🎉 Diamond Benefits!",
+    "diamondUnlocked": "Congratulations! You've unlocked exclusive Diamond tier benefits:"
   },
   "questions": {
     "title": "Values match",
@@ -4131,7 +4277,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "Enter event title",
+      "descriptionPlaceholder": "Describe your event...",
+      "tagsPlaceholder": "tag1, tag2, tag3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4171,7 +4320,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "Loading Virtual Events...",
+    "gridView": "Grid view",
+    "listView": "List view"
   },
   "advancedSafety": {
     "title": "Safety & Trust Center",
@@ -4608,7 +4760,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "Under review"
     },
     "score": {
       "title": "Safety Score",
@@ -5682,7 +5835,22 @@
     "subtitle": "Spend credits on profile flair and perks",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "Meet Our Mentors & Experts",
+    "creatorsSubtitle": "Connect with experienced creators who can guide your journey on Meetzo",
+    "searchCreatorsPlaceholder": "Search creators...",
+    "allSpecialties": "All Specialties",
+    "datingCoach": "Dating Coach",
+    "communication": "Communication",
+    "verifiedBadge": "Verified",
+    "reviewsCount": "{count} reviews",
+    "sessionsCount": "{count} sessions",
+    "close": "Close",
+    "messageCreator": "Message {name}",
+    "message": "Message",
+    "viewProfile": "View Profile",
+    "noCreatorsFound": "No creators found matching your search.",
+    "loadCreatorsError": "Error loading creators: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5767,7 +5935,11 @@
     "tags": "Tags",
     "tagsHelp": "Separate tags with commas",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "Loading invitations",
+    "joinRequestsFor": "Join requests for {name}",
+    "membershipRequests": "Membership requests",
+    "membershipRequestsDesc": "Review people who asked to join this group."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5812,5 +5984,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo for Android",
+    "title": "Get Meetzo on Google Play",
+    "redirecting": "Redirecting you to the official Meetzo Android app on Google Play Store.",
+    "button": "Download on Google Play",
+    "continueWeb": "Continue on Meetzo Web"
+  },
+  "ecosystemDemo": {
+    "loading": "Loading...",
+    "title": "Ecosystem Features Demo",
+    "requiresAuth": "Requires authentication",
+    "footerNote": "All endpoints require valid JWT authentication. Use the API explorer or integrate into your app.",
+    "tabPersonality": "AI Personality",
+    "tabSocial": "Social Graph",
+    "tabCreator": "Creator Economy",
+    "tabAnalytics": "Predictive Analytics",
+    "tabHealth": "Relationship Health",
+    "tabSafety": "Advanced Safety",
+    "personalityEmpty": "Click \"Load Data\" to see your personality profile",
+    "traitOpenness": "Openness",
+    "traitConscientiousness": "Conscientiousness",
+    "traitExtraversion": "Extraversion",
+    "traitAgreeableness": "Agreeableness",
+    "traitEmotionalStability": "Emotional Stability",
+    "mbtiType": "MBTI Type",
+    "attachmentStyle": "Attachment Style",
+    "loveLanguage": "Love Language",
+    "communication": "Communication",
+    "conflictStyle": "Conflict Style",
+    "personalizedInsights": "Personalized Insights",
+    "categoryLabel": "Category: {category}",
+    "noFriendRecs": "No friend recommendations yet. Complete your profile to get personalized suggestions.",
+    "recommendedConnections": "Recommended Connections",
+    "userLabel": "User {id}...",
+    "matchScore": "Match: {score}%",
+    "connect": "Connect",
+    "creatorEmpty": "Become a creator to see your analytics dashboard",
+    "subscribers": "Subscribers",
+    "revenue": "Revenue",
+    "churnRate": "Churn Rate",
+    "topContent": "Top Content",
+    "topPerformingContent": "Top Performing Content",
+    "contentStats": "{views} views · ${earnings} earned",
+    "loadingChurn": "Loading churn prediction...",
+    "churnRiskTitle": "Churn Risk Assessment",
+    "churnRiskDesc": "Probability of user churning in next 30 days",
+    "keyRiskFactors": "Key Risk Factors",
+    "recommendedActions": "Recommended Actions",
+    "healthEmptyTitle": "Select a couple to view relationship health",
+    "healthEmptyDesc": "This feature requires an active couple connection",
+    "healthScoreTitle": "Relationship Health Score",
+    "healthScoreDesc": "Overall wellness assessment",
+    "activeAlerts": "Active Alerts",
+    "severityLabel": "Severity: {severity}/10",
+    "loadingSafety": "Loading safety score...",
+    "safetyScoreTitle": "Safety Score",
+    "safetyScoreDesc": "Your platform safety rating",
+    "earnedBadges": "Earned Badges",
+    "scoreLabel": "Score: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "Dismiss announcement",
+    "maintenance": "{product} is getting an update. Some features may be briefly unavailable."
+  },
+  "connectionReadiness": {
+    "title": "Connection readiness",
+    "description": "A private reflection to help you notice what feels ready and what may need more time. Your answers are not shared with matches.",
+    "refresh": "Refresh readiness check-in",
+    "scaleHint": "Choose one answer for each statement. 1 = Not at all · 5 = Very much",
+    "scoreOf": "{score} of 5",
+    "attemptsLabel": "Check-ins completed: {count}",
+    "save": "Save private check-in",
+    "saving": "Saving…",
+    "latestLabel": "Latest reflection: {score}% · {archetype}",
+    "loadError": "Could not load your readiness check-in.",
+    "saveError": "Could not save your check-in.",
+    "savedNotice": "Your private check-in has been saved.",
+    "updateRequired": "This assessment needs an app update before it can be completed. Please try again later.",
+    "questions": {
+      "rq_past_peace": "I have made peace with important parts of my past relationship history.",
+      "rq_knowing_self": "I have a clear sense of who I am and what I want in a relationship.",
+      "rq_life_stability": "My current life feels stable enough to make space for a relationship.",
+      "rq_emotional_availability": "I feel emotionally available to get to know someone new.",
+      "rq_calm_disagreement": "I can work through disagreements calmly and respectfully.",
+      "rq_time_energy": "I have the time and energy to invest in dating.",
+      "rq_trust_judgment": "I trust my judgment when getting to know a new person.",
+      "rq_needs_communication": "I can communicate my needs and boundaries clearly."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "Sign in with an authorized staff account.",
+    "restrictedWorkspace": "Restricted staff workspace",
+    "recentAudit": "Recent moderation audit",
+    "waitingOnUser": "Waiting on user",
+    "operationsTitle": "Meetzo operations",
+    "signalsNote": "Signals are review aids only. Account bans require a human decision and keep an appeal path.",
+    "replyPlaceholder": "Reply (optional)",
+    "operationsSubtitle": "Case decisions, staged releases, product signals, and worker health."
+  },
+  "spotlightAnalytics": {
+    "title": "Spotlight Analytics",
+    "subtitle": "Monitor the performance of your Spotlight placements",
+    "exportReport": "Export Report",
+    "lastDays": "Last {days} days",
+    "viewTitle": "View Spotlight Analytics",
+    "viewDesc": "Select a spotlight to view detailed analytics",
+    "yourSessions": "Your Spotlight sessions",
+    "chooseSession": "Choose a session",
+    "sessionOption": "{date} · {minutes} min · {impressions} impressions",
+    "spotlightIdPlaceholder": "Enter Spotlight ID or paste link...",
+    "viewAnalytics": "View Analytics",
+    "sessionsLoadError": "Could not load your Spotlight sessions. You can still enter a session ID.",
+    "noSpotlightSelected": "No Spotlight Selected",
+    "selectSpotlightHint": "Select a spotlight above to view analytics",
+    "impressions": "Impressions",
+    "uniqueViewers": "Unique Viewers",
+    "profileViews": "Profile Views",
+    "matches": "Matches",
+    "failedToLoad": "Failed to load analytics",
+    "engagementRate": "Engagement rate",
+    "engagementDesc": "Profile clicks divided by impressions for the selected period."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "Please sign in to access API management.",
+    "subtitle": "Manage API keys, feature flags, and experiments",
+    "keysTitle": "API Keys",
+    "loadingKeys": "Loading API keys...",
+    "loadError": "Error loading API keys: {error}",
+    "noKeys": "No API keys found. Create one below.",
+    "scopesLabel": "Scopes: {scopes}",
+    "createdLabel": "Created: {date}",
+    "revoke": "Revoke",
+    "createKeyTitle": "Create New Key",
+    "keyNamePlaceholder": "Key Name",
+    "selectScopes": "Select Scopes",
+    "createKeyButton": "Create API Key",
+    "flagsTitle": "Feature Flags",
+    "loadingFlags": "Loading feature flags...",
+    "enabled": "Enabled",
+    "experimentsTitle": "Experiments",
+    "loadingExperiments": "Loading experiments...",
+    "assign": "Assign",
+    "defaultKeyName": "New API Key"
+  },
+  "wallet": {
+    "title": "My Wallet",
+    "signInRequired": "Please sign in to access your wallet.",
+    "subtitle": "Earn, spend, and track your virtual currency balance",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "Gift Tokens",
+    "earnByParticipating": "Earn by active participation",
+    "coinUse": "Use for boosts, gifts, and premium features",
+    "weeklyBonus": "Weekly Bonus",
+    "weeklyBonusRemaining": "700 coins remaining",
+    "claimBonus": "Claim Bonus",
+    "viewHistory": "View History",
+    "sendToFriends": "Send to friends and matches",
+    "sendAsGifts": "Send as gifts to your matches",
+    "sendGift": "Send Gift",
+    "transactionHistory": "Transaction History",
+    "quickActions": "Quick Actions",
+    "quickActionsDesc": "Earn or spend coins instantly",
+    "dailyLogin": "Daily Login",
+    "earnCoinsAmount": "Earn {count} coins",
+    "claimNow": "Claim Now",
+    "completeProfile": "Complete Profile",
+    "completed": "Completed",
+    "viewMatches": "View Matches",
+    "view": "View",
+    "recentActivity": "Recent Activity",
+    "recentActivityDesc": "Your recent coin earnings and spending",
+    "balanceLabel": "Balance: {balance}",
+    "noTransactions": "No transaction history yet",
+    "loadError": "Error loading wallet: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "Community Recommendations",
+    "signInDesc": "Please sign in to get personalized recommendations.",
+    "title": "Recommended Communities",
+    "subtitle": "Communities we think you'll like based on your interests and connections",
+    "loadError": "Error loading recommendations: {error}",
+    "members": "{count} members",
+    "activity": "{score} activity",
+    "whyRecommended": "Why recommended:",
+    "joined": "Joined",
+    "joining": "Joining…",
+    "joinCommunity": "Join Community",
+    "share": "Share",
+    "noRecommendations": "No recommendations yet",
+    "noRecommendationsDesc": "Complete your profile and engage with the app to get personalized community recommendations.",
+    "completeProfile": "Complete Your Profile",
+    "joinedNotice": "Joined {name}",
+    "alreadyMemberNotice": "You are already a member of {name}",
+    "joinError": "Could not join this community. Please try again.",
+    "linkCopied": "Link copied to clipboard",
+    "copyLinkHint": "Copy the page link from your address bar to share"
   }
 }

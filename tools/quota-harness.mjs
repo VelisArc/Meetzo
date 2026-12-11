@@ -290,7 +290,9 @@ async function run() {
   res = await profile(FREE.uid, FREE.email);
   eq("a NULL stamp still refills", res.json?.likesRemaining, 10);
 
-  setQuotas(FREE.uid, { likes_remaining: 3, daily_likes_reset: iso(-1 * DAY_MS) });
+  // One minute past the window: exactly-at-the-boundary stamps flake whenever
+  // the OS clock steps between seeding and the request (seen 2026-12-11).
+  setQuotas(FREE.uid, { likes_remaining: 3, daily_likes_reset: iso(-1 * DAY_MS - 60_000) });
   res = await profile(FREE.uid, FREE.email);
   eq("an elapsed window refills", res.json?.likesRemaining, 10);
   const resetAt = Date.parse(quotas(FREE.uid).daily_likes_reset);

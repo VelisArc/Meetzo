@@ -4,7 +4,7 @@ This is Meetzo's native Android client, written in Kotlin with Jetpack Compose. 
 
 ## Build
 
-Requirements: JDK 17 or newer, Android SDK Platform 35, and network access for Gradle dependencies.
+Requirements: JDK 17, Android SDK Platform 36, and network access for Gradle dependencies.
 
 From this directory:
 
@@ -19,6 +19,8 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The app
 Firebase Messaging and Analytics are optional. The Gradle build reads the Android Firebase values from `../../keys/android/google-services.json` when that file exists. The values can also be provided through `MEETZO_FIREBASE_API_KEY`, `MEETZO_FIREBASE_APP_ID`, `MEETZO_FIREBASE_PROJECT_ID`, and `MEETZO_FIREBASE_SENDER_ID`. Do not commit Firebase configuration or release credentials to this module.
 
 Release signing is enabled with `MEETZO_KEYSTORE_FILE`, `MEETZO_KEYSTORE_PASSWORD`, `MEETZO_KEY_ALIAS`, and `MEETZO_KEY_PASSWORD`.
+
+With those variables set, run `.\gradlew :app:bundleRelease` to build the signed bundle at `app/build/outputs/bundle/release/app-release.aab`.
 
 ## Authentication ownership
 

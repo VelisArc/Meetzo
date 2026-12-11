@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLoyaltyStatus, useLoyaltyTransactions, useDailyLogin, useAchievementBonuses } from "@/hooks/useLoyalty";
 import { LoyaltyBalanceCard } from "@/components/LoyaltyBalanceCard";
@@ -19,6 +20,7 @@ const TIERS = [
 ];
 
 export default function LoyaltyPage() {
+  const t = useTranslations("loyalty");
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"status" | "transactions" | "achievements" | "daily">("status");
@@ -50,10 +52,10 @@ export default function LoyaltyPage() {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-          Sign in Required
+          {t("signInRequiredTitle")}
         </h2>
         <p className="text-gray-600 dark:text-gray-400">
-          Please sign in to view your loyalty status and earn rewards.
+          {t("signInRequiredDesc")}
         </p>
       </div>
     );
@@ -132,8 +134,8 @@ export default function LoyaltyPage() {
           {/* VIP Benefits for Diamond tier */}
           {status?.tier === "diamond" && (
             <div className="bg-gradient-to-r from-yellow-400 to-orange-500 dark:from-yellow-600 dark:to-orange-600 rounded-xl shadow-lg p-6 text-white">
-              <h3 className="text-lg font-semibold mb-2">🎉 Diamond Benefits!</h3>
-              <p className="mb-4">Congratulations! You&apos;ve unlocked exclusive Diamond tier benefits:</p>
+              <h3 className="text-lg font-semibold mb-2">{t("diamondBenefitsTitle")}</h3>
+              <p className="mb-4">{t("diamondUnlocked")}</p>
               <ul className="space-y-2">
                 {currentTier.features.map(f => (
                   <li key={f} className="flex items-center gap-2">

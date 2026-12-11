@@ -30,11 +30,54 @@ function norm(x) {
 // --- provider 1: Hono routes in meetzo-server ------------------------------
 // Only real handlers count: `app.use("/api/*", ...)` matches everything and
 // would hide genuinely missing endpoints.
+//
+// Runtime truth matters here: routes in files that index.ts never imports do
+// not exist at runtime (they 404), even though a client may call them. The
+// previous version scanned every file in meetzo-server/src, so a whole
+// unregistered module (e.g. liveStreaming's /api/streams/*) looked "existing"
+// while production answered 404. Count only files reachable from index.ts;
+// report the rest separately as unregistered.
+function reachableServerFiles() {
+  const entry = path.resolve("meetzo-server/src/index.ts");
+  const seen = new Set();
+  const stack = [entry];
+  const resolveSpec = (fromFile, spec) => {
+    if (!spec.startsWith(".")) return null;
+    const base = path.resolve(path.dirname(fromFile), spec);
+    const candidates = [base + ".ts", base + ".tsx", base + ".js", path.join(base, "index.ts"), base];
+    if (base.endsWith(".js")) candidates.unshift(base.slice(0, -3) + ".ts");
+    for (const cand of candidates) {
+      if (fs.existsSync(cand) && fs.statSync(cand).isFile()) return cand;
+    }
+    return null;
+  };
+  while (stack.length) {
+    const file = stack.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    let src;
+    try { src = fs.readFileSync(file, "utf8"); } catch { continue; }
+    const re = /(?:import|export)[^'"]*from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const resolved = resolveSpec(file, m[1] || m[2] || m[3]);
+      if (resolved && !seen.has(resolved)) stack.push(resolved);
+    }
+  }
+  return seen;
+}
+const reachableFiles = reachableServerFiles();
+const unregisteredRoutes = []; // { file, route, method }
 const honoRoutes = new Map(); // path -> Set<method>
 for (const f of walk("meetzo-server/src")) {
   const src = fs.readFileSync(f, "utf8");
+  const reachable = reachableFiles.has(path.resolve(f));
   for (const m of src.matchAll(/\b\w+\.(get|post|put|patch|delete)\(\s*["'`](\/api\/[^"'`]+)["'`]/g)) {
     const route = norm(m[2]);
+    if (!reachable) {
+      unregisteredRoutes.push({ file: f.replace(/\\/g, "/"), route, method: m[1].toUpperCase() });
+      continue;
+    }
     if (!honoRoutes.has(route)) honoRoutes.set(route, new Set());
     honoRoutes.get(route).add(m[1].toUpperCase());
   }
@@ -65,6 +108,9 @@ for (const [i, name] of registerOrder.entries()) {
 orderIndex.set(path.normalize(indexPath), 0);
 const orderedRoutes = [];
 for (const f of walk("meetzo-server/src")) {
+  // Shadowing is a runtime property of mounted routes only; unregistered
+  // files are reported separately above and cannot shadow anything.
+  if (!reachableFiles.has(path.resolve(f))) continue;
   const normFile = path.normalize(f);
   const src = fs.readFileSync(f, "utf8");
   for (const m of src.matchAll(/\b\w+\.(get|post|put|patch|delete)\(\s*["'`](\/api\/[^"'`]+)["'`]/g)) {
@@ -449,6 +495,17 @@ if (dead.length) console.log(`\nUNCONSUMED SERVER ROUTES — no client can reach
 else console.log("\nEvery non-machine server route has a client caller.");
 if (machine.length && process.argv.includes("--list")) {
   console.log(`\nNo client caller, external consumer expected:\n${machine.sort().join("\n")}`);
+}
+if (unregisteredRoutes.length) {
+  const byFile = new Map();
+  for (const r of unregisteredRoutes) {
+    if (!byFile.has(r.file)) byFile.set(r.file, new Set());
+    byFile.get(r.file).add(`${r.method} ${r.route}`);
+  }
+  console.log(`\nUNREGISTERED SERVER FILES — routes on disk that index.ts never mounts (404 at runtime if called):`);
+  for (const [file, routes] of [...byFile.entries()].sort()) {
+    console.log(`  ${file}: ${routes.size} route(s)`);
+  }
 }
 
 process.exit(missing.length || wrongMethod.length || shadowed.length ? 1 : 0);

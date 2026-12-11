@@ -534,7 +534,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
 
               {/* Preferences */}
               <section className="px-5 py-2">
-                <p className="mb-2 rounded-xl bg-primary/5 px-3 py-2 text-[11px] leading-relaxed text-primary-muted">Use these as deal-breakers: each selected category is required. Multiple choices in one category are alternatives. Clear a choice whenever your priorities change.</p>
+                <p className="mb-2 rounded-xl bg-primary/5 px-3 py-2 text-[11px] leading-relaxed text-primary-muted">{t("dealBreakersHint")}</p>
                 {PREFERENCE_GROUPS.map((group) => {
                   const selected = group.tags.filter((tag) => (local.preferences || []).includes(tag.value));
                   return (

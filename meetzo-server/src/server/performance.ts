@@ -15,8 +15,8 @@ const requireAdminAuth = (c: Ctx) => requireAdminAccess(c);
 // ---------------------------------------------------------------------------
 
 export async function handleGetCacheEntry(c: Ctx): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
 
   const key = c.req.query("key");
   if (!key) return err("key required", 400);
@@ -29,8 +29,8 @@ export async function handleGetCacheEntry(c: Ctx): Promise<Response> {
 }
 
 export async function handleSetCacheEntry(c: Ctx): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
 
   const body = await c.req.json().catch(() => ({})) as { key: string; value: unknown; ttlSeconds?: number; tags?: string[] };
   const { key, value, ttlSeconds = 3600, tags = [] } = body;
@@ -54,8 +54,8 @@ export async function handleSetCacheEntry(c: Ctx): Promise<Response> {
 }
 
 export async function handleDeleteCacheEntry(c: Ctx): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
 
   const key = c.req.query("key");
   if (!key) return err("key required", 400);
@@ -66,8 +66,8 @@ export async function handleDeleteCacheEntry(c: Ctx): Promise<Response> {
 }
 
 export async function handleInvalidateCacheByTag(c: Ctx): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
 
   const tag = c.req.query("tag");
   if (!tag) return err("tag required", 400);
@@ -86,7 +86,7 @@ export async function handleInvalidateCacheByTag(c: Ctx): Promise<Response> {
   await getDB().prepare(`
     INSERT INTO cache_invalidations (id, pattern, tags_json, invalidated_by, reason, entries_affected, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).bind(crypto.randomUUID(), `tag:${tag}`, JSON.stringify([tag]), auth.uid, 'tag_invalidation', deleted, nowIso()).run();
+  `).bind(crypto.randomUUID(), `tag:${tag}`, JSON.stringify([tag]), admin.uid, 'tag_invalidation', deleted, nowIso()).run();
 
   return json({ ok: true, entriesDeleted: deleted });
 }

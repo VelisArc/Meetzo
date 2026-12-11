@@ -405,6 +405,6 @@ data class AIModelsResponse(
 
 @Serializable
 data class OkResponse(
-    val ok: Boolean
+    val ok: Boolean = true
 )
 }

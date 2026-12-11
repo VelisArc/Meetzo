@@ -660,6 +660,16 @@ async function executeTestCase(testCase: TestCase, environment: string): Promise
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
       stackTrace = e instanceof Error ? e.stack : undefined;
+      // No real test runner (Pact/Playwright/k6/Chaos Mesh/Percy) is
+      // integrated in this deployment. The executors previously simulated
+      // execution with setTimeout and reported "passed" — fabricated green
+      // results. Report "skipped" with the reason instead of pretending
+      // the test ran and passed.
+      if (error.includes("is not configured in this deployment")) {
+        status = "skipped";
+        logs.push(`Skipped: ${error}`);
+        break;
+      }
       logs.push(`Attempt ${attempt + 1} failed: ${error}`);
 
       if (attempt === maxRetries) {
@@ -689,75 +699,49 @@ async function executeTestCase(testCase: TestCase, environment: string): Promise
   };
 }
 
+// No external test runner is wired into this deployment. Each executor
+// validates the test definition, then reports the runner as not configured
+// (surfaced as status "skipped") rather than simulating a pass.
 async function executeContractTest(testCase: TestCase, environment: string): Promise<void> {
+  void environment;
   if (!testCase.contract) throw new Error("Contract test missing contract definition");
-
-  // In production, use Pact or similar
-  // Verify each interaction
-  for (const interaction of testCase.contract.interactions) {
-    // Make request to provider
-    // Verify response matches expected
-    await new Promise(resolve => setTimeout(resolve, 10)); // Simulate
-  }
+  throw new Error("Contract test runner (Pact) is not configured in this deployment");
 }
 
 async function executeE2ETest(testCase: TestCase, environment: string, logs: string[], screenshots: string[]): Promise<void> {
+  void environment; void logs; void screenshots;
   if (!testCase.steps) throw new Error("E2E test missing steps");
-
-  // In production, use Playwright, Cypress, or similar
-  for (const step of testCase.steps) {
-    logs.push(`Executing step: ${step.action} ${step.selector || step.path || ""}`);
-    await new Promise(resolve => setTimeout(resolve, 50)); // Simulate
-  }
+  throw new Error("E2E test runner (Playwright/Cypress) is not configured in this deployment");
 }
 
 async function executePerformanceTest(testCase: TestCase, environment: string): Promise<void> {
+  void environment;
   if (!testCase.loadProfile) throw new Error("Performance test missing load profile");
-
-  // In production, use k6, Gatling, or similar
-  await new Promise(resolve => setTimeout(resolve, 100)); // Simulate
+  throw new Error("Performance test runner (k6/Gatling) is not configured in this deployment");
 }
 
 async function executeChaosTest(testCase: TestCase, environment: string): Promise<void> {
+  void environment;
   if (!testCase.chaosExperiment) throw new Error("Chaos test missing experiment definition");
-
-  // In production, use Chaos Mesh, Litmus, or similar
-  await new Promise(resolve => setTimeout(resolve, 100)); // Simulate
+  throw new Error("Chaos test runner (Chaos Mesh/Litmus) is not configured in this deployment");
 }
 
 async function executeVisualTest(testCase: TestCase, environment: string, screenshots: string[]): Promise<void> {
-  // In production, use Percy, Chromatic, or similar
-  screenshots.push(`/artifacts/visual/${testCase.id}-${Date.now()}.png`);
-  await new Promise(resolve => setTimeout(resolve, 50)); // Simulate
+  void environment; void screenshots; void testCase;
+  throw new Error("Visual test runner (Percy/Chromatic) is not configured in this deployment");
 }
 
 async function executeUnitIntegrationTest(testCase: TestCase, environment: string): Promise<void> {
-  // In production, run actual unit/integration tests
-  await new Promise(resolve => setTimeout(resolve, 20)); // Simulate
+  void testCase; void environment;
+  throw new Error("Unit/integration test runner is not configured in this deployment");
 }
 
 async function generateTestArtifacts(run: TestRun): Promise<TestArtifact[]> {
-  // In production, generate JUnit XML, HTML report, etc.
-  return [
-    {
-      id: crypto.randomUUID(),
-      runId: run.id,
-      type: "junit",
-      name: "junit.xml",
-      url: `/artifacts/${run.id}/junit.xml`,
-      size: 1024,
-      createdAt: nowIso(),
-    },
-    {
-      id: crypto.randomUUID(),
-      runId: run.id,
-      type: "html",
-      name: "report.html",
-      url: `/artifacts/${run.id}/report.html`,
-      size: 51200,
-      createdAt: nowIso(),
-    },
-  ];
+  void run;
+  // No runner ran, so there are no artifacts. The previous implementation
+  // fabricated junit.xml/report.html entries (hardcoded sizes, URLs that
+  // were never written to disk).
+  return [];
 }
 
 export async function handleGetTestRuns(c: Ctx): Promise<Response> {

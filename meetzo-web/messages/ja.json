@@ -237,7 +237,7 @@
     "yesterday": "昨日",
     "send": "送信",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "AIによるプロフィール分析と最適化",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "公開",
     "visibility_private": "非公開",
     "visibility_hidden": "非表示",
-    "visibility_invite_only": "招待のみ"
+    "visibility_invite_only": "招待のみ",
+    "removeAttachment": "添付ファイルを削除"
   },
   "matches": {
     "title": "マッチ",
@@ -569,7 +570,14 @@
     "suggestOpeners": "会話のきっかけ",
     "refreshOpeners": "新しい案を見る",
     "editBeforeSending": "きっかけを選んで編集できます。送信を押すまでは送信されません。",
-    "browseCuratedOpeners": "会話のきっかけを見る"
+    "browseCuratedOpeners": "会話のきっかけを見る",
+    "transcribeVoiceNote": "音声メモを文字起こし",
+    "scheduleMessage": "メッセージを予約",
+    "pendingCount": "{count}件保留中",
+    "deliverAt": "配信日時",
+    "schedulePlaintext": "平文メッセージを予約",
+    "schedulePlaintextNote": "メッセージは平文で保存され、選択した時刻にこのマッチへ配信されます。保留中はキャンセルできます。",
+    "cancelScheduled": "キャンセル"
   },
   "activity": {
     "title": "アクティビティ",
@@ -954,7 +962,11 @@
     "digitLabel": "{index} 桁目",
     "resetCodeGroupLabel": "6 桁のリセットコード",
     "codeIncomplete": "6 桁の確認コードをすべて入力してください。",
-    "resetCodeIncomplete": "6 桁のコードをすべて入力してください。"
+    "resetCodeIncomplete": "6 桁のコードをすべて入力してください。",
+    "twoFactorTitle": "二要素認証",
+    "twoFactorDesc": "このアカウントは認証アプリで保護されています。",
+    "twoFactorCodeLabel": "認証コードまたはバックアップコード",
+    "twoFactorPlaceholder": "123456 または XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "設定",
@@ -1031,7 +1043,8 @@
     "diet": "食事",
     "politics": "政治",
     "smoking": "喫煙",
-    "drinking": "飲酒"
+    "drinking": "飲酒",
+    "dealBreakersHint": "これらを絶対条件として使ってください：選択した各カテゴリが必須です。1カテゴリ内の複数選択は代替案です。優先順位が変わったら選択をクリアしてください。"
   },
   "report": {
     "report": "報告",
@@ -1085,7 +1098,23 @@
     "shareTitle": "Meetzoの{name}",
     "shareText": "Meetzoで{name}のプロフィールを見てみましょう！✨",
     "prevPhoto": "前の写真",
-    "nextPhoto": "次の写真"
+    "nextPhoto": "次の写真",
+    "reportProfile": "プロフィールを報告",
+    "blockProfile": "プロフィールをブロック",
+    "shareProfile": "プロフィールを共有",
+    "likedWaiting": "いいね済み — 相手の承諾待ち",
+    "voiceIntroduction": "音声自己紹介",
+    "reasonsIntro": "これらの理由は、お二人とも共有を選んだプロフィール詳細を比較したものです。相性スコアでも、関係の約束でもありません。",
+    "reasonsUseful": "これらの理由は役に立ちましたか？",
+    "useful": "役に立った",
+    "notUseful": "役に立たなかった",
+    "reasonsSaved": "保存しました。今後の発見ランキングで考慮されます。",
+    "profileUnavailable": "プロフィールを利用できません",
+    "profileUnavailableDesc": "このプロフィールは削除されたか、シークレットモードになっているか、リンクが無効の可能性があります。",
+    "aboutMe": "私について",
+    "lifestyleTraits": "ライフスタイルと特徴",
+    "openInApp": "Meetzoアプリで開く",
+    "exploreSingles": "Meetzoでシングルを探す"
   },
   "labels": {
     "woman": "女性",
@@ -1323,7 +1352,8 @@
     "yearsOld": "歳",
     "yourNamePreview": "お名前",
     "namePreviewCaption": "プロフィールプレビュー—これがマッチングに表示されます。",
-    "nameChangeLater": "後ほどプロフィールで行うことができます。"
+    "nameChangeLater": "後ほどプロフィールで行うことができます。",
+    "cityPlaceholder": "例：東京、大阪、名古屋"
   },
   "verify": {
     "title": "メールアドレスを認証",
@@ -1688,7 +1718,21 @@
     "cookies": "クッキー",
     "guidelines": "コミュニティガイドライン",
     "dataDeletion": "データの削除",
-    "refund": "返金ポリシー"
+    "refund": "返金ポリシー",
+    "linksLabel": "法的リンク",
+    "supportLink": "サポート",
+    "childSafetyLink": "子どもの安全",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "管理コンソール",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "プラン、パック、返金",
     "rewardsHub": "報酬",
     "coupleSpace": "共有スペース",
-    "coupleSpaceDesc": "思い出、節目、計画を共有するプライベートスペースです。"
+    "coupleSpaceDesc": "思い出、節目、計画を共有するプライベートスペースです。",
+    "privacyCenterDesc": "発見、位置情報、メッセージ保持、デバイス"
   },
   "error": {
     "title": "問題が発生しました",
@@ -2501,7 +2546,8 @@
     "confirm": "チェックインを確定する",
     "signIn": "チェックインするにはサインイン",
     "footnote": "チェックインリンクは単一目的かつ時間制限付きです。",
-    "error": "チェックインを完了できませんでした。"
+    "error": "チェックインを完了できませんでした。",
+    "eyebrow": "Meetzoイベント"
   },
   "trustedContact": {
     "title": "信頼できる連絡先の招待を承諾する",
@@ -2577,7 +2623,7 @@
     "passOwned": "パス有効",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "報酬を受け取れませんでした",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "進捗を追跡するにはサインインしてください。",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "次のレベルまでのXP",
+    "dailyLogin": {
+      "dayStreak": "連続ログイン日数",
+      "title": "デイリーログインボーナス",
+      "alreadyCheckedIn": "今日はすでにチェックイン済みです！",
+      "pointsAwarded": "+{points}ポイント獲得！",
+      "checkInFailed": "今はチェックインできませんでした。",
+      "milestoneReached": "🎉 マイルストーン達成！ボーナス報酬を受け取りましょう！",
+      "dailyHint": "毎日ログインしてポイントを獲得し、連続記録を築きましょう",
+      "claimed": "受け取り済み！",
+      "processing": "処理中...",
+      "points": "+{points}ポイント"
+    },
+    "achievementsHint": "マイルストーンを達成してボーナスのロイヤルティポイントを獲得しましょう。",
+    "claimButton": "受け取る",
+    "claimedPoints": "+{points}ロイヤルティポイントを受け取りました！",
+    "claimUnavailable": "今は受け取れません。",
+    "achievementItems": {
+      "first_match": {
+        "title": "初めてのマッチ",
+        "description": "Meetzoで最初のマッチを獲得しましょう"
+      },
+      "first_message": {
+        "title": "初めてのメッセージ",
+        "description": "マッチに最初のメッセージを送りましょう"
+      },
+      "profile_complete": {
+        "title": "プロフィール完成",
+        "description": "プロフィールのすべての項目を入力しましょう"
+      },
+      "verified_account": {
+        "title": "認証済みアカウント",
+        "description": "プロフィールの認証を完了させましょう"
+      },
+      "first_super_like": {
+        "title": "Super Likeスター",
+        "description": "最初のSuper Likeを送りましょう"
+      },
+      "100_total_likes": {
+        "title": "ライク名人",
+        "description": "合計100件のいいねを送りましょう"
+      },
+      "500_total_likes": {
+        "title": "恋愛マニア",
+        "description": "合計500件のいいねを送りましょう"
+      },
+      "100_messages": {
+        "title": "おしゃべり仲間",
+        "description": "100件のメッセージを送りましょう"
+      },
+      "5_referrals": {
+        "title": "フレンドビルダー",
+        "description": "紹介を5件成功させましょう"
+      },
+      "first_referral": {
+        "title": "ヘルパーヒーロー",
+        "description": "友達を紹介することに成功しましょう"
+      }
+    },
+    "profileBadges": "プロフィールバッジ",
+    "badgesSelectHint": "プロフィールに表示するバッジを最大6つまで選択してください",
+    "rewardsCatalog": "報酬カタログ"
   },
   "accessibilityCenter": {
     "eyebrow": "アクセシビリティ",
@@ -3265,7 +3372,7 @@
     "copied": "コピーしました",
     "close": "閉じる",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "エンドポイントとレスポンスカテゴリ別の日次リクエスト合計。",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{days}日間で{requests}件のリクエスト",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "この期間にこのキーで記録されたリクエストはありません。",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "利用データの読み込みに失敗しました。もう一度お試しください。",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "利用カウントは{days}日間保持されます。リクエストボディ、クエリ文字列、APIキー、IPアドレスは保存されません。",
+    "usageRevokedKey": "このキーは取り消されています。レポートには保持された履歴のみ表示されます。",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "より良いデートのためのパーソナルAIアシスタント。プロフィールのフィードバック、会話のサポート、デートのアイデア、関係のアドバイスを受け取りましょう。",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "AIデートコーチを読み込み中...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "プロフィールを分析して実用的な改善点を得ましょう",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "あらゆる会話段階に合わせたメッセージ提案を受け取りましょう",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "マッチに合わせた完璧なデートを計画しましょう",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "デートの課題への専門的なガイダンス",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "AIコーチとの継続的な会話",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "時間の経過とともにプロフィールスコアを監視しましょう",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "まだ強みは特定されていません。分析を実行して何が機能しているか確認しましょう！",
+    "noImprovements": "大きな改善は不要です。よくできています！",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "まだマッチはありません。スワイプして誰かを見つけましょう！",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "注意すべきレッドフラッグ",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "マッチと会話の段階を選択し、「提案を取得」をクリックしてください",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "ハイキング、コーヒー、アート（カンマ区切り）",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "まだデートプランはありません",
+    "noPlansDesc": "マッチを選択し、好みを設定して「デートを計画」をクリックしてください",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "例：3か月、1年",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "気になっていることを書いてください...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "コミュニケーション、信頼、将来の計画（カンマ区切り）",
+    "issuesHint": "具体的な課題のカンマ区切りリスト",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "マッチを選択し、気になることを書いて「アドバイスを取得」をクリックしてください",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "あらゆるトピックについてAIデートコーチとの会話を始めましょう",
+    "topicPlaceholder": "例：初デートの緊張への対処法、プロフィールへのフィードバック、会話スキル...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "セッションのトピックを入力してください",
+    "fillRequired": "必須項目をすべて入力してください",
+    "error": "問題が発生しました。もう一度お試しください。",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "写真、プロフィール、プロフィール全般へのパーソナライズされたフィードバックを得るには「プロフィールを分析」をクリックしてください",
+    "noSessionsYet": "まだコーチングセッションはありません",
+    "noSessionsDesc": "デート関連のあらゆることについてAIコーチとチャットするセッションを始めましょう",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "ここではすぐに改善できる項目はありません",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "あなたのトップマッチと比較"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "似たメンバーと比較してプロフィールをベンチマーク中…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "まだデートのアイデアはありません",
+      "datesDesc": "二人向けのデートアイデアを生成しましょう。",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "会話からのインサイトはここに表示されます。",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "一緒に達成したマイルストーンはここで祝われます。",
+      "patterns": "まだパターンは検出されていません",
+      "patternsDesc": "チャットを続けましょう — 繰り返しのパターンは自動的に浮かび上がります。"
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "最初のインサイトを生成しましょう",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "コーチを読み込めませんでした。もう一度お試しください。",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "まだコーチングセッションはありません",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "会話がコミュニケーションスタイルについて何を教えてくれるか。",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "何でもコーチに聞いてみましょう…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "デート前の気持ちを高める一言",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "次のデートへの新しいプラン",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "送信する内容を改善しましょう",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "あなたの状況へのガイダンス",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "コーチと話すにはサインインしてください。",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "プロフィール、会話、デートのためのパーソナルコーチング。",
+    "welcomeTitle": "あなたのAI関係コーチ",
+    "datingCoachPlaceholder": "デートコーチに聞いてみましょう..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "プロフィール最適化、会話分析、デート計画、戦略のためのパーソナルAIデートアシスタント",
+    "subtitle": "デートの成功を改善するためのパーソナライズされたガイダンスを受け取りましょう",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "AIデートコーチへようこそ",
+      "description": "プロフィール、会話、デート戦略に関するパーソナライズされたガイダンスを受け取りましょう。AIコーチがあなたの活動を分析し、実用的なおすすめを提供します。",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "現在の活動に基づく簡単なおすすめ",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "今のところ緊急のおすすめはありません。好調を維持しましょう！",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "具体的な改善おすすめ付きのAIによるプロフィール分析",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "特定のマッチとのチャットパターンを深掘り",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "チャットのダイナミクスに関するAIインサイト",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "分析できる相手を見つけるためにスワイプを始めましょう！",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "共有する興味に合わせたAI提案のデートアイデア",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "共有する興味に基づくパーソナライズされた提案",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "パーソナライズされたデートアイデアを得るにはマッチを選択してください"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "まだマッチはありません。スワイプして相手を見つけましょう。",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "デート成功のためのパーソナライズされた4週間のアクションプラン",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "パーソナルデートコーチとチャットしましょう",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "こんにちは！私はあなたのAIデートコーチです",
+        "description": "プロフィール、会話、デート、デート戦略について何でも聞いてください。成功をサポートします。",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "デートについて何でも聞いてみましょう...",
+      "noMessages": "質問して会話を始めましょう！",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "会話は健全なようです。",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "この会話の進み具合の要約。",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "デートと関係のためのパーソナルコーチング",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "まだマッチはありません。",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "二人向けのデートプランを生成しましょう。",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "今すぐ何かを書き、開く時期を選んで、未来の自分（または大切な人）がちょうどいいタイミングで受け取れるようにしましょう。",
+    "signIn": "タイムカプセルを封印して開くにはサインインしてください。",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title}は{time}後に開きます",
+    "loadError": "カプセルを読み込めませんでした。",
+    "saveError": "そのカプセルを封印できませんでした。",
+    "actionError": "その操作は完了しませんでした。",
+    "invalidDate": "有効な解錠日を選択してください。",
+    "sealedNotice": "封印しました。タイミングが来たら開きます。",
+    "openedNotice": "開きました。ゆっくり味わってください。",
+    "confirmCancel": "このカプセルを取り下げますか？受信者は決して見ることはありません。",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "カプセルには、手紙、約束、写真、今日の思い出を入れることができます。",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "開くのは{time}です。中身の言葉はそれまで保管されます。",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "どんな気持ちでしたか？",
+    "reacted": "あなたのリアクションは送信者に届いています。",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "新しいカプセルを封印",
+      "hint": "開くまではあなただけが編集できます。その後は、その瞬間に属します。",
+      "recipient": "誰宛てですか？",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "後で読んでほしいことを書きましょう…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "メモを追加（任意）",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "今日の気分はどうですか？",
+      "moodLabel": "気分",
+      "veryLow": "とても低い",
+      "veryHigh": "とても高い",
+      "notePlaceholder": "気になっていることは？"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "データはまだありません",
+      "noDataDesc": "分析を見るには最初のムードチェックインを完了してください。",
+      "noMoodData": "ムードデータはまだありません。"
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "履歴を見るには、気分のチェックインをいくつか記録してください。"
+      "noData": "履歴を見るには、気分のチェックインをいくつか記録してください。",
+      "checkinsTitle": "{day}日：{count}件のチェックイン",
+      "hoverHint": "チェックイン数を確認するには日にホバーしてください"
+    },
+    "moods": {
+      "happy": "幸せ",
+      "sad": "悲しい",
+      "anxious": "不安",
+      "energetic": "元気いっぱい",
+      "tired": "疲れた",
+      "neutral": "普通",
+      "excited": "ワクワク",
+      "stressed": "ストレス",
+      "relaxed": "リラックス"
+    },
+    "categories": {
+      "emotional": "感情",
+      "physical": "体調",
+      "social": "交流",
+      "career": "仕事・キャリア",
+      "relationships": "人間関係",
+      "personal_growth": "自己成長",
+      "stress": "ストレス",
+      "sleep": "睡眠",
+      "diet": "食事",
+      "exercise": "運動",
+      "mindfulness": "マインドフルネス"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "AIによるプロフィール分析と最適化",
+    "loadError": "オプティマイザーを読み込めませんでした",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "などあと{count}件の提案"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "トップパフォーマーのベンチマークデータを取得中",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "すぐに改善できる項目はありません"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "プロフィールを改善するためのAI提案を受け取りましょう",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "ポイントを獲得し、報酬をアンロックして、進捗を追跡しましょう",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "ポイント履歴はここに表示されます。",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Meetzoを探索して実績をアンロックしましょう。",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "追加ブーストクレジット • 優先マッチング",
+      "gold": "デイリーSuper Like • VIPサポート • 独占イベント",
+      "platinum": "ウィークリーブースト • 無料の称賛 • 機能への早期アクセス",
+      "diamond": "無制限のSuper Like • パーソナルマッチメーカー • リアルイベント"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{tier}まであと{points}ポイント",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "サインインが必要です",
+    "signInRequiredDesc": "ロイヤルティステータスを見て報酬を獲得するにはサインインしてください。",
+    "diamondBenefitsTitle": "🎉 Diamond特典！",
+    "diamondUnlocked": "おめでとうございます！限定のDiamondティア特典がアンロックされました："
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "イベントタイトルを入力",
+      "descriptionPlaceholder": "イベントの説明を書く...",
+      "tagsPlaceholder": "タグ1、タグ2、タグ3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "バーチャルイベントを読み込み中...",
+    "gridView": "グリッド表示",
+    "listView": "リスト表示"
   },
   "advancedSafety": {
     "title": "安全と信頼センター",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "あなたのデートパターン、マッチの可能性、パーソナライズされたおすすめに関するAIインサイト",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "まだ強みは特定されていません。プロフィールを完成させて積極的に活動すると強みが見えてきます！"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "大きなチャンスは特定されていません。素晴らしい調子です！"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "次のメッセージへの応答率",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "最終ログインからの日数",
+      "daysSinceLastMatch": "最終マッチからの日数",
+      "daysSinceLastMessage": "最終メッセージからの日数"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "プレミアム機能、バーチャル通貨、限定アイテムで体験をアップグレード",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "期間終了時にキャンセル",
+      "confirmCancel": "本当にキャンセルしますか？",
+      "confirmPause": "本当に一時停止しますか？プレミアム機能へのアクセスを失います。",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "コイン、ジェム、ブースト、限定アイテムを購入",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "プロフィールテーマとバッジ",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "無効または期限切れのコード",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "審査中"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "すべての高度なプラットフォームモジュールを1か所で探索・テスト",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "エコシステムモジュールにアクセスするにはサインインが必要です",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "協調フィルタリング、コンテンツベース、コンテキストバンディットによるハイブリッドMLレコメンデーション",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "バーチャル通貨、サブスクリプション、クリエイターツール付きデジタルグッズマーケットプレイス",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "価格：安い順",
+        "priceDesc": "価格：高い順"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "ユーザーあたり最大{max}個",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "購入に失敗しました。もう一度お試しください。",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "フィルターや検索条件を調整してみてください",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "プログレッシブ展開、ターゲティングルール、A/Bテスト統合、リアルタイム評価",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "フィルターや検索を調整してみてください",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "コネクション管理、相互発見、影響度スコア、信頼スコア、グラフおすすめ",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "コネクションを追加してネットワークを築き始めましょう",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "共有コネクションは見つかりませんでした",
+      "noMutualConnectionsDesc": "共有コネクションを見つけるため、もっと多くの人とつながりましょう",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "まだ信頼スコアを確認していません",
+      "noTrustScoresDesc": "信頼スコアを確認するにはユーザーIDを入力してください"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "収益指標、リテンションコホート、ファネル分析、自動インサイト、カスタムダッシュボード",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "ユーザーあたり平均収益",
+        "arppu": "支払いユーザーあたり平均収益",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "平均 第1週リテンション",
+        "avgWeek4Retention": "平均 第4週リテンション",
+        "avgWeek12Retention": "平均 第12週リテンション"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "アナリティクス設定でファネルを作成してください",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "データを見るにはコホート分析を実行してください",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "自動おすすめを見るにはインサイト生成を実行してください"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "MLベースの検出、人的レビューワークフロー、ポリシー適用、透明性レポート",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "モデレーションポリシーがテキストをどう評価するか確認するには、任意のテキストを入力してください",
+      "placeholder": "分析するテキストを入力...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "独立デプロイ可能なモジュラーマイクロサービス",
+        "item2": "リアルタイムWebSocket対応のイベント駆動アーキテクチャ",
+        "item3": "全サービスで共有されるTypeScript型"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "ハイブリッドMLモデルによるAIレコメンデーション",
+        "item2": "バーチャル通貨とクリエイターエコノミー付きマーケットプレイス",
+        "item3": "プログレッシブ展開とA/Bテスト付きフィーチャーフラグ",
+        "item4": "影響度スコアリングと信頼指標付きソーシャルグラフ"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "全モジュール向けREST + WebSocket API",
+        "item2": "共有認証とユーザーコンテキスト",
+        "item3": "サービス間のリアルタイムイベントストリーミング"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "協調フィルタリング、コンテンツベースフィルタリング、ハイブリッド手法によるマルチストラテジーレコメンデーションシステム"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "各デート後のプライベートで正直なチェックポイント — どんな気持ちだったか、何が火花を散らしたか、次に何が必要か。お互いが選んだときだけマッチと共有しましょう。",
+    "signIn": "デートを振り返るにはサインインしてください。",
+    "loadError": "振り返りを読み込めませんでした。",
+    "saveError": "その振り返りを保存できませんでした。",
+    "deleteError": "その振り返りを削除できませんでした。",
+    "mutualError": "今は相互ビューを読み込めませんでした。",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "保存しました。正直なデータ、丁寧に保管されています。",
+    "savedLowComfort": "保存しました。起きたことは大切です — 安全でないと感じたら、今すぐ連絡してください。",
+    "pickPartner": "この振り返りが誰についてのものか選んでください。",
+    "confirmDelete": "この振り返りを削除しますか？元に戻せません。",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "そのデートは安全に感じられなかったようです。礼儀よりも、あなたが大切です。",
+    "safetyLink": "セーフティセンターを開く",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "新しい順。各エントリのパートナー表示を切り替えるには共有アイコンをタップしてください。",
+      "empty": "まだ振り返りはありません。最初のエントリは1分未満で書けます。",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "あと数件の振り返りがあれば、火花のトレンドがここに表示されます。",
+      "trendUp": "火花は上昇傾向です（過去5件比 +{value}）。",
+      "trendDown": "火花は下降傾向です（過去5件比 −{value}）。",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count}件の振り返りで快適さへの懸念が示されました。",
+      "tags": "あなたによく付くタグ",
+      "tagStat": "{count}回 · 平均ムード {mood}",
+      "noTags": "パターンを見るには振り返りにタグを付けましょう。",
+      "notes": "データが語っていること",
+      "noNotes": "振り返りを続けるうちにパターンが浮かび上がります。"
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "二人とも同じデートについて振り返りを共有すると、お互いに穏やかなアライメント読みが見られます — 生のメモは決して共有されません。",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "共有されるのはムード、エネルギー、火花、判定、タグのみです。メモと快適さは常にプライベートです。",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "{count}件の相互デートが開示されました",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "同じデートについて二人とも振り返りを共有する必要があります。両方が共有すると、ここに自動で表示されます。",
+      "deltas": "Δ ムード {mood} · Δ エネルギー {energy} · Δ 火花 {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "メンバーが十分に参加するとコホートが表示されます。",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "コンバージョン分析を見るにはファネルを定義してください。",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "データが蓄積されるとインサイトが表示されます。",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "プロダクトアナリティクスとグロース",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "このソーシャルリンクを削除しますか？",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "他のメンバーからの推薦はここに表示されます。",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "ソーシャルプルーフを管理するにはサインインしてください。",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "認証と推薦で信頼を築きましょう",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "他のメンバーがこのプロフィールをどれだけ信頼しているか",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "ユーザーIDを入力",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "このメンバーがネットワークに与える影響度",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "つながりを増やしてネットワークを広げましょう。",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "このメンバーとの共有コネクションは見つかりませんでした。",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "ネットワークが成長するにつれておすすめが表示されます。",
+    "noTrustScores": "まだ信頼スコアはありません",
+    "noTrustScoresDesc": "計算されると信頼スコアがここに表示されます。",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "別の検索やカテゴリをお試しください。",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "価格：安い順",
+      "priceDesc": "価格：高い順"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "クレジットをプロフィールの装飾や特典に使おう",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "メンターと専門家に会いましょう",
+    "creatorsSubtitle": "Meetzoでの旅を案内してくれる経験豊富なクリエイターとつながりましょう",
+    "searchCreatorsPlaceholder": "クリエイターを検索...",
+    "allSpecialties": "すべての専門分野",
+    "datingCoach": "デートコーチ",
+    "communication": "コミュニケーション",
+    "verifiedBadge": "認証済み",
+    "reviewsCount": "{count}件のレビュー",
+    "sessionsCount": "{count}回セッション",
+    "close": "閉じる",
+    "messageCreator": "{name}にメッセージ",
+    "message": "メッセージ",
+    "viewProfile": "プロフィールを見る",
+    "noCreatorsFound": "検索に一致するクリエイターは見つかりませんでした。",
+    "loadCreatorsError": "クリエイターの読み込みエラー：{error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "フラグを作成して始めましょう。",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "機能の展開と実験を管理",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "1行に1ルール…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "タグはカンマで区切ってください。",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "招待を読み込み中",
+    "joinRequestsFor": "{name}への参加リクエスト",
+    "membershipRequests": "メンバーシップリクエスト",
+    "membershipRequestsDesc": "このグループへの参加をリクエストした人を審査しましょう。"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "評価を読み込めませんでした",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "まだ性格データはありません",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Android版Meetzo",
+    "title": "Google PlayでMeetzoを入手",
+    "redirecting": "Google Playストアの公式Meetzo Androidアプリへ移動しています。",
+    "button": "Google Playでダウンロード",
+    "continueWeb": "Meetzo Webで続ける"
+  },
+  "ecosystemDemo": {
+    "loading": "読み込み中...",
+    "title": "エコシステム機能デモ",
+    "requiresAuth": "認証が必要です",
+    "footerNote": "すべてのエンドポイントには有効なJWT認証が必要です。APIエクスプローラーを使うか、アプリに統合してください。",
+    "tabPersonality": "AI個性",
+    "tabSocial": "ソーシャルグラフ",
+    "tabCreator": "クリエイターエコノミー",
+    "tabAnalytics": "予測分析",
+    "tabHealth": "関係の健全性",
+    "tabSafety": "高度な安全",
+    "personalityEmpty": "「データを読み込む」をクリックして個性プロフィールを見ましょう",
+    "traitOpenness": "開放性",
+    "traitConscientiousness": "誠実さ",
+    "traitExtraversion": "外向性",
+    "traitAgreeableness": "協調性",
+    "traitEmotionalStability": "情緒安定性",
+    "mbtiType": "MBTIタイプ",
+    "attachmentStyle": "愛着スタイル",
+    "loveLanguage": "愛の言語",
+    "communication": "コミュニケーション",
+    "conflictStyle": "対立スタイル",
+    "personalizedInsights": "パーソナライズされたインサイト",
+    "categoryLabel": "カテゴリ：{category}",
+    "noFriendRecs": "まだ友達のおすすめはありません。プロフィールを完成させてパーソナライズされた提案を受け取りましょう。",
+    "recommendedConnections": "おすすめのつながり",
+    "userLabel": "ユーザー{id}...",
+    "matchScore": "マッチ：{score}%",
+    "connect": "つながる",
+    "creatorEmpty": "クリエイターになって分析ダッシュボードを見ましょう",
+    "subscribers": "登録者数",
+    "revenue": "収益",
+    "churnRate": "解約率",
+    "topContent": "トップコンテンツ",
+    "topPerformingContent": "パフォーマンス上位のコンテンツ",
+    "contentStats": "{views}回表示 · ${earnings}獲得",
+    "loadingChurn": "解約予測を読み込み中...",
+    "churnRiskTitle": "解約リスク評価",
+    "churnRiskDesc": "今後30日以内にユーザーが離れる確率",
+    "keyRiskFactors": "主要なリスク要因",
+    "recommendedActions": "推奨アクション",
+    "healthEmptyTitle": "カップルを選択して関係の健全性を見ましょう",
+    "healthEmptyDesc": "この機能にはアクティブなカップル接続が必要です",
+    "healthScoreTitle": "関係健全性スコア",
+    "healthScoreDesc": "総合的なウェルネス評価",
+    "activeAlerts": "アクティブなアラート",
+    "severityLabel": "重大度：{severity}/10",
+    "loadingSafety": "安全性スコアを読み込み中...",
+    "safetyScoreTitle": "安全性スコア",
+    "safetyScoreDesc": "プラットフォーム安全性評価",
+    "earnedBadges": "獲得したバッジ",
+    "scoreLabel": "スコア：{score}/100"
+  },
+  "announcement": {
+    "dismiss": "お知らせを閉じる",
+    "maintenance": "{product}を更新中です。一部の機能が一時的に使えなくなる場合があります。"
+  },
+  "connectionReadiness": {
+    "title": "つながりの準備度",
+    "description": "何が準備できていて、何にもっと時間が必要そうかを気づくためのプライベートな振り返りです。回答がマッチと共有されることはありません。",
+    "refresh": "準備度チェックインを更新",
+    "scaleHint": "各項目に1つ選んでください。1 = 全くない · 5 = とてもそう",
+    "scoreOf": "5段階中{score}",
+    "attemptsLabel": "完了したチェックイン：{count}",
+    "save": "プライベートチェックインを保存",
+    "saving": "保存中…",
+    "latestLabel": "最新の振り返り：{score}% · {archetype}",
+    "loadError": "準備度チェックインを読み込めませんでした。",
+    "saveError": "チェックインを保存できませんでした。",
+    "savedNotice": "プライベートチェックインが保存されました。",
+    "updateRequired": "この評価を完了するにはアプリの更新が必要です。後でもう一度お試しください。",
+    "questions": {
+      "rq_past_peace": "過去の恋愛歴の重要な部分とは和解できています。",
+      "rq_knowing_self": "自分が誰で、関係に何を求めるかがはっきり分かっています。",
+      "rq_life_stability": "今の生活は、恋愛のためのスペースを作るのに十分安定していると感じます。",
+      "rq_emotional_availability": "新しい人と知り合う気持ちの余裕があると感じます。",
+      "rq_calm_disagreement": "意見の相違を冷静に、敬意を持って乗り越えることができます。",
+      "rq_time_energy": "デートに投資する時間とエネルギーがあります。",
+      "rq_trust_judgment": "新しい人と知り合うとき、自分の判断を信じています。",
+      "rq_needs_communication": "自分のニーズや境界線をはっきり伝えることができます。"
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "権限のあるスタッフアカウントでサインインしてください。",
+    "restrictedWorkspace": "制限付きスタッフワークスペース",
+    "recentAudit": "最近のモデレーション監査",
+    "waitingOnUser": "ユーザーの対応待ち",
+    "operationsTitle": "Meetzo運用",
+    "signalsNote": "シグナルは審査の補助にすぎません。アカウント停止には人間の判断が必要で、異議申し立ての経路が残ります。",
+    "replyPlaceholder": "返信（任意）",
+    "operationsSubtitle": "ケースの判断、段階的リリース、製品シグナル、ワーカーの状態。"
+  },
+  "spotlightAnalytics": {
+    "title": "スポットライト分析",
+    "subtitle": "あなたのスポットライト掲載のパフォーマンスを監視しましょう",
+    "exportReport": "レポートをエクスポート",
+    "lastDays": "過去{days}日間",
+    "viewTitle": "スポットライト分析を表示",
+    "viewDesc": "詳細な分析を見るにはスポットライトを選択してください",
+    "yourSessions": "あなたのスポットライトセッション",
+    "chooseSession": "セッションを選択",
+    "sessionOption": "{date} · {minutes}分 · {impressions}回表示",
+    "spotlightIdPlaceholder": "スポットライトIDを入力するか、リンクを貼り付け...",
+    "viewAnalytics": "分析を表示",
+    "sessionsLoadError": "スポットライトセッションを読み込めませんでした。セッションIDは入力できます。",
+    "noSpotlightSelected": "スポットライトが選択されていません",
+    "selectSpotlightHint": "分析を見るには上からスポットライトを選択してください",
+    "impressions": "表示回数",
+    "uniqueViewers": "ユニーク視聴者",
+    "profileViews": "プロフィール閲覧数",
+    "matches": "マッチ",
+    "failedToLoad": "分析の読み込みに失敗しました",
+    "engagementRate": "エンゲージメント率",
+    "engagementDesc": "プロフィールクリック数を、選択した期間の表示回数で割ったもの。"
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "API管理にアクセスするにはサインインしてください。",
+    "subtitle": "APIキー、フィーチャーフラグ、実験を管理",
+    "keysTitle": "APIキー",
+    "loadingKeys": "APIキーを読み込み中...",
+    "loadError": "APIキーの読み込みエラー：{error}",
+    "noKeys": "APIキーが見つかりません。下で作成してください。",
+    "scopesLabel": "スコープ：{scopes}",
+    "createdLabel": "作成日：{date}",
+    "revoke": "取り消し",
+    "createKeyTitle": "新しいキーを作成",
+    "keyNamePlaceholder": "キー名",
+    "selectScopes": "スコープを選択",
+    "createKeyButton": "APIキーを作成",
+    "flagsTitle": "フィーチャーフラグ",
+    "loadingFlags": "フィーチャーフラグを読み込み中...",
+    "enabled": "有効",
+    "experimentsTitle": "実験",
+    "loadingExperiments": "実験を読み込み中...",
+    "assign": "割り当て",
+    "defaultKeyName": "新しいAPIキー"
+  },
+  "wallet": {
+    "title": "マイウォレット",
+    "signInRequired": "ウォレットにアクセスするにはサインインしてください。",
+    "subtitle": "バーチャル通貨の残高を獲得・使用・追跡しましょう",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "ギフトトークン",
+    "earnByParticipating": "積極的な参加で獲得",
+    "coinUse": "ブースト、ギフト、プレミアム機能に使用",
+    "weeklyBonus": "ウィークリーボーナス",
+    "weeklyBonusRemaining": "残り700コイン",
+    "claimBonus": "ボーナスを受け取る",
+    "viewHistory": "履歴を見る",
+    "sendToFriends": "友達やマッチに送る",
+    "sendAsGifts": "マッチへのギフトとして送る",
+    "sendGift": "ギフトを送る",
+    "transactionHistory": "取引履歴",
+    "quickActions": "クイックアクション",
+    "quickActionsDesc": "すぐにコインを獲得・使用",
+    "dailyLogin": "デイリーログイン",
+    "earnCoinsAmount": "{count}コインを獲得",
+    "claimNow": "今すぐ受け取る",
+    "completeProfile": "プロフィールを完成",
+    "completed": "完了",
+    "viewMatches": "マッチを見る",
+    "view": "見る",
+    "recentActivity": "最近のアクティビティ",
+    "recentActivityDesc": "最近のコイン獲得と使用状況",
+    "balanceLabel": "残高：{balance}",
+    "noTransactions": "取引履歴はまだありません",
+    "loadError": "ウォレットの読み込みエラー：{error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "コミュニティのおすすめ",
+    "signInDesc": "パーソナライズされたおすすめを受けるにはサインインしてください。",
+    "title": "おすすめのコミュニティ",
+    "subtitle": "あなたの興味とつながりに基づいて、気に入りそうなコミュニティ",
+    "loadError": "おすすめの読み込みエラー：{error}",
+    "members": "{count}人のメンバー",
+    "activity": "アクティビティ{score}",
+    "whyRecommended": "おすすめの理由：",
+    "joined": "参加済み",
+    "joining": "参加中…",
+    "joinCommunity": "コミュニティに参加",
+    "share": "共有",
+    "noRecommendations": "まだおすすめはありません",
+    "noRecommendationsDesc": "パーソナライズされたコミュニティおすすめを受けるために、プロフィールを完成させてアプリと交流しましょう。",
+    "completeProfile": "プロフィールを完成させる",
+    "joinedNotice": "{name}に参加しました",
+    "alreadyMemberNotice": "すでに{name}のメンバーです",
+    "joinError": "このコミュニティに参加できませんでした。もう一度お試しください。",
+    "linkCopied": "リンクをコピーしました",
+    "copyLinkHint": "共有するにはアドレスバーからページリンクをコピーしてください"
   }
 }

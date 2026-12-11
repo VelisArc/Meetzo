@@ -10,12 +10,12 @@ import retrofit2.http.*
 interface MarketplaceApiService {
 
     // Products
-    @POST("/api/marketplace/products")
+    @POST("api/marketplace/products")
     suspend fun createProduct(
         @Body request: ProductCreateRequest
     ): Response<ProductResponse>
 
-    @GET("/api/marketplace/products")
+    @GET("api/marketplace/products")
     suspend fun listProducts(
         @Query("creatorId") creatorId: String? = null,
         @Query("status") status: String? = null,
@@ -31,100 +31,100 @@ interface MarketplaceApiService {
         @Query("sortBy") sortBy: String? = null
     ): Response<ProductsResponse>
 
-    @GET("/api/marketplace/products/{id}")
+    @GET("api/marketplace/products/{id}")
     suspend fun getProduct(
         @Path("id") id: String
     ): Response<ProductResponse>
 
-    @PATCH("/api/marketplace/products/{id}")
+    @PATCH("api/marketplace/products/{id}")
     suspend fun updateProduct(
         @Path("id") id: String,
         @Body request: ProductUpdateRequest
     ): Response<ProductResponse>
 
-    @POST("/api/marketplace/products/{id}/submit")
+    @POST("api/marketplace/products/{id}/submit")
     suspend fun submitForReview(
         @Path("id") id: String
     ): Response<ProductResponse>
 
     // Orders
-    @POST("/api/marketplace/orders")
+    @POST("api/marketplace/orders")
     suspend fun createOrder(
         @Body request: OrderCreateRequest
     ): Response<OrderResponse>
 
-    @GET("/api/marketplace/orders/{id}")
+    @GET("api/marketplace/orders/{id}")
     suspend fun getOrder(
         @Path("id") id: String
     ): Response<OrderResponse>
 
-    @POST("/api/marketplace/orders/{id}/pay")
+    @POST("api/marketplace/orders/{id}/pay")
     suspend fun payOrder(
         @Path("id") id: String,
         @Body request: OrderPaymentRequest
     ): Response<OrderResponse>
 
-    @POST("/api/marketplace/orders/{id}/cancel")
+    @POST("api/marketplace/orders/{id}/cancel")
     suspend fun cancelOrder(
         @Path("id") id: String,
         @Body request: OrderCancelRequest
     ): Response<OrderResponse>
 
     // Creator Profile
-    @GET("/api/marketplace/creator/me")
+    @GET("api/marketplace/creator/me")
     suspend fun getMyCreatorProfile(): Response<CreatorProfileResponse>
 
-    @PATCH("/api/marketplace/creator/me")
+    @PATCH("api/marketplace/creator/me")
     suspend fun updateCreatorProfile(
         @Body request: CreatorProfileUpdateRequest
     ): Response<CreatorProfileResponse>
 
-    @GET("/api/marketplace/creator/me/transactions")
+    @GET("api/marketplace/creator/me/transactions")
     suspend fun getCreatorTransactions(
         @Query("limit") limit: Int = 50
     ): Response<TransactionsResponse>
 
-    @POST("/api/marketplace/creator/me/payout")
+    @POST("api/marketplace/creator/me/payout")
     suspend fun requestPayout(
         @Body request: PayoutRequest
     ): Response<PayoutResponse>
 
     // Affiliate
-    @POST("/api/marketplace/affiliate/join")
+    @POST("api/marketplace/affiliate/join")
     suspend fun joinAffiliateProgram(
         @Body request: AffiliateJoinRequest
     ): Response<AffiliateResponse>
 
-    @POST("/api/marketplace/affiliate/links")
+    @POST("api/marketplace/affiliate/links")
     suspend fun createAffiliateLink(
         @Body request: AffiliateLinkCreateRequest
     ): Response<AffiliateLinkResponse>
 
     // Coupons
-    @POST("/api/marketplace/coupons")
+    @POST("api/marketplace/coupons")
     suspend fun createCoupon(
         @Body request: CouponCreateRequest
     ): Response<CouponResponse>
 
-    @POST("/api/marketplace/coupons/apply")
+    @POST("api/marketplace/coupons/apply")
     suspend fun applyCoupon(
         @Body request: CouponApplyRequest
     ): Response<OkResponse>
 
     // Reviews
-    @POST("/api/marketplace/reviews")
+    @POST("api/marketplace/reviews")
     suspend fun createReview(
         @Body request: ReviewCreateRequest
     ): Response<ReviewResponse>
 
-    @GET("/api/marketplace/products/{id}/reviews")
+    @GET("api/marketplace/products/{id}/reviews")
     suspend fun getProductReviews(
         @Path("id") id: String,
         @Query("limit") limit: Int = 20
     ): Response<ReviewsResponse>
 
     // Categories
-    @GET("/api/marketplace/categories")
+    @GET("api/marketplace/categories")
     suspend fun getCategories(
         @Query("parentId") parentId: String? = null
     ): Response<CategoriesResponse>

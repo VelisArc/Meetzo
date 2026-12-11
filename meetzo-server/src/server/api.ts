@@ -6459,12 +6459,99 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// GET /api/enterprise/profile-completeness
+// ---------------------------------------------------------------------------
+// Android's Profile screen ("Profile Strength") calls this. It previously
+// only existed in the unregistered enterpriseFeatures.ts module, so the
+// shipped app always got a 404 and the strength bar never rendered. The
+// response shape satisfies the Android CompletenessResponse contract
+// ({percentage, score, missingFields, suggestions}) plus breakdown detail.
+async function handleProfileCompleteness(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const auth = getAuthUser(c);
+  if (!auth) return err("Unauthorized", 401, origin);
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>();
+  if (!row) return err("Profile not found", 404, origin);
+
+  const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+  const jsonCount = (v: unknown): number => {
+    try {
+      const parsed: unknown = JSON.parse(String(v || "[]"));
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const promptRow = await db.prepare(
+    "SELECT COUNT(*) AS c FROM profile_prompt_answers WHERE uid = ?"
+  ).bind(auth.uid).first<{ c: number }>().catch(() => null);
+
+  const breakdown: Record<string, boolean> = {
+    bio: text(row.bio).length >= 20,
+    age: typeof row.age === "number" && row.age >= 18,
+    gender: text(row.gender).length > 0,
+    location: text(row.city).length > 0 || text(row.location).length > 0,
+    height: typeof row.height === "number",
+    occupation: text(row.occupation).length > 0,
+    education: text(row.education).length > 0,
+    interests: jsonCount(row.interests) >= 3,
+    photos: jsonCount(row.photos) >= 1,
+    verified: String(row.verified || "") === "verified",
+    looking_for: text(row.looking_for).length > 0,
+    age_preference: typeof row.age_min === "number" && typeof row.age_max === "number",
+    lifestyle:
+      ["smoking", "drinking", "exercise", "diet", "kids", "politics", "religion", "ethnicity", "zodiac"]
+        .every((field) => text(row[field]).length > 0),
+    prompt_answers: Number(promptRow?.c || 0) > 0,
+    voice_intro: text(row.voice_intro_url).length > 0,
+  };
+
+  const entries = Object.entries(breakdown);
+  const filled = entries.filter(([, done]) => done).length;
+  const total = entries.length;
+  const percentage = Math.round((filled / total) * 100);
+  const missingFields = entries.filter(([, done]) => !done).map(([field]) => field);
+  const tips: Record<string, string> = {
+    bio: "Add a bio of at least 20 characters",
+    age: "Add your age",
+    gender: "Add your gender",
+    location: "Add your city",
+    height: "Add your height",
+    occupation: "Add your occupation",
+    education: "Add your education",
+    interests: "Pick at least 3 interests",
+    photos: "Add at least one photo",
+    verified: "Verify your profile",
+    looking_for: "Choose who you're looking for",
+    age_preference: "Set your age preference",
+    lifestyle: "Complete your lifestyle preferences",
+    prompt_answers: "Answer at least one profile prompt",
+    voice_intro: "Record a short voice intro",
+  };
+  const suggestions = missingFields.map((field) => tips[field]).filter(Boolean);
+
+  await db.prepare(`
+    INSERT INTO profile_completeness_scores (uid, completeness_score, filled_fields, total_fields, last_calculated)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(uid) DO UPDATE SET
+      completeness_score = excluded.completeness_score,
+      filled_fields = excluded.filled_fields,
+      total_fields = excluded.total_fields,
+      last_calculated = excluded.last_calculated
+  `).bind(auth.uid, percentage, filled, total, nowIso()).run().catch(() => null);
+
+  return json({ percentage, score: percentage, filled, total, missingFields, suggestions, breakdown }, 200, origin);
+}
+
+// ---------------------------------------------------------------------------
 // Route registration
 // ---------------------------------------------------------------------------
 export function registerApiRoutes(app: any): void {
   // Auth-gated
   app.get("/api/profile", handleProfile);
   app.post("/api/profile", handleProfile);
+  app.get("/api/enterprise/profile-completeness", handleProfileCompleteness);
   app.post("/api/push/devices", handlePushDevices);
   app.delete("/api/push/devices", handlePushDevices);
   app.get("/api/push/devices", handlePushDevices);

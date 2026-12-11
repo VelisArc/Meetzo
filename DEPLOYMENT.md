@@ -321,64 +321,21 @@ console.log(j.project_id, j.client_email)}catch(e){console.log(\"not set\")}"'
 
 ### Building the signed release APK and AAB
 
-```bash
-cd meetzo-mobile
-npm run build                      # the static export that actually ships
-npx cap sync android
-cd android
-./gradlew assembleRelease bundleRelease
+```powershell
+Set-Location meetzo-kotlin-android
+.\gradlew :app:testDebugUnitTest :app:bundleRelease
 ```
 
-Signing material is read through `MEETZO_KEYSTORE_FILE`, `MEETZO_KEYSTORE_PASSWORD`,
-`MEETZO_KEY_ALIAS` and `MEETZO_KEY_PASSWORD` (`android/app/build.gradle`): keep them
-in `~/.gradle/gradle.properties` on the build machine — never in a file inside the
-repository, which is why `android/.gitignore` now ignores `keystore.properties`,
-`*.jks` and `*.keystore`.
+Set `MEETZO_KEYSTORE_FILE`, `MEETZO_KEYSTORE_PASSWORD`, `MEETZO_KEY_ALIAS` and
+`MEETZO_KEY_PASSWORD` in the build process environment. Keep the keystore and
+its credentials outside the repository. Use the store password for both
+password variables when signing with the existing PKCS12 upload keystore.
 
-The store is **PKCS12**, and Java's PKCS12 protects the private key with the *store*
-password (`-keypasswd` is not even supported). A separate `-keypass` given at
-creation time is silently ignored, so Gradle then dies on `:app:packageRelease` with
-"Given final block not properly padded". Use the same value for
-`MEETZO_KEY_PASSWORD` as for `MEETZO_KEYSTORE_PASSWORD`, locally and as a GitHub
-Actions secret.
-
-Outputs: `android/app/build/outputs/apk/release/app-release.apk` (installs directly)
-and `android/app/build/outputs/bundle/release/app-release.aab` (what Play accepts).
-The launcher icons come from `node tools/gen-android-icons.cjs`, which rebuilds every
-density plus `meetzo-mobile/store/play-icon-512.png` from `meetzo-mobile/public/icon.png`
-— run it whenever the brand mark changes, then rebuild. The store icon on the Play
-listing is uploaded separately (Grow → Store presence → Main store listing →
-High-resolution icon); the one inside the bundle is what the home screen uses.
-A release build cannot replace a debug build — different signing certificate — so
-`adb uninstall online.meetzo.app` first. Both files carry `versionCode`, which must
-increase before any Play upload; `tools/deps-check.cjs` keeps `versionName` and the
-rest of the release number in lockstep.
-
-**Uninstalling is destructive in a way that is easy to miss.** Chat is end-to-end
-encrypted with an RSA key pair whose private half lives in that install's
-`localStorage`. `adb uninstall` (or Clear data) deletes it, and every message
-wrapped for the old key was permanently unreadable on that device — the
-conversation stayed readable on the other side, but the padlock bubbles never
-opened. The thread now says "This message can't be opened on this device" instead
-of pretending that is a privacy feature, and updates must go in with
-`adb install -r <apk>`; the uninstall above is a one-time, explained step when
-switching from a debug signature to the release one.
-
-**The recovery path is `PUT/GET/DELETE /api/profile/e2ee-key-backup`.** The client
-wraps its private key with AES-GCM under a PBKDF2-SHA-256 key derived from the
-account password (210k iterations) and stores that envelope on the profile; the
-password itself is never sent or stored, so the server holds something it cannot
-open. Sync runs right after `ensureE2EEKeys` on any session that authenticated
-with a password — sign-in, sign-up, reset, or a password change re-wraps it — and
-restores when the device has no key but the account has a backup. Consequences to
-keep in mind: an account with no password (Google/OTP only) has no backup until it
-sets one, and a forgotten password recovered on a *different* device cannot open
-the old envelope — that history stays locked, because the wrap key was the
-password itself. Recovering on the device that still holds its key works, and the
-next sync re-wraps it under the new password. `meetzo-server/scripts/test-e2ee-backup.ts`
-(`npm run test:e2ee-backup`) covers the validator; the endpoints, the round trip
-and the "generic profile write cannot touch this column" guard were proven against
-a scratch database.
+The bundle is written to `app/build/outputs/bundle/release/app-release.aab`.
+Use `:app:assembleRelease` to build a signed APK at
+`app/build/outputs/apk/release/app-release.apk`. Increase `versionCode` before a
+Play upload and keep `versionName` aligned with the web and API releases
+through `npm run audit:deps`.
 
 ### Migrating the app to a different Firebase project
 

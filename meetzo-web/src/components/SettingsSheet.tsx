@@ -93,6 +93,7 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
 
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("settings");
+  const tp = useTranslations("privacyCenter");
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
   const tf = useTranslations("filters");
@@ -568,7 +569,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={EyeOff}>{t("privacy")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
-              <RowLink icon={EyeOff} label="Privacy Control Center" desc="Discovery, location, message retention and devices" onClick={() => { onClose(); router.push("/privacy/controls"); }} />
+              <RowLink icon={EyeOff} label={tp("title")} desc={t("privacyCenterDesc")} onClick={() => { onClose(); router.push("/privacy/controls"); }} />
               <div className="flex items-center justify-between py-3 border-b border-primary/5">
                 <div className="min-w-0 pr-3">
                   <h4 className="text-xs font-semibold text-primary">{t("onlineStatus")}</h4>

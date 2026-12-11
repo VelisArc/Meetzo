@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Award, CheckCircle, Clock as _Clock, User, Heart, MessageCircle, Star, Zap } from "lucide-react";
 
 interface AchievementsGridProps {
@@ -11,77 +12,58 @@ interface AchievementsGridProps {
 const ACHIEVEMENTS = [
   {
     id: "first_match",
-    title: "First Match",
-    description: "Get your first match on Meetzo",
     icon: Heart,
     points: 50,
   },
   {
     id: "first_message",
-    title: "First Message",
-    description: "Send your first message to a match",
     icon: MessageCircle,
     points: 20,
   },
   {
     id: "profile_complete",
-    title: "Profile Complete",
-    description: "Fill out all profile sections",
     icon: User,
     points: 200,
   },
   {
     id: "verified_account",
-    title: "Verified Account",
-    description: "Get your profile verified",
     icon: CheckCircle,
     points: 150,
   },
   {
     id: "first_super_like",
-    title: "Super Like Star",
-    description: "Send your first Super Like",
     icon: Zap,
     points: 30,
   },
   {
     id: "100_total_likes",
-    title: "Like Pro",
-    description: "Send 100 total likes",
     icon: Star,
     points: 100,
   },
   {
     id: "500_total_likes",
-    title: "Love Enthusiast",
-    description: "Send 500 total likes",
     icon: Heart,
     points: 250,
   },
   {
     id: "100_messages",
-    title: "Chatty Companion",
-    description: "Send 100 messages",
     icon: MessageCircle,
     points: 150,
   },
   {
     id: "5_referrals",
-    title: "Friend Builder",
-    description: "Get 5 successful referrals",
     icon: Award,
     points: 500,
   },
   {
     id: "first_referral",
-    title: "Helper Hero",
-    description: "Successfully refer a friend",
     icon: Award,
     points: 100,
   },
 ];
 
 export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridProps) {
+  const t = useTranslations("gamification");
   const [claiming, setClaiming] = useState<string | null>(null);
   const [localClaimed, setLocalClaimed] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -94,7 +76,7 @@ export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridP
       const res = await onClaim(id);
       if (!res || res.claimed) {
         setLocalClaimed((prev) => (prev.includes(id) ? prev : [...prev, id]));
-        if (res?.points) setFeedback(`Claimed +${res.points} loyalty points!`);
+        if (res?.points) setFeedback(t("claimedPoints", { points: res.points }));
       } else {
         if (/already/i.test(res.reason || "")) {
           setLocalClaimed((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -102,7 +84,7 @@ export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridP
         if (res.reason) setFeedback(res.reason);
       }
     } catch {
-      setFeedback("Unable to claim right now.");
+      setFeedback(t("claimUnavailable"));
     } finally {
       setClaiming(null);
     }
@@ -113,7 +95,7 @@ export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridP
   return (
     <div className="bg-white rounded-2xl border border-black/[0.07] shadow-sm p-6">
       <h3 className="text-lg font-semibold text-gray-900 mb-4">
-        Achievements
+        {t("achievements")}
       </h3>
 
       {feedback && (
@@ -139,10 +121,10 @@ export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridP
                 </div>
                 <div className="flex-1">
                   <h4 className="text-sm font-semibold text-gray-900">
-                    {achievement.title}
+                    {t(`achievementItems.${achievement.id}.title`)}
                   </h4>
                   <p className="text-xs text-gray-500 mt-1">
-                    {achievement.description}
+                    {t(`achievementItems.${achievement.id}.description`)}
                   </p>
                   <div className="flex items-center justify-between mt-3">
                     <span className="text-xs font-semibold text-amber-700">
@@ -159,7 +141,7 @@ export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridP
                           : "bg-primary text-white hover:bg-primary/90"
                       }`}
                     >
-                      {isClaiming ? "Claiming…" : isClaimed ? "Claimed" : "Claim"}
+                      {isClaiming ? t("claiming") : isClaimed ? t("claimed") : t("claimButton")}
                     </button>
                   </div>
                 </div>
@@ -170,7 +152,7 @@ export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridP
       </div>
 
       <div className="mt-4 text-center text-gray-500 text-xs">
-        <p>Complete milestones to claim bonus loyalty points.</p>
+        <p>{t("achievementsHint")}</p>
       </div>
     </div>
   );

@@ -47,13 +47,32 @@ fun PremiumScreen(
     var couponCode by remember { mutableStateOf("") }
     var couponResult by remember { mutableStateOf<ValidateCouponResponse?>(null) }
     var program by remember { mutableStateOf<ReferralProgramResponse?>(null) }
-    var orderingId by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         userVm.loadMyProfile()
         vm.getReferralProgram().onSuccess { program = it }
+    }
+
+    // Checkout handoff: the app has no Razorpay SDK, so a purchase completes
+    // in the web checkout (create-order → Razorpay → verify-payment) on the
+    // same Meetzo account. The previous code called createOrder (creating a
+    // Razorpay order), ignored the result, and opened the generic premium
+    // page — the purchase could never complete and every tap left a dangling
+    // unpaid order. Plan/coupon travel in the URL fragment; the web premium
+    // page pre-selects them on load.
+    fun openWebCheckout(planId: String) {
+        val params = buildList {
+            add("plan=$planId")
+            couponCode.trim().takeIf { it.isNotBlank() }?.let { add("coupon=$it") }
+        }.joinToString("&")
+        val url = "https://meetzo.online/en/premium#$params"
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure {
+                isError = true
+                notice = "No browser available to complete checkout"
+            }
     }
 
     Scaffold(
@@ -130,7 +149,6 @@ fun PremiumScreen(
 
             item { Text("Subscription Plans", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
             items(ProfileOptions.subscriptionPlans) { plan ->
-                val busy = orderingId == plan.id
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp)
@@ -147,31 +165,14 @@ fun PremiumScreen(
                         plan.features.forEach { feat -> Text("✓ $feat", fontSize = 13.sp) }
                         Button(
                             onClick = {
-                                scope.launch {
-                                    orderingId = plan.id
-                                    vm.createOrder(plan.id, profile?.uid, couponCode.trim().ifBlank { null })
-                                        .onSuccess {
-                                            isError = false
-                                            notice = "Order created for ${plan.name}. Complete payment in checkout to activate."
-                                            val webCheckout = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.meetzo.online/premium"))
-                                            runCatching { context.startActivity(webCheckout) }
-                                        }
-                                        .onFailure {
-                                            isError = true
-                                            notice = it.message ?: "Could not start checkout for ${plan.name}"
-                                        }
-                                    orderingId = null
-                                }
+                                isError = false
+                                notice = "Complete secure payment on meetzo.online — ${plan.name} activates on your account right after payment."
+                                openWebCheckout(plan.id)
                             },
-                            enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            if (busy) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(if (busy) "Starting checkout…" else "Choose ${plan.name}")
+                            Text("Choose ${plan.name}")
                         }
                     }
                 }
@@ -179,7 +180,6 @@ fun PremiumScreen(
 
             item { Text("Boosts & Super Like Packs", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
             items(ProfileOptions.consumablePacks) { pack ->
-                val busy = orderingId == pack.id
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -189,26 +189,31 @@ fun PremiumScreen(
                         Spacer(Modifier.width(10.dp))
                         FilledTonalButton(
                             onClick = {
-                                scope.launch {
-                                    orderingId = pack.id
-                                    vm.createOrder(pack.id, profile?.uid, couponCode.trim().ifBlank { null })
-                                        .onSuccess {
-                                            isError = false
-                                            notice = "Order created for ${pack.name} (${pack.price})."
-                                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.meetzo.online/premium"))) }
-                                        }
-                                        .onFailure {
-                                            isError = true
-                                            notice = it.message ?: "Purchase unavailable right now"
-                                        }
-                                    orderingId = null
-                                }
-                            },
-                            enabled = !busy
+                                isError = false
+                                notice = "Complete secure payment on meetzo.online — ${pack.name} is credited to your account right after payment."
+                                openWebCheckout(pack.id)
+                            }
                         ) {
-                            Text(if (busy) "…" else pack.price, fontWeight = FontWeight.Bold)
+                            Text(pack.price, fontWeight = FontWeight.Bold)
                         }
                     }
+                }
+            }
+
+            item {
+                OutlinedButton(
+                    onClick = {
+                        isError = false
+                        notice = "Refreshing your plan…"
+                        scope.launch {
+                            userVm.loadMyProfile()
+                                .onSuccess { isError = false; notice = "Plan refreshed." }
+                                .onFailure { isError = true; notice = it.message ?: "Could not refresh plan" }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("I've completed payment — refresh my plan")
                 }
             }
 

@@ -4,6 +4,7 @@
  */
 
 import { Context } from "hono";
+import crypto from "node:crypto";
 import { getDB, err, json, checkRateLimit } from "./env.js";
 import { nowIso } from "../shared/common.js";
 
@@ -133,7 +134,7 @@ export function registerSocialGraphRoutes(app: {
     if (existing) return err("Already a member", 409, c.req.header("origin"));
 
     const now = nowIso();
-    await getDB().prepare(`INSERT INTO circle_memberships (id, circle_id, uid, role, joined_at) VALUES (?, ?, ?, 'member', ?)`).bind(`cm_${Date.now()}`, id, uid, now).run();
+    await getDB().prepare(`INSERT INTO circle_memberships (id, circle_id, uid, role, joined_at) VALUES (?, ?, ?, 'member', ?)`).bind(`cm_${crypto.randomUUID()}`, id, uid, now).run();
     await getDB().prepare(`UPDATE social_circles SET member_count = member_count + 1, updated_at = ? WHERE id = ?`).bind(now, id).run();
     return json({ ok: true, circle_id: id, joined_at: now }, 200, c.req.header("origin"));
   });

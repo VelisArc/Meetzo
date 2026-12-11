@@ -34,25 +34,25 @@ interface AiCoachApiService {
 
     @Serializable
     data class CoachSessionDto(
-        val id: String,
+        val id: String = "",
         val uid: String = "",
-        val type: String,
-        val status: String,
+        val type: String = "",
+        val status: String = "active",
         val context: JsonObject = JsonObject(emptyMap()),
         val messages: List<CoachMessageDto> = emptyList(),
         val insights: List<JsonObject> = emptyList(),
-        val createdAt: String,
-        val updatedAt: String,
+        val createdAt: String = "",
+        val updatedAt: String = "",
     )
 
     @Serializable
     data class CoachMessageDto(
-        val id: String,
-        val role: String,
-        val content: String,
+        val id: String = "",
+        val role: String = "",
+        val content: String = "",
         val type: String = "text",
         val metadata: JsonObject? = null,
-        val timestamp: String,
+        val timestamp: String = "",
     )
 
     @Serializable
@@ -72,14 +72,14 @@ interface AiCoachApiService {
 
     @Serializable
     data class UpdateSessionResponse(
-        val id: String,
-        val status: String,
+        val id: String = "",
+        val status: String = "",
         val updatedAt: String = "",
     )
 
     @Serializable
     data class CoachMessageResult(
-        val session: CoachSessionDto,
-        val response: CoachMessageDto,
+        val session: CoachSessionDto = CoachSessionDto(),
+        val response: CoachMessageDto = CoachMessageDto(),
     )
 }

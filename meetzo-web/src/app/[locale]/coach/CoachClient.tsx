@@ -307,7 +307,7 @@ function InsightsTab({ insights, profileScore }: { insights: QuickInsightsRespon
           icon={CheckCircle}
           title={t("allGood.title")}
           description={t("allGood.description")}
-          action={{ label: t("allGood.action"), href: "/discover" }}
+          action={{ label: t("allGood.action"), href: "/" }}
         />
       )}
 
@@ -515,6 +515,11 @@ function SectionCard({ title, icon: Icon, iconColor, badge, expanded, onToggle, 
   onToggle: () => void;
   children: React.ReactNode;
 }) {
+  // Internal collapse state: call sites pass expanded={true} with a no-op
+  // onToggle, so the header button previously did nothing. The prop now
+  // seeds the initial state and the header toggles it locally.
+  const [open, setOpen] = useState(expanded);
+  const handleToggle = () => { setOpen((v) => !v); onToggle(); };
   const colors = {
     green: "bg-green-100 text-green-600",
     blue: "bg-blue-100 text-blue-600",
@@ -524,15 +529,15 @@ function SectionCard({ title, icon: Icon, iconColor, badge, expanded, onToggle, 
   
   return (
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-      <button onClick={onToggle} className="w-full px-4 py-3 flex items-center gap-3 hover:bg-gray-50 transition-colors">
+      <button onClick={handleToggle} className="w-full px-4 py-3 flex items-center gap-3 hover:bg-gray-50 transition-colors">
         <Icon className={`w-5 h-5 ${colors[iconColor as keyof typeof colors]}`} />
         <span className="font-semibold text-gray-900">{title}</span>
         {badge !== undefined && (
           <span className="ml-auto px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-600 rounded-full">{badge}</span>
         )}
-        <ChevronDown className={`ml-auto w-4 h-4 text-gray-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
+        <ChevronDown className={`ml-auto w-4 h-4 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {expanded && <div className="px-4 pb-4 border-t border-gray-100">{children}</div>}
+      {open && <div className="px-4 pb-4 border-t border-gray-100">{children}</div>}
     </div>
   );
 }
@@ -627,7 +632,7 @@ function ConversationsTab({ matches, analysis, selectedMatchId, onAnalyze }: {
               icon={MessageSquare}
               title={t("noMatches.title")}
               description={t("noMatches.description")}
-              action={{ label: t("noMatches.action"), href: "/discover" }}
+              action={{ label: t("noMatches.action"), href: "/" }}
             />
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -854,7 +859,7 @@ function DatesTab({ datePlans, matches, onGetPlans }: {
               icon={Heart}
               title={t("noMatches.title")}
               description={t("noMatches.description")}
-              action={{ label: t("noMatches.action"), href: "/discover" }}
+              action={{ label: t("noMatches.action"), href: "/" }}
             />
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">

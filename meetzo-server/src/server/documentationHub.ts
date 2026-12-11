@@ -2036,7 +2036,39 @@ export async function handleGenerateSdkReference(c: Ctx): Promise<Response> {
 }
 
 async function generateSdkReferenceFromSpec(language: SdkReference["language"], spec?: any): Promise<SdkReference> {
-  // In production, parse OpenAPI spec and generate detailed reference
+  // Derive the function list from the supplied OpenAPI spec (paths +
+  // parameters). The previous implementation returned empty arrays for
+  // every spec, so generated references never described any endpoint.
+  const functions: SdkFunction[] = [];
+  const paths = (spec && typeof spec === "object" && spec.paths && typeof spec.paths === "object") ? spec.paths as Record<string, Record<string, unknown>> : {};
+  const METHODS = ["get", "post", "put", "patch", "delete"] as const;
+  const toCamel = (raw: string) => raw.replace(/[^a-zA-Z0-9]+(.)/g, (_m, ch: string) => ch.toUpperCase()).replace(/^./, (ch) => ch.toLowerCase());
+  outer: for (const [routePath, ops] of Object.entries(paths)) {
+    if (!ops || typeof ops !== "object") continue;
+    for (const method of METHODS) {
+      const op = ops[method] as { summary?: string; description?: string; parameters?: Array<{ name?: string; required?: boolean; description?: string; schema?: { type?: string } }>; responses?: Record<string, { content?: Record<string, { schema?: { $ref?: string; type?: string } }> }> } | undefined;
+      if (!op || typeof op !== "object") continue;
+      const segments = routePath.split("/").filter(Boolean).map((seg) => seg.replace(/[{}]/g, ""));
+      const name = toCamel(`${method} ${segments.join(" ")}`) || method;
+      const okResponse = op.responses?.["200"] ?? op.responses?.["201"] ?? op.responses?.default;
+      const okSchema = okResponse?.content ? Object.values(okResponse.content)[0]?.schema : undefined;
+      const returnType = okSchema?.$ref ? `Promise<${okSchema.$ref.split("/").pop()}>` : okSchema?.type ? `Promise<${okSchema.type}>` : "Promise<unknown>";
+      functions.push({
+        name,
+        description: op.summary || op.description || `${method.toUpperCase()} ${routePath}`,
+        parameters: (op.parameters || []).filter((p) => p && typeof p.name === "string").map((p) => ({
+          name: p.name as string,
+          type: p.schema?.type || "string",
+          isRequired: Boolean(p.required),
+          description: p.description || "",
+        })),
+        returnType,
+        isAsync: true,
+      });
+      if (functions.length >= 500) break outer;
+    }
+  }
+
   return {
     id: crypto.randomUUID(),
     language,
@@ -2044,7 +2076,7 @@ async function generateSdkReferenceFromSpec(language: SdkReference["language"], 
     packageName: getPackageName(language),
     installCommand: getInstallCommand(language),
     classes: [],
-    functions: [],
+    functions,
     examples: [],
     changelog: [],
     generatedAt: nowIso(),
@@ -2151,11 +2183,13 @@ export async function handleExecuteInteractiveExample(c: Ctx): Promise<Response>
 
   const body = await c.req.json().catch(() => null) as { parameters: Record<string, unknown> } | null;
 
-  // In production, execute the API call with user's credentials
-  // For now, return mock response
+  // No call is executed: the returned payload is the documented example
+  // response, labelled as simulated. Claiming executed:true here presented
+  // canned JSON as a live API result.
   return json(c, {
     exampleId,
-    executed: true,
+    executed: false,
+    simulated: true,
     request: { method: example.method, path: example.endpoint, parameters: body?.parameters },
     response: example.responseExample,
     timestamp: nowIso(),

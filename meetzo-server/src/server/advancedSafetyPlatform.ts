@@ -732,34 +732,81 @@ async function runThreatDetectionModels(type?: string, targetUids?: string[]): P
   const db = getDB();
   const detections: ThreatDetection[] = [];
 
-  // In production, run actual ML models
-  // This simulates various detection types
-
+  // Deterministic signal-based detection over real activity/report tables.
+  // This previously inserted a random fake "detection" (random affected user,
+  // severity, indicators) with 5% probability per type on every admin scan.
   const detectionTypes = type ? [type] : [
     "account_takeover", "bot_network", "romance_scam",
     "coordinated_harassment", "spam_campaign", "fake_gps",
     "device_farm", "credential_stuffing",
   ];
 
-  for (const detType of detectionTypes) {
-    // Simulate detection
-    if (Math.random() < 0.05) { // 5% detection rate for demo
-      const affected = targetUids || [crypto.randomUUID()]; // In production, query actual suspicious accounts
+  const candidates = new Set<string>((targetUids || []).filter((u) => typeof u === "string" && u.length > 0));
+  if (candidates.size === 0) {
+    const busy = await db.prepare(`
+      SELECT sender_uid AS uid FROM messages
+      WHERE created_at >= datetime('now', '-1 hour')
+      GROUP BY sender_uid ORDER BY COUNT(*) DESC LIMIT 50
+    `).all<{ uid: string }>().catch(() => ({ results: [] as Array<{ uid: string }> }));
+    for (const r of busy.results || []) candidates.add(r.uid);
+    const reported = await db.prepare(`
+      SELECT reported_uid AS uid FROM reports
+      WHERE created_at >= datetime('now', '-24 hours')
+      GROUP BY reported_uid ORDER BY COUNT(*) DESC LIMIT 50
+    `).all<{ uid: string }>().catch(() => ({ results: [] as Array<{ uid: string }> }));
+    for (const r of reported.results || []) candidates.add(r.uid);
+  }
 
-      const indicators: ThreatIndicator[] = [
-        { type: "velocity", description: "Unusual activity velocity", value: Math.random() * 100, threshold: 50, weight: 0.8 },
-        { type: "pattern", description: "Suspicious behavioral pattern", value: Math.random() * 100, threshold: 60, weight: 0.9 },
-        { type: "anomaly", description: "Statistical anomaly detected", value: Math.random() * 100, threshold: 70, weight: 0.7 },
-      ];
+  type Signal = { uid: string; messagesLastHour: number; swipesLastHour: number; reportsLastDay: number };
+  const signals: Signal[] = [];
+  for (const uid of candidates) {
+    const [msg, swp, rep] = await Promise.all([
+      db.prepare("SELECT COUNT(*) AS c FROM messages WHERE sender_uid = ? AND created_at >= datetime('now', '-1 hour')").bind(uid).first<{ c: number }>().catch(() => null),
+      db.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND created_at >= datetime('now', '-1 hour')").bind(uid).first<{ c: number }>().catch(() => null),
+      db.prepare("SELECT COUNT(*) AS c FROM reports WHERE reported_uid = ? AND created_at >= datetime('now', '-24 hours')").bind(uid).first<{ c: number }>().catch(() => null),
+    ]);
+    signals.push({
+      uid,
+      messagesLastHour: Number(msg?.c || 0),
+      swipesLastHour: Number(swp?.c || 0),
+      reportsLastDay: Number(rep?.c || 0),
+    });
+  }
+
+  const severityFor = (score: number): ThreatDetection["severity"] =>
+    score >= 9 ? "critical" : score >= 7 ? "high" : score >= 5 ? "medium" : "low";
+
+  for (const detType of detectionTypes) {
+    for (const s of signals) {
+      let score = 0;
+      const indicators: ThreatIndicator[] = [];
+      const push = (indicatorType: ThreatIndicator["type"], description: string, value: number, threshold: number, weight: number) => {
+        indicators.push({ type: indicatorType, description, value, threshold, weight });
+      };
+
+      if (detType === "spam_campaign" || detType === "bot_network" || detType === "device_farm") {
+        if (s.messagesLastHour >= 100) { push("velocity", "Messages sent in the last hour", s.messagesLastHour, 100, 0.8); score = 7; }
+        if (s.swipesLastHour >= 200) { push("velocity", "Swipes in the last hour", s.swipesLastHour, 200, 0.7); score = Math.max(score, 6); }
+      } else if (detType === "credential_stuffing") {
+        if (s.swipesLastHour >= 300) { push("velocity", "Automated-scale swipe velocity", s.swipesLastHour, 300, 0.9); score = 8; }
+      } else if (detType === "account_takeover") {
+        if (s.messagesLastHour >= 300) { push("anomaly", "Message velocity far above human pace", s.messagesLastHour, 300, 0.9); score = 9; }
+      } else if (detType === "romance_scam" || detType === "coordinated_harassment") {
+        if (s.reportsLastDay >= 3) { push("pattern", "Distinct reports in the last 24 hours", s.reportsLastDay, 3, 0.85); score = s.reportsLastDay >= 5 ? 8 : 6; }
+      }
+      // fake_gps: no location-integrity signal is collected, so no detection
+      // is fabricated for it.
+
+      if (score === 0) continue;
 
       const detection: ThreatDetection = {
         id: crypto.randomUUID(),
         type: detType as ThreatDetection["type"],
-        severity: ["low", "medium", "high", "critical"][Math.floor(Math.random() * 4)] as ThreatDetection["severity"],
+        severity: severityFor(score),
         status: "detected",
-        affectedUids: affected,
+        affectedUids: [s.uid],
         indicators,
-        confidence: 0.5 + Math.random() * 0.5,
+        confidence: Math.min(0.95, 0.55 + score * 0.04),
         detectedAt: nowIso(),
         autoMitigated: false,
       };
@@ -1000,18 +1047,50 @@ export async function handleModerateContent(c: Ctx): Promise<Response> {
 }
 
 async function runContentModeration(content: string, contentType: string): Promise<Array<{ category: string; flagged: boolean; confidence: number; severity: number }>> {
-  // In production, call actual ML models (Perspective API, custom models, etc.)
-  // This simulates moderation results
+  // Deterministic keyword/regex moderation. This previously flagged each
+  // category with Math.random() < 0.02 and a random severity up to 10, which
+  // randomly created "high severity" safety incidents against innocent
+  // reporters. No ML provider is integrated, so signals are lexical only and
+  // severity is a fixed property of the category, not a dice roll.
+  void contentType;
+  const lower = content.toLowerCase();
+  const patterns: Record<string, { severity: number; keywords: string[] }> = {
+    sexual_content: { severity: 8, keywords: ["explicit sexual", "sex chat", "nude pics", "onlyfans link"] },
+    hate_speech: { severity: 8, keywords: ["hate you people", "racist slur", "inferior race"] },
+    harassment: { severity: 6, keywords: ["i will find you", "you will regret", "stalk you", "kill you"] },
+    violence: { severity: 8, keywords: ["kill him", "murder", "bomb blast", "shoot you"] },
+    self_harm: { severity: 10, keywords: ["kill myself", "suicide", "self harm", "cut myself", "want to die"] },
+    illegal_activities: { severity: 8, keywords: ["buy drugs", "cocaine for sale", "illegal weapon", "counterfeit"] },
+    spam: { severity: 4, keywords: ["buy now", "click here", "free money", "work from home earn"] },
+    scam: { severity: 6, keywords: ["send money now", "guaranteed returns", "investment opportunity", "otp share karo", "share your otp"] },
+    fake_profile: { severity: 3, keywords: ["celebrity account", "official account of"] },
+    extremism: { severity: 9, keywords: ["terrorist attack", "join the jihad", "extremist propaganda"] },
+    bullying: { severity: 5, keywords: ["loser", "nobody likes you", "go die"] },
+  };
 
-  const results = [];
-
+  const results: Array<{ category: string; flagged: boolean; confidence: number; severity: number }> = [];
   for (const category of MODERATION_CATEGORIES) {
-    // Simulate detection
-    const flagged = Math.random() < 0.02; // 2% flag rate per category
-    const confidence = flagged ? 0.7 + Math.random() * 0.3 : Math.random() * 0.3;
-    const severity = flagged ? Math.floor(Math.random() * 10) + 1 : 0;
-
-    results.push({ category, flagged, confidence, severity });
+    if (category === "personal_info") {
+      const pii = /\b[\w.+-]+@[\w-]+\.[\w.]+\b/.test(content)
+        || /\b(?:\+?\d[\d\s-]{8,}\d)\b/.test(content)
+        || /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/.test(content);
+      results.push(pii
+        ? { category, flagged: true, confidence: 0.85, severity: 6 }
+        : { category, flagged: false, confidence: 0.05, severity: 0 });
+      continue;
+    }
+    const pattern = patterns[category];
+    const hits = pattern ? pattern.keywords.filter((k) => lower.includes(k)).length : 0;
+    if (hits > 0 && pattern) {
+      results.push({
+        category,
+        flagged: true,
+        confidence: Math.min(0.95, 0.65 + hits * 0.08),
+        severity: pattern.severity,
+      });
+    } else {
+      results.push({ category, flagged: false, confidence: 0.05, severity: 0 });
+    }
   }
 
   return results;

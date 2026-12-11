@@ -6,6 +6,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -239,9 +242,18 @@ data class StoryViewerDto(
     @SerialName("viewer_name") val viewerName: String = "",
     @SerialName("viewer_age") val viewerAge: Int? = null,
     @SerialName("viewer_location") val viewerLocation: String = "",
-    @SerialName("viewer_verified") val viewerVerified: Boolean = false,
+    @SerialName("viewer_verified") val viewerVerifiedRaw: JsonElement? = null,
     @SerialName("viewed_at") val viewedAt: String = ""
-)
+) {
+    val viewerVerified: Boolean
+        get() {
+            val p = viewerVerifiedRaw as? JsonPrimitive ?: return false
+            p.booleanOrNull?.let { return it }
+            p.intOrNull?.let { return it != 0 }
+            val text = p.content.trim().lowercase()
+            return text == "true" || text == "1" || text == "verified" || text == "yes"
+        }
+}
 
 @Serializable
 data class StoryViewsResponse(

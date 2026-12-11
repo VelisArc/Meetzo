@@ -648,6 +648,11 @@ export async function handleMetrics(c: Ctx): Promise<Response> {
 
   const format = c.req.query("format") || "prometheus";
 
+  // Prometheus output was returned before the admin check below: /metrics
+  // sits outside the /api/* gate, so anyone could scrape process memory and
+  // uptime unauthenticated. Require an admin session for every format.
+  if (!isAdmin) return err("Forbidden", 403);
+
   if (format === "prometheus") {
     const collector = createMetricsCollector("api");
     // Add system metrics
@@ -730,26 +735,90 @@ export async function handleMetricsStream(c: Ctx): Promise<Response> {
 // Initialize observability
 initializeDefaultAlertRules();
 
-// Periodic alert evaluation
-setInterval(async () => {
+// Periodic alert evaluation against real local metrics. This previously
+// fired and auto-resolved alerts with Math.random(), so the alert list was
+// fiction. Rules whose metric cannot be measured in-process are skipped
+// (no data) rather than fired on a coin flip.
+async function evaluateAlertMetric(rule: AlertRule): Promise<number | null> {
+  const metric = rule.metric;
+  try {
+    const db = getDB();
+    if (metric.includes("5..") || metric.includes("error_rate")) {
+      const row = await db.prepare(`
+        SELECT COUNT(*) AS total,
+               SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END) AS errors
+        FROM traffic_log
+        WHERE datetime(created_at) >= datetime('now', '-15 minutes')
+      `).first<{ total: number; errors: number | null }>();
+      const total = Number(row?.total || 0);
+      if (total < 20) return null; // not enough signal yet
+      return Number(row?.errors || 0) / total;
+    }
+    if (metric.includes("duration")) {
+      const rows = await db.prepare(`
+        SELECT ms FROM traffic_log
+        WHERE datetime(created_at) >= datetime('now', '-15 minutes')
+        ORDER BY ms DESC LIMIT 5000
+      `).all<{ ms: number }>();
+      const values = (rows.results || []).map((r) => Number(r.ms)).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+      if (values.length < 20) return null;
+      const p99 = values[Math.min(values.length - 1, Math.floor(values.length * 0.99))];
+      return p99 / 1000;
+    }
+    if (metric.includes("process_memory")) {
+      const heap = process.memoryUsage();
+      return heap.heapTotal > 0 ? heap.heapUsed / heap.heapTotal : null;
+    }
+    if (metric.includes("job_queue_lag")) {
+      const row = await db.prepare(`
+        SELECT run_at FROM durable_jobs
+        WHERE status IN ('queued', 'retrying')
+        ORDER BY run_at ASC LIMIT 1
+      `).first<{ run_at: string | null }>();
+      if (!row?.run_at) return 0;
+      const at = new Date(row.run_at).getTime();
+      return Number.isFinite(at) ? Math.max(0, (Date.now() - at) / 1000) : null;
+    }
+  } catch {
+    return null; // tables may not exist yet in a fresh/smoke database
+  }
+  return null;
+}
+
+function alertConditionMet(rule: AlertRule, value: number): boolean {
+  switch (rule.condition) {
+    case "gt": return value > rule.threshold;
+    case "gte": return value >= rule.threshold;
+    case "lt": return value < rule.threshold;
+    case "lte": return value <= rule.threshold;
+    case "eq": return value === rule.threshold;
+    case "neq": return value !== rule.threshold;
+    default: return false;
+  }
+}
+
+const alertTimer = setInterval(async () => {
   const now = Date.now();
   for (const rule of alertRules.values()) {
     if (!rule.enabled) continue;
 
-    // Check cooldown
-    if (rule.lastFired && now - Date.parse(rule.lastFired) < rule.cooldown * 1000) continue;
+    const value = await evaluateAlertMetric(rule);
+    if (value === null) continue;
 
-    // Evaluate rule (simplified - in production query metrics backend)
-    const shouldFire = Math.random() < 0.001; // 0.1% chance per interval for demo
+    const firing = [...activeAlerts.values()].filter((a) => a.ruleId === rule.id && a.status === "firing");
 
-    if (shouldFire) {
+    if (alertConditionMet(rule, value)) {
+      // Check cooldown only before creating a *new* alert instance.
+      if (firing.length > 0) continue;
+      if (rule.lastFired && now - Date.parse(rule.lastFired) < rule.cooldown * 1000) continue;
+
       const alert: Alert = {
         id: crypto.randomUUID(),
         ruleId: rule.id,
         ruleName: rule.name,
         severity: rule.severity,
         status: "firing",
-        message: `${rule.name}: threshold ${rule.condition} ${rule.threshold} exceeded`,
+        message: `${rule.name}: ${rule.metric} = ${Math.round(value * 10000) / 10000} (threshold ${rule.condition} ${rule.threshold})`,
         labels: rule.labels,
         annotations: rule.annotations,
         startsAt: nowIso(),
@@ -760,17 +829,16 @@ setInterval(async () => {
 
       // Log alert
       console.warn(`[ALERT] ${alert.severity.toUpperCase()}: ${alert.message}`);
-    }
-
-    // Auto-resolve alerts that are no longer firing (simplified)
-    for (const alert of activeAlerts.values()) {
-      if (alert.status === "firing" && Math.random() < 0.1) {
+    } else {
+      // Condition cleared: resolve this rule's firing alerts deterministically.
+      for (const alert of firing) {
         alert.status = "resolved";
         alert.endsAt = nowIso();
       }
     }
   }
 }, 30000); // Every 30 seconds
+alertTimer.unref?.();
 
 // Register routes
 export function registerObservabilityRoutes(app: any): void {
@@ -783,7 +851,10 @@ export function registerObservabilityRoutes(app: any): void {
   app.post("/api/observability/alerts/:id/acknowledge", handleAcknowledgeAlert);
 
   // Health
-  app.get("/health", handleHealthCheck);
+  // Detailed checks live here; bare GET /health is registered earlier in
+  // index.ts (trivial {ok,service,version} used by deploy probes) and would
+  // shadow a second registration, leaving this handler unreachable.
+  app.get("/health/detailed", handleHealthCheck);
   app.get("/api/observability/health", handleGetHealthChecks);
 
   // SLOs

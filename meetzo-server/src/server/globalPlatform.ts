@@ -636,16 +636,10 @@ export async function handlePurgeCDNCache(c: Ctx): Promise<Response> {
     return err("urls, tags, or host required", 400);
   }
 
-  // In production, call CDN provider API
-  const purgeId = crypto.randomUUID();
-
-  return json(c, {
-    purgeId,
-    status: "queued",
-    urls: body.urls || [],
-    tags: body.tags || [],
-    host: body.host,
-  });
+  // No CDN provider is integrated in this deployment. The previous handler
+  // minted a purgeId and reported "queued" without purging anything.
+  void body;
+  return err("CDN purge provider is not configured in this deployment", 503);
 }
 
 export async function handleGetTrafficPolicies(c: Ctx): Promise<Response> {
@@ -685,19 +679,29 @@ export async function handleGlobalHealth(c: Ctx): Promise<Response> {
 
   const healthChecks = await Promise.all(
     REGIONS.map(async (region) => {
-      // In production, actually ping the region endpoint
+      // Real probe of each region endpoint's health route. This previously
+      // slept for a random delay and always reported "healthy", even for
+      // regions that do not resolve (only one VM region is deployed).
       const start = Date.now();
       let status = "healthy";
       let latency = 0;
       let error: string | null = null;
 
       try {
-        // Simulate health check
-        await new Promise(resolve => setTimeout(resolve, Math.random() * 100));
+        const res = await fetch(`${region.endpoint}/api/health`, {
+          method: "GET",
+          signal: AbortSignal.timeout(3_000),
+          redirect: "manual",
+        });
         latency = Date.now() - start;
+        if (!res.ok) {
+          status = "unhealthy";
+          error = `health endpoint returned HTTP ${res.status}`;
+        }
       } catch (e) {
+        latency = Date.now() - start;
         status = "unhealthy";
-        error = e instanceof Error ? e.message : "Unknown error";
+        error = e instanceof Error ? e.message : "health probe failed";
       }
 
       return {
@@ -712,8 +716,7 @@ export async function handleGlobalHealth(c: Ctx): Promise<Response> {
     })
   );
 
-  const overallStatus = healthChecks.every(h => h.status === "healthy") ? "healthy"
-    : healthChecks.some(h => h.status === "unhealthy") ? "degraded" : "healthy";
+  const overallStatus = healthChecks.some(h => h.status === "unhealthy") ? "degraded" : "healthy";
 
   return json(c, {
     status: overallStatus,

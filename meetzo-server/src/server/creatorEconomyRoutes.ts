@@ -48,13 +48,19 @@ export function registerCreatorEconomyRoutes(app: {
 
     const now = nowIso();
     const id = `creator_${uid}_${Date.now()}`;
+    // bio is TEXT NOT NULL in the canonical schema (0100) but optional in this
+    // API — binding NULL made every bio-less profile creation fail with a
+    // constraint error (500). Bind "" and, on conflict, keep the stored bio
+    // when the caller did not send one.
     await getDB().prepare(`
       INSERT INTO creator_profiles (id, uid, display_name, bio, category, settings, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(uid) DO UPDATE SET
-        display_name=excluded.display_name, bio=excluded.bio, category=excluded.category,
+        display_name=excluded.display_name,
+        bio=CASE WHEN excluded.bio = '' THEN creator_profiles.bio ELSE excluded.bio END,
+        category=excluded.category,
         settings=excluded.settings, updated_at=excluded.updated_at
-    `).bind(id, uid, display_name, bio || null, category, JSON.stringify(settings || {}), now, now).run();
+    `).bind(id, uid, display_name, typeof bio === "string" ? bio : "", category, JSON.stringify(settings || {}), now, now).run();
 
     const row = await getDB().prepare(`SELECT * FROM creator_profiles WHERE uid = ?`).bind(uid).first();
     return json(row, 200, c.req.header("origin"));

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { MOOD_COLORS } from "@/hooks/useWellness";
 
 interface DailyMoodCalendarProps {
@@ -7,14 +8,21 @@ interface DailyMoodCalendarProps {
 }
 
 export function DailyMoodCalendar({ dailyStats = [] }: DailyMoodCalendarProps) {
+  const t = useTranslations("wellness");
+  const locale = useLocale();
+  // 2021-01-03 was a Sunday; derive short weekday names for the active locale.
+  const weekdayLabels = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2021, 0, 3 + i))),
+  );
+
   if (dailyStats.length === 0) {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-          Mood Calendar
+          {t("calendar.title")}
         </h3>
         <p className="text-gray-600 dark:text-gray-400">
-          Complete some mood check-ins to see your history.
+          {t("calendar.noData")}
         </p>
       </div>
     );
@@ -38,12 +46,12 @@ export function DailyMoodCalendar({ dailyStats = [] }: DailyMoodCalendarProps) {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-        Mood Calendar
+        {t("calendar.title")}
       </h3>
-      
+
       <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
         <div className="grid grid-cols-7 gap-px mb-2">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+          {weekdayLabels.map((day) => (
             <div key={day} className="text-center text-xs font-medium text-gray-500 dark:text-gray-400 py-2">
               {day}
             </div>
@@ -86,7 +94,7 @@ export function DailyMoodCalendar({ dailyStats = [] }: DailyMoodCalendarProps) {
                 style={{
                   backgroundColor: dominantMood && MOOD_COLORS[dominantMood as keyof typeof MOOD_COLORS] ? MOOD_COLORS[dominantMood as keyof typeof MOOD_COLORS] : "transparent",
                 }}
-                title={`${day}: ${checkins.length} check-ins`}
+                title={t("calendar.checkinsTitle", { day, count: checkins.length })}
               >
                 <div className="text-center pt-1 text-sm">
                   {day}
@@ -98,7 +106,7 @@ export function DailyMoodCalendar({ dailyStats = [] }: DailyMoodCalendarProps) {
       </div>
       
       <div className="mt-4 text-xs text-gray-500 dark:text-gray-400">
-        <p>Hover over days to see check-in count</p>
+        <p>{t("calendar.hoverHint")}</p>
       </div>
     </div>
   );

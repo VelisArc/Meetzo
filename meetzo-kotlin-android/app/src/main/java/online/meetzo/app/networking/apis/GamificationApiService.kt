@@ -1,12 +1,13 @@
 package online.meetzo.app.networking.apis
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -158,6 +159,7 @@ data class GamificationDashboardResponse(
     val effectiveDailyClaimed: Boolean get() = wallet?.dailyBonusClaimed ?: false
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class AchievementDto(
     @SerialName("id") val id: String = "",
@@ -166,19 +168,24 @@ data class AchievementDto(
     @SerialName("description") val description: String = "",
     @SerialName("icon") val icon: String = "",
     @SerialName("category") val category: String = "",
-    @SerialName("tier") val tier: Int = 1,
+    @SerialName("tier") val tierRaw: JsonElement? = null,
     @SerialName("maxTier") val maxTier: Int = 1,
     @SerialName("xpReward") val xpReward: Int = 0,
     @SerialName("xp_reward") val xpRewardSnake: Int = 0,
     @SerialName("coinReward") val coinReward: Int = 0,
     @SerialName("coin_reward") val coinRewardSnake: Int = 0,
-    @SerialName("isActive") val isActive: Boolean = true,
+    @JsonNames("is_active") @SerialName("isActive") @Serializable(with = FlexibleBoolSerializer::class) val isActive: Boolean = true,
     @SerialName("earnedAt") val earnedAt: String? = null,
-    @SerialName("earned_at") val earnedAtSnake: String? = null
+    @SerialName("earned_at") val earnedAtSnake: String? = null,
+    @SerialName("earned") val earnedObj: JsonElement? = null
 ) {
+    val tier: String get() = (tierRaw as? JsonPrimitive)?.content?.ifBlank { "bronze" } ?: "bronze"
     val resolvedXpReward: Int get() = if (xpReward > 0) xpReward else xpRewardSnake
     val resolvedCoinReward: Int get() = if (coinReward > 0) coinReward else coinRewardSnake
-    val resolvedEarnedAt: String? get() = earnedAt ?: earnedAtSnake
+    val resolvedEarnedAt: String?
+        get() = earnedAt
+            ?: earnedAtSnake
+            ?: ((earnedObj as? JsonObject)?.get("earnedAt") as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
 }
 
 @Serializable
@@ -323,7 +330,8 @@ data class ShopItemDto(
     @SerialName("gem_price") val gemPriceSnake: Int? = null,
     @SerialName("category") val category: String = "",
     @SerialName("maxPerUser") val maxPerUser: Int? = null,
-    @SerialName("purchasedQuantity") val purchasedQuantity: Int = 0
+    @SerialName("purchasedQuantity") val purchasedQuantity: Int = 0,
+    @SerialName("purchase") val purchaseObj: JsonElement? = null
 ) {
     val resolvedName: String
         get() = name.ifBlank {
@@ -331,6 +339,8 @@ data class ShopItemDto(
         }
     val resolvedPriceCoins: Int get() = coinPrice ?: coinPriceSnake ?: priceCoins
     val resolvedPriceGems: Int get() = gemPrice ?: gemPriceSnake ?: priceGems
+    val resolvedPurchasedQuantity: Int
+        get() = ((purchaseObj as? JsonObject)?.get("quantity") as? JsonPrimitive)?.intOrNull ?: purchasedQuantity
 }
 
 @Serializable
@@ -373,7 +383,9 @@ data class RewardDto(
     @SerialName("cost_coins") val costCoins: Int = 0,
     @SerialName("cost_gems") val costGems: Int = 0,
     @SerialName("claimed") val claimed: Boolean = false
-)
+) {
+    val resolvedName: String get() = name.ifBlank { title }
+}
 
 @Serializable
 data class RewardsResponse(

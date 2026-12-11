@@ -748,17 +748,21 @@ async function moderateText(text: string): Promise<ModerationLabel[]> {
     },
   };
   
+  // Deterministic confidence: severity base plus a small bump per extra
+  // keyword hit. (Previously Math.random(), so identical text moderated
+  // differently on every run and stored confidences were meaningless.)
+  const severityBase: Record<ModerationLabel["severity"], number> = {
+    critical: 0.9, high: 0.8, medium: 0.65, low: 0.5,
+  };
   for (const [key, pattern] of Object.entries(patterns)) {
-    for (const keyword of pattern.keywords) {
-      if (lowerText.includes(keyword.toLowerCase())) {
-        labels.push({
-          category: pattern.category,
-          confidence: 0.7 + Math.random() * 0.25,
-          severity: pattern.severity,
-          source: "ai_text",
-        });
-        break; // Only flag once per category
-      }
+    const hits = pattern.keywords.filter((keyword) => lowerText.includes(keyword.toLowerCase())).length;
+    if (hits > 0) {
+      labels.push({
+        category: pattern.category,
+        confidence: Math.min(0.95, severityBase[pattern.severity] + (hits - 1) * 0.05),
+        severity: pattern.severity,
+        source: "ai_text",
+      });
     }
   }
   
@@ -776,82 +780,27 @@ async function moderateText(text: string): Promise<ModerationLabel[]> {
 }
 
 async function moderateImage(url: string): Promise<ModerationLabel[]> {
-  // In production, integrate with Google Vision API, AWS Rekognition, Azure Computer Vision, or custom model
-  // This is a simplified simulation
-  const labels: ModerationLabel[] = [];
-  
-  // Simulate image analysis
-  const random = Math.random();
-  
-  if (random < 0.05) {
-    labels.push({
-      category: "sexual",
-      confidence: 0.85 + Math.random() * 0.1,
-      severity: "high",
-      source: "ai_image",
-    });
-  }
-  if (random < 0.03) {
-    labels.push({
-      category: "violence",
-      confidence: 0.8 + Math.random() * 0.15,
-      severity: "high",
-      source: "ai_image",
-    });
-  }
-  if (random < 0.02) {
-    labels.push({
-      category: "child_safety",
-      confidence: 0.95,
-      severity: "critical",
-      source: "ai_image",
-    });
-  }
-  
-  return labels;
+  // No vision-moderation provider is integrated in this codebase. This
+  // previously rolled Math.random() dice that labelled ~5% of innocent
+  // images "sexual" and ~2% "child_safety" (auto-reject + escalate). Until a
+  // real vision API is wired in, media gets no automated label and relies on
+  // text moderation, user reports, and the human review queue.
+  void url;
+  return [];
 }
 
 async function moderateVideo(url: string): Promise<ModerationLabel[]> {
-  // In production, use video intelligence APIs (Google Video AI, AWS Rekognition Video, etc.)
-  // This simulates frame sampling + analysis
-  const labels: ModerationLabel[] = [];
-  
-  const random = Math.random();
-  if (random < 0.03) {
-    labels.push({
-      category: "sexual",
-      confidence: 0.8,
-      severity: "high",
-      source: "ai_video",
-    });
-  }
-  if (random < 0.02) {
-    labels.push({
-      category: "violence",
-      confidence: 0.75,
-      severity: "high",
-      source: "ai_video",
-    });
-  }
-  
-  return labels;
+  // See moderateImage: no video-intelligence provider is integrated, so no
+  // automated labels are claimed instead of random ones.
+  void url;
+  return [];
 }
 
 async function moderateAudio(url: string): Promise<ModerationLabel[]> {
-  // In production, use speech-to-text + text moderation, or audio classification models
-  const labels: ModerationLabel[] = [];
-  
-  const random = Math.random();
-  if (random < 0.02) {
-    labels.push({
-      category: "hate_speech",
-      confidence: 0.7,
-      severity: "high",
-      source: "ai_audio",
-    });
-  }
-  
-  return labels;
+  // See moderateImage: no speech-to-text/audio provider is integrated, so no
+  // automated labels are claimed instead of random ones.
+  void url;
+  return [];
 }
 
 async function notifyAuthor(
@@ -868,12 +817,17 @@ async function notifyAuthor(
     escalated: "Your content has been escalated for manual review.",
   };
   
+  // Canonical notifications table requires uid + category (CHECK) + kind
+  // NOT NULL (0064); the previous insert omitted all three and always threw.
   await db.prepare(`
-    INSERT INTO notifications (id, user_id, type, title, body, data_json, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO notifications (id, uid, user_id, category, kind, type, title, body, data_json, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
     `notif_${crypto.randomUUID()}`,
     authorId,
+    authorId,
+    "system",
+    "content_moderation",
     "content_moderation",
     "Content Moderation Update",
     messages[status] || "Your content was reviewed.",

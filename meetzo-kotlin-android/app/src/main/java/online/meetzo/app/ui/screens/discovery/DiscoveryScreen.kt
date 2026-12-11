@@ -1,5 +1,7 @@
 package online.meetzo.app.ui.screens.discovery
 
+import android.net.Uri
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -80,10 +82,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import online.meetzo.app.networking.apis.LikeStateResponse
 import online.meetzo.app.networking.apis.ProfileUserData
 import online.meetzo.app.ui.components.ProfileDetailSheet
 import online.meetzo.app.utils.AppPreferences
 import online.meetzo.app.utils.GeoHelper
+import online.meetzo.app.viewmodel.AuthViewModel
+import online.meetzo.app.viewmodel.MatchViewModel
 import online.meetzo.app.viewmodel.UserViewModel
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -94,7 +99,17 @@ fun DiscoveryScreen(
     onOpenFilters: () -> Unit = {}
 ) {
     val viewModel: UserViewModel = hiltViewModel()
+    val matchViewModel: MatchViewModel = hiltViewModel()
+    val authViewModel: AuthViewModel = hiltViewModel()
     val users by viewModel.swipeDeck.observeAsState(emptyList())
+    val matches by matchViewModel.matches.observeAsState(emptyList())
+    val myAuthUser by authViewModel.userData.observeAsState()
+    val matchedUidToMatchId = remember(matches, myAuthUser?.uid) {
+        matches.associate { it.resolvePartnerUid(myAuthUser?.uid) to it.id }.filterKeys { it.isNotBlank() }
+    }
+    val visibleUsers = remember(users, matchedUidToMatchId) {
+        users.filter { it.uid !in matchedUidToMatchId }
+    }
     val myProfile by viewModel.myProfile.observeAsState()
     val filterState by viewModel.filterState.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -118,12 +133,13 @@ fun DiscoveryScreen(
     val distanceUnit = remember { AppPreferences(context).distanceUnit }
 
     LaunchedEffect(Unit) {
+        matchViewModel.loadMatches()
         if (users.isEmpty()) {
             viewModel.getDiscover(limit = 20)
         }
     }
 
-    LaunchedEffect(users) {
+    LaunchedEffect(visibleUsers) {
         currentIndex = 0
     }
 
@@ -137,9 +153,9 @@ fun DiscoveryScreen(
     }
 
     fun advanceOrTopUp() {
-        if (currentIndex < users.lastIndex) {
+        if (currentIndex < visibleUsers.lastIndex) {
             currentIndex++
-            if (users.size - currentIndex <= 2 && !isLoading) {
+            if (visibleUsers.size - currentIndex <= 2 && !isLoading) {
                 loadDeck()
             }
         } else {
@@ -148,7 +164,7 @@ fun DiscoveryScreen(
     }
 
     fun performSwipe(action: String) {
-        val target = users.getOrNull(currentIndex) ?: return
+        val target = visibleUsers.getOrNull(currentIndex) ?: return
         if (swiping) return
         swiping = true
         scope.launch {
@@ -158,6 +174,7 @@ fun DiscoveryScreen(
                 lastSwipedUid = target.uid
                 if (swipeRes.matched && !swipeRes.matchId.isNullOrBlank()) {
                     matchCelebration = target to swipeRes.matchId
+                    matchViewModel.loadMatches()
                 }
                 viewModel.loadMyProfile()
                 advanceOrTopUp()
@@ -190,7 +207,7 @@ fun DiscoveryScreen(
             }
         }
 
-        if (errorMessage != null && users.isEmpty()) {
+        if (errorMessage != null && visibleUsers.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -206,7 +223,7 @@ fun DiscoveryScreen(
             return@Column
         }
 
-        if (users.isEmpty() || currentIndex !in users.indices) {
+        if (visibleUsers.isEmpty() || currentIndex !in visibleUsers.indices) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                     if (isLoading || swiping) {
@@ -241,8 +258,8 @@ fun DiscoveryScreen(
             return@Column
         }
 
-        val currentUser = users[currentIndex]
-        val nextUser = users.getOrNull(currentIndex + 1)
+        val currentUser = visibleUsers[currentIndex]
+        val nextUser = visibleUsers.getOrNull(currentIndex + 1)
 
         // Stacked Cards Deck
         Box(
@@ -358,14 +375,22 @@ fun DiscoveryScreen(
 
     detailProfile?.let { profile ->
         val isSaved = optimisticSavedMap[profile.uid] ?: (profile.uid in savedUids)
+        var detailLikeState by remember(profile.uid) { mutableStateOf<LikeStateResponse?>(null) }
+        LaunchedEffect(profile.uid) {
+            detailLikeState = viewModel.getLikeState(profile.uid).dataOrNull
+        }
+        val resolvedMatchId = matchedUidToMatchId[profile.uid] ?: detailLikeState?.matchId
         ProfileDetailSheet(
             profile = profile,
             isSaved = isSaved,
+            isMatched = !resolvedMatchId.isNullOrBlank(),
+            likeState = detailLikeState,
             myInterests = myProfile?.interests.orEmpty(),
             onDismiss = { detailProfile = null },
             onLike = { performSwipe("like") },
             onSuperLike = { performSwipe("super_like") },
             onPass = { performSwipe("pass") },
+            onMessage = resolvedMatchId?.let { id -> { navController.navigate("chat/${Uri.encode(id)}") } },
             onShare = {
                 val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -431,7 +456,7 @@ fun DiscoveryScreen(
             confirmButton = {
                 Button(onClick = {
                     matchCelebration = null
-                    navController.navigate("chat/$matchId")
+                    navController.navigate("chat/${Uri.encode(matchId)}")
                 }) { Text("Say Hello") }
             },
             dismissButton = {

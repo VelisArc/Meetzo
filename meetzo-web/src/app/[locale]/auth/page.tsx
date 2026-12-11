@@ -1043,15 +1043,15 @@ export default function AuthPage() {
 
           {/* Two-factor step (shown after the password is accepted for 2FA accounts) */}
           {twoFactor && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Two-factor authentication">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t("twoFactorTitle")}>
               <form onSubmit={handleTwoFactorSubmit} className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-6" noValidate>
                 <div className="flex items-center gap-3 mb-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
                     <Shield size={20} />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-gray-900">Two-factor authentication</h3>
-                    <p className="text-[11px] text-gray-500">This account is protected with an authenticator app.</p>
+                    <h3 className="text-base font-bold text-gray-900">{t("twoFactorTitle")}</h3>
+                    <p className="text-[11px] text-gray-500">{t("twoFactorDesc")}</p>
                   </div>
                 </div>
                 {error && (
@@ -1061,7 +1061,7 @@ export default function AuthPage() {
                   </div>
                 )}
                 <label htmlFor="2fa-code" className="mb-1 block text-xs font-semibold text-gray-700">
-                  Authentication or backup code
+                  {t("twoFactorCodeLabel")}
                 </label>
                 <input
                   id="2fa-code"
@@ -1071,7 +1071,7 @@ export default function AuthPage() {
                   autoFocus
                   value={twoFactorCode}
                   onChange={(e) => setTwoFactorCode(e.target.value)}
-                  placeholder="123456 or XXXXX-XXXXX"
+                  placeholder={t("twoFactorPlaceholder")}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-lg font-semibold tracking-widest outline-none focus:ring-2 focus:ring-rose-600"
                   disabled={loading}
                 />

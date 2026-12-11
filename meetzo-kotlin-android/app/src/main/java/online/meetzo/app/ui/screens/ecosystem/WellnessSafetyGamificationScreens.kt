@@ -314,7 +314,11 @@ fun RelationshipHubScreen(onBack: () -> Unit) {
                             Text(pr.question, fontWeight = FontWeight.Medium)
                             OutlinedTextField(value = ans, onValueChange = { ans = it }, label = { Text("Your answer") }, modifier = Modifier.fillMaxWidth())
                             OutlinedButton(onClick = {
-                                scope.launch { vm.answerRelationshipPrompt(pr.id, ans.trim()); notice = "Saved prompt" }
+                                scope.launch {
+                                    vm.answerRelationshipPrompt(pr.id, ans.trim())
+                                        .onSuccess { notice = "Saved prompt" }
+                                        .onFailure { notice = it.message ?: "Could not save prompt" }
+                                }
                             }, enabled = ans.isNotBlank()) { Text("Save") }
                         }
                     }
@@ -389,11 +393,12 @@ fun SafetyScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Live Location Share", fontWeight = FontWeight.Bold)
-                        if (activeShare != null) {
-                            Text("Sharing active (${activeShare!!.status})")
+                        val share = activeShare
+                        if (share != null) {
+                            Text("Sharing active (${share.status})")
                             OutlinedButton(onClick = {
                                 scope.launch {
-                                    vm.endLocationShare(activeShare!!.id).onSuccess { activeShare = null }
+                                    vm.endLocationShare(share.id).onSuccess { activeShare = null }
                                 }
                             }) { Text("Stop Sharing") }
                         } else {
@@ -1146,7 +1151,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                                                 modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MeetzoGoldLight),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(item.icon.ifBlank { "✨" }, fontSize = 20.sp)
+                                                Text(gamificationIconEmoji(item.icon, item.key, item.category), fontSize = 22.sp)
                                             }
                                             Column(Modifier.weight(1f)) {
                                                 Text(item.resolvedName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -1154,14 +1159,18 @@ fun GamificationScreen(onBack: () -> Unit) {
                                                     Text(item.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
                                             }
-                                            Button(onClick = {
-                                                scope.launch {
-                                                    vm.purchaseShopItem(item.id, currency)
-                                                        .onSuccess { isError = false; notice = "Purchased ${item.resolvedName}!"; loadAll() }
-                                                        .onFailure { isError = true; notice = it.message ?: "Purchase failed" }
-                                                }
-                                            }, shape = RoundedCornerShape(999.dp)) {
-                                                Text(priceLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Button(
+                                                onClick = {
+                                                    scope.launch {
+                                                        vm.purchaseShopItem(item.id, currency)
+                                                            .onSuccess { isError = false; notice = "Purchased ${item.resolvedName}!"; loadAll() }
+                                                            .onFailure { isError = true; notice = it.message ?: "Purchase failed" }
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(999.dp),
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                            ) {
+                                                Text(priceLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -1179,21 +1188,22 @@ fun GamificationScreen(onBack: () -> Unit) {
                                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Icon(Icons.Filled.CardGiftcard, null, tint = MeetzoGoldDark)
                                             Column(Modifier.weight(1f)) {
-                                                Text(rw.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                                Text(rw.resolvedName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                 if (rw.description.isNotBlank()) Text(rw.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             Button(
                                                 onClick = {
                                                     scope.launch {
                                                         vm.claimReward(rw.id)
-                                                            .onSuccess { isError = false; notice = "Claimed ${rw.name}!"; loadAll() }
+                                                            .onSuccess { isError = false; notice = "Claimed ${rw.resolvedName}!"; loadAll() }
                                                             .onFailure { isError = true; notice = it.message ?: "Could not claim reward" }
                                                     }
                                                 },
                                                 enabled = !rw.claimed,
-                                                shape = RoundedCornerShape(999.dp)
+                                                shape = RoundedCornerShape(999.dp),
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                                             ) {
-                                                Text(if (rw.claimed) "Claimed" else costLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Text(if (rw.claimed) "Claimed" else costLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -1204,7 +1214,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                                 items(badgesCatalog, key = { "bdg_${it.id}" }) { b ->
                                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Text(b.icon.ifBlank { "🏅" }, fontSize = 22.sp)
+                                            Text(gamificationIconEmoji(b.icon, b.id, b.rarity), fontSize = 22.sp)
                                             Column(Modifier.weight(1f)) {
                                                 Text(b.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                                 Text("${b.rarity.uppercase()} · ${b.description}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1217,6 +1227,43 @@ fun GamificationScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+private fun gamificationIconEmoji(
+    icon: String,
+    key: String = "",
+    category: String = "",
+    fallback: String = "✨"
+): String {
+    val raw = icon.trim()
+    if (raw.isNotEmpty() && raw.any { !it.isLetterOrDigit() && it != '_' && it != '-' && it != ' ' }) {
+        return raw
+    }
+    return when (raw.lowercase()) {
+        "sparkles", "sparkle", "boost", "profile_boost" -> "✨"
+        "zap", "lightning", "bolt", "flash", "super_boost" -> "⚡"
+        "crown", "vip", "gold", "royalty", "king", "queen" -> "👑"
+        "fire", "flame", "streak", "hot" -> "🔥"
+        "star", "superlike", "super_like", "stars" -> "⭐"
+        "heart", "like", "love", "hearts" -> "❤️"
+        "gem", "diamond", "gems" -> "💎"
+        "gift", "present", "reward", "giftcard" -> "🎁"
+        "trophy", "award", "winner", "rank", "leaderboard" -> "🏆"
+        "medal", "badge" -> "🏅"
+        "shield", "safety", "verified", "protect" -> "🛡️"
+        "rocket", "launch" -> "🚀"
+        "message", "chat", "bubble" -> "💬"
+        "eye", "peek", "visibility", "views" -> "👀"
+        "rewind", "undo", "back", "refresh" -> "↩️"
+        "coin", "coins" -> "🪙"
+        else -> when {
+            key.contains("boost", ignoreCase = true) || category.equals("boost", ignoreCase = true) -> "⚡"
+            key.contains("gold", ignoreCase = true) || key.contains("vip", ignoreCase = true) -> "👑"
+            key.contains("super", ignoreCase = true) -> "⭐"
+            key.contains("gift", ignoreCase = true) -> "🎁"
+            else -> fallback
         }
     }
 }

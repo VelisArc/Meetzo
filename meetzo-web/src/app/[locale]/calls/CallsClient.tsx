@@ -44,7 +44,7 @@ import { apiFetch as _apiFetch } from "@/lib/api";
 import {
   startCall,
   getCallSession,
-  sendCallSignal as _sendCallSignal,
+  sendCallSignal,
   getPendingSignals,
   joinCall,
   leaveCall,
@@ -106,9 +106,16 @@ export default function CallsClient() {
   const [selectedCall, setSelectedCall] = useState<CallSession | null>(null);
   const [callParticipants, setCallParticipants] = useState<CallParticipant[]>([]);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [remoteStreams, _setRemoteStreams] = useState<Map<string, MediaStream>>(new Map());
+  const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map());
   const [callState, setCallState] = useState({ muted: false, videoEnabled: true, screenSharing: false, recording: false });
   const signalPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Real WebRTC mesh state (previously this page only logged signals and
+  // never created a peer connection, so remote media could never flow).
+  const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const pendingCandidatesRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const activeCallIdRef = useRef<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<string>("all");
   
@@ -175,6 +182,7 @@ export default function CallsClient() {
         audio: true,
       });
       setLocalStream(stream);
+      localStreamRef.current = stream;
 
       // Join call
       await joinCall(callId);
@@ -190,18 +198,103 @@ export default function CallsClient() {
     }
   };
 
-  const setupWebRTC = (call: CallSession, _participants: CallParticipant[]) => {
-    // Simplified WebRTC setup - in production would use a proper signaling implementation
-    console.log("Setting up WebRTC for call:", call.id);
-    
-    // Start polling for signals
+  const createPeerConnection = useCallback((callId: string, remoteUid: string) => {
+    const existing = peersRef.current.get(remoteUid);
+    if (existing) return existing;
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    localStreamRef.current?.getTracks().forEach((track) => pc.addTrack(track, localStreamRef.current as MediaStream));
+    pc.ontrack = (event) => {
+      const stream = event.streams[0];
+      if (stream) setRemoteStreams((prev) => new Map(prev).set(remoteUid, stream));
+    };
+    pc.onicecandidate = (event) => {
+      if (event.candidate) {
+        void sendCallSignal(callId, remoteUid, "ice-candidate", { candidate: event.candidate.toJSON() }).catch(() => undefined);
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        setRemoteStreams((prev) => { const next = new Map(prev); next.delete(remoteUid); return next; });
+      }
+    };
+    peersRef.current.set(remoteUid, pc);
+    return pc;
+  }, []);
+
+  const drainPendingCandidates = useCallback(async (remoteUid: string) => {
+    const pc = peersRef.current.get(remoteUid);
+    const queued = pendingCandidatesRef.current.get(remoteUid) || [];
+    pendingCandidatesRef.current.delete(remoteUid);
+    if (!pc || !pc.remoteDescription) {
+      if (queued.length) pendingCandidatesRef.current.set(remoteUid, queued);
+      return;
+    }
+    for (const candidate of queued) {
+      await pc.addIceCandidate(candidate).catch(() => undefined);
+    }
+  }, []);
+
+  const setupWebRTC = (call: CallSession, participants: CallParticipant[]) => {
+    activeCallIdRef.current = call.id;
+    const selfUid = user?.uid;
+    // Joiner offers to every existing participant; earlier joiners answer.
+    // Polling (below) delivers offers/answers/ICE from the signaling API.
+    for (const participant of participants) {
+      const remoteUid = participant.uid;
+      if (!remoteUid || remoteUid === selfUid) continue;
+      const pc = createPeerConnection(call.id, remoteUid);
+      void (async () => {
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          await sendCallSignal(call.id, remoteUid, "offer", { sdp: pc.localDescription });
+        } catch (error) {
+          console.error("Failed to create offer:", error);
+        }
+      })();
+    }
     startSignalPolling(call.id);
   };
 
   const handleSignal = useCallback((signal: CallSignal) => {
-    console.log("Received signal:", signal.signalType, signal.fromUid);
-    // In production, handle WebRTC signals (offer, answer, ice-candidate)
-  }, []);
+    const callId = activeCallIdRef.current;
+    if (!callId || signal.fromUid === user?.uid) return;
+    let payload: { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } = {};
+    try { payload = JSON.parse(signal.payloadJson || "{}"); } catch { return; }
+
+    void (async () => {
+      try {
+        if (signal.signalType === "offer" && payload.sdp) {
+          const pc = createPeerConnection(callId, signal.fromUid);
+          if (pc.signalingState !== "stable") {
+            await pc.setLocalDescription({ type: "rollback" }).catch(() => undefined);
+          }
+          await pc.setRemoteDescription(payload.sdp);
+          await drainPendingCandidates(signal.fromUid);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await sendCallSignal(callId, signal.fromUid, "answer", { sdp: pc.localDescription });
+        } else if (signal.signalType === "answer" && payload.sdp) {
+          const pc = peersRef.current.get(signal.fromUid);
+          if (pc) {
+            await pc.setRemoteDescription(payload.sdp);
+            await drainPendingCandidates(signal.fromUid);
+          }
+        } else if (signal.signalType === "ice-candidate" && payload.candidate) {
+          const pc = peersRef.current.get(signal.fromUid);
+          if (pc && pc.remoteDescription) {
+            await pc.addIceCandidate(payload.candidate).catch(() => undefined);
+          } else {
+            const queued = pendingCandidatesRef.current.get(signal.fromUid) || [];
+            queued.push(payload.candidate);
+            pendingCandidatesRef.current.set(signal.fromUid, queued);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to handle WebRTC signal:", error);
+      }
+    })();
+  }, [createPeerConnection, drainPendingCandidates, user?.uid]);
 
   const stopSignalPolling = useCallback(() => {
     if (signalPollingRef.current) {
@@ -224,16 +317,30 @@ export default function CallsClient() {
     }, 1000);
   }, [stopSignalPolling, handleSignal]);
 
+  const closeAllPeers = useCallback(() => {
+    peersRef.current.forEach((pc) => pc.close());
+    peersRef.current.clear();
+    pendingCandidatesRef.current.clear();
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+    setRemoteStreams(new Map());
+    activeCallIdRef.current = null;
+  }, []);
+
   const handleLeaveCall = async () => {
     if (!selectedCall) return;
     try {
       await leaveCall(selectedCall.id);
       stopSignalPolling();
+      closeAllPeers();
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach(track => track.stop());
+        localStreamRef.current = null;
+      }
       if (localStream) {
         localStream.getTracks().forEach(track => track.stop());
         setLocalStream(null);
       }
-      remoteStreams.clear();
       setSelectedCall(null);
       loadData();
     } catch (error) {
@@ -258,11 +365,41 @@ export default function CallsClient() {
     await updateCallState(selectedCall.id, { isVideoEnabled: newVideoEnabled });
   };
 
+  const stopScreenShare = useCallback(async () => {
+    const cameraTrack = localStreamRef.current?.getVideoTracks()[0] ?? null;
+    for (const pc of peersRef.current.values()) {
+      const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+      if (sender) await sender.replaceTrack(cameraTrack).catch(() => undefined);
+    }
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+    setCallState(prev => ({ ...prev, screenSharing: false }));
+  }, []);
+
   const handleToggleScreenShare = async () => {
     if (!selectedCall) return;
-    const newScreenSharing = !callState.screenSharing;
-    setCallState(prev => ({ ...prev, screenSharing: newScreenSharing }));
-    await updateCallState(selectedCall.id, { isScreenSharing: newScreenSharing });
+    try {
+      if (callState.screenSharing) {
+        await stopScreenShare();
+        await updateCallState(selectedCall.id, { isScreenSharing: false });
+        return;
+      }
+      // Actually capture the screen (previously this only flipped local
+      // state and a server flag — no display media was ever captured).
+      const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      screenStreamRef.current = screenStream;
+      const screenTrack = screenStream.getVideoTracks()[0];
+      for (const pc of peersRef.current.values()) {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+        await sender?.replaceTrack(screenTrack);
+      }
+      screenTrack.addEventListener("ended", () => { void stopScreenShare(); });
+      setCallState(prev => ({ ...prev, screenSharing: true }));
+      await updateCallState(selectedCall.id, { isScreenSharing: true });
+    } catch (error) {
+      console.error("Failed to toggle screen share:", error);
+      alert("Could not start screen share: " + (error as Error).message);
+    }
   };
 
   const handleToggleRecording = async () => {
@@ -309,6 +446,13 @@ export default function CallsClient() {
     }
     return () => stopSignalPolling();
   }, [selectedCall, startSignalPolling, stopSignalPolling]);
+
+  // Close peer connections and local media when leaving the page mid-call.
+  useEffect(() => () => {
+    stopSignalPolling();
+    closeAllPeers();
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, [stopSignalPolling, closeAllPeers]);
 
   if (loading) {
     return (

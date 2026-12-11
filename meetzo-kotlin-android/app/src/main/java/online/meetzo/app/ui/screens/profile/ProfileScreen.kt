@@ -417,15 +417,23 @@ fun ProfileScreen(navController: NavController) {
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { navController.navigate("profile/coach") }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = { navController.navigate("profile/coach") },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                ) {
                     Icon(Icons.Filled.AutoAwesome, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("AI Coach")
+                    Text("AI Coach", maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                OutlinedButton(onClick = { navController.navigate("profile/optimizer") }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = { navController.navigate("profile/optimizer") },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                ) {
                     Icon(Icons.Filled.Psychology, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Profile Optimizer")
+                    Text("Profile Optimizer", maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

@@ -970,8 +970,8 @@ export async function handleGetAdvancedCommunityRecommendations(c: Ctx): Promise
   if (!auth) return err("Unauthorized", 401);
   const limit = Math.min(Math.max(1, Number(c.req.query("limit") || 20) || 20), 50);
   const rows = await getDB()
-    .prepare("SELECT id, name, description, category, tags_json, member_count FROM social_circles ORDER BY member_count DESC LIMIT ?")
-    .bind(limit)
+    .prepare("SELECT c.id, c.name, c.description, c.category, c.tags_json, c.member_count, (cm.uid IS NOT NULL) AS joined FROM social_circles c LEFT JOIN circle_memberships cm ON cm.circle_id = c.id AND cm.uid = ? ORDER BY c.member_count DESC LIMIT ?")
+    .bind(auth.uid, limit)
     .all<Record<string, unknown>>()
     .catch(() => ({ results: [] }));
 
@@ -986,7 +986,7 @@ export async function handleGetAdvancedCommunityRecommendations(c: Ctx): Promise
       tags,
       memberCount: Number(r.member_count ?? 0),
       activityScore: Number(r.member_count ?? 0) * 10,
-      joined: false,
+      joined: Boolean(r.joined),
       recommendedReasons: tags.length > 0 ? [`Matches ${tags.slice(0, 2).join(", ")}`] : ["Popular community"],
     };
   }));

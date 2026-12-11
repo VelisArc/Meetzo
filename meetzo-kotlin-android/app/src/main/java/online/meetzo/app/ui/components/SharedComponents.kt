@@ -104,6 +104,7 @@ fun ProfileAvatar(
 fun ProfileDetailSheet(
     profile: ProfileUserData,
     isSaved: Boolean = false,
+    isMatched: Boolean = false,
     myInterests: List<String> = emptyList(),
     likeState: LikeStateResponse? = null,
     dismissOnAction: Boolean = true,
@@ -111,6 +112,7 @@ fun ProfileDetailSheet(
     onLike: (() -> Unit)? = null,
     onPass: (() -> Unit)? = null,
     onSuperLike: (() -> Unit)? = null,
+    onMessage: (() -> Unit)? = null,
     onToggleSave: (() -> Unit)? = null,
     onCompliment: (() -> Unit)? = null,
     onSendGift: (() -> Unit)? = null,
@@ -368,78 +370,207 @@ fun ProfileDetailSheet(
                     }
                 }
 
+                val alreadyMatched = isMatched ||
+                    likeState?.matched == true ||
+                    (likeState?.iLiked == true && likeState.likedMe)
+                val alreadyLiked = !alreadyMatched && likeState?.iLiked == true
+
                 // Action row
-                if (onLike != null || onPass != null || onSuperLike != null || onCompliment != null || onSendGift != null) {
+                if (alreadyMatched) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        onPass?.let {
-                            OutlinedButton(onClick = { it(); if (dismissOnAction) onDismiss() }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.Close, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                Spacer(Modifier.width(4.dp))
-                                Text("Pass")
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.Favorite,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "Matched",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
-                        onSuperLike?.let {
-                            FilledTonalButton(onClick = { it(); if (dismissOnAction) onDismiss() }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.Star, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
-                                Text("Super")
-                            }
-                        }
-                        onLike?.let {
-                            Button(onClick = { it(); if (dismissOnAction) onDismiss() }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.Favorite, contentDescription = null)
-                                Spacer(Modifier.width(4.dp))
-                                Text("Like")
+                        onMessage?.let { openChat ->
+                            Button(
+                                onClick = { openChat(); if (dismissOnAction) onDismiss() },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Message", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
+                    onSendGift?.let {
+                        OutlinedButton(
+                            onClick = it,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Icon(Icons.Filled.CardGiftcard, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Send Gift", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else if (alreadyLiked) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        onCompliment?.let {
-                            OutlinedButton(onClick = it, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Compliment", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    if (likeState?.superLike == true) Icons.Filled.Star else Icons.Filled.Favorite,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    if (likeState?.superLike == true) "Super Liked" else "Liked",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                         onSendGift?.let {
-                            OutlinedButton(onClick = it, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = it,
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                            ) {
                                 Icon(Icons.Filled.CardGiftcard, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Send Gift", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
+                } else if (onLike != null || onPass != null || onSuperLike != null || onCompliment != null || onSendGift != null) {
+                    if (onPass != null || onSuperLike != null || onLike != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            onPass?.let {
+                                OutlinedButton(
+                                    onClick = { it(); if (dismissOnAction) onDismiss() },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Filled.Close, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Pass", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            onSuperLike?.let {
+                                FilledTonalButton(
+                                    onClick = { it(); if (dismissOnAction) onDismiss() },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Super", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            onLike?.let {
+                                Button(
+                                    onClick = { it(); if (dismissOnAction) onDismiss() },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Like", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                    if (onCompliment != null || onSendGift != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            onCompliment?.let {
+                                OutlinedButton(
+                                    onClick = it,
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Compliment", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            onSendGift?.let {
+                                OutlinedButton(
+                                    onClick = it,
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Filled.CardGiftcard, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Send Gift", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // Safety actions
-                if (onReport != null || onBlock != null || onCompatibilityFeedback != null) {
+                if (onReport != null || onBlock != null || (!alreadyMatched && onCompatibilityFeedback != null)) {
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    onCompatibilityFeedback?.let { fb ->
-                        var rated by remember(profile.uid) { mutableStateOf<Boolean?>(null) }
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = when (rated) {
-                                    true -> "Thanks! Noted as a helpful match."
-                                    false -> "Thanks! We'll tune future matches."
-                                    null -> "Is this match suggestion helpful?"
-                                },
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (rated == null) {
-                                Row {
-                                    TextButton(onClick = { rated = true; fb(true) }) { Text("Yes") }
-                                    TextButton(onClick = { rated = false; fb(false) }) { Text("No") }
+                    if (!alreadyMatched) {
+                        onCompatibilityFeedback?.let { fb ->
+                            var rated by remember(profile.uid) { mutableStateOf<Boolean?>(null) }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = when (rated) {
+                                        true -> "Thanks! Noted as a helpful match."
+                                        false -> "Thanks! We'll tune future matches."
+                                        null -> "Is this match suggestion helpful?"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                if (rated == null) {
+                                    Row {
+                                        TextButton(onClick = { rated = true; fb(true) }) { Text("Yes", maxLines = 1, softWrap = false) }
+                                        TextButton(onClick = { rated = false; fb(false) }) { Text("No", maxLines = 1, softWrap = false) }
+                                    }
                                 }
                             }
                         }
@@ -868,7 +999,11 @@ fun AppFeaturesDrawer(
             listOf(
                 DrawerMenuItem("AI Profile Coach", "profile/coach", Icons.Filled.AutoAwesome),
                 DrawerMenuItem("AI Dating Coach", "ai-coach", Icons.Filled.AutoAwesome),
-                DrawerMenuItem("Profile Optimizer", "profile/optimizer", Icons.Filled.Insights),
+                // No separate "Profile Optimizer" entry: the profile/optimizer
+                // route aliases to ProfileCoachScreen (same as profile/coach
+                // above), and its dedicated screen exists only as a broken
+                // .disabled draft. Listing both made the drawer show the
+                // same destination twice under different names.
                 DrawerMenuItem("Question Match", "questions", Icons.Filled.Quiz),
                 DrawerMenuItem("Virtual Events", "virtual-events", Icons.Filled.Event),
                 DrawerMenuItem("Social Proof", "social-proof", Icons.Filled.Verified),

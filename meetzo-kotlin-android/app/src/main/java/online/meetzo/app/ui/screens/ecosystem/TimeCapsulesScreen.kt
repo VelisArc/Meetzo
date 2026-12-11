@@ -305,8 +305,14 @@ fun TimeCapsulesScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AssistChip(onClick = {}, label = { Text(capsule.status.replaceFirstChar { it.uppercase() }) })
-                        AssistChip(onClick = {}, label = { Text(displayDate(capsule.unlockAt)) })
+                        // Informational labels, not actions — plain surfaces
+                        // instead of tappable chips with empty handlers.
+                        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text(capsule.status.replaceFirstChar { it.uppercase() }, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
+                        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text(displayDate(capsule.unlockAt), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
                     }
                     if (capsule.locked) {
                         Card {

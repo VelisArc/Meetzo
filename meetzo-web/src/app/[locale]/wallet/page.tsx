@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useSession } from "@/hooks/useSession";
 import { useVirtualCurrencies, useWalletHistory as _useWalletHistory } from "@/hooks/useAdvancedApi";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Loader2 as _Loader2, Zap, Gift, TrendingUp, History } from "lucide-react";
 
 export default function WalletPage() {
+  const t = useTranslations("wallet");
   const { user } = useSession();
   const { data: currencies, isLoading, error } = useVirtualCurrencies(user?.uid || "");
 
@@ -21,8 +23,8 @@ export default function WalletPage() {
   if (!user) {
     return (
       <div className="max-w-4xl mx-auto py-8 px-4">
-        <h1 className="text-3xl font-bold mb-4">My Wallet</h1>
-        <p className="text-muted-foreground">Please sign in to access your wallet.</p>
+        <h1 className="text-3xl font-bold mb-4">{t("title")}</h1>
+        <p className="text-muted-foreground">{t("signInRequired")}</p>
       </div>
     );
   }
@@ -33,9 +35,9 @@ export default function WalletPage() {
   return (
     <div className="max-w-4xl mx-auto py-8 px-4 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold mb-2">My Wallet</h1>
+        <h1 className="text-3xl font-bold mb-2">{t("title")}</h1>
         <p className="text-muted-foreground">
-          Earn, spend, and track your virtual currency balance
+          {t("subtitle")}
         </p>
       </div>
 
@@ -45,7 +47,7 @@ export default function WalletPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Zap className="h-5 w-5" />
-                Meetzo Coin
+                {t("meetzoCoin")}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -57,7 +59,7 @@ export default function WalletPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Gift className="h-5 w-5" />
-                Gift Tokens
+                {t("giftTokens")}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -68,7 +70,7 @@ export default function WalletPage() {
         </div>
       ) : error ? (
         <div className="text-center py-12">
-          <p className="text-destructive">Error loading wallet: {error instanceof Error ? error.message : String(error)}</p>
+          <p className="text-destructive">{t("loadError", { error: error instanceof Error ? error.message : String(error) })}</p>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
@@ -77,10 +79,10 @@ export default function WalletPage() {
             <CardHeader>
               <CardTitle className="text-white flex items-center gap-2">
                 <Zap className="h-5 w-5" />
-                Meetzo Coin
+                {t("meetzoCoin")}
               </CardTitle>
               <CardDescription className="text-white/80">
-                Earn by active participation
+                {t("earnByParticipating")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -88,22 +90,22 @@ export default function WalletPage() {
                 {meetzoCoins.toLocaleString()}
               </div>
               <div className="text-white/80 text-sm mb-4">
-                Use for boosts, gifts, and premium features
+                {t("coinUse")}
               </div>
               
               <div className="bg-white/10 rounded-lg p-4 space-y-3">
                 <div>
-                  <p className="text-white/80 text-sm">Weekly Bonus</p>
-                  <p className="text-white font-medium">700 coins remaining</p>
+                  <p className="text-white/80 text-sm">{t("weeklyBonus")}</p>
+                  <p className="text-white font-medium">{t("weeklyBonusRemaining")}</p>
                   <Progress value={70} className="bg-white/20 h-2" />
                 </div>
                 
                 <div className="grid grid-cols-2 gap-2">
                   <Button size="sm" variant="secondary" className="w-full">
-                    Claim Bonus
+                    {t("claimBonus")}
                   </Button>
                   <Button size="sm" variant="outline" className="w-full border-white text-white">
-                    View History
+                    {t("viewHistory")}
                   </Button>
                 </div>
               </div>
@@ -115,10 +117,10 @@ export default function WalletPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Gift className="h-5 w-5" />
-                Gift Tokens
+                {t("giftTokens")}
               </CardTitle>
               <CardDescription>
-                Send to friends and matches
+                {t("sendToFriends")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -126,15 +128,15 @@ export default function WalletPage() {
                 {giftTokens.toLocaleString()}
               </div>
               <p className="text-muted-foreground text-sm mb-4">
-                Send as gifts to your matches
+                {t("sendAsGifts")}
               </p>
-              
+
               <Button className="w-full mb-2">
-                Send Gift
+                {t("sendGift")}
               </Button>
               <Button variant="outline" className="w-full">
                 <History className="h-4 w-4 mr-2" />
-                Transaction History
+                {t("transactionHistory")}
               </Button>
             </CardContent>
           </Card>
@@ -142,34 +144,34 @@ export default function WalletPage() {
           {/* Quick Actions */}
           <Card className="md:col-span-2">
             <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
+              <CardTitle>{t("quickActions")}</CardTitle>
               <CardDescription>
-                Earn or spend coins instantly
+                {t("quickActionsDesc")}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid md:grid-cols-3 gap-4">
                 <div className="bg-muted p-4 rounded-lg text-center">
                   <TrendingUp className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                  <p className="font-medium mb-1">Daily Login</p>
-                  <p className="text-sm text-muted-foreground">Earn 50 coins</p>
-                  <Button size="sm" className="mt-2">Claim Now</Button>
+                  <p className="font-medium mb-1">{t("dailyLogin")}</p>
+                  <p className="text-sm text-muted-foreground">{t("earnCoinsAmount", { count: 50 })}</p>
+                  <Button size="sm" className="mt-2">{t("claimNow")}</Button>
                 </div>
                 
                 <div className="bg-muted p-4 rounded-lg text-center">
                   <TrendingUp className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                  <p className="font-medium mb-1">Complete Profile</p>
-                  <p className="text-sm text-muted-foreground">Earn 200 coins</p>
+                  <p className="font-medium mb-1">{t("completeProfile")}</p>
+                  <p className="text-sm text-muted-foreground">{t("earnCoinsAmount", { count: 200 })}</p>
                   <Button size="sm" className="mt-2" disabled>
-                    Completed
+                    {t("completed")}
                   </Button>
                 </div>
                 
                 <div className="bg-muted p-4 rounded-lg text-center">
                   <TrendingUp className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                  <p className="font-medium mb-1">View Matches</p>
-                  <p className="text-sm text-muted-foreground">Earn 10 coins</p>
-                  <Button size="sm" className="mt-2">View</Button>
+                  <p className="font-medium mb-1">{t("viewMatches")}</p>
+                  <p className="text-sm text-muted-foreground">{t("earnCoinsAmount", { count: 10 })}</p>
+                  <Button size="sm" className="mt-2">{t("view")}</Button>
                 </div>
               </div>
             </CardContent>
@@ -178,9 +180,9 @@ export default function WalletPage() {
           {/* Earning History Card */}
           <Card className="md:col-span-2">
             <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
+              <CardTitle>{t("recentActivity")}</CardTitle>
               <CardDescription>
-                Your recent coin earnings and spending
+                {t("recentActivityDesc")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -198,7 +200,7 @@ export default function WalletPage() {
                         <div>
                           <p className="font-medium">{currency.name}</p>
                           <p className="text-sm text-muted-foreground">
-                            Balance: {currency.balance.toLocaleString()}
+                            {t("balanceLabel", { balance: currency.balance.toLocaleString() })}
                           </p>
                         </div>
                       </div>
@@ -209,7 +211,7 @@ export default function WalletPage() {
                   ))
                 ) : (
                   <p className="text-center text-muted-foreground py-8">
-                    No transaction history yet
+                    {t("noTransactions")}
                   </p>
                 )}
               </div>

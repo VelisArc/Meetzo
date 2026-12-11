@@ -38,6 +38,10 @@ export type VirtualCurrency = {
   color?: string;         // Theme color
   displayOrder: number;   // UI ordering
   isActive: boolean;
+  /** Ever issued (sum of lifetime_earned); 0 for a fresh currency. */
+  totalSupply?: number;
+  /** Currently held across balances (sum of balance). */
+  circulatingSupply?: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -314,9 +318,14 @@ export async function getCurrencies(includeInactive = false): Promise<VirtualCur
   const db = getDB();
   
   const rows = await db.prepare(`
-    SELECT * FROM virtual_currencies
-    ${includeInactive ? "" : "WHERE is_active = 1"}
-    ORDER BY display_order ASC
+    SELECT vc.*, COALESCE(b.circulating, 0) AS circulating_supply, COALESCE(b.issued, 0) AS total_supply
+    FROM virtual_currencies vc
+    LEFT JOIN (
+      SELECT currency_id, SUM(balance) AS circulating, SUM(lifetime_earned) AS issued
+      FROM user_currency_balances GROUP BY currency_id
+    ) b ON b.currency_id = vc.id
+    ${includeInactive ? "" : "WHERE vc.is_active = 1"}
+    ORDER BY vc.display_order ASC
   `).all<{
     id: string;
     code: string;
@@ -333,6 +342,8 @@ export async function getCurrencies(includeInactive = false): Promise<VirtualCur
     color: string | null;
     display_order: number;
     is_active: number;
+    circulating_supply: number;
+    total_supply: number;
     created_at: string;
     updated_at: string;
   }>();
@@ -353,6 +364,8 @@ export async function getCurrencies(includeInactive = false): Promise<VirtualCur
     color: row.color ?? undefined,
     displayOrder: Number(row.display_order ?? 0) || 0,
     isActive: Number(row.is_active ?? 1) === 1,
+    totalSupply: Number(row.total_supply ?? 0) || 0,
+    circulatingSupply: Number(row.circulating_supply ?? 0) || 0,
     createdAt: row.created_at || "",
     updatedAt: row.updated_at || row.created_at || "",
   }));

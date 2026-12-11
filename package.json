@@ -1,8 +1,8 @@
 {
   "name": "meetzo-monorepo",
   "private": true,
-  "version": "2.35.0",
-  "description": "Meetzo Ecosystem - Web, Android, and Backend - v2.35.0: AI Dating Coach, Virtual Events Platform, Advanced Safety & Verification, Predictive Analytics Engine, Developer Platform & Marketplace",
+  "version": "2.35.1",
+  "description": "Meetzo Web, Android, and API",
   "scripts": {
     "web:dev": "npm --prefix meetzo-web run dev",
     "web:build": "npm --prefix meetzo-web run build",
@@ -23,11 +23,11 @@
     "audit:wiring": "node tools/wiring-audit.cjs",
     "audit:idor": "node tools/idor-audit.cjs --strict",
     "audit:drift": "node tools/client-drift.cjs",
-    "audit:jsx": "node tools/jsx-literals.cjs",
+    "audit:jsx": "node tools/jsx-literals.cjs --strict",
     "audit:redirects": "node tools/redirect-audit.cjs",
     "audit:env": "node tools/env-drift.cjs",
     "lint": "npm run web:lint",
-    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/auth-contract.cjs && node tools/chat-contract.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/redirect-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/untranslated-copy.cjs --baseline=tools/untranslated-copy-baseline.json",
+    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/auth-contract.cjs && node tools/chat-contract.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/redirect-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/jsx-literals.cjs --strict && node tools/untranslated-copy.cjs --baseline=tools/untranslated-copy-baseline.json",
       "test:quota": "npm run server:build && node tools/quota-harness.mjs",
       "test:copy-audit-baseline": "node tools/test-untranslated-copy-baseline.cjs",
     "test:relationship-depth": "npm --prefix meetzo-server run test:relationship-depth",
@@ -48,7 +48,7 @@
     "audit:copy": "node tools/untranslated-copy.cjs --strict",
     "audit:copy:baseline": "node tools/untranslated-copy.cjs --baseline=tools/untranslated-copy-baseline.json",
     "typecheck": "npm run web:typecheck && npm run server:typecheck",
-      "test": "npm run test:accessibility && npm run test:date-safety && npm --prefix meetzo-server run test:db-path && npm run test:copy-audit-baseline && npm run test:migrations && npm run test:profile-location && npm run test:quota && npm run test:ecosystem && npm run test:relationship-depth && npm run test:match-questions && npm --prefix meetzo-server run test:account-deletion && npm --prefix meetzo-server run test:account-media && npm --prefix meetzo-server run test:feature-flag-migration",
+      "test": "npm run test:accessibility && npm run test:date-safety && npm --prefix meetzo-server run test:db-path && npm run test:copy-audit-baseline && npm run test:migrations && npm run test:profile-location && npm run test:quota && npm run test:ecosystem && npm run test:relationship-depth && npm run test:match-questions && npm --prefix meetzo-server run test:account-deletion && npm --prefix meetzo-server run test:account-media && npm --prefix meetzo-server run test:feature-flag-migration && npm --prefix meetzo-server run test:analytics-engine && npm --prefix meetzo-server run test:api-key-platform && npm --prefix meetzo-server run test:date-debrief && npm --prefix meetzo-server run test:time-capsules && npm --prefix meetzo-server run test:google-token && npm --prefix meetzo-server run test:e2ee-backup && npm --prefix meetzo-server run test:match-rank && npm --prefix meetzo-server run test:observe && npm --prefix meetzo-server run test:payment-surface && npm --prefix meetzo-server run test:offline-sync && npm --prefix meetzo-server run test:referral && npm --prefix meetzo-server run test:couple-pulse",
     "verify": "npm run typecheck && npm run lint && npm run audit && npm test"
   },
   "optionalDependencies": {

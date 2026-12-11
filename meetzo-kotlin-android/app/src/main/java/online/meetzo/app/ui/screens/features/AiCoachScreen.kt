@@ -146,7 +146,9 @@ fun AiCoachScreen(
             }
 
             if (uiState.showQuickAdviceLoading) {
-                QuickAdviceLoadingOverlay(category = uiState.loadingCategory!!)
+                uiState.loadingCategory?.let { category ->
+                    QuickAdviceLoadingOverlay(category = category)
+                }
             }
         }
     }

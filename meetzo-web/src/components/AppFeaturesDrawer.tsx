@@ -32,7 +32,7 @@ type FeaturePath =
   | "/debrief"
   | "/dates"
   | "/profile/coach"
-  | "/profile/optimizer"
+  | "/profile-optimizer"
   | "/questions"
   | "/accessibility"
   | "/notifications"
@@ -293,7 +293,7 @@ export default function AppFeaturesDrawer({
     { href: "/debrief", icon: NotebookPen, label: "Date Debriefs", description: "Reflect privately after every date, spot your patterns, and compare notes with a match when you both opt in." },
     { href: "/dates", icon: CalendarDays, label: tm("title"), description: tm("intro") },
     { href: "/profile/coach", icon: Sparkles, label: tpc("title"), description: tpc("intro") },
-    { href: "/profile/optimizer", icon: Brain, label: tc("profileOptimizer"), description: tc("profileOptimizerDesc") },
+    { href: "/profile-optimizer", icon: Brain, label: tc("profileOptimizer"), description: tc("profileOptimizerDesc") },
   { href: "/questions", icon: HeartHandshake, label: tq("title"), description: tq("intro") },
     { href: "/accessibility", icon: Accessibility, label: ta("title"), description: ta("intro") },
     { href: "/events", icon: CalendarDays, label: te("title"), description: te("intro") },

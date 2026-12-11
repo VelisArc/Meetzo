@@ -378,9 +378,9 @@ data class EmergencyContactDto(
     @SerialName("email") val email: String? = null,
     @SerialName("relationship") val relationship: String = "friend",
     @SerialName("priority") val priority: Int = 1,
-    @JsonNames("canReceiveLocation") @SerialName("can_receive_location") val canReceiveLocation: Boolean = true,
-    @JsonNames("canReceiveSosAlerts") @SerialName("can_receive_sos_alerts") val canReceiveSosAlerts: Boolean = true,
-    @JsonNames("isVerified") @SerialName("is_verified") val isVerified: Boolean = false,
+    @JsonNames("canReceiveLocation") @SerialName("can_receive_location") @Serializable(with = FlexibleBoolSerializer::class) val canReceiveLocation: Boolean = true,
+    @JsonNames("canReceiveSosAlerts") @SerialName("can_receive_sos_alerts") @Serializable(with = FlexibleBoolSerializer::class) val canReceiveSosAlerts: Boolean = true,
+    @JsonNames("isVerified") @SerialName("is_verified") @Serializable(with = FlexibleBoolSerializer::class) val isVerified: Boolean = false,
     @JsonNames("verifiedAt") @SerialName("verified_at") val verifiedAt: String? = null,
     @JsonNames("createdAt") @SerialName("created_at") val createdAt: String? = null,
     @JsonNames("updatedAt") @SerialName("updated_at") val updatedAt: String? = null

@@ -18,6 +18,7 @@ import type { Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables, type D1DatabaseAdapter } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { requireAdminAccess } from "./adminAccess.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -935,69 +936,22 @@ export async function processPayment(
   
   const paymentMethod = await db.prepare("SELECT * FROM payment_methods WHERE id = ?").bind(paymentMethodId).first();
   if (!paymentMethod) return { success: false, error: "Payment method not found" };
-  
-  // Simulate payment processing
-  const success = Math.random() > 0.05; // 95% success rate
-  const transactionId = `txn_${crypto.randomUUID()}`;
-  
-  if (success) {
-    const now = nowIso();
-    await db.prepare(`
-      UPDATE invoices SET
-        status = 'paid',
-        paid_at = ?,
-        attempt_count = attempt_count + 1,
-        updated_at = ?
-      WHERE id = ?
-    `).bind(now, now, invoiceId).run();
-    
-    // Record transaction
-    await db.prepare(`
-      INSERT INTO payment_transactions (
-        id, invoice_id, payment_method_id, amount_cents, currency, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(transactionId, invoiceId, paymentMethodId, invoice.amount_cents, invoice.currency, "succeeded", now).run();
-    
-    // If subscription, schedule next invoice
-    if (invoice.subscription_id) {
-      await scheduleNextInvoice(invoice.subscription_id);
-    }
-    
-    return { success: true, transactionId };
-  } else {
-    const now = nowIso();
-    const attemptCount = (invoice.attempt_count || 0) + 1;
-    
-    await db.prepare(`
-      UPDATE invoices SET
-        attempt_count = ?,
-        next_payment_attempt = datetime('now', '+1 day'),
-        updated_at = ?
-      WHERE id = ?
-    `).bind(attemptCount, now, invoiceId).run();
-    
-    await db.prepare(`
-      INSERT INTO payment_transactions (
-        id, invoice_id, payment_method_id, amount_cents, currency, status, error, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(transactionId, invoiceId, paymentMethodId, invoice.amount_cents, invoice.currency, "failed", "Payment declined", now).run();
-    
-    // Check if max retries reached
-    if (attemptCount >= 3) {
-      await db.prepare(`
-        UPDATE invoices SET status = 'uncollectible', updated_at = ? WHERE id = ?
-      `).bind(now, invoiceId).run();
-      
-      // Cancel subscription if applicable
-      if (invoice.subscription_id) {
-        await cancelSubscription(invoice.subscription_id, { immediate: true, reason: "Payment failed after retries" });
-      }
-    }
-    
-    return { success: false, transactionId, error: "Payment declined" };
-  }
-}
 
+  // Ownership + verification gates. This module previously settled invoices by
+  // drawing Math.random() against a 95% success rate — marking real invoices
+  // paid without any money moving, and letting one member pay another's
+  // invoice with their own saved method. Real settlement goes through the
+  // provider-verified Razorpay flow in billing.ts, which writes the `payments`
+  // ledger that fulfilment actually reads; this module has no provider charge
+  // integration, so it must fail closed instead of simulating success.
+  if (paymentMethod.user_id !== invoice.user_id) {
+    return { success: false, error: "Payment method does not belong to the invoice owner" };
+  }
+  if (!paymentMethod.is_verified) {
+    return { success: false, error: "Payment method is not verified" };
+  }
+  return { success: false, error: "Automated charging is not configured for this payment method; complete checkout through the provider-verified billing flow" };
+}
 async function scheduleNextInvoice(subscriptionId: string): Promise<void> {
   const sub = await getSubscription(subscriptionId);
   if (!sub) return;
@@ -2008,8 +1962,8 @@ export async function forecastRevenue(
 export function registerAdvancedMonetizationRoutes(app: any): void {
   // Products
   app.post("/api/monetization/products", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const body = await c.req.json();
     const product = await createProduct(body);
@@ -2036,8 +1990,8 @@ export function registerAdvancedMonetizationRoutes(app: any): void {
   
   // Subscription Tiers
   app.post("/api/monetization/products/:productId/tiers", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const body = await c.req.json();
     const tier = await createSubscriptionTier({ ...body, productId: c.req.param("productId") });
@@ -2132,18 +2086,35 @@ export function registerAdvancedMonetizationRoutes(app: any): void {
   });
   
   app.post("/api/monetization/wallet/transactions", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
-    
-    const data = await c.req.json();
-    const transaction = await createWalletTransaction(auth.uid, data);
-    return json({ transaction }, 201);
+    // Wallet credits/refunds/bonuses mint balance: this endpoint was letting
+    // any authenticated user credit their own wallet arbitrary amountCents
+    // with no payment verification. Restrict to admins (manual adjustments);
+    // real purchases flow through the Razorpay-verified billing paths.
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
+
+    const data = await c.req.json().catch(() => ({}));
+    const { type, amountCents } = data ?? {};
+    const WALLET_TYPES = ["credit", "debit", "hold", "release", "refund", "payout", "fee", "bonus"];
+    if (!WALLET_TYPES.includes(type)) return err("Invalid wallet transaction type", 400);
+    if (!Number.isInteger(amountCents) || amountCents <= 0 || amountCents > 1_000_000_000) {
+      return err("amountCents must be a positive integer", 400);
+    }
+    if (data.currency !== undefined && !/^[A-Z]{3}$/.test(String(data.currency))) {
+      return err("currency must be a three-letter code", 400);
+    }
+    try {
+      const transaction = await createWalletTransaction(auth.uid, { ...data, currency: data.currency || "USD" });
+      return json({ transaction }, 201);
+    } catch (error) {
+      return err(error instanceof Error ? error.message : "Wallet transaction failed", 400);
+    }
   });
   
   // Coupons
   app.post("/api/monetization/coupons", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const body = await c.req.json();
     const coupon = await createCoupon(body);

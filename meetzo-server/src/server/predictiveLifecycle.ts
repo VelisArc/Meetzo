@@ -607,7 +607,13 @@ export async function predictChurn(userId: string, horizon: "7d" | "30d" | "90d"
     score,
     percentile: Math.round(score * 100),
     riskSegment,
-    confidence: 0.75 + Math.random() * 0.2,
+    // Confidence grows with how many churn signals carry real data — a fixed
+    // function of the inputs, not a random draw per prediction.
+    confidence: (() => {
+      const signalKeys = ["days_since_last_login", "sessions_last_7d", "is_subscriber", "days_since_last_swipe", "messages_last_7d", "login_streak"];
+      const active = signalKeys.filter((k) => Number.isFinite(features[k]) && features[k] !== 0).length;
+      return Math.round(Math.min(0.95, 0.55 + active * 0.06) * 100) / 100;
+    })(),
     features: featureImportance.map(f => ({ ...f, contribution: f.contribution })),
     modelVersion: `churn_v2.1_${horizon}`,
     predictedAt: nowIso(),

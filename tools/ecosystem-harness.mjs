@@ -182,6 +182,7 @@ async function startServer() {
       PUBLIC_API_URL: BASE,
       API_INTERNAL_URL: BASE,
       CORS_ALLOWED_ORIGINS: "*",
+      ADMIN_UIDS: "qa-admin",
       LOG_LEVEL: "error",
       TELEGRAM_BOT_TOKEN: "",
       TELEGRAM_BOT_API_SECRET_TOKEN: "",
@@ -237,12 +238,80 @@ function stopServer() {
   seedProfile("user-a", "a@example.com", "Asha");
   seedProfile("user-b", "b@example.com", "Ben");
   seedProfile("user-c", "c@example.com", "Cara");
+  seedProfile("qa-admin", "admin@example.com", "QA Admin");
   const deviceA = seedPushDevice("user-a");
   seedPushDevice("user-b");
   seedFeatureFlags();
   const a = accessToken("user-a", "a@example.com");
   const b = accessToken("user-b", "b@example.com");
   const c = accessToken("user-c", "c@example.com");
+  const admin = accessToken("qa-admin", "admin@example.com");
+
+  const flagKey = "qa_rollout";
+  db.prepare("INSERT INTO platform_feature_flags(key,name,description,enabled,rollout_percent,rules_json,updated_at) VALUES(?,?,?,1,100,'null',?)")
+    .run(flagKey, "QA Rollout", "QA flag", iso());
+  const flagListPath = "/api/feature-flags";
+  const evaluatePath = "/api/feature-flags/evaluate";
+  const overridePath = "/api/feature-flags/overrides";
+  const catalog = await api("GET", flagListPath, { token: a });
+  const evaluation = await api("POST", evaluatePath, { token: a, body: { flagKeys: [flagKey] } });
+  check("flag catalog and evaluation agree with legacy null rules",
+    catalog.body?.flags?.[flagKey] === true && catalog.body?.details?.[flagKey]?.rolloutPercentage === 100 &&
+    catalog.body?.details?.[flagKey]?.description === "QA flag" && evaluation.body?.evaluations?.[flagKey]?.value === true);
+  check("an empty flag evaluation returns 400", (await api("POST", evaluatePath, { token: a, body: null })).status === 400);
+  const setOverride = () => api("POST", overridePath, { token: a, body: { flagKey, variantKey: false } });
+  const firstOverride = await setOverride();
+  const updatedOverride = await setOverride();
+  check("updating a flag override keeps the stored id",
+    firstOverride.status === 201 && updatedOverride.status === 201 && typeof firstOverride.body?.override?.id === "string" &&
+    firstOverride.body.override.id === updatedOverride.body?.override?.id);
+  const preview = await api("POST", evaluatePath, { token: a, body: { flagKeys: [flagKey] } });
+  const liveFlags = await api("GET", flagListPath, { token: a });
+  check("an override changes the preview while the live feature gate still uses the rollout",
+    preview.body?.evaluations?.[flagKey]?.reason === "override" &&
+    preview.body?.evaluations?.[flagKey]?.value === false && liveFlags.body?.flags?.[flagKey] === true);
+
+  const currenciesPath = "/api/admin/ecosystem/currencies";
+  const currency = { name: "QA Currency", symbol: "QA-C", type: "earned" };
+  check("currency writes require an administrator", (await api("POST", currenciesPath, { token: a, body: currency })).status === 403);
+  const currencyRequests = await Promise.all([
+    api("POST", currenciesPath, { token: admin, body: currency }),
+    api("POST", currenciesPath, { token: admin, body: { ...currency, name: "Other QA Currency", symbol: "QAC" } }),
+  ]);
+  check("simultaneous requests for the same currency code create one row",
+    currencyRequests.map((result) => result.status).sort().join(",") === "201,409" &&
+    db.prepare("SELECT COUNT(*) AS count FROM virtual_currencies WHERE code = 'QAC'").get().count === 1,
+    JSON.stringify(currencyRequests));
+
+  const localize = (text) => ({ default: text, translations: {} });
+  const templateKey = "qa_in_app";
+  const templateResult = await api("POST", "/api/notifications/templates", { token: admin, body: {
+    key: templateKey, name: "QA Inbox", category: "system", priority: "normal", channels: ["in_app"],
+    inAppTitle: localize("Hello {{name}}"), inAppBody: localize("View your matches."),
+    actionUrl: localize("/matches"), variables: [{ name: "name", type: "string", required: true }],
+  } });
+  check("admin can save a notification template with an action URL", templateResult.status === 201);
+  const sendToInbox = () => api("POST", "/api/notifications/send", { token: admin, body: {
+    templateKey, targetUids: ["user-a"], channels: ["in_app"], variables: { name: "Asha" },
+  } });
+  const sentNotification = await sendToInbox();
+  const notificationId = sentNotification.body?.notificationIds?.[0];
+  const storedNotification = db.prepare("SELECT kind, title, url, priority FROM notifications WHERE id = ?").get(notificationId ?? "");
+  check("notification template persists a working inbox URL and numeric priority",
+    sentNotification.status === 200 && storedNotification?.kind === "template" && storedNotification?.title === "Hello Asha" &&
+    storedNotification?.url === "/matches" && storedNotification?.priority === 2,
+    JSON.stringify(sentNotification));
+  const duplicateSend = await sendToInbox();
+  check("retrying a notification template sends no duplicate",
+    duplicateSend.status === 200 && duplicateSend.body?.sent === 0,
+    JSON.stringify(duplicateSend));
+  if (notificationId) {
+    const dismissed = await api("POST", `/api/notifications/${notificationId}/dismiss`, { token: a });
+    const inboxRow = db.prepare("SELECT archived_at, dismissed_at FROM notifications WHERE id = ?").get(notificationId);
+    check("dismissing a notification archives it in the normal inbox",
+      dismissed.status === 200 && Boolean(inboxRow?.archived_at) && Boolean(inboxRow?.dismissed_at));
+  }
+
   // Authenticated story upload and ranking privacy use the real API and migrations.
   const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF6kAAAAASUVORK5CYII=", "base64");
   const upload = await fetch(BASE + "/api/story-media", {

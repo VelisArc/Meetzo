@@ -75,9 +75,11 @@ import {
   getSafetyReports,
   triggerEmergencyAlert,
   resolveEmergencyAlert as _resolveEmergencyAlert,
+  submitVerification,
 } from "@/lib/safetyVerification";
 import type {
   VerificationRequest,
+  VerificationType,
   SafetyScore,
   SafetyBadge,
   SafetyFlag,
@@ -397,7 +399,7 @@ export default function SafetyPage() {
       <main className="flex-1 overflow-y-auto bg-gray-50">
         <div className="p-6 lg:p-8 max-w-4xl mx-auto">
           {activeTab === "overview" && <OverviewTab verifications={verifications} badge={badge} score={safetyScore} contacts={contacts} plans={datePlans} onRefreshScore={handleRefreshScore} refreshingScore={refreshingScore} />}
-          {activeTab === "verification" && <VerificationTab verifications={verifications} />}
+          {activeTab === "verification" && <VerificationTab verifications={verifications} onSubmitted={() => { void loadData(); }} />}
           {activeTab === "score" && <ScoreTab score={safetyScore} onRefresh={handleRefreshScore} refreshing={refreshingScore} />}
           {activeTab === "contacts" && <ContactsTab contacts={contacts} onAddContact={() => setShowNewContactModal(true)} onVerifyContact={setVerifyContactId} verifyContactId={verifyContactId} verifyCode={verifyCode} onVerifyCodeChange={setVerifyCode} onConfirmVerify={handleVerifyContact} />}
           {activeTab === "dates" && <DatesTab plans={datePlans} contacts={contacts} onCreatePlan={() => setShowNewDatePlanModal(true)} onActivate={handleActivateDatePlan} onCheckIn={handleCheckIn} />}
@@ -573,8 +575,29 @@ function BadgeCard({ icon: Icon, label, earned, color }: { icon: React.Component
 }
 
 // Verification Tab
-function VerificationTab({ verifications }: { verifications: VerificationRequest[] }) {
+function VerificationTab({ verifications, onSubmitted }: { verifications: VerificationRequest[]; onSubmitted: () => void }) {
   const t = useTranslations("safety.verification");
+  const [selectedType, setSelectedType] = useState<VerificationType>("email");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Real verification flow via POST /api/safety/verify/:type. The server
+  // validates required documents per type (email/phone need none; identity
+  // needs government_id + selfie, etc.) and its error message names exactly
+  // what is missing — previously this button only showed alert("Start
+  // verification flow") and did nothing.
+  const handleStart = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await submitVerification(selectedType, []);
+      onSubmitted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start verification");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -584,12 +607,40 @@ function VerificationTab({ verifications }: { verifications: VerificationRequest
       </div>
 
       {verifications.length === 0 ? (
-        <EmptyState
-          icon={BadgeCheck}
-          title={t("empty.title")}
-          description={t("empty.description")}
-          action={{ label: t("empty.action"), onClick: () => alert("Start verification flow") }}
-        />
+        <>
+          <EmptyState
+            icon={BadgeCheck}
+            title={t("empty.title")}
+            description={t("empty.description")}
+          />
+          <div className="max-w-md mx-auto space-y-4">
+            <div className="flex flex-wrap justify-center gap-2">
+              {(Object.keys(VERIFICATION_TYPE_ICONS) as VerificationType[]).map((type) => {
+                const Icon = VERIFICATION_TYPE_ICONS[type];
+                const selected = selectedType === type;
+                return (
+                  <button
+                    key={type}
+                    onClick={() => setSelectedType(type)}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium border ${selected ? "bg-primary-600 text-white border-primary-600" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {type.charAt(0).toUpperCase() + type.slice(1)}
+                  </button>
+                );
+              })}
+            </div>
+            {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+            <button
+              onClick={handleStart}
+              disabled={submitting}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
+            >
+              {submitting ? "Starting…" : t("empty.action")}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </>
       ) : (
         <div className="space-y-4">
           {verifications.map(v => (
@@ -602,7 +653,7 @@ function VerificationTab({ verifications }: { verifications: VerificationRequest
 }
 
 function VerificationCard({ verification }: { verification: VerificationRequest }) {
-  const _t = useTranslations("safety.verification");
+  const t = useTranslations("safety.verification");
   const TypeIcon = VERIFICATION_TYPE_ICONS[verification.type];
   const statusColor = VERIFICATION_STATUS_COLORS[verification.status];
 
@@ -623,7 +674,7 @@ function VerificationCard({ verification }: { verification: VerificationRequest 
           )}
         </div>
         {verification.status === "pending" && (
-          <span className="text-sm text-gray-500">Under review</span>
+          <span className="text-sm text-gray-500">{t("underReview")}</span>
         )}
       </div>
     </div>

@@ -1,5 +1,7 @@
 package online.meetzo.app.ui.screens.matches
 
+import android.net.Uri
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -120,7 +122,7 @@ fun MatchesScreen(navController: NavController) {
                                 match = match,
                                 partner = partner,
                                 isUnread = isUnread,
-                                onClick = { navController.navigate("chat/${match.id}") }
+                                onClick = { navController.navigate("chat/${Uri.encode(match.id)}") }
                             )
                         }
                     }

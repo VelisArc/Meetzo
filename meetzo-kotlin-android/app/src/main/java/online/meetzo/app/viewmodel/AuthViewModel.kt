@@ -27,6 +27,7 @@ class AuthViewModel @Inject constructor(
     val authState: LiveData<AuthState> = repository.authState
     val userData: LiveData<UserData?> = repository.userData
     val publicConfig: LiveData<PublicConfigResponse?> = repository.publicConfig
+    val twoFactorChallenge: LiveData<String?> = repository.twoFactorChallenge
 
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
@@ -72,6 +73,20 @@ class AuthViewModel @Inject constructor(
 
     fun signInWithPassword(email: String, password: String) {
         runAction { repository.signInWithPassword(email, password) }
+    }
+
+    fun verifyTwoFactorLogin(code: String) {
+        val challenge = repository.twoFactorChallenge.value
+        if (challenge.isNullOrBlank()) {
+            _errorMessage.value = "Your two-factor session expired. Please sign in again."
+            return
+        }
+        runAction { repository.verifyTwoFactorLogin(challenge, code.trim()) }
+    }
+
+    fun clearTwoFactorChallenge() {
+        repository.clearTwoFactorChallenge()
+        clearError()
     }
 
     fun requestPasswordReset(email: String) {

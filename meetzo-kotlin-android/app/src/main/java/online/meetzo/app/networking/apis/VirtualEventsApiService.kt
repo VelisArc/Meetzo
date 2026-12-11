@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface VirtualEventsApiService {
 
-    @GET("/api/virtual-events")
+    @GET("api/virtual-events")
     suspend fun getEvents(
         @Query("limit") limit: Int = 20,
         @Query("offset") offset: Int = 0,
@@ -17,49 +17,49 @@ interface VirtualEventsApiService {
         @Query("upcoming") upcoming: Boolean = true
     ): Response<VirtualEventsResponse>
 
-    @GET("/api/virtual-events/{eventId}")
+    @GET("api/virtual-events/{eventId}")
     suspend fun getEventDetail(@Path("eventId") eventId: String): Response<EventDetailResponse>
 
-    @POST("/api/virtual-events/{eventId}/register")
+    @POST("api/virtual-events/{eventId}/register")
     suspend fun registerForEvent(@Path("eventId") eventId: String): Response<RegistrationResponse>
 
-    @DELETE("/api/virtual-events/{eventId}/register")
+    @DELETE("api/virtual-events/{eventId}/register")
     suspend fun cancelRegistration(@Path("eventId") eventId: String): Response<EmptyResponse>
 
-    @POST("/api/virtual-events/{eventId}/checkin")
+    @POST("api/virtual-events/{eventId}/checkin")
     suspend fun checkIn(@Path("eventId") eventId: String): Response<EmptyResponse>
 
-    @POST("/api/virtual-events")
+    @POST("api/virtual-events")
     suspend fun createEvent(@Body request: CreateEventRequest): Response<EventResponse>
 
-    @PATCH("/api/virtual-events/{eventId}")
+    @PATCH("api/virtual-events/{eventId}")
     suspend fun updateEvent(@Path("eventId") eventId: String, @Body request: CreateEventRequest): Response<EmptyResponse>
 
-    @POST("/api/virtual-events/{eventId}/cancel")
+    @POST("api/virtual-events/{eventId}/cancel")
     suspend fun cancelEvent(@Path("eventId") eventId: String): Response<EmptyResponse>
 
-    @POST("/api/virtual-events/{eventId}/start")
+    @POST("api/virtual-events/{eventId}/start")
     suspend fun startEvent(@Path("eventId") eventId: String): Response<EmptyResponse>
 
-    @POST("/api/virtual-events/{eventId}/end")
+    @POST("api/virtual-events/{eventId}/end")
     suspend fun endEvent(@Path("eventId") eventId: String): Response<EmptyResponse>
 
-    @POST("/api/virtual-events/{eventId}/room/join")
+    @POST("api/virtual-events/{eventId}/room/join")
     suspend fun joinRoom(@Path("eventId") eventId: String): Response<RoomJoinResponse>
 
-    @POST("/api/virtual-events/{eventId}/room/leave")
+    @POST("api/virtual-events/{eventId}/room/leave")
     suspend fun leaveRoom(@Path("eventId") eventId: String): Response<EmptyResponse>
 
-    @POST("/api/virtual-events/{eventId}/speed-dating/start")
+    @POST("api/virtual-events/{eventId}/speed-dating/start")
     suspend fun startSpeedDating(@Path("eventId") eventId: String, @Query("duration") duration: Int = 300): Response<EmptyResponse>
 
-    @POST("/api/virtual-events/{eventId}/speed-dating/rounds/{roundId}/interest")
+    @POST("api/virtual-events/{eventId}/speed-dating/rounds/{roundId}/interest")
     suspend fun expressInterest(@Path("eventId") eventId: String, @Path("roundId") roundId: String, @Body request: InterestRequest): Response<InterestResponse>
 
-    @POST("/api/virtual-events/{eventId}/feedback")
+    @POST("api/virtual-events/{eventId}/feedback")
     suspend fun submitFeedback(@Path("eventId") eventId: String, @Body request: FeedbackRequest): Response<EmptyResponse>
 
-    @GET("/api/virtual-events/{eventId}/analytics")
+    @GET("api/virtual-events/{eventId}/analytics")
     suspend fun getAnalytics(@Path("eventId") eventId: String): Response<AnalyticsResponse>
 
 
@@ -72,20 +72,20 @@ interface VirtualEventsApiService {
 
     @Serializable
     data class EventDetailResponse(
-        val event: VirtualEvent,
-        val registrations: List<EventRegistration>,
-        val userRegistration: UserRegistration?
+        val event: VirtualEvent = VirtualEvent(),
+        val registrations: List<EventRegistration> = emptyList(),
+        val userRegistration: UserRegistration? = null
     )
 
 
     @Serializable
     data class RegistrationResponse(
-        val status: String
+        val status: String = ""
     )
 
     @Serializable
     data class RoomJoinResponse(
-        val roomId: String
+        val roomId: String = ""
     )
 
     @Serializable
@@ -95,23 +95,31 @@ interface VirtualEventsApiService {
 
     @Serializable
     data class InterestResponse(
-        val matched: Boolean
+        val matched: Boolean = false
     )
 
 
 
     @Serializable
     data class FeedbackAnalytics(
-        val averageRating: Double,
-        val totalFeedback: Int,
-        val recommendRate: Int
+        val averageRating: Double = 0.0,
+        val totalFeedback: Int = 0,
+        val recommendRate: Int = 0
     )
 
     @Serializable
     data class SpeedDatingAnalytics(
-        val totalRounds: Int,
-        val totalMatches: Int,
-        val matchRate: Int
+        val totalRounds: Int = 0,
+        val totalMatches: Int = 0,
+        val matchRate: Int = 0
+    )
+
+    @Serializable
+    data class AnalyticsResponse(
+        val eventId: String = "",
+        val registrations: Map<String, Int> = emptyMap(),
+        val feedback: FeedbackAnalytics? = null,
+        val speedDating: SpeedDatingAnalytics? = null
     )
 
 
@@ -163,20 +171,20 @@ interface VirtualEventsApiService {
 
     @Serializable
     data class EventRegistration(
-        val userId: String,
-        val status: String,
-        val registeredAt: String,
-        val attendedAt: String?,
-        val name: String,
-        val photos: List<String>,
-        val age: Int?,
-        val city: String?
+        val userId: String = "",
+        val status: String = "",
+        val registeredAt: String = "",
+        val attendedAt: String? = null,
+        val name: String = "",
+        val photos: List<String> = emptyList(),
+        val age: Int? = null,
+        val city: String? = null
     )
 
     @Serializable
     data class UserRegistration(
-        val status: String,
-        val registeredAt: String
+        val status: String = "",
+        val registeredAt: String = ""
     )
 
 }

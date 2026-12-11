@@ -20,6 +20,10 @@ import type { Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables, type D1DatabaseAdapter } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { dispatchOrQueuePushNotification } from "./pushDispatch.js";
+import { sendTransactionalEmail } from "./mailer.js";
+import { emitWebhookEvent } from "./webhookDeliveries.js";
+import { requireAdminAccess } from "./adminAccess.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -621,22 +625,35 @@ export async function sendNotification(
     updatedAt: now,
   };
   
+  // Canonical notifications table (0064) requires uid + kind NOT NULL,
+  // constrains category to a fixed CHECK set, and stores priority as INTEGER
+  // 1-5. The previous insert omitted uid/kind and bound the raw enum values,
+  // so every send through this module failed with a constraint error.
+  const canonicalCategory = ({
+    match: "match", message: "message", social: "social", event: "event",
+    safety: "safety", billing: "billing", system: "system", like: "social",
+    achievement: "gamification", recommendation: "social",
+  } as Record<string, string>)[template.category] ?? "system";
+  const canonicalPriority = ({ low: 1, normal: 2, high: 4, urgent: 5, critical: 5 } as Record<string, number>)[notification.priority] ?? 2;
+
   await db.prepare(`
     INSERT INTO notifications (
-      id, user_id, template_id, category, priority, channels_json, data_json,
+      id, uid, user_id, template_id, category, kind, priority, channels_json, data_json,
       title, body, html_body, subject, action_url, action_label, image_url,
       metadata_json, status, scheduled_at, delivery_attempts_json, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
     id,
     userId,
+    userId,
     templateId,
-    template.category,
-    notification.priority,
+    canonicalCategory,
+    "advanced",
+    canonicalPriority,
     JSON.stringify(channels),
     JSON.stringify(data),
-    title,
-    body,
+    title || "Notification",
+    body || "",
     htmlBody || null,
     subject || null,
     options.actionUrl || null,
@@ -739,9 +756,9 @@ async function checkFrequencyCaps(userId: string, caps: FrequencyCapConfig): Pro
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   
   const [hourCount, dayCount, weekCount] = await Promise.all([
-    db.prepare("SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND created_at >= ?").bind(userId, hourAgo).first(),
-    db.prepare("SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND created_at >= ?").bind(userId, dayAgo).first(),
-    db.prepare("SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND created_at >= ?").bind(userId, weekAgo).first(),
+    db.prepare("SELECT COUNT(*) as c FROM notifications WHERE (uid = ? OR user_id = ?) AND created_at >= ?").bind(userId, userId, hourAgo).first(),
+    db.prepare("SELECT COUNT(*) as c FROM notifications WHERE (uid = ? OR user_id = ?) AND created_at >= ?").bind(userId, userId, dayAgo).first(),
+    db.prepare("SELECT COUNT(*) as c FROM notifications WHERE (uid = ? OR user_id = ?) AND created_at >= ?").bind(userId, userId, weekAgo).first(),
   ]);
   
   if ((hourCount?.c || 0) >= caps.maxPerHour) return false;
@@ -853,22 +870,54 @@ async function deliverToChannel(
 }
 
 async function sendPushNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
-  // Would integrate with FCM/APNS
-  // Simulate
-  await new Promise(resolve => setTimeout(resolve, 50));
-  return { success: Math.random() > 0.02, providerId: "fcm", error: Math.random() > 0.02 ? undefined : "Device token invalid" };
+  // Real delivery through the shared push dispatcher (FCM + Web Push,
+  // preference/quiet-hours aware). Previously this simulated success with
+  // Math.random(), so undeliverable notifications were marked delivered.
+  const result = await dispatchOrQueuePushNotification({
+    toUid: notification.userId,
+    kind: notification.category,
+    title: notification.title,
+    body: notification.body,
+    url: notification.actionUrl,
+    extraData: { notificationId: notification.id },
+  });
+  const delivered = result.deliveredFcmCount + result.deliveredWebCount;
+  if (delivered > 0) return { success: true, providerId: "meetzo-push" };
+  return {
+    success: false,
+    providerId: "meetzo-push",
+    error: result.skipped
+      ? `Push skipped: ${result.skipped}`
+      : result.queued
+        ? "Push queued for retry after provider failure"
+        : "No registered push devices",
+  };
 }
 
 async function sendEmailNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
-  // Would integrate with SendGrid/Resend
-  await new Promise(resolve => setTimeout(resolve, 100));
-  return { success: Math.random() > 0.01, providerId: "resend", error: Math.random() > 0.01 ? undefined : "Email bounced" };
+  // Real delivery through the shared Resend mailer used by OTP/admin mail.
+  const db = getDB();
+  const row = await db.prepare("SELECT email FROM profiles WHERE uid = ?").bind(notification.userId).first<{ email: string | null }>();
+  const to = row?.email || "";
+  if (!to) return { success: false, providerId: "resend", error: "Recipient has no email address" };
+  const sent = await sendTransactionalEmail({
+    to,
+    subject: notification.subject || notification.title,
+    heading: notification.title,
+    paragraphs: [notification.body],
+    html: notification.htmlBody,
+  });
+  return sent
+    ? { success: true, providerId: "resend" }
+    : { success: false, providerId: "resend", error: "Email delivery rejected or not configured (RESEND_API_KEY)" };
 }
 
 async function sendSMSNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
-  // Would integrate with Twilio
-  await new Promise(resolve => setTimeout(resolve, 200));
-  return { success: Math.random() > 0.03, providerId: "twilio", error: Math.random() > 0.03 ? undefined : "Number unreachable" };
+  // No SMS provider (Twilio/MSG91/…) is integrated anywhere in this codebase
+  // and no credentials are documented in env examples, so this channel cannot
+  // honestly report success. Fail closed until a provider is wired in.
+  void notification;
+  return { success: false, providerId: "sms", error: "SMS channel is not configured (no SMS provider integrated)" };
 }
 
 async function sendInAppNotification(notification: Notification): Promise<{ success: boolean; providerId?: string }> {
@@ -882,9 +931,31 @@ async function sendInAppNotification(notification: Notification): Promise<{ succ
 }
 
 async function sendWebhookNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
-  // Would send to user's webhook endpoint
-  await new Promise(resolve => setTimeout(resolve, 50));
-  return { success: Math.random() > 0.05, providerId: "webhook", error: Math.random() > 0.05 ? undefined : "Webhook timeout" };
+  // Queue a real signed delivery through the durable webhook pipeline the
+  // rest of the server uses (chat/profile/match events). Previously this
+  // reported success without sending anything anywhere.
+  const db = getDB();
+  const sub = await db.prepare(
+    "SELECT COUNT(*) AS c FROM webhook_subscriptions WHERE uid = ? AND is_active = 1"
+  ).bind(notification.userId).first<{ c: number }>();
+  if (!sub || Number(sub.c) === 0) {
+    return { success: false, providerId: "webhook", error: "Recipient has no active webhook subscription" };
+  }
+  await emitWebhookEvent(
+    "notification.created",
+    {
+      id: notification.id,
+      uid: notification.userId,
+      category: notification.category,
+      title: notification.title,
+      body: notification.body,
+      actionUrl: notification.actionUrl || null,
+      createdAt: notification.createdAt,
+    },
+    [notification.userId],
+    `notification.created:${notification.id}`,
+  );
+  return { success: true, providerId: "webhook" };
 }
 
 async function updateNotificationStatus(notificationId: string, status: Notification["status"]): Promise<void> {
@@ -1250,14 +1321,17 @@ export function registerAdvancedNotificationsRoutes(app: any): void {
   // Templates (`POST /api/notifications/templates` is owned by comprehensiveNotifications.ts)
   
   app.get("/api/notifications/templates/:id", async (c: AppContext) => {
+    const admin = await requireAdminAccess(c);
+    if (!admin) return err("Admin access required", 403);
+
     const template = await getNotificationTemplate(c.req.param("id"));
     if (!template) return err("Template not found", 404);
     return json({ template });
   });
   
   app.post("/api/notifications/templates/:id/approve", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const template = await approveNotificationTemplate(c.req.param("id"), auth.uid);
     return json({ template });
@@ -1265,8 +1339,8 @@ export function registerAdvancedNotificationsRoutes(app: any): void {
   
   // Preferences & direct send are owned by notifications.ts and comprehensiveNotifications.ts.
   app.post("/api/notifications/send/bulk", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const { template_id, user_ids, data, ...options } = await c.req.json();
     const result = await sendBulkNotifications(template_id, user_ids, data, options);
@@ -1275,8 +1349,8 @@ export function registerAdvancedNotificationsRoutes(app: any): void {
   
   // Batches
   app.post("/api/notifications/batches", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const body = await c.req.json();
     const batch = await createNotificationBatch(body);
@@ -1284,14 +1358,17 @@ export function registerAdvancedNotificationsRoutes(app: any): void {
   });
   
   app.post("/api/notifications/batches/:id/execute", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     await executeNotificationBatch(c.req.param("id"));
     return json({ success: true });
   });
   
   app.get("/api/notifications/batches/:id", async (c: AppContext) => {
+    const admin = await requireAdminAccess(c);
+    if (!admin) return err("Admin access required", 403);
+
     const batch = await getNotificationBatch(c.req.param("id"));
     if (!batch) return err("Batch not found", 404);
     return json({ batch });
@@ -1299,8 +1376,8 @@ export function registerAdvancedNotificationsRoutes(app: any): void {
   
   // A/B Tests
   app.post("/api/notifications/ab-tests", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const body = await c.req.json();
     const test = await createABTestNotification(body);
@@ -1308,14 +1385,17 @@ export function registerAdvancedNotificationsRoutes(app: any): void {
   });
   
   app.post("/api/notifications/ab-tests/:id/start", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
+    const auth = await requireAdminAccess(c);
+    if (!auth) return err("Admin access required", 403);
     
     const test = await startABTest(c.req.param("id"));
     return json({ test });
   });
   
   app.get("/api/notifications/ab-tests/:id", async (c: AppContext) => {
+    const admin = await requireAdminAccess(c);
+    if (!admin) return err("Admin access required", 403);
+
     const test = await getABTestNotification(c.req.param("id"));
     if (!test) return err("A/B test not found", 404);
     return json({ test });
@@ -1329,10 +1409,10 @@ export function registerAdvancedNotificationsRoutes(app: any): void {
     
     const db = getDB();
     const rows = await db.prepare(`
-      SELECT * FROM notifications WHERE user_id = ?
+      SELECT * FROM notifications WHERE (uid = ? OR user_id = ?)
       ORDER BY created_at DESC
       LIMIT ? OFFSET ?
-    `).bind(auth.uid, Number(c.req.query("limit") || 50), Number(c.req.query("offset") || 0)).all();
+    `).bind(auth.uid, auth.uid, Number(c.req.query("limit") || 50), Number(c.req.query("offset") || 0)).all();
     
     return json({ notifications: rows.results || [] });
   });

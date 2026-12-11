@@ -38,6 +38,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import online.meetzo.app.networking.apis.*
+import online.meetzo.app.utils.I18nManager
 import online.meetzo.app.viewmodel.NotificationsViewModel
 import online.meetzo.app.viewmodel.SettingsViewModel
 import online.meetzo.app.viewmodel.UserViewModel
@@ -497,9 +498,13 @@ fun RateLimitsScreen(onBack: () -> Unit) {
     val vm: SettingsViewModel = hiltViewModel()
     var data by remember { mutableStateOf<RateLimitsResponse?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var refreshTick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        vm.getRateLimits().onSuccess { data = it }
+    LaunchedEffect(refreshTick) {
+        vm.getRateLimits()
+            .onSuccess { data = it; loadError = null }
+            .onFailure { loadError = it.message ?: "Could not load rate limits" }
         loading = false
     }
 
@@ -559,7 +564,19 @@ fun RateLimitsScreen(onBack: () -> Unit) {
                                     }
                                 }
                             }
-                            else -> Text("All rate limit buckets healthy.", fontSize = 13.sp)
+                            else -> {
+                                // data == null also happens when the load FAILED;
+                                // previously that rendered "_all healthy" too.
+                                if (loadError != null) {
+                                    Text(loadError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                                    OutlinedButton(
+                                        onClick = { loadError = null; loading = true; refreshTick++ },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Retry") }
+                                } else {
+                                    Text("All rate limit buckets healthy.", fontSize = 13.sp)
+                                }
+                            }
                         }
                     }
                 }
@@ -746,11 +763,13 @@ fun IntegrationsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = {
                         scope.launch {
-                            vm.createWebhook(urlInput.trim(), listOf("match.created", "message.received")).onSuccess {
-                                urlInput = ""
-                                notice = "Webhook created"
-                                reload()
-                            }
+                            vm.createWebhook(urlInput.trim(), listOf("match.created", "message.received"))
+                                .onSuccess {
+                                    urlInput = ""
+                                    notice = "Webhook created"
+                                    reload()
+                                }
+                                .onFailure { notice = it.message ?: "Could not create webhook" }
                         }
                     }, enabled = urlInput.startsWith("https://"), modifier = Modifier.fillMaxWidth()) { Text("Create Webhook") }
                 }
@@ -761,7 +780,13 @@ fun IntegrationsScreen(onBack: () -> Unit) {
                         Text(hook.url, fontWeight = FontWeight.SemiBold)
                         Text("Events: ${hook.events.joinToString(", ")}", fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { scope.launch { vm.testWebhook(hook.id); notice = "Test sent" } }) { Text("Test") }
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    vm.testWebhook(hook.id)
+                                        .onSuccess { notice = "Test sent to ${hook.url}" }
+                                        .onFailure { notice = it.message ?: "Test delivery failed" }
+                                }
+                            }) { Text("Test") }
                             OutlinedButton(onClick = { scope.launch { vm.deleteWebhook(hook.id); reload() } }) { Text("Delete") }
                         }
                     }
@@ -1334,6 +1359,20 @@ fun NotificationsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegalScreen(doc: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    // The summaries below are one-liners, not the policies themselves. Each
+    // doc maps to its full published page on meetzo.online (same routes the
+    // web app ships), opened in the current locale.
+    val webPath = when (doc) {
+        "terms" -> "terms"
+        "privacy" -> "privacy"
+        "guidelines" -> "guidelines"
+        "child-safety" -> "child-safety"
+        "cookies" -> "cookies"
+        "refund" -> "refund"
+        "data-deletion" -> "data-deletion"
+        else -> "terms"
+    }
     val (title, body) = when (doc) {
         "terms" -> "Terms of Service" to "Meetzo is exclusively for adults aged 18 and older. Respect community members, keep interactions lawful and consensual, and never impersonate others, harass members, or solicit money."
         "privacy" -> "Privacy Policy" to "Meetzo collects only the profile, location, match, and safety information required to deliver the platform. Private albums, blocks, and reports remain confidential. You can export or permanently delete your account data anytime from Settings."
@@ -1356,6 +1395,16 @@ fun LegalScreen(doc: String, onBack: () -> Unit) {
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Text(body, fontSize = 15.sp, lineHeight = 22.sp)
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = {
+                    val locale = I18nManager.currentLocale.ifBlank { "en" }
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://meetzo.online/$locale/$webPath")))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Read the full policy on meetzo.online") }
         }
     }
 }

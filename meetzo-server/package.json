@@ -1,9 +1,9 @@
 {
   "name": "meetzo-server",
-  "version": "2.35.0",
+  "version": "2.35.1",
   "private": true,
   "type": "module",
-  "description": "Meetzo VM backend: REST API, realtime chat, billing, OTP and Telegram bridge on Node 22 + SQLite. Ecosystem Expansion v2.35.0: Database fixes, TypeScript corrections, Enhanced API endpoints",
+  "description": "Meetzo API, WebSocket chat, billing, OTP, and Telegram bridge on Node 22 and SQLite",
   "engines": {
     "node": "22.x"
   },
@@ -37,7 +37,11 @@
     "test:payu": "npm run test:payment-surface",
     "test:relationship-depth": "tsx scripts/test-relationship-depth.ts",
     "test:match-questions": "tsx scripts/test-match-questions.ts",
-    "test:couple-pulse": "tsx scripts/test-couple-pulse.ts"
+    "test:couple-pulse": "tsx scripts/test-couple-pulse.ts",
+    "test:analytics-engine": "tsx scripts/test-analytics-engine.ts",
+    "test:api-key-platform": "tsx scripts/test-api-key-platform.ts",
+    "test:date-debrief": "tsx scripts/test-date-debrief.ts",
+    "test:time-capsules": "tsx scripts/test-time-capsules.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",

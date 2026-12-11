@@ -237,7 +237,7 @@
     "yesterday": "Вчера",
     "send": "Отправить",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "AI-анализ и оптимизация профиля",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "Публичная",
     "visibility_private": "Приватная",
     "visibility_hidden": "Скрытая",
-    "visibility_invite_only": "Только по приглашению"
+    "visibility_invite_only": "Только по приглашению",
+    "removeAttachment": "Удалить вложение"
   },
   "matches": {
     "title": "Пары",
@@ -569,7 +570,14 @@
     "suggestOpeners": "Идеи для начала разговора",
     "refreshOpeners": "Новые идеи",
     "editBeforeSending": "Выберите фразу, чтобы отредактировать её. Она отправится только после нажатия кнопки Отправить.",
-    "browseCuratedOpeners": "Посмотреть фразы для начала разговора"
+    "browseCuratedOpeners": "Посмотреть фразы для начала разговора",
+    "transcribeVoiceNote": "Расшифровать голосовое сообщение",
+    "scheduleMessage": "Запланировать сообщение",
+    "pendingCount": "В ожидании: {count}",
+    "deliverAt": "Доставить в",
+    "schedulePlaintext": "Запланировать сообщение обычным текстом",
+    "schedulePlaintextNote": "Сообщение хранится обычным текстом и доставляется этому матчу в выбранное время. Вы можете отменить его, пока оно ожидает отправки.",
+    "cancelScheduled": "Отменить"
   },
   "activity": {
     "title": "Активность",
@@ -954,7 +962,11 @@
     "digitLabel": "Цифра {index}",
     "resetCodeGroupLabel": "6-значный код сброса",
     "codeIncomplete": "Введите полный 6-значный код подтверждения.",
-    "resetCodeIncomplete": "Введите полный 6-значный код."
+    "resetCodeIncomplete": "Введите полный 6-значный код.",
+    "twoFactorTitle": "Двухфакторная аутентификация",
+    "twoFactorDesc": "Этот аккаунт защищён приложением-аутентификатором.",
+    "twoFactorCodeLabel": "Код аутентификации или резервный код",
+    "twoFactorPlaceholder": "123456 или XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "Предпочтения",
@@ -1031,7 +1043,8 @@
     "diet": "Питание",
     "politics": "Политика",
     "smoking": "Курение",
-    "drinking": "Алкоголь"
+    "drinking": "Алкоголь",
+    "dealBreakersHint": "Используйте их как условия отсева: каждая выбранная категория обязательна. Несколько вариантов в одной категории — альтернативы. Снимайте выбор при смене приоритетов."
   },
   "report": {
     "report": "Пожаловаться",
@@ -1085,7 +1098,23 @@
     "shareTitle": "{name} в Meetzo",
     "shareText": "Посмотрите профиль {name} в Meetzo! ✨",
     "prevPhoto": "Предыдущее фото",
-    "nextPhoto": "Следующее фото"
+    "nextPhoto": "Следующее фото",
+    "reportProfile": "Пожаловаться на профиль",
+    "blockProfile": "Заблокировать профиль",
+    "shareProfile": "Поделиться профилем",
+    "likedWaiting": "Понравился — ждём принятия",
+    "voiceIntroduction": "Голосовое представление",
+    "reasonsIntro": "Эти причины сравнивают детали профиля, которыми вы оба решили поделиться. Это не балл совместимости и не обещание отношений.",
+    "reasonsUseful": "Были ли эти причины полезны?",
+    "useful": "Полезно",
+    "notUseful": "Не полезно",
+    "reasonsSaved": "Сохранено; будущий поиск учтёт это.",
+    "profileUnavailable": "Профиль недоступен",
+    "profileUnavailableDesc": "Этот профиль мог быть удалён, переведён в инкогнито, или ссылка недействительна.",
+    "aboutMe": "Обо мне",
+    "lifestyleTraits": "Образ жизни и черты",
+    "openInApp": "Открыть в приложении Meetzo",
+    "exploreSingles": "Искать одиноких в Meetzo"
   },
   "labels": {
     "woman": "Женщина",
@@ -1323,7 +1352,8 @@
     "yearsOld": " лет",
     "yourNamePreview": "Ваше имя",
     "namePreviewCaption": "Предварительный просмотр профиля — так будут выглядеть совпадения.",
-    "nameChangeLater": "Вы можете изменить эти данные в своем профиле позже."
+    "nameChangeLater": "Вы можете изменить эти данные в своем профиле позже.",
+    "cityPlaceholder": "например: Москва, Санкт-Петербург, Казань"
   },
   "verify": {
     "title": "Подтверди свой email",
@@ -1688,7 +1718,21 @@
     "cookies": "Файлы cookie",
     "guidelines": "Правила сообщества",
     "dataDeletion": "Удаление данных",
-    "refund": "Политика возврата средств"
+    "refund": "Политика возврата средств",
+    "linksLabel": "Юридические ссылки",
+    "supportLink": "Поддержка",
+    "childSafetyLink": "Безопасность детей",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "Админ-консоль",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "Планы, паки и возвраты",
     "rewardsHub": "Награды",
     "coupleSpace": "Общее пространство",
-    "coupleSpaceDesc": "Личное место для общих воспоминаний, событий и планов."
+    "coupleSpaceDesc": "Личное место для общих воспоминаний, событий и планов.",
+    "privacyCenterDesc": "Обнаружение, геолокация, хранение сообщений и устройства"
   },
   "error": {
     "title": "Что-то пошло не так",
@@ -2501,7 +2546,8 @@
     "confirm": "Подтвердить чек-ин",
     "signIn": "Войдите, чтобы отметиться",
     "footnote": "Ссылка для чек-ина предназначена для одного действия и ограничена по времени.",
-    "error": "Не удалось завершить чек-ин."
+    "error": "Не удалось завершить чек-ин.",
+    "eyebrow": "Событие Meetzo"
   },
   "trustedContact": {
     "title": "Принять приглашение стать доверенным контактом",
@@ -2577,7 +2623,7 @@
     "passOwned": "Пропуск активен",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "Не удалось забрать награду",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "Войдите, чтобы отслеживать свой прогресс.",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "XP до следующего уровня",
+    "dailyLogin": {
+      "dayStreak": "Ежедневная серия",
+      "title": "Ежедневный бонус за вход",
+      "alreadyCheckedIn": "Вы уже отметились сегодня!",
+      "pointsAwarded": "Начислено +{points} очков!",
+      "checkInFailed": "Сейчас не удаётся отметиться.",
+      "milestoneReached": "🎉 Достигнута веха! Заберите бонусную награду!",
+      "dailyHint": "Заходите каждый день, чтобы зарабатывать очки и наращивать серию",
+      "claimed": "Получено!",
+      "processing": "Обработка...",
+      "points": "+{points} очков"
+    },
+    "achievementsHint": "Выполняйте вехи, чтобы получать бонусные очки лояльности.",
+    "claimButton": "Забрать",
+    "claimedPoints": "Получено +{points} очков лояльности!",
+    "claimUnavailable": "Сейчас забрать нельзя.",
+    "achievementItems": {
+      "first_match": {
+        "title": "Первый матч",
+        "description": "Получите первый матч в Meetzo"
+      },
+      "first_message": {
+        "title": "Первое сообщение",
+        "description": "Отправьте первое сообщение матчу"
+      },
+      "profile_complete": {
+        "title": "Профиль заполнен",
+        "description": "Заполните все разделы профиля"
+      },
+      "verified_account": {
+        "title": "Подтверждённый аккаунт",
+        "description": "Подтвердите свой профиль"
+      },
+      "first_super_like": {
+        "title": "Звезда Super Like",
+        "description": "Отправьте первый Super Like"
+      },
+      "100_total_likes": {
+        "title": "Профи лайков",
+        "description": "Отправьте всего 100 лайков"
+      },
+      "500_total_likes": {
+        "title": "Энтузиаст любви",
+        "description": "Отправьте всего 500 лайков"
+      },
+      "100_messages": {
+        "title": "Болтливый спутник",
+        "description": "Отправьте 100 сообщений"
+      },
+      "5_referrals": {
+        "title": "Строитель дружбы",
+        "description": "Приведите 5 успешных рефералов"
+      },
+      "first_referral": {
+        "title": "Герой-помощник",
+        "description": "Успешно порекомендуйте друга"
+      }
+    },
+    "profileBadges": "Значки профиля",
+    "badgesSelectHint": "Выберите до 6 бейджей для показа в профиле",
+    "rewardsCatalog": "Каталог наград"
   },
   "accessibilityCenter": {
     "eyebrow": "ДОСТУПНОСТЬ",
@@ -3265,7 +3372,7 @@
     "copied": "Скопировано",
     "close": "Закрыть",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "Ежедневные итоги запросов по эндпоинту и категории ответа.",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{requests} запросов за {days} дней",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "За этот период для этого ключа запросы не записывались.",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "Не удалось загрузить данные об использовании. Попробуйте ещё раз.",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "Статистика использования хранится {days} дней. Тела запросов, строки запросов, ключи API и IP-адреса не сохраняются.",
+    "usageRevokedKey": "Этот ключ отозван; в отчёте отображается только сохранённая история.",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3808,7 +3915,8 @@
     "tryAnalysis": "Run analysis",
     "view": "View",
     "welcomeDesc": "Персональный коучинг для профиля, бесед и свиданий.",
-    "welcomeTitle": "Ваш ИИ-коуч по отношениям"
+    "welcomeTitle": "Ваш ИИ-коуч по отношениям",
+    "datingCoachPlaceholder": "Спросите своего коуча по знакомствам..."
   },
   "coach": {
     "title": "AI Dating Coach",
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "Добавить заметку (необязательно)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "Как вы себя чувствуете сегодня?",
+      "moodLabel": "Настроение",
+      "veryLow": "Очень низко",
+      "veryHigh": "Очень высоко",
+      "notePlaceholder": "Что-то на уме?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "Данных пока нет",
+      "noDataDesc": "Заполните первую отметку настроения, чтобы увидеть аналитику.",
+      "noMoodData": "Данных о настроении пока нет."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Сделайте несколько записей настроения, чтобы увидеть историю."
+      "noData": "Сделайте несколько записей настроения, чтобы увидеть историю.",
+      "checkinsTitle": "{day}: {count} отметок",
+      "hoverHint": "Наведите курсор на дни, чтобы увидеть количество отметок"
+    },
+    "moods": {
+      "happy": "Радостно",
+      "sad": "Грустно",
+      "anxious": "Тревожно",
+      "energetic": "Бодро",
+      "tired": "Устало",
+      "neutral": "Нейтрально",
+      "excited": "Волнующе",
+      "stressed": "Стрессово",
+      "relaxed": "Расслабленно"
+    },
+    "categories": {
+      "emotional": "Эмоции",
+      "physical": "Физическое",
+      "social": "Социальное",
+      "career": "Карьера",
+      "relationships": "Отношения",
+      "personal_growth": "Личностный рост",
+      "stress": "Стресс",
+      "sleep": "Сон",
+      "diet": "Питание",
+      "exercise": "Активность",
+      "mindfulness": "Осознанность"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "AI-анализ и оптимизация профиля",
+    "loadError": "Не удалось загрузить оптимизатор",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "и ещё {count} предложений"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "Загружаются эталонные данные лучших профилей",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "Нет доступных быстрых улучшений"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "Получайте AI-подсказки для улучшения профиля",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "Зарабатывайте очки, открывайте награды и следите за прогрессом",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "История ваших очков появится здесь.",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Открывайте достижения, исследуя Meetzo.",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "Дополнительные кредиты буста • Приоритетный подбор пар",
+      "gold": "Super Like в день • VIP-поддержка • Эксклюзивные события",
+      "platinum": "Недельный буст • Бесплатные комплименты • Ранний доступ к функциям",
+      "diamond": "Безлимитные Super Likes • Личный сваха • Реальные события"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{points} очков до {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "Требуется вход",
+    "signInRequiredDesc": "Войдите, чтобы увидеть статус лояльности и зарабатывать награды.",
+    "diamondBenefitsTitle": "🎉 Преимущества Diamond!",
+    "diamondUnlocked": "Поздравляем! Вы открыли эксклюзивные преимущества уровня Diamond:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "Введите название события",
+      "descriptionPlaceholder": "Опишите ваше событие...",
+      "tagsPlaceholder": "тег1, тег2, тег3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "Загрузка виртуальных событий...",
+    "gridView": "Вид сеткой",
+    "listView": "Вид списком"
   },
   "advancedSafety": {
     "title": "Центр безопасности и доверия",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "AI-инсайты о ваших паттернах знакомств, потенциале пар и персональных рекомендациях",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "Сильные стороны пока не выявлены. Заполните профиль и будьте активнее, чтобы увидеть сильные стороны!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "Крупные возможности не выявлены. У вас всё отлично!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "Частота ответов на следующее сообщение",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "Дней с последнего входа",
+      "daysSinceLastMatch": "Дней с последнего совпадения",
+      "daysSinceLastMessage": "Дней с последнего сообщения"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "Улучшите впечатления премиум-функциями, виртуальной валютой и эксклюзивными предметами",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "Отменить в конце периода",
+      "confirmCancel": "Вы уверены, что хотите отменить?",
+      "confirmPause": "Вы уверены, что хотите поставить на паузу? Вы потеряете доступ к премиум-функциям.",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "Покупайте монеты, драгоценности, бусты и эксклюзивные предметы",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "Темы профиля и значки",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "Недействительный или истёкший код",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "На рассмотрении"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "Изучайте и тестируйте все продвинутые модули платформы в одном месте",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "Для доступа к модулям экосистемы необходимо войти",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "Гибридные ML-рекомендации с коллаборативной фильтрацией, контентной фильтрацией и контекстуальными бандитами",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "Маркетплейс цифровых товаров с виртуальной валютой, подписками и инструментами для авторов",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "Цена: по возрастанию",
+        "priceDesc": "Цена: по убыванию"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "Макс. {max} на пользователя",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "Покупка не удалась. Попробуйте ещё раз.",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "Попробуйте изменить фильтры или поисковые запросы",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "Постепенные раскатки, правила таргетинга, интеграция A/B-тестов и оценка в реальном времени",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "Попробуйте изменить фильтры или поиск",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "Управление связями, взаимное обнаружение, баллы влияния, баллы доверия и рекомендации по графу",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "Начните строить сеть, добавляя связи",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "Взаимные связи не найдены",
+      "noMutualConnectionsDesc": "Связывайтесь с большим числом людей, чтобы находить взаимные связи",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "Баллы доверия ещё не проверялись",
+      "noTrustScoresDesc": "Введите ID пользователя, чтобы проверить его балл доверия"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "Метрики выручки, когорты удержания, анализ воронок, автоматизированные инсайты и настраиваемые дашборды",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "Средняя выручка на пользователя",
+        "arppu": "Средняя выручка на платящего пользователя",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "Среднее удержание, неделя 1",
+        "avgWeek4Retention": "Среднее удержание, неделя 4",
+        "avgWeek12Retention": "Среднее удержание, неделя 12"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "Создавайте воронки в настройках аналитики",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "Запустите анализ когорт, чтобы увидеть данные",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "Запустите генерацию инсайтов, чтобы увидеть автоматические рекомендации"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "ML-детект, рабочие процессы человеческой проверки, применение политик и отчётность о прозрачности",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "Введите любой текст, чтобы увидеть, как наши политики модерации оценили бы его",
+      "placeholder": "Введите текст для анализа...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "Модульные микросервисы с независимым развертыванием",
+        "item2": "Событийно-ориентированная архитектура с поддержкой WebSocket в реальном времени",
+        "item3": "Общие типы TypeScript для всех сервисов"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "AI-рекомендации на гибридных ML-моделях",
+        "item2": "Маркетплейс с виртуальной валютой и экономикой авторов",
+        "item3": "Feature flags с постепенными раскатками и A/B-тестированием",
+        "item4": "Социальный граф с баллами влияния и метриками доверия"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "REST + WebSocket API для всех модулей",
+        "item2": "Общая аутентификация и контекст пользователя",
+        "item3": "Потоковая передача событий между сервисами в реальном времени"
       }
     },
     "analyze": "Analyze",
@@ -5363,7 +5516,7 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "Многстратегическая рекомендательная система с коллаборативной фильтрацией, контентной фильтрацией и гибридными подходами"
   },
   "debrief": {
     "eyebrow": "After every date",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "Когорты появятся, когда присоединится достаточно участников.",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "Определите воронку, чтобы увидеть аналитику конверсии.",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "Инсайты появятся по мере накопления данных.",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "Продуктовая аналитика и рост",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "Удалить эту социальную ссылку?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "Рекомендации других участников появятся здесь.",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "Войдите, чтобы управлять своим социальным подтверждением.",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "Стройте доверие с помощью верификаций и рекомендаций",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "Насколько другие участники доверяют этому профилю",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "Введите ID пользователя",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "Насколько этот участник влиятелен в сети",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "Связывайтесь с людьми, чтобы развивать свою сеть.",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "Взаимные связи с этим участником не найдены.",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "Рекомендации появятся по мере роста вашей сети.",
+    "noTrustScores": "Баллов доверия пока нет",
+    "noTrustScoresDesc": "Баллы доверия появятся здесь после расчёта.",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "Попробуйте другой поиск или категорию.",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "Цена: по возрастанию",
+      "priceDesc": "Цена: по убыванию"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "Тратьте кредиты на стиль профиля и привилегии",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "Познакомьтесь с нашими менторами и экспертами",
+    "creatorsSubtitle": "Свяжитесь с опытными авторами, которые могут направлять вас в Meetzo",
+    "searchCreatorsPlaceholder": "Поиск авторов...",
+    "allSpecialties": "Все специализации",
+    "datingCoach": "Коуч по знакомствам",
+    "communication": "Общение",
+    "verifiedBadge": "Подтверждено",
+    "reviewsCount": "{count} отзывов",
+    "sessionsCount": "{count} сессий",
+    "close": "Закрыть",
+    "messageCreator": "Написать {name}",
+    "message": "Сообщение",
+    "viewProfile": "Смотреть профиль",
+    "noCreatorsFound": "Авторы по вашему запросу не найдены.",
+    "loadCreatorsError": "Ошибка загрузки авторов: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "Создайте флаг, чтобы начать.",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "Управляйте раскатками функций и экспериментами",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "Одно правило на строку…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "Разделяйте теги запятыми.",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "Загрузка приглашений",
+    "joinRequestsFor": "Запросы на вступление в {name}",
+    "membershipRequests": "Запросы на участие",
+    "membershipRequestsDesc": "Рассмотрите людей, которые попросились в эту группу."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "Не удалось загрузить оценку",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "Данных о личности пока нет",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo для Android",
+    "title": "Скачать Meetzo в Google Play",
+    "redirecting": "Перенаправляем вас в официальное приложение Meetzo для Android в Google Play Store.",
+    "button": "Скачать в Google Play",
+    "continueWeb": "Продолжить в Meetzo Web"
+  },
+  "ecosystemDemo": {
+    "loading": "Загрузка...",
+    "title": "Демо функций экосистемы",
+    "requiresAuth": "Требуется аутентификация",
+    "footerNote": "Для всех эндпоинтов требуется валидная JWT-аутентификация. Используйте исследователь API или интегрируйте в приложение.",
+    "tabPersonality": "AI-личность",
+    "tabSocial": "Социальный граф",
+    "tabCreator": "Экономика авторов",
+    "tabAnalytics": "Предиктивная аналитика",
+    "tabHealth": "Здоровье отношений",
+    "tabSafety": "Расширенная безопасность",
+    "personalityEmpty": "Нажмите «Загрузить данные», чтобы увидеть профиль личности",
+    "traitOpenness": "Открытость",
+    "traitConscientiousness": "Добросовестность",
+    "traitExtraversion": "Экстраверсия",
+    "traitAgreeableness": "Доброжелательность",
+    "traitEmotionalStability": "Эмоциональная стабильность",
+    "mbtiType": "Тип MBTI",
+    "attachmentStyle": "Стиль привязанности",
+    "loveLanguage": "Язык любви",
+    "communication": "Общение",
+    "conflictStyle": "Стиль конфликта",
+    "personalizedInsights": "Персональные инсайты",
+    "categoryLabel": "Категория: {category}",
+    "noFriendRecs": "Рекомендаций друзей пока нет. Заполните профиль, чтобы получать персональные предложения.",
+    "recommendedConnections": "Рекомендуемые связи",
+    "userLabel": "Пользователь {id}...",
+    "matchScore": "Матч: {score}%",
+    "connect": "Связаться",
+    "creatorEmpty": "Станьте автором, чтобы увидеть панель аналитики",
+    "subscribers": "Подписчики",
+    "revenue": "Доход",
+    "churnRate": "Коэффициент оттока",
+    "topContent": "Лучший контент",
+    "topPerformingContent": "Самый эффективный контент",
+    "contentStats": "{views} просмотров · заработано ${earnings}",
+    "loadingChurn": "Загрузка прогноза оттока...",
+    "churnRiskTitle": "Оценка риска оттока",
+    "churnRiskDesc": "Вероятность ухода пользователя в ближайшие 30 дней",
+    "keyRiskFactors": "Ключевые факторы риска",
+    "recommendedActions": "Рекомендуемые действия",
+    "healthEmptyTitle": "Выберите пару, чтобы увидеть здоровье отношений",
+    "healthEmptyDesc": "Для этой функции требуется активное подключение пары",
+    "healthScoreTitle": "Балл здоровья отношений",
+    "healthScoreDesc": "Общая оценка благополучия",
+    "activeAlerts": "Активные оповещения",
+    "severityLabel": "Серьёзность: {severity}/10",
+    "loadingSafety": "Загрузка балла безопасности...",
+    "safetyScoreTitle": "Балл безопасности",
+    "safetyScoreDesc": "Ваша оценка безопасности на платформе",
+    "earnedBadges": "Заработанные бейджи",
+    "scoreLabel": "Балл: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "Закрыть объявление",
+    "maintenance": "{product} обновляется. Некоторые функции могут быть кратковременно недоступны."
+  },
+  "connectionReadiness": {
+    "title": "Готовность к связи",
+    "description": "Частное размышление, которое поможет заметить, что уже готово, а что требует больше времени. Ваши ответы не передаются матчам.",
+    "refresh": "Обновить проверку готовности",
+    "scaleHint": "Выберите один ответ для каждого утверждения. 1 = Совсем нет · 5 = Очень сильно",
+    "scoreOf": "{score} из 5",
+    "attemptsLabel": "Завершено проверок: {count}",
+    "save": "Сохранить приватную проверку",
+    "saving": "Сохранение…",
+    "latestLabel": "Последнее размышление: {score}% · {archetype}",
+    "loadError": "Не удалось загрузить вашу проверку готовности.",
+    "saveError": "Не удалось сохранить вашу проверку.",
+    "savedNotice": "Ваша приватная проверка сохранена.",
+    "updateRequired": "Этой оценке требуется обновление приложения, прежде чем её можно будет завершить. Попробуйте позже.",
+    "questions": {
+      "rq_past_peace": "Я примирился с важными частями своей прошлой истории отношений.",
+      "rq_knowing_self": "Я чётко понимаю, кто я и чего хочу в отношениях.",
+      "rq_life_stability": "Моя текущая жизнь достаточно стабильна, чтобы освободить место для отношений.",
+      "rq_emotional_availability": "Я чувствую себя эмоционально готовым познакомиться с кем-то новым.",
+      "rq_calm_disagreement": "Я могу спокойно и уважительно проходить через разногласия.",
+      "rq_time_energy": "У меня есть время и силы вкладываться в знакомства.",
+      "rq_trust_judgment": "Я доверяю своему суждению, знакомясь с новым человеком.",
+      "rq_needs_communication": "Я могу ясно сообщать о своих потребностях и границах."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "Войдите с авторизованной служебной учётной записью.",
+    "restrictedWorkspace": "Ограниченное рабочее пространство персонала",
+    "recentAudit": "Недавний аудит модерации",
+    "waitingOnUser": "Ожидание пользователя",
+    "operationsTitle": "Операции Meetzo",
+    "signalsNote": "Сигналы — лишь вспомогательные средства проверки. Баны аккаунтов требуют человеческого решения и сохраняют путь обжалования.",
+    "replyPlaceholder": "Ответить (необязательно)",
+    "operationsSubtitle": "Решения по кейсам, поэтапные релизы, сигналы продукта и здоровье воркеров."
+  },
+  "spotlightAnalytics": {
+    "title": "Аналитика Spotlight",
+    "subtitle": "Отслеживайте эффективность ваших размещений Spotlight",
+    "exportReport": "Экспорт отчёта",
+    "lastDays": "Последние {days} дней",
+    "viewTitle": "Просмотр аналитики Spotlight",
+    "viewDesc": "Выберите Spotlight, чтобы увидеть подробную аналитику",
+    "yourSessions": "Ваши сессии Spotlight",
+    "chooseSession": "Выберите сессию",
+    "sessionOption": "{date} · {minutes} мин · {impressions} показов",
+    "spotlightIdPlaceholder": "Введите ID Spotlight или вставьте ссылку...",
+    "viewAnalytics": "Смотреть аналитику",
+    "sessionsLoadError": "Не удалось загрузить ваши сессии Spotlight. Вы всё ещё можете ввести ID сессии.",
+    "noSpotlightSelected": "Spotlight не выбран",
+    "selectSpotlightHint": "Выберите Spotlight выше, чтобы увидеть аналитику",
+    "impressions": "Показы",
+    "uniqueViewers": "Уникальные зрители",
+    "profileViews": "Просмотры профиля",
+    "matches": "Матчи",
+    "failedToLoad": "Не удалось загрузить аналитику",
+    "engagementRate": "Уровень вовлечённости",
+    "engagementDesc": "Клики по профилю, делённые на показы за выбранный период."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "Войдите, чтобы получить доступ к управлению API.",
+    "subtitle": "Управляйте ключами API, фиче-флагами и экспериментами",
+    "keysTitle": "Ключи API",
+    "loadingKeys": "Загрузка ключей API...",
+    "loadError": "Ошибка загрузки ключей API: {error}",
+    "noKeys": "Ключи API не найдены. Создайте ключ ниже.",
+    "scopesLabel": "Области: {scopes}",
+    "createdLabel": "Создан: {date}",
+    "revoke": "Отозвать",
+    "createKeyTitle": "Создать новый ключ",
+    "keyNamePlaceholder": "Название ключа",
+    "selectScopes": "Выберите области",
+    "createKeyButton": "Создать ключ API",
+    "flagsTitle": "Фиче-флаги",
+    "loadingFlags": "Загрузка фиче-флагов...",
+    "enabled": "Включено",
+    "experimentsTitle": "Эксперименты",
+    "loadingExperiments": "Загрузка экспериментов...",
+    "assign": "Назначить",
+    "defaultKeyName": "Новый ключ API"
+  },
+  "wallet": {
+    "title": "Мой кошелёк",
+    "signInRequired": "Войдите, чтобы открыть свой кошелёк.",
+    "subtitle": "Зарабатывайте, тратьте и отслеживайте баланс виртуальной валюты",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "Подарочные токены",
+    "earnByParticipating": "Зарабатывайте активным участием",
+    "coinUse": "Используйте для бустов, подарков и премиум-функций",
+    "weeklyBonus": "Еженедельный бонус",
+    "weeklyBonusRemaining": "Осталось 700 монет",
+    "claimBonus": "Забрать бонус",
+    "viewHistory": "Смотреть историю",
+    "sendToFriends": "Отправляйте друзьям и матчам",
+    "sendAsGifts": "Отправляйте в подарок своим матчам",
+    "sendGift": "Отправить подарок",
+    "transactionHistory": "История транзакций",
+    "quickActions": "Быстрые действия",
+    "quickActionsDesc": "Мгновенно зарабатывайте или тратьте монеты",
+    "dailyLogin": "Ежедневный вход",
+    "earnCoinsAmount": "Заработайте {count} монет",
+    "claimNow": "Забрать сейчас",
+    "completeProfile": "Заполнить профиль",
+    "completed": "Выполнено",
+    "viewMatches": "Смотреть матчи",
+    "view": "Смотреть",
+    "recentActivity": "Недавняя активность",
+    "recentActivityDesc": "Ваши недавние начисления и траты монет",
+    "balanceLabel": "Баланс: {balance}",
+    "noTransactions": "История транзакций пока пуста",
+    "loadError": "Ошибка загрузки кошелька: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "Рекомендации сообществ",
+    "signInDesc": "Войдите, чтобы получить персональные рекомендации.",
+    "title": "Рекомендуемые сообщества",
+    "subtitle": "Сообщества, которые, по нашему мнению, вам понравятся, на основе ваших интересов и связей",
+    "loadError": "Ошибка загрузки рекомендаций: {error}",
+    "members": "{count} участников",
+    "activity": "{score} активности",
+    "whyRecommended": "Почему рекомендовано:",
+    "joined": "Вы участник",
+    "joining": "Вступление…",
+    "joinCommunity": "Вступить в сообщество",
+    "share": "Поделиться",
+    "noRecommendations": "Рекомендаций пока нет",
+    "noRecommendationsDesc": "Заполните профиль и будьте активны в приложении, чтобы получать персональные рекомендации сообществ.",
+    "completeProfile": "Заполните профиль",
+    "joinedNotice": "Вы вступили в {name}",
+    "alreadyMemberNotice": "Вы уже участник сообщества {name}",
+    "joinError": "Не удалось вступить в это сообщество. Попробуйте ещё раз.",
+    "linkCopied": "Ссылка скопирована в буфер обмена",
+    "copyLinkHint": "Скопируйте ссылку на страницу из адресной строки, чтобы поделиться"
   }
 }

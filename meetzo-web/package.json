@@ -1,8 +1,8 @@
 {
   "name": "meetzo-web",
-  "version": "2.35.0",
+  "version": "2.35.1",
   "private": true,
-  "description": "Meetzo Web App (Next.js Static Export) - v2.35.0: Database fixes, TypeScript corrections, Enhanced API integration, Ecosystem stability",
+  "description": "Meetzo web app (Next.js static export)",
   "overrides": {
     "postcss": "8.5.26",
     "uuid": "11.1.1",

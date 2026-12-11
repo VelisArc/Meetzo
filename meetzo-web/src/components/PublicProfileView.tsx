@@ -178,15 +178,15 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
         <div className="w-16 h-16 rounded-full bg-rose-50 flex items-center justify-center text-rose-500 mb-4 shadow-sm">
           <Heart size={28} />
         </div>
-        <h2 className="text-xl font-serif font-bold text-primary mb-2">Profile Unavailable</h2>
+        <h2 className="text-xl font-serif font-bold text-primary mb-2">{td("profileUnavailable")}</h2>
         <p className="text-sm text-primary-muted max-w-sm mb-6 leading-relaxed">
-          This profile may have been removed, set to incognito, or the link is invalid.
+          {td("profileUnavailableDesc")}
         </p>
         <button
           onClick={() => (onBack ? onBack() : router.push("/"))}
           className="px-6 py-2.5 bg-primary text-white text-xs font-bold rounded-full uppercase tracking-wider shadow-sm hover:opacity-90 transition-all"
         >
-          Explore Singles on Meetzo
+          {td("exploreSingles")}
         </button>
       </div>
     );
@@ -306,7 +306,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
         {/* Bio Card */}
         {profile.bio && (
           <div className="mt-4 p-5 rounded-2xl bg-white border border-black/5 shadow-xs">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-primary/40 mb-2">About Me</h2>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-primary/40 mb-2">{td("aboutMe")}</h2>
             <p className="text-sm text-primary leading-relaxed whitespace-pre-wrap">{profile.bio}</p>
           </div>
         )}
@@ -372,7 +372,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
 
         {/* Lifestyle */}
         <div className="mt-4 p-5 rounded-2xl bg-white border border-black/5 shadow-xs">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-primary/40 mb-3">Lifestyle & Traits</h2>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-primary/40 mb-3">{td("lifestyleTraits")}</h2>
           <div className="grid grid-cols-2 gap-2.5 text-xs">
             {profile.drinking && profile.drinking !== "prefer_not_to_say" && (
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-surface-muted text-primary">
@@ -456,7 +456,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
             className="w-full py-3 bg-primary/5 hover:bg-primary/10 text-primary font-semibold text-xs rounded-xl transition-all flex items-center justify-center gap-2 text-center"
           >
             <ExternalLink size={14} />
-            <span>Open in Meetzo App</span>
+            <span>{td("openInApp")}</span>
           </a>
         </div>
       </div>

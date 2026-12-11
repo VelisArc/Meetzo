@@ -148,7 +148,7 @@
     "yesterday": "গতকাল",
     "send": "পাঠান",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "AI-চালিত প্রোফাইল বিশ্লেষণ ও অপ্টিমাইজেশন",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -376,7 +376,8 @@
     "visibility_public": "পাবলিক",
     "visibility_private": "ব্যক্তিগত",
     "visibility_hidden": "লুকানো",
-    "visibility_invite_only": "শুধু আমন্ত্রণে"
+    "visibility_invite_only": "শুধু আমন্ত্রণে",
+    "removeAttachment": "সংযুক্তি সরান"
   },
   "chat": {
     "title": "বার্তা",
@@ -480,7 +481,14 @@
     "suggestOpeners": "কথা শুরু করার পরামর্শ",
     "refreshOpeners": "নতুন ভাবনা নিন",
     "editBeforeSending": "বার্তাটি সম্পাদনা করতে একটি সূচনাবাক্য বেছে নিন; পাঠাতে পাঠান বোতামে চাপ দিন।",
-    "browseCuratedOpeners": "কথাবার্তার শুরু দেখুন"
+    "browseCuratedOpeners": "কথাবার্তার শুরু দেখুন",
+    "transcribeVoiceNote": "ভয়েস নোট ট্রান্সক্রাইব করুন",
+    "scheduleMessage": "বার্তা শিডিউল করুন",
+    "pendingCount": "{count}টি অপেক্ষমাণ",
+    "deliverAt": "পাঠানোর সময়",
+    "schedulePlaintext": "প্লেইনটেক্সট বার্তা শিডিউল করুন",
+    "schedulePlaintextNote": "বার্তাটি প্লেইনটেক্সট হিসেবে সংরক্ষণ করা হয় এবং নির্বাচিত সময়ে এই ম্যাচকে সরবরাহ করা হয়। অপেক্ষমাণ থাকা অবস্থায় আপনি এটি বাতিল করতে পারেন।",
+    "cancelScheduled": "বাতিল করুন"
   },
   "activity": {
     "title": "কার্যকলাপ",
@@ -865,7 +873,11 @@
     "digitLabel": "সংখ্যা {index}",
     "resetCodeGroupLabel": "৬ সংখ্যার রিসেট কোড",
     "codeIncomplete": "অনুগ্রহ করে ৬ সংখ্যার সম্পূর্ণ যাচাইকরণ কোডটি দিন।",
-    "resetCodeIncomplete": "৬ সংখ্যার সম্পূর্ণ কোডটি দিন।"
+    "resetCodeIncomplete": "৬ সংখ্যার সম্পূর্ণ কোডটি দিন।",
+    "twoFactorTitle": "দ্বি-ফ্যাক্টর প্রমাণীকরণ",
+    "twoFactorDesc": "এই অ্যাকাউন্টটি একটি অথেন্টিকেটর অ্যাপ দিয়ে সুরক্ষিত।",
+    "twoFactorCodeLabel": "প্রমাণীকরণ বা ব্যাকআপ কোড",
+    "twoFactorPlaceholder": "123456 অথবা XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "পছন্দসমূহ",
@@ -942,7 +954,8 @@
     "diet": "খাদ্যাভ্যাস",
     "politics": "রাজনীতি",
     "smoking": "ধূমপান",
-    "drinking": "মদ্যপান"
+    "drinking": "মদ্যপান",
+    "dealBreakersHint": "এগুলিকে ডিল-ব্রেকার হিসেবে ব্যবহার করুন: প্রতিটি নির্বাচিত বিভাগ প্রয়োজনীয়। একটি বিভাগে একাধিক পছন্দ বিকল্প। আপনার অগ্রাধিকার বদলালে পছন্দ মুছে ফেলুন।"
   },
   "report": {
     "report": "রিপোর্ট",
@@ -996,7 +1009,23 @@
     "shareTitle": "Meetzo-তে {name}",
     "shareText": "Meetzo-তে {name}-এর প্রোফাইল দেখুন! ✨",
     "prevPhoto": "পূর্ববর্তী ছবি",
-    "nextPhoto": "পরবর্তী ছবি"
+    "nextPhoto": "পরবর্তী ছবি",
+    "reportProfile": "প্রোফাইল রিপোর্ট করুন",
+    "blockProfile": "প্রোফাইল ব্লক করুন",
+    "shareProfile": "প্রোফাইল শেয়ার করুন",
+    "likedWaiting": "পছন্দ করেছেন — তাঁদের গ্রহণের অপেক্ষায়",
+    "voiceIntroduction": "ভয়েস পরিচিতি",
+    "reasonsIntro": "এই কারণগুলি প্রোফাইলের বিবরণ তুলনা করে যা আপনারা দুজনেই শেয়ার করতে বেছে নিয়েছেন। এগুলি সামঞ্জস্য স্কোর বা সম্পর্কের প্রতিশ্রুতি নয়।",
+    "reasonsUseful": "এই কারণগুলি দরকারী ছিল?",
+    "useful": "দরকারী",
+    "notUseful": "দরকারী নয়",
+    "reasonsSaved": "সংরক্ষণ হয়েছে; ভবিষ্যতের আবিষ্কার র‍্যাঙ্কিং এটিকে বিবেচনায় নেবে।",
+    "profileUnavailable": "প্রোফাইল অনুপলব্ধ",
+    "profileUnavailableDesc": "এই প্রোফাইলটি সরানো হয়েছে, গোপন মোডে রাখা হয়েছে, অথবা লিংকটি অবৈধ হতে পারে।",
+    "aboutMe": "আমার সম্পর্কে",
+    "lifestyleTraits": "জীবনধারা ও বৈশিষ্ট্য",
+    "openInApp": "Meetzo অ্যাপে খুলুন",
+    "exploreSingles": "Meetzo-তে সিঙ্গেলদের খুঁজুন"
   },
   "labels": {
     "woman": "নারী",
@@ -1234,7 +1263,8 @@
     "yearsOld": "__________ বছর।",
     "yourNamePreview": "আপনার নাম",
     "namePreviewCaption": "প্রোফাইলের প্রিভিউ — এইভাবে আপনাকে মিলতে দেখা যাবে ।",
-    "nameChangeLater": "আপনি পরে আপনার প্রোফাইলে এটি পরিবর্তন করতে পারেন ।"
+    "nameChangeLater": "আপনি পরে আপনার প্রোফাইলে এটি পরিবর্তন করতে পারেন ।",
+    "cityPlaceholder": "যেমন ঢাকা, চট্টগ্রাম, সিলেট"
   },
   "verify": {
     "title": "আপনার ইমেইল যাচাই করুন",
@@ -1599,7 +1629,21 @@
     "cookies": "কুকিজ",
     "guidelines": "নিয়মাবলী",
     "dataDeletion": "ডেটা মুছুন",
-    "refund": "ফেরত নীতি"
+    "refund": "ফেরত নীতি",
+    "linksLabel": "আইনি লিংক",
+    "supportLink": "সহায়তা",
+    "childSafetyLink": "শিশু সুরক্ষা",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "অ্যাডমিন কনসোল",
@@ -1883,7 +1927,8 @@
     "myPurchasesDesc": "প্ল্যান, প্যাক ও রিফান্ড",
     "rewardsHub": "পুরস্কার",
     "coupleSpace": "যৌথ স্থান",
-    "coupleSpaceDesc": "যৌথ স্মৃতি, মাইলফলক ও পরিকল্পনার ব্যক্তিগত জায়গা।"
+    "coupleSpaceDesc": "যৌথ স্মৃতি, মাইলফলক ও পরিকল্পনার ব্যক্তিগত জায়গা।",
+    "privacyCenterDesc": "আবিষ্কার, অবস্থান, বার্তা ধরে রাখা এবং ডিভাইস"
   },
   "error": {
     "title": "কিছু একটা ভুল হয়েছে",
@@ -2501,7 +2546,8 @@
     "confirm": "চেক-ইন নিশ্চিত করুন",
     "signIn": "চেক ইন করতে সাইন ইন করুন",
     "footnote": "চেক-ইন লিঙ্ক একবারেই ব্যবহারযোগ্য এবং সময়সীমিত।",
-    "error": "চেক-ইন সম্পন্ন করা যায়নি।"
+    "error": "চেক-ইন সম্পন্ন করা যায়নি।",
+    "eyebrow": "Meetzo ইভেন্ট"
   },
   "trustedContact": {
     "title": "বিশ্বস্ত যোগাযোগের আমন্ত্রণ গ্রহণ করুন",
@@ -2577,7 +2623,7 @@
     "passOwned": "পাস সক্রিয়",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "পুরস্কারটি ক্লেম করা যায়নি",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "আপনার অগ্রগতি ট্র্যাক করতে সাইন ইন করুন।",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "পরবর্তী স্তরের জন্য XP",
+    "dailyLogin": {
+      "dayStreak": "দিনের ধারাবাহিকতা",
+      "title": "দৈনিক লগইন বোনাস",
+      "alreadyCheckedIn": "আজ ইতিমধ্যে চেক ইন করেছেন!",
+      "pointsAwarded": "+{points} পয়েন্ট পেয়েছেন!",
+      "checkInFailed": "এখন চেক ইন করা যায়নি।",
+      "milestoneReached": "🎉 মাইলস্টোন পৌঁছেছেন! আপনার বোনাস পুরস্কার ক্লেম করুন!",
+      "dailyHint": "পয়েন্ট অর্জন করতে এবং ধারাবাহিকতা গড়তে প্রতিদিন লগইন করুন",
+      "claimed": "ক্লেম হয়েছে!",
+      "processing": "প্রক্রিয়া চলছে...",
+      "points": "+{points} পয়েন্ট"
+    },
+    "achievementsHint": "বোনাস লয়্যালটি পয়েন্ট পেতে মাইলস্টোন সম্পূর্ণ করুন।",
+    "claimButton": "ক্লেম করুন",
+    "claimedPoints": "+{points} লয়্যালটি পয়েন্ট ক্লেম হয়েছে!",
+    "claimUnavailable": "এখন ক্লেম করা যাচ্ছে না।",
+    "achievementItems": {
+      "first_match": {
+        "title": "প্রথম ম্যাচ",
+        "description": "Meetzo-তে আপনার প্রথম ম্যাচ পান"
+      },
+      "first_message": {
+        "title": "প্রথম বার্তা",
+        "description": "একটি ম্যাচকে আপনার প্রথম বার্তা পাঠান"
+      },
+      "profile_complete": {
+        "title": "প্রোফাইল সম্পূর্ণ",
+        "description": "সব প্রোফাইল বিভাগ পূরণ করুন"
+      },
+      "verified_account": {
+        "title": "যাচাইকৃত অ্যাকাউন্ট",
+        "description": "আপনার প্রোফাইল যাচাই করুন"
+      },
+      "first_super_like": {
+        "title": "Super Like স্টার",
+        "description": "আপনার প্রথম Super Like পাঠান"
+      },
+      "100_total_likes": {
+        "title": "লাইক প্রো",
+        "description": "মোট 100টি লাইক পাঠান"
+      },
+      "500_total_likes": {
+        "title": "ভালোবাসা প্রেমী",
+        "description": "মোট 500টি লাইক পাঠান"
+      },
+      "100_messages": {
+        "title": "গল্পের সঙ্গী",
+        "description": "100টি বার্তা পাঠান"
+      },
+      "5_referrals": {
+        "title": "বন্ধু নির্মাতা",
+        "description": "5টি সফল রেফারেল পান"
+      },
+      "first_referral": {
+        "title": "সহায়ক বীর",
+        "description": "সফলভাবে একজন বন্ধুকে রেফার করুন"
+      }
+    },
+    "profileBadges": "প্রোফাইল ব্যাজ",
+    "badgesSelectHint": "আপনার প্রোফাইলে দেখানোর জন্য সর্বোচ্চ 6টি ব্যাজ বেছে নিন",
+    "rewardsCatalog": "পুরস্কার ক্যাটালগ"
   },
   "accessibilityCenter": {
     "eyebrow": "অ্যাক্সেসিবিলিটি",
@@ -3265,7 +3372,7 @@
     "copied": "কপি হয়েছে",
     "close": "বন্ধ করুন",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "এন্ডপয়েন্ট ও প্রতিক্রিয়া বিভাগ অনুযায়ী দৈনিক অনুরোধের মোট হিসাব।",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{days} দিনে {requests}টি অনুরোধ",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "এই সময়ে এই কী-এর জন্য কোনো অনুরোধ রেকর্ড করা হয়নি।",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "ব্যবহারের ডেটা লোড করা যায়নি। আবার চেষ্টা করুন।",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "ব্যবহারের হিসাব {days} দিন ধরে রাখা হয়। অনুরোধের বডি, কোয়েরি স্ট্রিং, API কী এবং IP ঠিকানা সংরক্ষণ করা হয় না।",
+    "usageRevokedKey": "এই কী প্রত্যাহার করা হয়েছে; রিপোর্টে শুধু সংরক্ষিত ইতিহাস দেখানো হয়।",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "ভালো ডেটিংয়ের জন্য আপনার ব্যক্তিগত AI সহকারী। প্রোফাইল ফিডব্যাক, কথোপকথনে সাহায্য, ডেটের আইডিয়া এবং সম্পর্কের পরামর্শ পান।",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "AI ডেটিং কোচ লোড হচ্ছে...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "আপনার প্রোফাইল বিশ্লেষণ করুন এবং কার্যকর উন্নতি পান",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "যেকোনো কথোপকথনের পর্যায়ের জন্য বার্তার পরামর্শ পান",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "আপনার ম্যাচের জন্য তৈরি নিখুঁত ডেটের পরিকল্পনা করুন",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "ডেটিং সমস্যার জন্য বিশেষজ্ঞ নির্দেশনা",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "আপনার AI কোচের সাথে চলমান কথোপকথন",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "সময়ের সাথে আপনার প্রোফাইল স্কোর পর্যবেক্ষণ করুন",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "এখনও কোনো শক্তি শনাক্ত করা হয়নি। কী কাজ করছে তা দেখতে একটি বিশ্লেষণ চালান!",
+    "noImprovements": "কোনো বড় উন্নতির প্রয়োজন নেই। দারুণ কাজ!",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "এখনও কোনো ম্যাচ নেই। কাউকে খুঁজতে সোয়াইপ শুরু করুন!",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "যেসব রেড ফ্ল্যাগের দিকে নজর রাখবেন",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "একটি ম্যাচ ও কথোপকথনের পর্যায় বেছে নিন, তারপর পরামর্শ পান-এ ক্লিক করুন",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "হাইকিং, কফি, আর্ট (কমা দিয়ে আলাদা করুন)",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "এখনও কোনো ডেটের পরিকল্পনা নেই",
+    "noPlansDesc": "একটি ম্যাচ বেছে নিন, পছন্দ সেট করুন এবং ডেটের পরিকল্পনা করুন-এ ক্লিক করুন",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "যেমন, ৩ মাস, ১ বছর",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "আপনার মনে যা আছে তা বর্ণনা করুন...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "যোগাযোগ, আস্থা, ভবিষ্যতের পরিকল্পনা (কমা দিয়ে আলাদা করুন)",
+    "issuesHint": "নির্দিষ্ট সমস্যার কমা-বিচ্ছিন্ন তালিকা",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "একটি ম্যাচ বেছে নিন, আপনার উদ্বেগ বর্ণনা করুন এবং পরামর্শ পান-এ ক্লিক করুন",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "যেকোনো বিষয়ে আপনার AI ডেটিং কোচের সাথে কথোপকথন শুরু করুন",
+    "topicPlaceholder": "যেমন, প্রথম ডেটের উদ্বেগ কীভাবে সামলাবেন, প্রোফাইল ফিডব্যাক, কথোপকথনের দক্ষতা...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "আপনার সেশনের জন্য একটি বিষয় লিখুন",
+    "fillRequired": "অনুগ্রহ করে সব প্রয়োজনীয় ক্ষেত্র পূরণ করুন",
+    "error": "কিছু ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "আপনার ছবি, বায়ো এবং সামগ্রিক প্রোফাইল সম্পর্কে ব্যক্তিগত ফিডব্যাক পেতে প্রোফাইল বিশ্লেষণ করুন-এ ক্লিক করুন",
+    "noSessionsYet": "এখনও কোনো কোচিং সেশন নেই",
+    "noSessionsDesc": "ডেটিং-সম্পর্কিত যেকোনো বিষয়ে আপনার AI কোচের সাথে চ্যাট করতে একটি সেশন শুরু করুন",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "এখানে কোনো দ্রুত উন্নতি উপলব্ধ নেই",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "বনাম আপনার শীর্ষ ম্যাচগুলি"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "অনুরূপ সদস্যদের সাথে আপনার প্রোফাইলের তুলনা করা হচ্ছে…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "এখনও কোনো ডেটের আইডিয়া নেই",
+      "datesDesc": "আপনাদের দুজনের জন্য তৈরি ডেটের আইডিয়া তৈরি করুন।",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "আপনাদের কথোপকথন থেকে অন্তর্দৃষ্টি এখানে দেখা যাবে।",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "একসাথে পৌঁছানো মাইলফলক এখানে উদযাপন করা হবে।",
+      "patterns": "এখনও কোনো প্যাটার্ন ধরা পড়েনি",
+      "patternsDesc": "চ্যাট করতে থাকুন — পুনরাবৃত্ত প্যাটার্ন স্বয়ংক্রিয়ভাবে উঠে আসবে।"
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "আপনার প্রথম অন্তর্দৃষ্টি তৈরি করুন",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "আপনার কোচকে লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "এখনও কোনো কোচিং সেশন নেই",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "আপনাদের কথোপকথন যোগাযোগের ধরন সম্পর্কে কী প্রকাশ করে।",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "আপনার কোচকে যেকোনো কিছু জিজ্ঞাসা করুন…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "ডেটের আগে একটি উৎসাহবাণী",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "আপনার পরবর্তী ডেটের জন্য নতুন পরিকল্পনা",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "আপনি যা পাঠান তা উন্নত করুন",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "আপনার পরিস্থিতির জন্য নির্দেশনা",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "আপনার কোচের সাথে কথা বলতে সাইন ইন করুন।",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "আপনার প্রোফাইল, কথোপকথন ও ডেটের জন্য ব্যক্তিগত কোচিং।",
+    "welcomeTitle": "আপনার AI সম্পর্ক কোচ",
+    "datingCoachPlaceholder": "আপনার ডেটিং কোচকে জিজ্ঞাসা করুন..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "প্রোফাইল অপ্টিমাইজেশন, কথোপকথন বিশ্লেষণ, ডেট পরিকল্পনা এবং কৌশলের জন্য আপনার ব্যক্তিগত AI ডেটিং সহকারী",
+    "subtitle": "আপনার ডেটিং সাফল্য উন্নত করতে ব্যক্তিগত নির্দেশনা পান",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "আপনার AI ডেটিং কোচে স্বাগতম",
+      "description": "আপনার প্রোফাইল, কথোপকথন এবং ডেটিং কৌশল সম্পর্কে ব্যক্তিগত নির্দেশনা পান। আমাদের AI কোচ আপনার কার্যকলাপ বিশ্লেষণ করে কার্যকর সুপারিশ দেয়।",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "আপনার বর্তমান কার্যকলাপের ভিত্তিতে দ্রুত সুপারিশ",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "এই মুহূর্তে কোনো জরুরি সুপারিশ নেই। ভালো কাজ চালিয়ে যান!",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "নির্দিষ্ট উন্নতির সুপারিশসহ আপনার প্রোফাইলের AI-চালিত বিশ্লেষণ",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "নির্দিষ্ট ম্যাচগুলির সাথে আপনার চ্যাট প্যাটার্নের গভীর অনুসন্ধান",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "আপনার চ্যাট গতিবিদ্যা সম্পর্কে AI-চালিত অন্তর্দৃষ্টি",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "বিশ্লেষণের জন্য সংযোগ খুঁজতে সোয়াইপ শুরু করুন!",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "আপনাদের অভিন্ন আগ্রহের ভিত্তিতে AI-পরামর্শিত ডেটের আইডিয়া",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "অভিন্ন আগ্রহের ভিত্তিতে ব্যক্তিগত পরামর্শ",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "ব্যক্তিগত ডেটের আইডিয়া পেতে একটি ম্যাচ বেছে নিন"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "আপনার এখনও কোনো ম্যাচ নেই। আপনার মানুষকে খুঁজতে সোয়াইপ শুরু করুন।",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "ডেটিং সাফল্যের জন্য আপনার ব্যক্তিগত ৪ সপ্তাহের অ্যাকশন প্ল্যান",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "আপনার ব্যক্তিগত ডেটিং কোচের সাথে চ্যাট করুন",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "হাই! আমি আপনার AI ডেটিং কোচ",
+        "description": "আপনার প্রোফাইল, কথোপকথন, ডেট বা ডেটিং কৌশল সম্পর্কে আমাকে যেকোনো কিছু জিজ্ঞাসা করুন। আমি আপনাকে সফল হতে সাহায্য করতে এখানে আছি।",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "ডেটিং সম্পর্কে আমাকে যেকোনো কিছু জিজ্ঞাসা করুন...",
+      "noMessages": "একটি প্রশ্ন জিজ্ঞাসা করে কথোপকথন শুরু করুন!",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "আপনাদের কথোপকথন সুস্থ দেখাচ্ছে।",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "এই কথোপকথন কেমন চলছে তার একটি সারসংক্ষেপ।",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "ডেটিং ও সম্পর্কের জন্য ব্যক্তিগত কোচিং",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "আপনার এখনও কোনো ম্যাচ নেই।",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "আপনাদের দুজনের জন্য তৈরি ডেটের পরিকল্পনা তৈরি করুন।",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "এখনই কিছু লিখুন, কখন তা খুলবে তা বেছে নিন, এবং ভবিষ্যতের আপনাকে (বা যাঁর যত্ন নেন) ঠিক সঠিক মুহূর্তে তা পেতে দিন।",
+    "signIn": "আপনার টাইম ক্যাপসুল সিল ও খুলতে সাইন ইন করুন।",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title} {time}-এ খুলবে",
+    "loadError": "আমরা আপনার ক্যাপসুলগুলি লোড করতে পারিনি।",
+    "saveError": "আমরা সেই ক্যাপসুলটি সিল করতে পারিনি।",
+    "actionError": "সেই কাজটি হয়নি।",
+    "invalidDate": "একটি বৈধ আনলক তারিখ বেছে নিন।",
+    "sealedNotice": "সিল করা হয়েছে। মুহূর্ত এলে তা খুলবে।",
+    "openedNotice": "খোলা হয়েছে। ধীরে ধীরে উপভোগ করুন।",
+    "confirmCancel": "এই ক্যাপসুলটি প্রত্যাহার করবেন? প্রাপক কখনও তা দেখবেন না।",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "একটি ক্যাপসুলে একটি চিঠি, একটি প্রতিশ্রুতি, একটি ছবি বা আজকের একটি স্মৃতি থাকতে পারে।",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "এটি {time}-এ খুলবে। ভেতরের কথাগুলি ততক্ষণ রাখা থাকবে।",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "কেমন লাগল?",
+    "reacted": "আপনার প্রতিক্রিয়া প্রেরকের সাথে আছে।",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "একটি নতুন ক্যাপসুল সিল করুন",
+      "hint": "খোলার আগে শুধু আপনিই এটি সম্পাদনা করতে পারবেন। তারপর, এটি মুহূর্তের।",
+      "recipient": "এটি কার জন্য?",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "ভবিষ্যতে তাঁরা যা পড়বেন তা লিখুন…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "একটি নোট যোগ করুন (ঐচ্ছিক)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "আজ কেমন অনুভব করছেন?",
+      "moodLabel": "মেজাজ",
+      "veryLow": "খুব কম",
+      "veryHigh": "খুব বেশি",
+      "notePlaceholder": "মনে কিছু আছে?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "এখনও কোনো ডেটা নেই",
+      "noDataDesc": "বিশ্লেষণ দেখতে আপনার প্রথম মেজাজ চেক-ইন সম্পূর্ণ করুন।",
+      "noMoodData": "এখনও কোনো মেজাজ ডেটা উপলব্ধ নেই।"
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "ইতিহাস দেখতে কয়েকটি মুড চেক-ইন সম্পন্ন করুন।"
+      "noData": "ইতিহাস দেখতে কয়েকটি মুড চেক-ইন সম্পন্ন করুন।",
+      "checkinsTitle": "{day}: {count}টি চেক-ইন",
+      "hoverHint": "চেক-ইনের সংখ্যা দেখতে দিনের উপর হোভার করুন"
+    },
+    "moods": {
+      "happy": "খুশি",
+      "sad": "দুঃখিত",
+      "anxious": "উদ্বিগ্ন",
+      "energetic": "শক্তিশালী",
+      "tired": "ক্লান্ত",
+      "neutral": "নিরপেক্ষ",
+      "excited": "উত্তেজিত",
+      "stressed": "চাপে",
+      "relaxed": "শান্ত"
+    },
+    "categories": {
+      "emotional": "আবেগীয়",
+      "physical": "শারীরিক",
+      "social": "সামাজিক",
+      "career": "ক্যারিয়ার",
+      "relationships": "সম্পর্ক",
+      "personal_growth": "ব্যক্তিগত বৃদ্ধি",
+      "stress": "চাপ",
+      "sleep": "ঘুম",
+      "diet": "খাদ্যাভ্যাস",
+      "exercise": "ব্যায়াম",
+      "mindfulness": "মননশীলতা"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "AI-চালিত প্রোফাইল বিশ্লেষণ ও অপ্টিমাইজেশন",
+    "loadError": "অপ্টিমাইজার লোড করা যায়নি",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "এবং আরও {count}টি পরামর্শ"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "শীর্ষ পারফর্মারদের বেঞ্চমার্ক ডেটা আনা হচ্ছে",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "কোনো দ্রুত উন্নতি উপলব্ধ নেই"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "আপনার প্রোফাইল উন্নত করতে AI-চালিত পরামর্শ পান",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "পয়েন্ট অর্জন করুন, পুরস্কার আনলক করুন এবং আপনার অগ্রগতি ট্র্যাক করুন",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "আপনার পয়েন্টের ইতিহাস এখানে দেখা যাবে।",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Meetzo ঘুরতে ঘুরতে অর্জন আনলক করুন।",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "অতিরিক্ত বুস্ট ক্রেডিট • অগ্রাধিকার ম্যাচিং",
+      "gold": "দৈনিক Super Like • VIP সমর্থন • এক্সক্লুসিভ ইভেন্ট",
+      "platinum": "সাপ্তাহিক বুস্ট • বিনামূল্যে কমপ্লিমেন্ট • প্রাথমিক ফিচার অ্যাক্সেস",
+      "diamond": "সীমাহীন Super Likes • ব্যক্তিগত ম্যাচমেকার • বাস্তব ইভেন্ট"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{tier}-এর জন্য আরও {points} পয়েন্ট",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "সাইন ইন প্রয়োজন",
+    "signInRequiredDesc": "আপনার লয়্যালটি অবস্থা দেখতে ও পুরস্কার অর্জন করতে অনুগ্রহ করে সাইন ইন করুন।",
+    "diamondBenefitsTitle": "🎉 Diamond সুবিধা!",
+    "diamondUnlocked": "অভিনন্দন! আপনি এক্সক্লুসিভ Diamond টিয়ারের সুবিধা আনলক করেছেন:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "ইভেন্টের শিরোনাম লিখুন",
+      "descriptionPlaceholder": "আপনার ইভেন্ট বর্ণনা করুন...",
+      "tagsPlaceholder": "ট্যাগ1, ট্যাগ2, ট্যাগ3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "ভার্চুয়াল ইভেন্ট লোড হচ্ছে...",
+    "gridView": "গ্রিড ভিউ",
+    "listView": "তালিকা ভিউ"
   },
   "advancedSafety": {
     "title": "নিরাপত্তা ও আস্থার কেন্দ্র",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "আপনার ডেটিং প্যাটার্ন, ম্যাচ সম্ভাবনা এবং ব্যক্তিগত সুপারিশ সম্পর্কে AI-চালিত অন্তর্দৃষ্টি",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "এখনও কোনো শক্তি শনাক্ত করা হয়নি। আপনার শক্তিগুলি দেখতে প্রোফাইল সম্পূর্ণ করুন এবং আরও যুক্ত হোন!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "কোনো বড় সুযোগ শনাক্ত করা হয়নি। আপনি দারুণ করছেন!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "পরবর্তী বার্তায় সাড়ার হার",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "শেষ লগইনের পরের দিন",
+      "daysSinceLastMatch": "শেষ ম্যাচের পরের দিন",
+      "daysSinceLastMessage": "শেষ বার্তার পরের দিন"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "প্রিমিয়াম ফিচার, ভার্চুয়াল মুদ্রা এবং এক্সক্লুসিভ আইটেম দিয়ে আপনার অভিজ্ঞতা আপগ্রেড করুন",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "পিরিয়ডের শেষে বাতিল করুন",
+      "confirmCancel": "আপনি কি নিশ্চিত যে বাতিল করতে চান?",
+      "confirmPause": "আপনি কি নিশ্চিত যে বিরতি দিতে চান? আপনি প্রিমিয়াম ফিচারের অ্যাক্সেস হারাবেন।",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "কয়েন, জেম, বুস্ট এবং এক্সক্লুসিভ আইটেম কিনুন",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "প্রোফাইল থিম ও ব্যাজ",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "অবৈধ বা মেয়াদোত্তীর্ণ কোড",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "পর্যালোচনাধীন"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "এক জায়গায় সব উন্নত প্ল্যাটফর্ম মডিউল ঘুরুন ও পরীক্ষা করুন",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "ইকোসিস্টেম মডিউলগুলিতে অ্যাক্সেস পেতে আপনাকে সাইন ইন করতে হবে",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "কোলাবোরেটিভ ফিল্টারিং, কন্টেন্ট-ভিত্তিক এবং প্রসঙ্গ-ভিত্তিক ব্যান্ডিটসহ হাইব্রিড ML সুপারিশ",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "ভার্চুয়াল মুদ্রা, সাবস্ক্রিপশন এবং ক্রিয়েটর টুলসহ ডিজিটাল পণ্যের মার্কেটপ্লেস",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "দাম: কম থেকে বেশি",
+        "priceDesc": "দাম: বেশি থেকে কম"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "প্রতি ব্যবহারকারীর জন্য সর্বোচ্চ {max}",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "ক্রয় ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "আপনার ফিল্টার বা অনুসন্ধানের শব্দ সামঞ্জস্য করার চেষ্টা করুন",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "প্রগতিশীল রোলআউট, টার্গেটিং নিয়ম, A/B টেস্টিং ইন্টিগ্রেশন এবং রিয়েল-টাইম মূল্যায়ন",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "আপনার ফিল্টার বা অনুসন্ধান সামঞ্জস্য করার চেষ্টা করুন",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "সংযোগ ব্যবস্থাপনা, পারস্পরিক আবিষ্কার, প্রভাব স্কোর, আস্থা স্কোর এবং গ্রাফ সুপারিশ",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "সংযোগ যোগ করে আপনার নেটওয়ার্ক তৈরি শুরু করুন",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "কোনো পারস্পরিক সংযোগ পাওয়া যায়নি",
+      "noMutualConnectionsDesc": "পারস্পরিক সংযোগ খুঁজতে আরও মানুষের সাথে যুক্ত হোন",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "এখনও কোনো আস্থা স্কোর পরীক্ষা করা হয়নি",
+      "noTrustScoresDesc": "তাঁদের আস্থা স্কোর দেখতে একটি ব্যবহারকারী ID লিখুন"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "রাজস্ব মেট্রিক, রিটেনশন কোহর্ট, ফানেল বিশ্লেষণ, স্বয়ংক্রিয় অন্তর্দৃষ্টি এবং কাস্টম ড্যাশবোর্ড",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "প্রতি ব্যবহারকারীর গড় রাজস্ব",
+        "arppu": "পেমেন্টকারী প্রতি ব্যবহারকারীর গড় রাজস্ব",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "গড় সপ্তাহ 1 রিটেনশন",
+        "avgWeek4Retention": "গড় সপ্তাহ 4 রিটেনশন",
+        "avgWeek12Retention": "গড় সপ্তাহ 12 রিটেনশন"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "অ্যানালিটিক্স সেটিংসে ফানেল তৈরি করুন",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "ডেটা দেখতে কোহর্ট বিশ্লেষণ চালান",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "স্বয়ংক্রিয় সুপারিশ দেখতে ইনসাইট তৈরি চালান"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "ML-ভিত্তিক শনাক্তকরণ, মানব পর্যালোচনা ওয়ার্কফ্লো, নীতি প্রয়োগ এবং স্বচ্ছতা রিপোর্টিং",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "আমাদের মডারেশন নীতিগুলি কোনো পাঠ্য কীভাবে মূল্যায়ন করবে তা দেখতে যেকোনো পাঠ্য লিখুন",
+      "placeholder": "বিশ্লেষণের জন্য পাঠ্য লিখুন...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "স্বাধীন ডিপ্লয়মেন্টসহ মডুলার মাইক্রোসার্ভিস",
+        "item2": "রিয়েল-টাইম WebSocket সমর্থনসহ ইভেন্ট-চালিত আর্কিটেকচার",
+        "item3": "সব পরিষেবা জুড়ে শেয়ার করা TypeScript টাইপ"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "হাইব্রিড ML মডেলসহ AI-চালিত সুপারিশ",
+        "item2": "ভার্চুয়াল মুদ্রা ও ক্রিয়েটর অর্থনীতিসহ মার্কেটপ্লেস",
+        "item3": "প্রগতিশীল রোলআউট ও A/B টেস্টিংসহ ফিচার ফ্ল্যাগ",
+        "item4": "প্রভাব স্কোরিং ও আস্থা মেট্রিকসহ সোশ্যাল গ্রাফ"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "সব মডিউলের জন্য REST + WebSocket API",
+        "item2": "শেয়ার করা অথেন্টিকেশন ও ব্যবহারকারী প্রসঙ্গ",
+        "item3": "পরিষেবাগুলির মধ্যে রিয়েল-টাইম ইভেন্ট স্ট্রিমিং"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "কোলাবোরেটিভ ফিল্টারিং, কন্টেন্ট-ভিত্তিক ফিল্টারিং এবং হাইব্রিড পদ্ধতিসহ মাল্টি-স্ট্র্যাটেজি সুপারিশ সিস্টেম"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "প্রতিটি ডেটের পর একটি ব্যক্তিগত, সৎ চেকপয়েন্ট — আপনি কেমন অনুভব করলেন, কী স্ফুলিঙ্গ তুলল এবং পরবর্তীতে আপনার কী প্রয়োজন। আপনারা দুজনেই ভাগ করতে চাইলে তবেই আপনার ম্যাচের সাথে শেয়ার করুন।",
+    "signIn": "আপনার ডেট নিয়ে ভাবতে সাইন ইন করুন।",
+    "loadError": "আমরা আপনার প্রতিফলনগুলি লোড করতে পারিনি।",
+    "saveError": "আমরা সেই প্রতিফলনটি সংরক্ষণ করতে পারিনি।",
+    "deleteError": "সেই প্রতিফলনটি মোছা যায়নি।",
+    "mutualError": "আমরা এখনই পারস্পরিক দৃশ্যটি লোড করতে পারিনি।",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "সংরক্ষণ করা হয়েছে। সৎ ডেটা, যত্নে রাখা।",
+    "savedLowComfort": "সংরক্ষণ করা হয়েছে। যা ঘটেছে তা গুরুত্বপূর্ণ — আপনি যদি অনিরাপদ বোধ করেন, অনুগ্রহ করে এখনই যোগাযোগ করুন।",
+    "pickPartner": "এই প্রতিফলনটি কার সম্পর্কে তা বেছে নিন।",
+    "confirmDelete": "এই প্রতিফলনটি মুছবেন? এটি আর ফেরানো যাবে না।",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "শোনাচ্ছে এই ডেটটি নিরাপদ বোধ হয়নি। ভদ্রতার চেয়ে আপনি বেশি গুরুত্বপূর্ণ।",
+    "safetyLink": "সেফটি সেন্টার খুলুন",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "নতুন আগে। প্রতি এন্ট্রিতে অংশীদারের দৃশ্যমানতা টগল করতে শেয়ার আইকনে ট্যাপ করুন।",
+      "empty": "এখনও কিছু প্রতিফলিত হয়নি। আপনার প্রথম এন্ট্রিতে এক মিনিটের কম সময় লাগবে।",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "আর কয়েকটি প্রতিফলন, এবং এখানে একটি স্পার্ক ট্রেন্ড দেখা যাবে।",
+      "trendUp": "স্পার্ক বাড়ছে (+{value} আপনার আগের পাঁচটির বিপরীতে)।",
+      "trendDown": "স্পার্ক কমছে (−{value} আপনার আগের পাঁচটির বিপরীতে)।",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count}টি প্রতিফলনে স্বস্তির উদ্বেগ চিহ্নিত হয়েছে।",
+      "tags": "আপনার জন্য যেসব ট্যাগ দেখা যায়",
+      "tagStat": "{count}× · গড় মেজাজ {mood}",
+      "noTags": "প্যাটার্ন দেখতে আপনার প্রতিফলন ট্যাগ করুন।",
+      "notes": "আপনার ডেটা যা বলছে",
+      "noNotes": "আপনি প্রতিফলিত করতে থাকলেই প্যাটার্ন উঠে আসবে।"
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "আপনারা দুজনেই একই ডেটের জন্য প্রতিফলন শেয়ার করলে, আপনারা দুজনেই একটি মৃদু সারিবদ্ধতা পড়া দেখবেন — কখনও কাঁচা নোট নয়।",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "শুধু মেজাজ, শক্তি, স্পার্ক, রায় এবং ট্যাগই কখনও শেয়ার করা হয়। নোট ও স্বস্তি সবসময় ব্যক্তিগত থাকে।",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "{count}টি পারস্পরিক ডেট প্রকাশিত",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "একই ডেটের জন্য আপনাদের দুজনকেই একটি প্রতিফলন শেয়ার করতে হবে। একবার দুজনেই করলে, এটি এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।",
+      "deltas": "Δ মেজাজ {mood} · Δ শক্তি {energy} · Δ স্পার্ক {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "পর্যাপ্ত সদস্য যোগ হলেই কোহর্ট দেখা যাবে।",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "রূপান্তর বিশ্লেষণ দেখতে একটি ফানেল নির্ধারণ করুন।",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "ডেটা জমা হলেই অন্তর্দৃষ্টি দেখা যাবে।",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "প্রোডাক্ট অ্যানালিটিক্স ও বৃদ্ধি",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "এই সোশ্যাল লিংকটি সরাবেন?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "অন্যান্য সদস্যদের সমর্থন এখানে দেখা যাবে।",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "আপনার সোশ্যাল প্রুফ পরিচালনা করতে সাইন ইন করুন।",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "যাচাই ও সমর্থন দিয়ে আস্থা তৈরি করুন",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "অন্যান্য সদস্যরা এই প্রোফাইলকে কতটা বিশ্বাস করেন",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "একটি ব্যবহারকারী ID লিখুন",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "এই সদস্যের নেটওয়ার্কে কতটা প্রভাব রয়েছে",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "আপনার নেটওয়ার্ক বাড়াতে মানুষের সাথে যুক্ত হোন।",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "এই সদস্যের সাথে কোনো পারস্পরিক সংযোগ পাওয়া যায়নি।",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "আপনার নেটওয়ার্ক বাড়ার সাথে সাথে সুপারিশ দেখা যাবে।",
+    "noTrustScores": "এখনও কোনো আস্থা স্কোর নেই",
+    "noTrustScoresDesc": "হিসাব হলেই আস্থা স্কোর এখানে দেখা যাবে।",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "অন্য একটি অনুসন্ধান বা বিভাগ চেষ্টা করুন।",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "দাম: কম থেকে বেশি",
+      "priceDesc": "দাম: বেশি থেকে কম"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "প্রোফাইলের সাজ ও সুবিধায় ক্রেডিট খরচ করুন",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "আমাদের মেন্টর ও বিশেষজ্ঞদের সাথে পরিচিত হোন",
+    "creatorsSubtitle": "অভিজ্ঞ ক্রিয়েটরদের সাথে যুক্ত হোন যাঁরা Meetzo-তে আপনার যাত্রায় পথ দেখাতে পারেন",
+    "searchCreatorsPlaceholder": "ক্রিয়েটর খুঁজুন...",
+    "allSpecialties": "সব বিশেষত্ব",
+    "datingCoach": "ডেটিং কোচ",
+    "communication": "যোগাযোগ",
+    "verifiedBadge": "যাচাইকৃত",
+    "reviewsCount": "{count}টি পর্যালোচনা",
+    "sessionsCount": "{count}টি সেশন",
+    "close": "বন্ধ করুন",
+    "messageCreator": "{name}-কে বার্তা পাঠান",
+    "message": "বার্তা",
+    "viewProfile": "প্রোফাইল দেখুন",
+    "noCreatorsFound": "আপনার অনুসন্ধানের সাথে মিলে এমন কোনো ক্রিয়েটর পাওয়া যায়নি।",
+    "loadCreatorsError": "ক্রিয়েটর লোড করতে ত্রুটি: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "শুরু করতে একটি ফ্ল্যাগ তৈরি করুন।",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "ফিচার রোলআউট ও পরীক্ষা পরিচালনা করুন",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "প্রতি লাইনে একটি নিয়ম…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "কমা দিয়ে ট্যাগগুলো আলাদা করুন।",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "আমন্ত্রণ লোড হচ্ছে",
+    "joinRequestsFor": "{name}-এর জন্য যোগদানের অনুরোধ",
+    "membershipRequests": "সদস্যতার অনুরোধ",
+    "membershipRequestsDesc": "যাঁরা এই গ্রুপে যোগ দিতে চেয়েছেন তাঁদের পর্যালোচনা করুন।"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "মূল্যায়নটি লোড করা যায়নি",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "এখনও কোনো ব্যক্তিত্বের ডেটা নেই",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Android-এর জন্য Meetzo",
+    "title": "Google Play-তে Meetzo পান",
+    "redirecting": "আপনাকে Google Play Store-এ অফিসিয়াল Meetzo Android অ্যাপে পাঠানো হচ্ছে।",
+    "button": "Google Play থেকে ডাউনলোড করুন",
+    "continueWeb": "Meetzo Web-এ চালিয়ে যান"
+  },
+  "ecosystemDemo": {
+    "loading": "লোড হচ্ছে...",
+    "title": "ইকোসিস্টেম ফিচার ডেমো",
+    "requiresAuth": "প্রমাণীকরণ প্রয়োজন",
+    "footerNote": "সব এন্ডপয়েন্টের জন্য বৈধ JWT প্রমাণীকরণ প্রয়োজন। API এক্সপ্লোরার ব্যবহার করুন বা আপনার অ্যাপে একীভূত করুন।",
+    "tabPersonality": "AI ব্যক্তিত্ব",
+    "tabSocial": "সোশ্যাল গ্রাফ",
+    "tabCreator": "ক্রিয়েটর অর্থনীতি",
+    "tabAnalytics": "প্রেডিক্টিভ অ্যানালিটিক্স",
+    "tabHealth": "সম্পর্কের স্বাস্থ্য",
+    "tabSafety": "উন্নত নিরাপত্তা",
+    "personalityEmpty": "আপনার ব্যক্তিত্ব প্রোফাইল দেখতে \"Load Data\"-তে ক্লিক করুন",
+    "traitOpenness": "খোলামন্যতা",
+    "traitConscientiousness": "দায়িত্বশীলতা",
+    "traitExtraversion": "বহির্মুখিতা",
+    "traitAgreeableness": "সম্মতিশীলতা",
+    "traitEmotionalStability": "আবেগীয় স্থিতিশীলতা",
+    "mbtiType": "MBTI ধরন",
+    "attachmentStyle": "সংযুক্তি শৈলী",
+    "loveLanguage": "ভালোবাসার ভাষা",
+    "communication": "যোগাযোগ",
+    "conflictStyle": "সংঘাত শৈলী",
+    "personalizedInsights": "ব্যক্তিগত অন্তর্দৃষ্টি",
+    "categoryLabel": "বিভাগ: {category}",
+    "noFriendRecs": "এখনও কোনো বন্ধু সুপারিশ নেই। ব্যক্তিগত পরামর্শ পেতে আপনার প্রোফাইল সম্পূর্ণ করুন।",
+    "recommendedConnections": "সুপারিশকৃত সংযোগ",
+    "userLabel": "ব্যবহারকারী {id}...",
+    "matchScore": "ম্যাচ: {score}%",
+    "connect": "সংযুক্ত হোন",
+    "creatorEmpty": "আপনার অ্যানালিটিক্স ড্যাশবোর্ড দেখতে ক্রিয়েটর হোন",
+    "subscribers": "সাবস্ক্রাইবার",
+    "revenue": "রাজস্ব",
+    "churnRate": "চার্ন রেট",
+    "topContent": "শীর্ষ কন্টেন্ট",
+    "topPerformingContent": "সেরা পারফর্মিং কন্টেন্ট",
+    "contentStats": "{views} ভিউ · ${earnings} অর্জন",
+    "loadingChurn": "চার্ন পূর্বাভাস লোড হচ্ছে...",
+    "churnRiskTitle": "চার্ন ঝুঁকি মূল্যায়ন",
+    "churnRiskDesc": "আগামী 30 দিনে ব্যবহারকারী ছেড়ে যাওয়ার সম্ভাবনা",
+    "keyRiskFactors": "মূল ঝুঁকির কারণ",
+    "recommendedActions": "সুপারিশকৃত পদক্ষেপ",
+    "healthEmptyTitle": "সম্পর্কের স্বাস্থ্য দেখতে একটি দম্পতি বেছে নিন",
+    "healthEmptyDesc": "এই ফিচারের জন্য সক্রিয় দম্পতি সংযোগ প্রয়োজন",
+    "healthScoreTitle": "সম্পর্কের স্বাস্থ্য স্কোর",
+    "healthScoreDesc": "সামগ্রিক সুস্থতা মূল্যায়ন",
+    "activeAlerts": "সক্রিয় সতর্কতা",
+    "severityLabel": "তীব্রতা: {severity}/10",
+    "loadingSafety": "নিরাপত্তা স্কোর লোড হচ্ছে...",
+    "safetyScoreTitle": "নিরাপত্তা স্কোর",
+    "safetyScoreDesc": "আপনার প্ল্যাটফর্ম নিরাপত্তা রেটিং",
+    "earnedBadges": "অর্জিত ব্যাজ",
+    "scoreLabel": "স্কোর: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "ঘোষণা বন্ধ করুন",
+    "maintenance": "{product} আপডেট হচ্ছে। কিছু ফিচার অল্প সময়ের জন্য অনুপলব্ধ থাকতে পারে।"
+  },
+  "connectionReadiness": {
+    "title": "সংযোগের প্রস্তুতি",
+    "description": "একটি ব্যক্তিগত প্রতিফলন যা আপনাকে বুঝতে সাহায্য করে কী প্রস্তুত লাগছে এবং কী আরও সময় নিতে পারে। আপনার উত্তরগুলি ম্যাচগুলির সাথে শেয়ার করা হয় না।",
+    "refresh": "প্রস্তুতি চেক-ইন রিফ্রেশ করুন",
+    "scaleHint": "প্রতিটি বিবৃতির জন্য একটি উত্তর বেছে নিন। 1 = একদমই না · 5 = খুব বেশি",
+    "scoreOf": "5-এর মধ্যে {score}",
+    "attemptsLabel": "সম্পূর্ণ চেক-ইন: {count}",
+    "save": "ব্যক্তিগত চেক-ইন সংরক্ষণ করুন",
+    "saving": "সংরক্ষণ হচ্ছে…",
+    "latestLabel": "সর্বশেষ প্রতিফলন: {score}% · {archetype}",
+    "loadError": "আপনার প্রস্তুতি চেক-ইন লোড করা যায়নি।",
+    "saveError": "আপনার চেক-ইন সংরক্ষণ করা যায়নি।",
+    "savedNotice": "আপনার ব্যক্তিগত চেক-ইন সংরক্ষণ হয়েছে।",
+    "updateRequired": "এই মূল্যায়ন সম্পূর্ণ করতে অ্যাপ আপডেট দরকার। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
+    "questions": {
+      "rq_past_peace": "আমি আমার অতীত সম্পর্কের ইতিহাসের গুরুত্বপূর্ণ অংশগুলির সাথে শান্তি স্থাপন করেছি।",
+      "rq_knowing_self": "আমি কে এবং সম্পর্ক থেকে কী চাই সে সম্পর্কে আমার স্পষ্ট ধারণা আছে।",
+      "rq_life_stability": "আমার বর্তমান জীবন একটি সম্পর্কের জন্য জায়গা করে দেওয়ার মতো যথেষ্ট স্থির লাগে।",
+      "rq_emotional_availability": "আমি নতুন কারো সাথে পরিচিত হতে আবেগগতভাবে উপলব্ধ বোধ করি।",
+      "rq_calm_disagreement": "আমি শান্তভাবে ও সম্মানের সাথে মতবিরোধ মোকাবেলা করতে পারি।",
+      "rq_time_energy": "ডেটিং-এ বিনিয়োগ করার জন্য আমার সময় ও শক্তি আছে।",
+      "rq_trust_judgment": "নতুন একজনকে জানার সময় আমি আমার বিচারবুদ্ধির উপর আস্থা রাখি।",
+      "rq_needs_communication": "আমি আমার প্রয়োজন ও সীমানা স্পষ্টভাবে জানাতে পারি।"
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "অনুমোদিত স্টাফ অ্যাকাউন্ট দিয়ে সাইন ইন করুন।",
+    "restrictedWorkspace": "সীমাবদ্ধ স্টাফ ওয়ার্কস্পেস",
+    "recentAudit": "সাম্প্রতিক মডারেশন অডিট",
+    "waitingOnUser": "ব্যবহারকারীর জন্য অপেক্ষায়",
+    "operationsTitle": "Meetzo অপারেশন",
+    "signalsNote": "সিগন্যালগুলি শুধু পর্যালোচনার সহায়ক। অ্যাকাউন্ট নিষিদ্ধ করতে মানব সিদ্ধান্ত প্রয়োজন এবং আপিলের পথ থাকে।",
+    "replyPlaceholder": "উত্তর (ঐচ্ছিক)",
+    "operationsSubtitle": "কেসের সিদ্ধান্ত, ধাপে ধাপে রিলিজ, প্রোডাক্ট সিগন্যাল এবং ওয়ার্কার স্বাস্থ্য।"
+  },
+  "spotlightAnalytics": {
+    "title": "Spotlight অ্যানালিটিক্স",
+    "subtitle": "আপনার Spotlight প্লেসমেন্টের পারফরম্যান্স পর্যবেক্ষণ করুন",
+    "exportReport": "রিপোর্ট রপ্তানি করুন",
+    "lastDays": "শেষ {days} দিন",
+    "viewTitle": "Spotlight অ্যানালিটিক্স দেখুন",
+    "viewDesc": "বিস্তারিত অ্যানালিটিক্স দেখতে একটি Spotlight বেছে নিন",
+    "yourSessions": "আপনার Spotlight সেশন",
+    "chooseSession": "একটি সেশন বেছে নিন",
+    "sessionOption": "{date} · {minutes} মিনিট · {impressions} ইমপ্রেশন",
+    "spotlightIdPlaceholder": "Spotlight ID লিখুন বা লিংক পেস্ট করুন...",
+    "viewAnalytics": "অ্যানালিটিক্স দেখুন",
+    "sessionsLoadError": "আপনার Spotlight সেশন লোড করা যায়নি। আপনি এখনও একটি সেশন ID লিখতে পারেন।",
+    "noSpotlightSelected": "কোনো Spotlight বেছে নেওয়া হয়নি",
+    "selectSpotlightHint": "অ্যানালিটিক্স দেখতে উপরে একটি Spotlight বেছে নিন",
+    "impressions": "ইমপ্রেশন",
+    "uniqueViewers": "অনন্য দর্শক",
+    "profileViews": "প্রোফাইল ভিউ",
+    "matches": "ম্যাচ",
+    "failedToLoad": "অ্যানালিটিক্স লোড করা যায়নি",
+    "engagementRate": "এনগেজমেন্ট রেট",
+    "engagementDesc": "নির্বাচিত সময়ের ইমপ্রেশন দিয়ে ভাগ করা প্রোফাইল ক্লিক।"
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "API ব্যবস্থাপনায় অ্যাক্সেস পেতে অনুগ্রহ করে সাইন ইন করুন।",
+    "subtitle": "API কী, ফিচার ফ্ল্যাগ এবং পরীক্ষা পরিচালনা করুন",
+    "keysTitle": "API কী",
+    "loadingKeys": "API কী লোড হচ্ছে...",
+    "loadError": "API কী লোড করতে ত্রুটি: {error}",
+    "noKeys": "কোনো API কী পাওয়া যায়নি। নিচে একটি তৈরি করুন।",
+    "scopesLabel": "স্কোপ: {scopes}",
+    "createdLabel": "তৈরি: {date}",
+    "revoke": "প্রত্যাহার করুন",
+    "createKeyTitle": "নতুন কী তৈরি করুন",
+    "keyNamePlaceholder": "কী-এর নাম",
+    "selectScopes": "স্কোপ বেছে নিন",
+    "createKeyButton": "API কী তৈরি করুন",
+    "flagsTitle": "ফিচার ফ্ল্যাগ",
+    "loadingFlags": "ফিচার ফ্ল্যাগ লোড হচ্ছে...",
+    "enabled": "সক্রিয়",
+    "experimentsTitle": "পরীক্ষা",
+    "loadingExperiments": "পরীক্ষা লোড হচ্ছে...",
+    "assign": "অ্যাসাইন করুন",
+    "defaultKeyName": "নতুন API কী"
+  },
+  "wallet": {
+    "title": "আমার ওয়ালেট",
+    "signInRequired": "আপনার ওয়ালেট দেখতে অনুগ্রহ করে সাইন ইন করুন।",
+    "subtitle": "আপনার ভার্চুয়াল মুদ্রার ব্যালেন্স অর্জন করুন, খরচ করুন এবং ট্র্যাক করুন",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "গিফ্ট টোকেন",
+    "earnByParticipating": "সক্রিয় অংশগ্রহণের মাধ্যমে অর্জন করুন",
+    "coinUse": "বুস্ট, উপহার এবং প্রিমিয়াম ফিচারের জন্য ব্যবহার করুন",
+    "weeklyBonus": "সাপ্তাহিক বোনাস",
+    "weeklyBonusRemaining": "700 কয়েন অবশিষ্ট",
+    "claimBonus": "বোনাস ক্লেম করুন",
+    "viewHistory": "ইতিহাস দেখুন",
+    "sendToFriends": "বন্ধু ও ম্যাচদের পাঠান",
+    "sendAsGifts": "আপনার ম্যাচদের উপহার হিসেবে পাঠান",
+    "sendGift": "উপহার পাঠান",
+    "transactionHistory": "লেনদেনের ইতিহাস",
+    "quickActions": "দ্রুত অ্যাকশন",
+    "quickActionsDesc": "তাৎক্ষণিক কয়েন অর্জন বা খরচ করুন",
+    "dailyLogin": "দৈনিক লগইন",
+    "earnCoinsAmount": "{count} কয়েন অর্জন করুন",
+    "claimNow": "এখনই ক্লেম করুন",
+    "completeProfile": "প্রোফাইল সম্পূর্ণ করুন",
+    "completed": "সম্পূর্ণ",
+    "viewMatches": "ম্যাচ দেখুন",
+    "view": "দেখুন",
+    "recentActivity": "সাম্প্রতিক কার্যকলাপ",
+    "recentActivityDesc": "আপনার সাম্প্রতিক কয়েন আয় ও ব্যয়",
+    "balanceLabel": "ব্যালেন্স: {balance}",
+    "noTransactions": "এখনও কোনো লেনদেনের ইতিহাস নেই",
+    "loadError": "ওয়ালেট লোড করতে ত্রুটি: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "কমিউনিটি সুপারিশ",
+    "signInDesc": "ব্যক্তিগত সুপারিশ পেতে অনুগ্রহ করে সাইন ইন করুন।",
+    "title": "সুপারিশকৃত কমিউনিটি",
+    "subtitle": "আপনার আগ্রহ ও সংযোগের ভিত্তিতে আমাদের মনে হয় আপনি পছন্দ করবেন এমন কমিউনিটি",
+    "loadError": "সুপারিশ লোড করতে ত্রুটি: {error}",
+    "members": "{count} সদস্য",
+    "activity": "{score} কার্যকলাপ",
+    "whyRecommended": "কেন সুপারিশ করা হয়েছে:",
+    "joined": "যোগ দিয়েছেন",
+    "joining": "যোগ দিচ্ছেন…",
+    "joinCommunity": "কমিউনিটিতে যোগ দিন",
+    "share": "শেয়ার করুন",
+    "noRecommendations": "এখনও কোনো সুপারিশ নেই",
+    "noRecommendationsDesc": "ব্যক্তিগত কমিউনিটি সুপারিশ পেতে আপনার প্রোফাইল সম্পূর্ণ করুন এবং অ্যাপে যুক্ত হোন।",
+    "completeProfile": "আপনার প্রোফাইল সম্পূর্ণ করুন",
+    "joinedNotice": "{name}-এ যোগ দিয়েছেন",
+    "alreadyMemberNotice": "আপনি ইতিমধ্যে {name}-এর সদস্য",
+    "joinError": "এই কমিউনিটিতে যোগ দেওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+    "linkCopied": "লিংক ক্লিপবোর্ডে কপি হয়েছে",
+    "copyLinkHint": "শেয়ার করতে আপনার অ্যাড্রেস বার থেকে পেজ লিংক কপি করুন"
   }
 }

@@ -769,14 +769,14 @@ function DiscoverEventsView({
             <button
               onClick={() => setViewMode("grid")}
               className={`p-2.5 rounded-xl transition-colors ${viewMode === "grid" ? "bg-primary text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-              aria-label="Grid view"
+              aria-label={t("gridView")}
             >
               <Grid className="w-5 h-5" />
             </button>
             <button
               onClick={() => setViewMode("list")}
               className={`p-2.5 rounded-xl transition-colors ${viewMode === "list" ? "bg-primary text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-              aria-label="List view"
+              aria-label={t("listView")}
             >
               <List className="w-5 h-5" />
             </button>
@@ -938,7 +938,7 @@ function CreateEventView({ form, setForm, creating, onSubmit, onCancel }: Create
                 type="text"
                 value={form.title}
                 onChange={e => setForm({ ...form, title: e.target.value })}
-                placeholder="Enter event title"
+                placeholder={t("create.eventTitlePlaceholder")}
                 className="input-field"
                 required
               />
@@ -948,7 +948,7 @@ function CreateEventView({ form, setForm, creating, onSubmit, onCancel }: Create
               <textarea
                 value={form.description}
                 onChange={e => setForm({ ...form, description: e.target.value })}
-                placeholder="Describe your event..."
+                placeholder={t("create.descriptionPlaceholder")}
                 rows={4}
                 className="input-field"
               />
@@ -980,7 +980,7 @@ function CreateEventView({ form, setForm, creating, onSubmit, onCancel }: Create
                 type="text"
                 value={form.tags}
                 onChange={e => setForm({ ...form, tags: e.target.value })}
-                placeholder="tag1, tag2, tag3"
+                placeholder={t("create.tagsPlaceholder")}
                 className="input-field"
               />
             </div>

@@ -38,7 +38,7 @@ export function VirtualEconomyDashboard() {
       const response = await apiFetch("/api/admin/ecosystem/currencies", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, symbol, type: "virtual" }),
+        body: JSON.stringify({ name, symbol, type: "earned" }),
       });
       if (!response.ok) throw new Error(`Could not create currency (${response.status})`);
       return response.json();

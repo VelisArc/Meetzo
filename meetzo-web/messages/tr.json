@@ -237,7 +237,7 @@
     "yesterday": "Dün",
     "send": "Gönder",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "YZ destekli profil analizi ve iyileştirme",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "Herkese açık",
     "visibility_private": "Özel",
     "visibility_hidden": "Gizli",
-    "visibility_invite_only": "Yalnızca davetle"
+    "visibility_invite_only": "Yalnızca davetle",
+    "removeAttachment": "Eki kaldır"
   },
   "matches": {
     "title": "Eşleşmeler",
@@ -569,7 +570,14 @@
     "suggestOpeners": "Sohbete başlama önerileri",
     "refreshOpeners": "Yeni fikirler al",
     "editBeforeSending": "Düzenlemek için bir başlangıç seç; Gönder'e dokunana kadar mesaj gönderilmez.",
-    "browseCuratedOpeners": "Sohbet başlatıcılara göz at"
+    "browseCuratedOpeners": "Sohbet başlatıcılara göz at",
+    "transcribeVoiceNote": "Sesli notu yazıya dök",
+    "scheduleMessage": "Mesajı zamanla",
+    "pendingCount": "{count} bekliyor",
+    "deliverAt": "Teslim zamanı",
+    "schedulePlaintext": "Düz metin mesajı zamanla",
+    "schedulePlaintextNote": "Mesaj düz metin olarak saklanır ve seçilen zamanda bu eşleşmeye teslim edilir. Beklerken iptal edebilirsiniz.",
+    "cancelScheduled": "İptal Et"
   },
   "activity": {
     "title": "Aktivite",
@@ -954,7 +962,11 @@
     "digitLabel": "Rakam {index}",
     "resetCodeGroupLabel": "6 haneli sıfırlama kodu",
     "codeIncomplete": "Lütfen 6 haneli doğrulama kodunun tamamını gir.",
-    "resetCodeIncomplete": "6 haneli kodun tamamını gir."
+    "resetCodeIncomplete": "6 haneli kodun tamamını gir.",
+    "twoFactorTitle": "İki Faktörlü Kimlik Doğrulama",
+    "twoFactorDesc": "Bu hesap bir kimlik doğrulayıcı uygulamayla korunuyor.",
+    "twoFactorCodeLabel": "Kimlik doğrulama veya yedek kodu",
+    "twoFactorPlaceholder": "123456 veya XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "Tercihler",
@@ -1031,7 +1043,8 @@
     "diet": "Beslenme",
     "politics": "Politika",
     "smoking": "Sigara",
-    "drinking": "Alkol"
+    "drinking": "Alkol",
+    "dealBreakersHint": "Bunları vazgeçilmezler olarak kullanın: seçilen her kategori zorunludur. Bir kategorideki birden çok seçim alternatiftir. Öncelikleriniz değiştiğinde bir seçimi temizleyin."
   },
   "report": {
     "report": "Şikayet Et",
@@ -1085,7 +1098,23 @@
     "shareTitle": "Meetzo'da {name}",
     "shareText": "{name} adlı kişinin Meetzo profilini incele! ✨",
     "prevPhoto": "Önceki fotoğraf",
-    "nextPhoto": "Sonraki fotoğraf"
+    "nextPhoto": "Sonraki fotoğraf",
+    "reportProfile": "Profili Şikayet Et",
+    "blockProfile": "Profili Engelle",
+    "shareProfile": "Profili Paylaş",
+    "likedWaiting": "Beğenildi — kabulünü bekliyor",
+    "voiceIntroduction": "Sesli Tanıtım",
+    "reasonsIntro": "Bu nedenler, ikinizin de paylaşmayı seçtiği profil ayrıntılarını karşılaştırır. Bunlar uyumluluk puanı veya ilişki vaadi değildir.",
+    "reasonsUseful": "Bu nedenler faydalı mıydı?",
+    "useful": "Faydalı",
+    "notUseful": "Faydalı değil",
+    "reasonsSaved": "Kaydedildi; gelecekteki keşif sıralaması bunu dikkate alacak.",
+    "profileUnavailable": "Profil Kullanılamıyor",
+    "profileUnavailableDesc": "Bu profil kaldırılmış, gizli moda alınmış olabilir veya bağlantı geçersiz.",
+    "aboutMe": "Hakkımda",
+    "lifestyleTraits": "Yaşam Tarzı ve Özellikler",
+    "openInApp": "Meetzo Uygulamasında Aç",
+    "exploreSingles": "Meetzo'da Bekarları Keşfet"
   },
   "labels": {
     "woman": "Kadın",
@@ -1323,7 +1352,8 @@
     "yearsOld": "Yaşında",
     "yourNamePreview": "Adın",
     "namePreviewCaption": "Profil ön izlemesi: Eşleşmelerde bu şekilde görünürsünüz.",
-    "nameChangeLater": "Profilinizde daha sonra bunu yapabilirsiniz."
+    "nameChangeLater": "Profilinizde daha sonra bunu yapabilirsiniz.",
+    "cityPlaceholder": "örn. İstanbul, Ankara, İzmir"
   },
   "verify": {
     "title": "E-postanı doğrula",
@@ -1688,7 +1718,21 @@
     "cookies": "Çerezler",
     "guidelines": "Topluluk Kuralları",
     "dataDeletion": "Veri Silme",
-    "refund": "İade Politikası"
+    "refund": "İade Politikası",
+    "linksLabel": "Yasal bağlantılar",
+    "supportLink": "Destek",
+    "childSafetyLink": "Çocuk Güvenliği",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "Yönetici Konsolu",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "Planlar, paketler ve iadeler",
     "rewardsHub": "Ödüller",
     "coupleSpace": "Paylaşılan alan",
-    "coupleSpaceDesc": "Paylaşılan anılar, kilometre taşları ve planlar için özel bir alan."
+    "coupleSpaceDesc": "Paylaşılan anılar, kilometre taşları ve planlar için özel bir alan.",
+    "privacyCenterDesc": "Keşif, konum, mesaj saklama ve cihazlar"
   },
   "error": {
     "title": "Bir şeyler ters gitti",
@@ -2501,7 +2546,8 @@
     "confirm": "Check-in’i onayla",
     "signIn": "Check-in için giriş yapın",
     "footnote": "Check-in bağlantısı tek amaçlıdır ve süresi sınırlıdır.",
-    "error": "Check-in tamamlanamadı."
+    "error": "Check-in tamamlanamadı.",
+    "eyebrow": "Meetzo Etkinliği"
   },
   "trustedContact": {
     "title": "Güvenilir kişi davetini kabul edin",
@@ -2577,7 +2623,7 @@
     "passOwned": "Bilet etkin",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "Ödül alınamadı",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "İlerlemenizi takip etmek için oturum açın.",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "Sonraki seviyeye XP",
+    "dailyLogin": {
+      "dayStreak": "Günlük Seri",
+      "title": "Günlük Giriş Bonusu",
+      "alreadyCheckedIn": "Bugün zaten giriş yaptınız!",
+      "pointsAwarded": "+{points} puan verildi!",
+      "checkInFailed": "Şu an giriş yapılamadı.",
+      "milestoneReached": "🎉 Kilometre taşına ulaşıldı! Bonus ödülünüzü alın!",
+      "dailyHint": "Puan kazanmak ve serinizi oluşturmak için her gün giriş yapın",
+      "claimed": "Alındı!",
+      "processing": "İşleniyor...",
+      "points": "+{points} puan"
+    },
+    "achievementsHint": "Bonus sadakat puanları kazanmak için dönüm noktalarını tamamlayın.",
+    "claimButton": "Al",
+    "claimedPoints": "+{points} sadakat puanı alındı!",
+    "claimUnavailable": "Şu an alınamıyor.",
+    "achievementItems": {
+      "first_match": {
+        "title": "İlk Eşleşme",
+        "description": "Meetzo'da ilk eşleşmenizi yapın"
+      },
+      "first_message": {
+        "title": "İlk Mesaj",
+        "description": "Bir eşleşmeye ilk mesajınızı gönderin"
+      },
+      "profile_complete": {
+        "title": "Profil Tamamlandı",
+        "description": "Tüm profil bölümlerini doldurun"
+      },
+      "verified_account": {
+        "title": "Doğrulanmış Hesap",
+        "description": "Profilinizi doğrulayın"
+      },
+      "first_super_like": {
+        "title": "Super Like Yıldızı",
+        "description": "İlk Super Like'ınızı gönderin"
+      },
+      "100_total_likes": {
+        "title": "Beğeni Uzmanı",
+        "description": "Toplam 100 beğeni gönderin"
+      },
+      "500_total_likes": {
+        "title": "Aşk Tutkunu",
+        "description": "Toplam 500 beğeni gönderin"
+      },
+      "100_messages": {
+        "title": "Sohbet Dostu",
+        "description": "100 mesaj gönderin"
+      },
+      "5_referrals": {
+        "title": "Arkadaş Kurucusu",
+        "description": "5 başarılı davet getirin"
+      },
+      "first_referral": {
+        "title": "Yardım Kahramanı",
+        "description": "Bir arkadaşınızı başarıyla davet edin"
+      }
+    },
+    "profileBadges": "Profil Rozetleri",
+    "badgesSelectHint": "Profilinizde göstermek için en fazla 6 rozet seçin",
+    "rewardsCatalog": "Ödül Kataloğu"
   },
   "accessibilityCenter": {
     "eyebrow": "ERİŞİLEBİLİRLİK",
@@ -3265,7 +3372,7 @@
     "copied": "Kopyalandı",
     "close": "Kapat",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "Uç nokta ve yanıt kategorisine göre günlük istek toplamları.",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{days} günde {requests} istek",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "Bu dönemde bu anahtar için hiçbir istek kaydedilmedi.",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "Kullanım verileri yüklenemedi. Tekrar deneyin.",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "Kullanım sayıları {days} gün saklanır. İstek gövdeleri, sorgu dizeleri, API anahtarları ve IP adresleri saklanmaz.",
+    "usageRevokedKey": "Bu anahtar iptal edildi; rapor yalnızca saklanan geçmişi gösterir.",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "Daha iyi tanışmalar için kişisel YZ asistanınız. Profil geri bildirimi, sohbet yardımı, randevu fikirleri ve ilişki tavsiyeleri alın.",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "YZ Tanışma Koçu yükleniyor...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "Profilinizi analiz edin ve uygulanabilir iyileştirmeler alın",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "Her sohbet aşaması için mesaj önerileri alın",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "Eşleşmenize özel mükemmel randevuyu planlayın",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "Tanışma zorluklarına uzman rehberliği",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "YZ koçunuzla süregelen konuşmalar",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "Zaman içinde profil puanınızı izleyin",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "Henüz güçlü yönler belirlenmedi. Neyin işe yaradığını görmek için analiz çalıştırın!",
+    "noImprovements": "Büyük iyileştirmelere gerek yok. Aferin!",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "Henüz eşleşme yok. Birini bulmak için kaydırmaya başlayın!",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "İzlemeniz Gereken Kırmızı Bayraklar",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "Bir eşleşme ve sohbet aşaması seçin, ardından Öneriler Al'a tıklayın",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "yürüyüş, kahve, sanat (virgülle ayırın)",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "Henüz randevu planı yok",
+    "noPlansDesc": "Bir eşleşme seçin, tercihleri ayarlayın ve Randevu Planla'ya tıklayın",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "örn. 3 ay, 1 yıl",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "Aklınızdakileri açıklayın...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "iletişim, güven, gelecek planları (virgülle ayırın)",
+    "issuesHint": "Belirli sorunların virgülle ayrılmış listesi",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "Bir eşleşme seçin, endişenizi açıklayın ve Tavsiye Al'a tıklayın",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "Herhangi bir konuda YZ tanışma koçunuzla sohbet başlatın",
+    "topicPlaceholder": "örn. İlk randevu gerginliğiyle nasıl başa çıkılır, profil geri bildirimi, konuşma becerileri...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "Oturumunuz için bir konu girin",
+    "fillRequired": "Lütfen tüm zorunlu alanları doldurun",
+    "error": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "Fotoğraflarınız, biyografiniz ve genel profiliniz hakkında kişiselleştirilmiş geri bildirim almak için Profili Analiz Et'e tıklayın",
+    "noSessionsYet": "Henüz koçluk oturumu yok",
+    "noSessionsDesc": "Tanışmayla ilgili her konuda YZ koçunuzla sohbet etmek için bir oturum başlatın",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "Burada hızlı kazanım yok",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "en iyi eşleşmelerinizle karşılaştırın"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "Benzer üyelerle profiliniz kıyaslanıyor…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "Henüz randevu fikri yok",
+      "datesDesc": "İkinize özel randevu fikirleri üretin.",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "Konuşmalarınızdan içgörüler burada görünecek.",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "Birlikte ulaştığınız kilometre taşları burada kutlanacak.",
+      "patterns": "Henüz desen tespit edilmedi",
+      "patternsDesc": "Sohbete devam edin — tekrar eden desenler kendiliğinden ortaya çıkacak."
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "İlk içgörünüzü oluşturun",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "Koçunuz yüklenemedi. Lütfen tekrar deneyin.",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "Henüz koçluk oturumu yok",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "Konuşmalarınızın iletişim tarzı hakkında ne gösterdiği.",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "Koçunuza her şeyi sorun…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "Randevu öncesi cesaret konuşması",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "Sonraki randevunuz için taze planlar",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "Gönderdiklerinizi iyileştirin",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "Durumunuz için rehberlik",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "Koçunuzla konuşmak için oturum açın.",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "Profiliniz, konuşmalarınız ve randevularınız için kişisel koçluk.",
+    "welcomeTitle": "YZ İlişki Koçunuz",
+    "datingCoachPlaceholder": "Tanışma koçunuza sorun..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "Profil optimizasyonu, konuşma analizi, randevu planlama ve strateji için kişisel YZ tanışma asistanınız",
+    "subtitle": "Tanışma başarınızı iyileştirmek için kişiselleştirilmiş rehberlik alın",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "YZ Tanışma Koçunuza Hoş Geldiniz",
+      "description": "Profiliniz, konuşmalarınız ve tanışma stratejiniz hakkında kişiselleştirilmiş rehberlik alın. YZ koçumuz etkinliğinizi analiz eder ve uygulanabilir öneriler sunar.",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "Mevcut etkinliğinize dayalı hızlı öneriler",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "Şu an acil öneri yok. İyi iş çıkarmaya devam edin!",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "Belirli iyileştirme önerileriyle YZ destekli profil analizi",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "Belirli eşleşmelerle sohbet kalıplarınıza derinlemesine bakın",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "Sohbet dinamikleriniz hakkında YZ içgörüleri",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "Analiz edilecek bağlantılar bulmak için kaydırmaya başlayın!",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "Ortak ilgi alanlarınıza göre uyarlanmış YZ önerili randevu fikirleri",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "Ortak ilgi alanlarına dayalı kişiselleştirilmiş öneriler",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "Kişiselleştirilmiş randevu fikirleri için bir eşleşme seçin"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "Henüz eşleşmeniz yok. İnsanlarınızı bulmak için kaydırmaya başlayın.",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "Tanışma başarısı için kişiselleştirilmiş 4 haftalık eylem planınız",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "Kişisel tanışma koçunuzla sohbet edin",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "Selam! Ben YZ tanışma koçunuzum",
+        "description": "Profiliniz, konuşmalarınız, randevularınız veya tanışma stratejiniz hakkında bana her şeyi sorun. Başarmanıza yardımcı olmak için buradayım.",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "Tanışma hakkında bana her şeyi sorun...",
+      "noMessages": "Sohbeti soru sorarak başlatın!",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "Konuşmalarınız sağlıklı görünüyor.",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "Bu konuşmanın nasıl gittiğinin özeti.",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "Tanışma ve ilişkiler için kişisel koçluk",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "Henüz eşleşmeniz yok.",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "İkinize özel randevu planları oluşturun.",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "Şimdi bir şeyler yazın, ne zaman açılacağını seçin ve gelecekteki sizin (veya önemsediğiniz birinin) tam doğru anda almasına izin verin.",
+    "signIn": "Zaman kapsüllerinizi mühürlemek ve açmak için oturum açın.",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title}, {time} içinde açılacak",
+    "loadError": "Kapsülleriniz yüklenemedi.",
+    "saveError": "O kapsül mühürlenemedi.",
+    "actionError": "O işlem gerçekleşmedi.",
+    "invalidDate": "Geçerli bir açılış tarihi seçin.",
+    "sealedNotice": "Mühürlendi. An geldiğinde açılacak.",
+    "openedNotice": "Açıldı. Zaman ayırın.",
+    "confirmCancel": "Bu kapsül geri çekilsin mi? Alıcı onu asla görmeyecek.",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "Bir kapsül mektup, bir söz, bir fotoğraf veya bugünün bir anısını tutabilir.",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "{time} içinde açılacak. İçindeki sözler o zamana kadar saklanacak.",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "Nasıl hissettirdi?",
+    "reacted": "Tepkiniz gönderende.",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "Yeni bir kapsül mühürleyin",
+      "hint": "Açılmadan önce yalnızca siz düzenleyebilirsiniz. Ondan sonra anınındır.",
+      "recipient": "Bu kimin için?",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "Daha sonra okumasını istediğiniz şeyi yazın…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "Not ekle (isteğe bağlı)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "Bugün nasıl hissediyorsunuz?",
+      "moodLabel": "Ruh Hali",
+      "veryLow": "Çok Düşük",
+      "veryHigh": "Çok Yüksek",
+      "notePlaceholder": "Aklınızda bir şey var mı?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "Henüz veri yok",
+      "noDataDesc": "Analitikleri görmek için ilk ruh hali girişinizi tamamlayın.",
+      "noMoodData": "Henüz ruh hali verisi yok."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Geçmişini görmek için birkaç ruh hâli kaydı ekle."
+      "noData": "Geçmişini görmek için birkaç ruh hâli kaydı ekle.",
+      "checkinsTitle": "{day}: {count} giriş",
+      "hoverHint": "Giriş sayısını görmek için günlerin üzerine gelin"
+    },
+    "moods": {
+      "happy": "Mutlu",
+      "sad": "Üzgün",
+      "anxious": "Kaygılı",
+      "energetic": "Enerjik",
+      "tired": "Yorgun",
+      "neutral": "Nötr",
+      "excited": "Heyecanlı",
+      "stressed": "Stresli",
+      "relaxed": "Rahat"
+    },
+    "categories": {
+      "emotional": "Duygusal",
+      "physical": "Fiziksel",
+      "social": "Sosyal",
+      "career": "Kariyer",
+      "relationships": "İlişkiler",
+      "personal_growth": "Kişisel Gelişim",
+      "stress": "Stres",
+      "sleep": "Uyku",
+      "diet": "Beslenme",
+      "exercise": "Egzersiz",
+      "mindfulness": "Farkındalık"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "YZ destekli profil analizi ve iyileştirme",
+    "loadError": "İyileştirici yüklenemedi",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "ve {count} öneri daha"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "En iyi performans gösterenlerden kıyaslama verileri alınıyor",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "Hızlı kazanım yok"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "Profilinizi iyileştirmek için YZ destekli öneriler alın",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "Puan kazanın, ödülleri açın ve ilerlemenizi takip edin",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "Puan geçmişiniz burada görünecek.",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Meetzo'yu keşfederken başarıları açın.",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "Ekstra boost kredisi • Öncelikli eşleştirme",
+      "gold": "Günlük Super Like • VIP destek • Özel etkinlikler",
+      "platinum": "Haftalık boost • Ücretsiz iltifatlar • Özelliklere erken erişim",
+      "diamond": "Sınırsız Super Like • Kişisel çöpçatan • Gerçek etkinlikler"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{tier} seviyesine {points} puan kaldı",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "Oturum Açma Gerekli",
+    "signInRequiredDesc": "Sadakat durumunuzu görmek ve ödüller kazanmak için lütfen oturum açın.",
+    "diamondBenefitsTitle": "🎉 Diamond Avantajları!",
+    "diamondUnlocked": "Tebrikler! Özel Diamond katmanı avantajlarını açtınız:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "Etkinlik başlığını girin",
+      "descriptionPlaceholder": "Etkinliğinizi açıklayın...",
+      "tagsPlaceholder": "etiket1, etiket2, etiket3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "Sanal etkinlikler yükleniyor...",
+    "gridView": "Izgara Görünümü",
+    "listView": "Liste Görünümü"
   },
   "advancedSafety": {
     "title": "Güvenlik ve Güven Merkezi",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "Tanışma kalıplarınız, eşleşme potansiyeliniz ve kişiselleştirilmiş önerileriniz hakkında YZ içgörüleri",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "Henüz güçlü yönler belirlenmedi. Güçlü yönlerinizi görmek için profilinizi tamamlayın ve daha fazla etkileşime geçin!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "Büyük fırsatlar belirlenmedi. Harika gidiyorsunuz!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "Sonraki Mesaja Yanıt Oranı",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "Son Girişten Beri Gün",
+      "daysSinceLastMatch": "Son Eşleşmeden Beri Gün",
+      "daysSinceLastMessage": "Son Mesajdan Beri Gün"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "Premium özellikler, sanal para ve özel öğelerle deneyiminizi yükseltin",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "Dönem Sonunda İptal Et",
+      "confirmCancel": "İptal etmek istediğinize emin misiniz?",
+      "confirmPause": "Duraklatmak istediğinize emin misiniz? Premium özelliklere erişiminizi kaybedeceksiniz.",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "Coin, elmas, boost ve özel öğeler satın alın",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "Profil Temaları ve Rozetler",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "Geçersiz veya süresi dolmuş kod",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "İnceleniyor"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "Tüm gelişmiş platform modüllerini tek yerden keşfedin ve test edin",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "Ekosistem modüllerine erişmek için oturum açmalısınız",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "İşbirlikçi filtreleme, içerik tabanlı ve bağlamsal banditlerle hibrit ML önerileri",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "Sanal para, abonelikler ve üretici araçlarıyla dijital ürün pazaryeri",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "Fiyat: Düşükten Yükseğe",
+        "priceDesc": "Fiyat: Yüksekten Düşüğe"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "Kullanıcı başına en fazla {max}",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "Satın alma başarısız oldu. Lütfen tekrar deneyin.",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "Filtrelerinizi veya arama terimlerinizi ayarlamayı deneyin",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "Kademeli dağıtımlar, hedefleme kuralları, A/B test entegrasyonu ve gerçek zamanlı değerlendirme",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "Filtrelerinizi veya aramanızı ayarlamayı deneyin",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "Bağlantı yönetimi, karşılıklı keşif, etki puanları, güven puanları ve graf önerileri",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "Bağlantı ekleyerek ağınızı kurmaya başlayın",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "Karşılıklı bağlantı bulunamadı",
+      "noMutualConnectionsDesc": "Karşılıklı bağlantıları keşfetmek için daha fazla kişiyle bağlantı kurun",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "Henüz güven puanı kontrol edilmedi",
+      "noTrustScoresDesc": "Güven puanını kontrol etmek için bir kullanıcı ID'si girin"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "Gelir metrikleri, elde tutma kohortları, huni analizi, otomatik içgörüler ve özel panolar",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "Kullanıcı Başına Ortalama Gelir",
+        "arppu": "Ödeme Yapan Kullanıcı Başına Ortalama Gelir",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "Ort. 1. Hafta Elde Tutma",
+        "avgWeek4Retention": "Ort. 4. Hafta Elde Tutma",
+        "avgWeek12Retention": "Ort. 12. Hafta Elde Tutma"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "Analitik ayarlarında huniler oluşturun",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "Verileri görmek için kohort analizini çalıştırın",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "Otomatik önerileri görmek için içgörü üretimini çalıştırın"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "ML tabanlı tespit, insan inceleme iş akışları, politika uygulaması ve şeffaflık raporlama",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "Moderasyon politikalarımızın bir metni nasıl değerlendireceğini görmek için herhangi bir metin girin",
+      "placeholder": "Analiz edilecek metni girin...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "Bağımsız dağıtımla modüler mikro hizmetler",
+        "item2": "Gerçek zamanlı WebSocket desteğiyle olay güdümlü mimari",
+        "item3": "Tüm hizmetlerde paylaşılan TypeScript türleri"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "Hibrit ML modelleriyle YZ destekli öneriler",
+        "item2": "Sanal para ve üretici ekonomisiyle pazaryeri",
+        "item3": "Kademeli dağıtımlar ve A/B testiyle özellik bayrakları",
+        "item4": "Etki puanlaması ve güven metrikleriyle sosyal grafik"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "Tüm modüller için REST + WebSocket API'leri",
+        "item2": "Paylaşılan kimlik doğrulama ve kullanıcı bağlamı",
+        "item3": "Hizmetler arasında gerçek zamanlı olay akışı"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "İşbirlikçi filtreleme, içerik tabanlı filtreleme ve hibrit yaklaşımlarla çok stratejili öneri sistemi"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "Her randevudan sonra özel, dürüst bir kontrol noktası — nasıl hissettiniz, kıvılcımı ne ateşledi ve sırada neye ihtiyacınız var. İkiniz de seçtiğinizde eşleşmenizle paylaşın.",
+    "signIn": "Randevularınız üzerine düşünmek için oturum açın.",
+    "loadError": "Yansımalarınız yüklenemedi.",
+    "saveError": "O yansıma kaydedilemedi.",
+    "deleteError": "O yansıma silinemedi.",
+    "mutualError": "Karşılıklı görünüm şu an yüklenemedi.",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "Kaydedildi. Dürüst veriler, özenle saklanıyor.",
+    "savedLowComfort": "Kaydedildi. Olanlar önemli — kendinizi güvende hissetmiyorsanız lütfen şimdi ulaşın.",
+    "pickPartner": "Bu yansımanın kimin hakkında olduğunu seçin.",
+    "confirmDelete": "Bu yansıma silinsin mi? Bu geri alınamaz.",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "Bu randevu güvenli hissettirmemiş gibi görünüyor. Nezaketten daha önemlisiniz.",
+    "safetyLink": "Güvenlik Merkezini Açın",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "En yeni önce. Her girdi için partner görünürlüğünü değiştirmek için paylaş simgesine dokunun.",
+      "empty": "Henüz yansıma yok. İlk girdiniz bir dakikadan az sürer.",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "Birkaç yansıma daha olursa kıvılcım trendi burada görünecek.",
+      "trendUp": "Kıvılcım yükseliyor (+{value}, önceki beşinize kıyasla).",
+      "trendDown": "Kıvılcım düşüyor (−{value}, önceki beşinize kıyasla).",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count} yansıma rahatlık endişesi işaretledi.",
+      "tags": "Sizin için görünen etiketler",
+      "tagStat": "{count}× · ort. ruh hali {mood}",
+      "noTags": "Desenleri görmek için yansımalarınızı etiketleyin.",
+      "notes": "Verileriniz ne söylüyor",
+      "noNotes": "Yansıma yaptıkça desenler ortaya çıkacak."
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "İkiniz de aynı randevu için yansıma paylaştığınızda, ikiniz de nazik bir uyum okuması göreceksiniz — ham notlar asla değil.",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "Yalnızca ruh hali, enerji, kıvılcım, karar ve etiketler paylaşılır. Notlar ve rahatlık her zaman özel kalır.",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "{count} karşılıklı randevu açıklandı",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "İkinizin de aynı randevu için bir yansıma paylaşması gerekir. İkiniz de paylaştığında burada kendiliğinden görünür.",
+      "deltas": "Δ ruh hali {mood} · Δ enerji {energy} · Δ kıvılcım {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "Yeterli üye katıldığında kohortlar görünecek.",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "Dönüşüm analitiğini görmek için huni tanımlayın.",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "Veriler biriktikçe içgörüler görünecek.",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "Ürün analitiği ve büyüme",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "Bu sosyal bağlantı kaldırılsın mı?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "Diğer üyelerin onayları burada görünecek.",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "Sosyal kanıtınızı yönetmek için oturum açın.",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "Doğrulama ve onaylarla güven inşa edin",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "Diğer üyelerin bu profile ne kadar güvendiği",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "Bir kullanıcı ID'si girin",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "Bu üyenin ağdaki etkisi ne kadar",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "Ağınızı büyütmek için insanlarla bağlantı kurun.",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "Bu üyeyle karşılıklı bağlantı bulunamadı.",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "Ağınız büyüdükçe öneriler görünecek.",
+    "noTrustScores": "Henüz güven puanı yok",
+    "noTrustScoresDesc": "Hesaplandığında güven puanları burada görünecek.",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "Farklı bir arama veya kategori deneyin.",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "Fiyat: düşükten yükseğe",
+      "priceDesc": "Fiyat: yüksekten düşüğe"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "Kredilerinizi profil tarzı ve ayrıcalıklara harcayın",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "Mentorlarımız ve Uzmanlarımızla Tanışın",
+    "creatorsSubtitle": "Meetzo'daki yolculuğunuzda size rehberlik edebilecek deneyimli üreticilerle bağlantı kurun",
+    "searchCreatorsPlaceholder": "Üreticileri ara...",
+    "allSpecialties": "Tüm Uzmanlıklar",
+    "datingCoach": "Tanışma Koçu",
+    "communication": "İletişim",
+    "verifiedBadge": "Doğrulandı",
+    "reviewsCount": "{count} yorum",
+    "sessionsCount": "{count} oturum",
+    "close": "Kapat",
+    "messageCreator": "{name} kişisine mesaj gönder",
+    "message": "Mesaj",
+    "viewProfile": "Profili Görüntüle",
+    "noCreatorsFound": "Aramanızla eşleşen üretici bulunamadı.",
+    "loadCreatorsError": "Üreticiler yüklenirken hata: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "Başlamak için bir bayrak oluşturun.",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "Özellik dağıtımlarını ve deneyleri yönetin",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "Satır başına bir kural…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "Etiketleri virgülle ayırın.",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "Davetler yükleniyor",
+    "joinRequestsFor": "{name} için katılım istekleri",
+    "membershipRequests": "Üyelik istekleri",
+    "membershipRequestsDesc": "Bu gruba katılmak isteyen kişileri inceleyin."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "Değerlendirme yüklenemedi",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "Henüz kişilik verisi yok",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Android için Meetzo",
+    "title": "Meetzo'yu Google Play'den edinin",
+    "redirecting": "Resmi Meetzo Android uygulamasına Google Play Store'da yönlendiriliyorsunuz.",
+    "button": "Google Play'den indirin",
+    "continueWeb": "Meetzo Web'de devam edin"
+  },
+  "ecosystemDemo": {
+    "loading": "Yükleniyor...",
+    "title": "Ekosistem Özellikleri Demosu",
+    "requiresAuth": "Kimlik doğrulama gerekli",
+    "footerNote": "Tüm uç noktalar geçerli JWT kimlik doğrulaması gerektirir. API gezginini kullanın veya uygulamanıza entegre edin.",
+    "tabPersonality": "YZ Kişiliği",
+    "tabSocial": "Sosyal Grafik",
+    "tabCreator": "Üretici Ekonomisi",
+    "tabAnalytics": "Tahmine Dayalı Analitik",
+    "tabHealth": "İlişki Sağlığı",
+    "tabSafety": "Gelişmiş Güvenlik",
+    "personalityEmpty": "Kişilik profilinizi görmek için \"Verileri Yükle\"ye tıklayın",
+    "traitOpenness": "Açıklık",
+    "traitConscientiousness": "Sorumluluk",
+    "traitExtraversion": "Dışa Dönüklük",
+    "traitAgreeableness": "Uyumluluk",
+    "traitEmotionalStability": "Duygusal İstikrar",
+    "mbtiType": "MBTI Türü",
+    "attachmentStyle": "Bağlanma Tarzı",
+    "loveLanguage": "Sevgi Dili",
+    "communication": "İletişim",
+    "conflictStyle": "Çatışma Tarzı",
+    "personalizedInsights": "Kişiselleştirilmiş İçgörüler",
+    "categoryLabel": "Kategori: {category}",
+    "noFriendRecs": "Henüz arkadaş önerisi yok. Kişiselleştirilmiş öneriler almak için profilinizi tamamlayın.",
+    "recommendedConnections": "Önerilen Bağlantılar",
+    "userLabel": "Kullanıcı {id}...",
+    "matchScore": "Eşleşme: %{score}",
+    "connect": "Bağlan",
+    "creatorEmpty": "Analitik panonuzu görmek için üretici olun",
+    "subscribers": "Aboneler",
+    "revenue": "Gelir",
+    "churnRate": "Kayıp Oranı",
+    "topContent": "En İyi İçerik",
+    "topPerformingContent": "En İyi Performans Gösteren İçerik",
+    "contentStats": "{views} görüntüleme · ${earnings} kazanıldı",
+    "loadingChurn": "Kayıp tahmini yükleniyor...",
+    "churnRiskTitle": "Kayıp Riski Değerlendirmesi",
+    "churnRiskDesc": "Kullanıcının önümüzdeki 30 gün içinde ayrılma olasılığı",
+    "keyRiskFactors": "Temel Risk Faktörleri",
+    "recommendedActions": "Önerilen Eylemler",
+    "healthEmptyTitle": "İlişki sağlığını görmek için bir çift seçin",
+    "healthEmptyDesc": "Bu özellik aktif bir çift bağlantısı gerektirir",
+    "healthScoreTitle": "İlişki Sağlığı Puanı",
+    "healthScoreDesc": "Genel iyilik değerlendirmesi",
+    "activeAlerts": "Aktif Uyarılar",
+    "severityLabel": "Şiddet: {severity}/10",
+    "loadingSafety": "Güvenlik puanı yükleniyor...",
+    "safetyScoreTitle": "Güvenlik Puanı",
+    "safetyScoreDesc": "Platform güvenlik dereceniz",
+    "earnedBadges": "Kazanılan Rozetler",
+    "scoreLabel": "Puan: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "Duyuruyu kapat",
+    "maintenance": "{product} güncelleniyor. Bazı özellikler kısa süreliğine kullanılamayabilir."
+  },
+  "connectionReadiness": {
+    "title": "Bağlantı Hazırlığı",
+    "description": "Neyin hazır hissettirdiğini ve neyin daha fazla zaman isteyebileceğini fark etmenize yardımcı olan özel bir yansıma. Yanıtlarınız eşleşmelerle paylaşılmaz.",
+    "refresh": "Hazırlık girişini yenile",
+    "scaleHint": "Her ifade için bir yanıt seçin. 1 = Hiç · 5 = Çok fazla",
+    "scoreOf": "5 üzerinden {score}",
+    "attemptsLabel": "Tamamlanan girişler: {count}",
+    "save": "Özel girişi kaydet",
+    "saving": "Kaydediliyor…",
+    "latestLabel": "Son yansıma: %{score} · {archetype}",
+    "loadError": "Hazırlık girişiniz yüklenemedi.",
+    "saveError": "Girişiniz kaydedilemedi.",
+    "savedNotice": "Özel girişiniz kaydedildi.",
+    "updateRequired": "Bu değerlendirme tamamlanabilmesi için uygulama güncellemesi gerekir. Lütfen sonra tekrar deneyin.",
+    "questions": {
+      "rq_past_peace": "Geçmiş ilişki tarihimdeki önemli parçalarla barıştım.",
+      "rq_knowing_self": "Kim olduğumu ve bir ilişkide ne istediğimi net biliyorum.",
+      "rq_life_stability": "Mevcut hayatım bir ilişkiye yer açacak kadar istikrarlı hissettiriyor.",
+      "rq_emotional_availability": "Yeni biriyle tanışmak için duygusal olarak müsait hissediyorum.",
+      "rq_calm_disagreement": "Anlaşmazlıkları sakin ve saygılı şekilde aşabilirim.",
+      "rq_time_energy": "Tanışmaya yatırım yapacak zamanım ve enerjim var.",
+      "rq_trust_judgment": "Yeni birini tanırken muhakememe güveniyorum.",
+      "rq_needs_communication": "İhtiyaçlarımı ve sınırlarımı net ifade edebilirim."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "Yetkili bir personel hesabıyla oturum açın.",
+    "restrictedWorkspace": "Kısıtlı personel çalışma alanı",
+    "recentAudit": "Son moderasyon denetimi",
+    "waitingOnUser": "Kullanıcı bekleniyor",
+    "operationsTitle": "Meetzo Operasyonları",
+    "signalsNote": "Sinyaller yalnızca inceleme yardımlarıdır. Hesap yasaklamaları insan kararı gerektirir ve bir itiraz yolu bırakır.",
+    "replyPlaceholder": "Yanıt (isteğe bağlı)",
+    "operationsSubtitle": "Vaka kararları, aşamalı sürümler, ürün sinyalleri ve worker sağlığı."
+  },
+  "spotlightAnalytics": {
+    "title": "Spotlight Analitiği",
+    "subtitle": "Spotlight yerleşimlerinizin performansını izleyin",
+    "exportReport": "Raporu Dışa Aktar",
+    "lastDays": "Son {days} gün",
+    "viewTitle": "Spotlight Analitiğini Görüntüle",
+    "viewDesc": "Ayrıntılı analitiği görmek için bir Spotlight seçin",
+    "yourSessions": "Spotlight oturumlarınız",
+    "chooseSession": "Bir oturum seçin",
+    "sessionOption": "{date} · {minutes} dk · {impressions} gösterim",
+    "spotlightIdPlaceholder": "Spotlight ID girin veya bağlantıyı yapıştırın...",
+    "viewAnalytics": "Analitiği Görüntüle",
+    "sessionsLoadError": "Spotlight oturumlarınız yüklenemedi. Yine de bir oturum ID'si girebilirsiniz.",
+    "noSpotlightSelected": "Spotlight seçilmedi",
+    "selectSpotlightHint": "Analitiği görmek için yukarıdan bir Spotlight seçin",
+    "impressions": "Gösterimler",
+    "uniqueViewers": "Benzersiz İzleyiciler",
+    "profileViews": "Profil Görüntülemeleri",
+    "matches": "Eşleşmeler",
+    "failedToLoad": "Analitik yüklenemedi",
+    "engagementRate": "Etkileşim Oranı",
+    "engagementDesc": "Seçili dönemdeki gösterimlere bölünmüş profil tıklamaları."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "API yönetimine erişmek için lütfen oturum açın.",
+    "subtitle": "API anahtarlarını, özellik bayraklarını ve deneyleri yönetin",
+    "keysTitle": "API Anahtarları",
+    "loadingKeys": "API anahtarları yükleniyor...",
+    "loadError": "API anahtarları yüklenirken hata: {error}",
+    "noKeys": "API anahtarı bulunamadı. Aşağıdan bir tane oluşturun.",
+    "scopesLabel": "Kapsamlar: {scopes}",
+    "createdLabel": "Oluşturuldu: {date}",
+    "revoke": "İptal Et",
+    "createKeyTitle": "Yeni Anahtar Oluştur",
+    "keyNamePlaceholder": "Anahtar Adı",
+    "selectScopes": "Kapsamları Seçin",
+    "createKeyButton": "API Anahtarı Oluştur",
+    "flagsTitle": "Özellik Bayrakları",
+    "loadingFlags": "Özellik bayrakları yükleniyor...",
+    "enabled": "Etkin",
+    "experimentsTitle": "Deneyler",
+    "loadingExperiments": "Deneyler yükleniyor...",
+    "assign": "Ata",
+    "defaultKeyName": "Yeni API Anahtarı"
+  },
+  "wallet": {
+    "title": "Cüzdanım",
+    "signInRequired": "Cüzdanınıza erişmek için lütfen oturum açın.",
+    "subtitle": "Sanal para bakiyenizi kazanın, harcayın ve takip edin",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "Hediye Tokenları",
+    "earnByParticipating": "Aktif katılımla kazanın",
+    "coinUse": "Boostlar, hediyeler ve premium özellikler için kullanın",
+    "weeklyBonus": "Haftalık Bonus",
+    "weeklyBonusRemaining": "700 coin kaldı",
+    "claimBonus": "Bonusu Al",
+    "viewHistory": "Geçmişi Görüntüle",
+    "sendToFriends": "Arkadaşlara ve eşleşmelere gönderin",
+    "sendAsGifts": "Eşleşmelerinize hediye olarak gönderin",
+    "sendGift": "Hediye Gönder",
+    "transactionHistory": "İşlem Geçmişi",
+    "quickActions": "Hızlı İşlemler",
+    "quickActionsDesc": "Coin kazanıp anında harcayın",
+    "dailyLogin": "Günlük Giriş",
+    "earnCoinsAmount": "{count} coin kazanın",
+    "claimNow": "Şimdi Al",
+    "completeProfile": "Profili Tamamla",
+    "completed": "Tamamlandı",
+    "viewMatches": "Eşleşmeleri Görüntüle",
+    "view": "Görüntüle",
+    "recentActivity": "Son Aktivite",
+    "recentActivityDesc": "Son coin kazançlarınız ve harcamalarınız",
+    "balanceLabel": "Bakiye: {balance}",
+    "noTransactions": "Henüz işlem geçmişi yok",
+    "loadError": "Cüzdan yüklenirken hata: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "Topluluk Önerileri",
+    "signInDesc": "Kişiselleştirilmiş öneriler almak için lütfen oturum açın.",
+    "title": "Önerilen Topluluklar",
+    "subtitle": "İlgi alanlarınız ve bağlantılarınıza göre beğeneceğinizi düşündüğümüz topluluklar",
+    "loadError": "Öneriler yüklenirken hata: {error}",
+    "members": "{count} üye",
+    "activity": "{score} aktivite",
+    "whyRecommended": "Neden öneriliyor:",
+    "joined": "Katıldınız",
+    "joining": "Katılınıyor…",
+    "joinCommunity": "Topluluğa Katıl",
+    "share": "Paylaş",
+    "noRecommendations": "Henüz öneri yok",
+    "noRecommendationsDesc": "Kişiselleştirilmiş topluluk önerileri almak için profilinizi tamamlayın ve uygulamayla etkileşime geçin.",
+    "completeProfile": "Profilinizi Tamamlayın",
+    "joinedNotice": "{name} topluluğuna katıldınız",
+    "alreadyMemberNotice": "Zaten {name} üyesiniz",
+    "joinError": "Bu topluluğa katılınamadı. Lütfen tekrar deneyin.",
+    "linkCopied": "Bağlantı panoya kopyalandı",
+    "copyLinkHint": "Paylaşmak için sayfa bağlantısını adres çubuğunuzdan kopyalayın"
   }
 }

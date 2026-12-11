@@ -9,6 +9,7 @@ import { recordGamificationActivity } from "./gamification.js";
 import { createNotification } from "./notifications.js";
 import { LOYALTY_TIERS, getLoyaltyStatus, getLoyaltyTransactions, processDailyLogin, claimAchievementBonus, processAnniversaryGift, awardLoyaltyPoints } from "./loyaltyProgram.js";
 import { submitMoodCheckin, getMoodAnalytics, getWellnessInsights, acknowledgeInsight, getDailyMoodStats } from "./moodDetection.js";
+import { evaluatePlatformFlag, type PlatformFlagRow } from "./featureFlags.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 type Role = "owner" | "admin" | "manager" | "viewer";
@@ -44,14 +45,9 @@ const rate = async (uid: string, key: string, limit = 30, windowMs = 60_000) =>
   (await checkRateLimit(getDB(), `ecosystem:${key}:${uid}`, limit, windowMs, true)).allowed;
 
 async function featureEnabled(key: string, uid: string): Promise<boolean> {
-  const row = await getDB().prepare("SELECT enabled,rollout_percent,rules_json FROM platform_feature_flags WHERE key=?")
-    .bind(key).first<{ enabled: number; rollout_percent: number; rules_json: string }>();
-  if (!row || !row.enabled) return false;
-  const providerReady = key === "chat_translation" ? Boolean(process.env.GOOGLE_TRANSLATE_API_KEY)
-    : key === "voice_transcription" ? Boolean(process.env.GOOGLE_SPEECH_API_KEY) : true;
-  if (!providerReady || safeJson<Record<string, unknown>>(row.rules_json, {}).disabled === true) return false;
-  const digest = crypto.createHash("sha256").update(`${key}:${uid}`).digest();
-  return digest.readUInt32BE(0) % 100 < row.rollout_percent;
+  const row = await getDB().prepare("SELECT key,enabled,rollout_percent,rules_json FROM platform_feature_flags WHERE key=?")
+    .bind(key).first<PlatformFlagRow>();
+  return evaluatePlatformFlag(row, uid).enabled;
 }
 
 async function adminRole(uid: string): Promise<Role | null> {
@@ -144,13 +140,15 @@ function allowedTicketUrl(raw: unknown): string {
 async function handleFlags(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
-  const rows = await getDB().prepare("SELECT key,enabled,rollout_percent,rules_json FROM platform_feature_flags ORDER BY key")
-    .all<{ key: string; enabled: number; rollout_percent: number; rules_json: string }>();
-  const flags: Record<string, boolean> = {};
-  for (const row of rows.results || []) {
-    flags[row.key] = await featureEnabled(row.key, auth.uid);
-  }
-  return json(c, { flags, evaluatedAt: nowIso() });
+  const { results } = await getDB().prepare(
+    "SELECT key,description,enabled,rollout_percent,rules_json FROM platform_feature_flags ORDER BY key",
+  ).all<PlatformFlagRow & { description: string | null }>();
+  const flags = Object.fromEntries(results.map((row) => [row.key, evaluatePlatformFlag(row, auth.uid).enabled]));
+  const details = Object.fromEntries(results.map((row) => [row.key, {
+    description: row.description,
+    rolloutPercentage: row.rollout_percent,
+  }]));
+  return json(c, { flags, details, evaluatedAt: nowIso() });
 }
 
 function mapCircleRow(row: Record<string, unknown>) {

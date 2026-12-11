@@ -36,6 +36,18 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     private val _publicConfig = MutableLiveData<PublicConfigResponse?>()
     val publicConfig: LiveData<PublicConfigResponse?> = _publicConfig
 
+    // Pending password-login 2FA challenge (server-issued, short-lived).
+    // applyAuthResponse publishes it instead of discarding it behind a
+    // generic failure — previously any account with 2FA enabled could
+    // never sign in on Android, because verifyTwoFactorLogin had no caller
+    // and the challenge was thrown away.
+    private val _twoFactorChallenge = MutableLiveData<String?>(null)
+    val twoFactorChallenge: LiveData<String?> = _twoFactorChallenge
+
+    fun clearTwoFactorChallenge() {
+        _twoFactorChallenge.postValue(null)
+    }
+
     init {
         if (secureStorage.hasValidSession()) {
             _authState.value = AuthState.Authenticated
@@ -234,10 +246,16 @@ class AuthRepository @Inject constructor() : BaseRepository() {
 
     private fun applyAuthResponse(authResponse: AuthResponse): Result<Unit> {
         if (authResponse.twoFactorRequired) {
+            val challenge = authResponse.challenge
+            if (!challenge.isNullOrBlank()) {
+                // postValue: applyAuthResponse runs on Dispatchers.IO.
+                _twoFactorChallenge.postValue(challenge)
+            }
             return Result.failure(
                 Exception("Two-factor authentication is enabled on this account. Please enter your 2FA code.")
             )
         }
+        _twoFactorChallenge.postValue(null)
         val token = authResponse.accessToken
         val user = authResponse.user?.toUserData()
         if (token.isNullOrBlank() && user == null) {

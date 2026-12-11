@@ -2,6 +2,8 @@ package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -52,12 +54,15 @@ interface ActivityApiService {
 
 @Serializable
 data class LikeActivity(
-    @SerialName("id") val id: String = "",
+    @SerialName("id") val idRaw: JsonElement? = null,
     @SerialName("fromUid") val fromUid: String = "",
     @SerialName("toUid") val toUid: String = "",
     @SerialName("createdAt") val createdAt: String = "",
     @SerialName("isSuperLike") val isSuperLike: Boolean = false
-)
+) {
+    val id: String
+        get() = (idRaw as? JsonPrimitive)?.content ?: ""
+}
 
 @Serializable
 data class ProfileViewActivity(
@@ -67,13 +72,16 @@ data class ProfileViewActivity(
 
 @Serializable
 data class ComplimentActivity(
-    @SerialName("id") val id: String = "",
+    @SerialName("id") val idRaw: JsonElement? = null,
     @SerialName("fromUid") val fromUid: String = "",
     @SerialName("toUid") val toUid: String = "",
     @SerialName("text") val text: String = "",
     @SerialName("createdAt") val createdAt: String = "",
     @SerialName("sent") val sent: Boolean = false
-)
+) {
+    val id: String
+        get() = (idRaw as? JsonPrimitive)?.content ?: ""
+}
 
 @Serializable
 data class SendComplimentRequest(

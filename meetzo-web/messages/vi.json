@@ -237,7 +237,7 @@
     "yesterday": "Hôm qua",
     "send": "Gửi",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "Phân tích và tối ưu hồ sơ bằng AI",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "Công khai",
     "visibility_private": "Riêng tư",
     "visibility_hidden": "Ẩn",
-    "visibility_invite_only": "Chỉ theo lời mời"
+    "visibility_invite_only": "Chỉ theo lời mời",
+    "removeAttachment": "Xóa tệp đính kèm"
   },
   "matches": {
     "title": "Ghép đôi",
@@ -569,7 +570,14 @@
     "suggestOpeners": "Gợi ý mở đầu cuộc trò chuyện",
     "refreshOpeners": "Xem ý tưởng mới",
     "editBeforeSending": "Chọn câu mở đầu để chỉnh sửa; tin nhắn chỉ được gửi khi bạn nhấn Gửi.",
-    "browseCuratedOpeners": "Xem câu mở đầu"
+    "browseCuratedOpeners": "Xem câu mở đầu",
+    "transcribeVoiceNote": "Chuyển ghi chú thoại thành văn bản",
+    "scheduleMessage": "Lên lịch tin nhắn",
+    "pendingCount": "{count} đang chờ",
+    "deliverAt": "Gửi vào lúc",
+    "schedulePlaintext": "Lên lịch tin nhắn văn bản thuần",
+    "schedulePlaintextNote": "Tin nhắn được lưu dưới dạng văn bản thuần và gửi tới trận ghép này vào thời gian đã chọn. Bạn có thể hủy trong khi đang chờ.",
+    "cancelScheduled": "Hủy"
   },
   "activity": {
     "title": "Hoạt động",
@@ -954,7 +962,11 @@
     "digitLabel": "Chữ số {index}",
     "resetCodeGroupLabel": "Mã đặt lại 6 chữ số",
     "codeIncomplete": "Vui lòng nhập đầy đủ mã xác minh 6 chữ số.",
-    "resetCodeIncomplete": "Nhập đầy đủ mã 6 chữ số."
+    "resetCodeIncomplete": "Nhập đầy đủ mã 6 chữ số.",
+    "twoFactorTitle": "Xác thực hai yếu tố",
+    "twoFactorDesc": "Tài khoản này được bảo vệ bằng ứng dụng xác thực.",
+    "twoFactorCodeLabel": "Mã xác thực hoặc mã dự phòng",
+    "twoFactorPlaceholder": "123456 hoặc XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "Sở thích",
@@ -1031,7 +1043,8 @@
     "diet": "Chế độ ăn",
     "politics": "Chính trị",
     "smoking": "Hút thuốc",
-    "drinking": "Uống rượu"
+    "drinking": "Uống rượu",
+    "dealBreakersHint": "Dùng những tiêu chí này làm điều kiện loại trừ: mỗi danh mục đã chọn là bắt buộc. Nhiều lựa chọn trong một danh mục là các phương án thay thế. Xóa lựa chọn bất cứ khi nào ưu tiên của bạn thay đổi."
   },
   "report": {
     "report": "Báo cáo",
@@ -1085,7 +1098,23 @@
     "shareTitle": "{name} trên Meetzo",
     "shareText": "Xem hồ sơ của {name} trên Meetzo! ✨",
     "prevPhoto": "Ảnh trước",
-    "nextPhoto": "Ảnh tiếp theo"
+    "nextPhoto": "Ảnh tiếp theo",
+    "reportProfile": "Báo Cáo Hồ Sơ",
+    "blockProfile": "Chặn Hồ Sơ",
+    "shareProfile": "Chia Sẻ Hồ Sơ",
+    "likedWaiting": "Đã thích — đang chờ họ chấp nhận",
+    "voiceIntroduction": "Giới Thiệu Giọng Nói",
+    "reasonsIntro": "Những lý do này so sánh chi tiết hồ sơ mà cả hai bạn đã chọn chia sẻ. Chúng không phải là điểm tương thích hay lời hứa về mối quan hệ.",
+    "reasonsUseful": "Những lý do này có hữu ích không?",
+    "useful": "Hữu ích",
+    "notUseful": "Không hữu ích",
+    "reasonsSaved": "Đã lưu; xếp hạng khám phá trong tương lai sẽ tính đến điều này.",
+    "profileUnavailable": "Hồ Sơ Không Khả Dụng",
+    "profileUnavailableDesc": "Hồ sơ này có thể đã bị xóa, đặt thành ẩn danh, hoặc liên kết không hợp lệ.",
+    "aboutMe": "Về Tôi",
+    "lifestyleTraits": "Lối Sống & Đặc Điểm",
+    "openInApp": "Mở Trong Ứng Dụng Meetzo",
+    "exploreSingles": "Khám Phá Người Độc Thân Trên Meetzo"
   },
   "labels": {
     "woman": "Nữ",
@@ -1323,7 +1352,8 @@
     "yearsOld": "tuổi",
     "yourNamePreview": "Họ tên",
     "namePreviewCaption": "Xem trước hồ sơ — đây là cách bạn sẽ hiển thị cho người phù hợp.",
-    "nameChangeLater": "Bạn có thể thay đổi điều này sau trong hồ sơ của mình."
+    "nameChangeLater": "Bạn có thể thay đổi điều này sau trong hồ sơ của mình.",
+    "cityPlaceholder": "ví dụ: Hà Nội, TP. Hồ Chí Minh, Đà Nẵng"
   },
   "verify": {
     "title": "Xác minh email của bạn",
@@ -1688,7 +1718,21 @@
     "cookies": "Cookie",
     "guidelines": "Nguyên tắc cộng đồng",
     "dataDeletion": "Xóa dữ liệu",
-    "refund": "Chính sách hoàn tiền"
+    "refund": "Chính sách hoàn tiền",
+    "linksLabel": "Liên kết pháp lý",
+    "supportLink": "Hỗ trợ",
+    "childSafetyLink": "An toàn trẻ em",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "Bảng Điều Khiển Quản Trị",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "Gói, pack và hoàn tiền",
     "rewardsHub": "Phần thưởng",
     "coupleSpace": "Không gian chung",
-    "coupleSpaceDesc": "Không gian riêng cho kỷ niệm, cột mốc và kế hoạch chung."
+    "coupleSpaceDesc": "Không gian riêng cho kỷ niệm, cột mốc và kế hoạch chung.",
+    "privacyCenterDesc": "Khám phá, vị trí, lưu giữ tin nhắn và thiết bị"
   },
   "error": {
     "title": "Đã xảy ra lỗi",
@@ -2501,7 +2546,8 @@
     "confirm": "Xác nhận check-in",
     "signIn": "Đăng nhập để check-in",
     "footnote": "Liên kết check-in chỉ dùng cho mục đích này và có giới hạn thời gian.",
-    "error": "Không thể hoàn tất check-in."
+    "error": "Không thể hoàn tất check-in.",
+    "eyebrow": "Sự kiện Meetzo"
   },
   "trustedContact": {
     "title": "Chấp nhận lời mời liên hệ tin cậy",
@@ -2577,7 +2623,7 @@
     "passOwned": "Vé đang hoạt động",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "Không thể nhận phần thưởng",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "Đăng nhập để theo dõi tiến trình của bạn.",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "XP đến cấp tiếp theo",
+    "dailyLogin": {
+      "dayStreak": "Chuỗi ngày",
+      "title": "Thưởng đăng nhập hàng ngày",
+      "alreadyCheckedIn": "Đã điểm danh hôm nay rồi!",
+      "pointsAwarded": "+{points} điểm đã được trao!",
+      "checkInFailed": "Hiện không thể điểm danh.",
+      "milestoneReached": "🎉 Đã đạt cột mốc! Nhận phần thưởng của bạn ngay!",
+      "dailyHint": "Đăng nhập mỗi ngày để kiếm điểm và xây dựng chuỗi",
+      "claimed": "Đã nhận!",
+      "processing": "Đang xử lý...",
+      "points": "+{points} điểm"
+    },
+    "achievementsHint": "Hoàn thành các cột mốc để nhận điểm thưởng trung thành.",
+    "claimButton": "Nhận",
+    "claimedPoints": "Đã nhận +{points} điểm trung thành!",
+    "claimUnavailable": "Hiện không thể nhận.",
+    "achievementItems": {
+      "first_match": {
+        "title": "Trận ghép đầu tiên",
+        "description": "Có trận ghép đầu tiên trên Meetzo"
+      },
+      "first_message": {
+        "title": "Tin nhắn đầu tiên",
+        "description": "Gửi tin nhắn đầu tiên tới một trận ghép"
+      },
+      "profile_complete": {
+        "title": "Hồ sơ hoàn chỉnh",
+        "description": "Điền mọi mục hồ sơ"
+      },
+      "verified_account": {
+        "title": "Tài khoản đã xác thực",
+        "description": "Xác thực hồ sơ của bạn"
+      },
+      "first_super_like": {
+        "title": "Ngôi sao Super Like",
+        "description": "Gửi Super Like đầu tiên của bạn"
+      },
+      "100_total_likes": {
+        "title": "Chuyên gia thả tim",
+        "description": "Gửi tổng cộng 100 lượt thích"
+      },
+      "500_total_likes": {
+        "title": "Người yêu thích tình yêu",
+        "description": "Gửi tổng cộng 500 lượt thích"
+      },
+      "100_messages": {
+        "title": "Bạn đồng hành trò chuyện",
+        "description": "Gửi 100 tin nhắn"
+      },
+      "5_referrals": {
+        "title": "Người xây dựng bạn bè",
+        "description": "Có 5 lượt giới thiệu thành công"
+      },
+      "first_referral": {
+        "title": "Anh hùng giúp đỡ",
+        "description": "Giới thiệu một người bạn thành công"
+      }
+    },
+    "profileBadges": "Huy Hiệu Hồ Sơ",
+    "badgesSelectHint": "Chọn tối đa 6 huy hiệu để hiển thị trên hồ sơ của bạn",
+    "rewardsCatalog": "Danh Mục Phần Thưởng"
   },
   "accessibilityCenter": {
     "eyebrow": "TRỢ NĂNG",
@@ -3265,7 +3372,7 @@
     "copied": "Đã sao chép",
     "close": "Đóng",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "Tổng số yêu cầu hàng ngày theo điểm cuối và danh mục phản hồi.",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{requests} yêu cầu trong {days} ngày",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "Không có yêu cầu nào được ghi lại cho khóa này trong giai đoạn này.",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "Không thể tải dữ liệu sử dụng. Vui lòng thử lại.",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "Số đếm sử dụng được giữ trong {days} ngày. Nội dung yêu cầu, chuỗi truy vấn, khóa API và địa chỉ IP không được lưu trữ.",
+    "usageRevokedKey": "Khóa này đã bị thu hồi; báo cáo chỉ hiển thị lịch sử đã lưu.",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "Trợ lý AI cá nhân của bạn cho hẹn hò tốt hơn. Nhận phản hồi hồ sơ, hỗ trợ trò chuyện, ý tưởng hẹn hò và lời khuyên quan hệ.",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "Đang tải Huấn luyện viên hẹn hò AI...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "Phân tích hồ sơ của bạn và nhận cải tiến khả thi",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "Nhận gợi ý tin nhắn cho mọi giai đoạn trò chuyện",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "Lên kế hoạch buổi hẹn hoàn hảo dành riêng cho đối tác của bạn",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "Hướng dẫn chuyên gia cho thách thức hẹn hò",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "Các cuộc trò chuyện liên tục với huấn luyện viên AI của bạn",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "Theo dõi điểm hồ sơ của bạn theo thời gian",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "Chưa xác định điểm mạnh nào. Chạy phân tích để xem điều gì đang hiệu quả!",
+    "noImprovements": "Không cần cải tiến lớn nào. Làm tốt lắm!",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "Chưa có trận ghép đôi nào. Bắt đầu vuốt để tìm ai đó!",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "Cờ đỏ cần lưu ý",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "Chọn một trận ghép đôi và giai đoạn trò chuyện, rồi nhấp vào Nhận gợi ý",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "leo núi, cà phê, nghệ thuật (phân tách bằng dấu phẩy)",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "Chưa có kế hoạch hẹn hò nào",
+    "noPlansDesc": "Chọn một trận ghép đôi, đặt tùy chọn rồi nhấp vào Lập kế hoạch hẹn hò",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "ví dụ: 3 tháng, 1 năm",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "Mô tả điều bạn đang nghĩ...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "giao tiếp, tin tưởng, kế hoạch tương lai (phân tách bằng dấu phẩy)",
+    "issuesHint": "Danh sách vấn đề cụ thể cách nhau bằng dấu phẩy",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "Chọn một trận ghép đôi, mô tả mối quan tâm của bạn rồi nhấp vào Nhận lời khuyên",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "Bắt đầu cuộc trò chuyện với huấn luyện viên hẹn hò AI về bất kỳ chủ đề nào",
+    "topicPlaceholder": "ví dụ: Cách xử lý căng thẳng buổi hẹn đầu, phản hồi hồ sơ, kỹ năng trò chuyện...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "Nhập chủ đề cho phiên của bạn",
+    "fillRequired": "Vui lòng điền mọi trường bắt buộc",
+    "error": "Đã xảy ra lỗi. Vui lòng thử lại.",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "Nhấp vào Phân tích hồ sơ để nhận phản hồi cá nhân hóa về ảnh, tiểu sử và hồ sơ tổng thể của bạn",
+    "noSessionsYet": "Chưa có phiên huấn luyện nào",
+    "noSessionsDesc": "Bắt đầu một phiên để trò chuyện với huấn luyện viên AI về bất cứ điều gì liên quan đến hẹn hò",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "Không có cải thiện nhanh nào ở đây",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "so với các trận ghép đôi hàng đầu của bạn"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "Đang đối chiếu hồ sơ của bạn với các thành viên tương tự…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "Chưa có ý tưởng hẹn hò nào",
+      "datesDesc": "Tạo ý tưởng hẹn hò dành riêng cho hai bạn.",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "Thông tin từ các cuộc trò chuyện của bạn sẽ xuất hiện tại đây.",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "Các cột mốc bạn đạt được cùng nhau sẽ được ăn mừng tại đây.",
+      "patterns": "Chưa phát hiện mẫu nào",
+      "patternsDesc": "Hãy tiếp tục trò chuyện — các mẫu lặp lại sẽ tự động nổi lên."
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "Tạo thông tin đầu tiên của bạn",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "Không thể tải huấn luyện viên của bạn. Vui lòng thử lại.",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "Chưa có phiên huấn luyện nào",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "Cuộc trò chuyện của bạn tiết lộ gì về phong cách giao tiếp.",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "Hỏi huấn luyện viên của bạn bất cứ điều gì…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "Lời cổ vũ trước buổi hẹn",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "Kế hoạch mới cho buổi hẹn tiếp theo của bạn",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "Cải thiện những gì bạn gửi đi",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "Hướng dẫn cho tình huống của bạn",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "Đăng nhập để nói chuyện với huấn luyện viên của bạn.",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "Huấn luyện cá nhân cho hồ sơ, cuộc trò chuyện và buổi hẹn của bạn.",
+    "welcomeTitle": "Huấn luyện viên quan hệ AI của bạn",
+    "datingCoachPlaceholder": "Hỏi huấn luyện viên hẹn hò của bạn..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "Trợ lý hẹn hò AI cá nhân của bạn cho tối ưu hồ sơ, phân tích trò chuyện, lên kế hoạch hẹn hò và chiến lược",
+    "subtitle": "Nhận hướng dẫn cá nhân hóa để cải thiện thành công hẹn hò",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "Chào mừng đến với Huấn luyện viên hẹn hò AI của bạn",
+      "description": "Nhận hướng dẫn cá nhân hóa về hồ sơ, cuộc trò chuyện và chiến lược hẹn hò của bạn. Huấn luyện viên AI của chúng tôi phân tích hoạt động của bạn và đưa ra khuyến nghị khả thi.",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "Khuyến nghị nhanh dựa trên hoạt động hiện tại của bạn",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "Hiện không có khuyến nghị khẩn cấp nào. Hãy giữ vững phong độ!",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "Phân tích hồ sơ bằng AI với khuyến nghị cải thiện cụ thể",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "Đi sâu vào mẫu trò chuyện của bạn với các trận ghép đôi cụ thể",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "Thông tin AI về động lực trò chuyện của bạn",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "Bắt đầu vuốt để tìm kết nối cần phân tích!",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "Ý tưởng hẹn hò AI gợi ý dành riêng cho sở thích chung của bạn",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "Gợi ý cá nhân hóa dựa trên sở thích chung",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "Chọn một trận ghép đôi để nhận ý tưởng hẹn hò cá nhân hóa"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "Bạn chưa có trận ghép đôi nào. Bắt đầu vuốt để tìm người của bạn.",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "Kế hoạch hành động 4 tuần cá nhân hóa cho thành công hẹn hò",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "Trò chuyện với huấn luyện viên hẹn hò cá nhân của bạn",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "Chào bạn! Tôi là huấn luyện viên hẹn hò AI của bạn",
+        "description": "Hỏi tôi bất cứ điều gì về hồ sơ, cuộc trò chuyện, buổi hẹn hoặc chiến lược hẹn hò của bạn. Tôi ở đây để giúp bạn thành công.",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "Hỏi tôi bất cứ điều gì về hẹn hò...",
+      "noMessages": "Bắt đầu cuộc trò chuyện bằng cách đặt câu hỏi!",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "Các cuộc trò chuyện của bạn trông lành mạnh.",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "Tóm tắt cuộc trò chuyện này diễn ra thế nào.",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "Huấn luyện cá nhân cho hẹn hò và quan hệ",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "Bạn chưa có trận ghép đôi nào.",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "Tạo kế hoạch hẹn hò dành riêng cho hai bạn.",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "Viết điều gì đó ngay bây giờ, chọn khi nào nó mở, và để bản thân tương lai của bạn (hoặc người bạn quan tâm) nhận được nó đúng thời khắc.",
+    "signIn": "Đăng nhập để niêm phong và mở capsule thời gian của bạn.",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title} sẽ mở trong {time}",
+    "loadError": "Chúng tôi không thể tải capsule của bạn.",
+    "saveError": "Chúng tôi không thể niêm phong capsule đó.",
+    "actionError": "Hành động đó không thành công.",
+    "invalidDate": "Chọn ngày mở hợp lệ.",
+    "sealedNotice": "Đã niêm phong. Nó sẽ mở khi thời khắc đến.",
+    "openedNotice": "Đã mở. Hãy từ từ thưởng thức.",
+    "confirmCancel": "Thu hồi capsule này? Người nhận sẽ không bao giờ thấy nó.",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "Một capsule có thể chứa một lá thư, một lời hứa, một bức ảnh, hoặc một kỷ niệm hôm nay.",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "Nó mở trong {time}. Những lời bên trong được giữ cho đến lúc đó.",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "Cảm giác thế nào?",
+    "reacted": "Phản ứng của bạn đã đến với người gửi.",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "Niêm phong capsule mới",
+      "hint": "Chỉ bạn mới có thể chỉnh sửa trước khi nó mở. Sau đó, nó thuộc về khoảnh khắc.",
+      "recipient": "Đây là dành cho ai?",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "Viết điều bạn muốn họ đọc sau này…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "Thêm ghi chú (không bắt buộc)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "Hôm nay bạn cảm thấy thế nào?",
+      "moodLabel": "Tâm trạng",
+      "veryLow": "Rất thấp",
+      "veryHigh": "Rất cao",
+      "notePlaceholder": "Có điều gì trong đầu không?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "Chưa có dữ liệu",
+      "noDataDesc": "Hoàn thành lần điểm danh tâm trạng đầu tiên để xem phân tích.",
+      "noMoodData": "Chưa có dữ liệu tâm trạng nào."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Ghi nhận tâm trạng vài lần để xem lịch sử."
+      "noData": "Ghi nhận tâm trạng vài lần để xem lịch sử.",
+      "checkinsTitle": "{day}: {count} điểm danh",
+      "hoverHint": "Di chuột qua các ngày để xem số lần điểm danh"
+    },
+    "moods": {
+      "happy": "Vui vẻ",
+      "sad": "Buồn",
+      "anxious": "Lo lắng",
+      "energetic": "Tràn đầy năng lượng",
+      "tired": "Mệt mỏi",
+      "neutral": "Bình thường",
+      "excited": "Hào hứng",
+      "stressed": "Căng thẳng",
+      "relaxed": "Thư giãn"
+    },
+    "categories": {
+      "emotional": "Cảm xúc",
+      "physical": "Thể chất",
+      "social": "Xã hội",
+      "career": "Sự nghiệp",
+      "relationships": "Mối quan hệ",
+      "personal_growth": "Phát triển bản thân",
+      "stress": "Căng thẳng",
+      "sleep": "Giấc ngủ",
+      "diet": "Chế độ ăn",
+      "exercise": "Vận động",
+      "mindfulness": "Chánh niệm"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "Phân tích và tối ưu hồ sơ bằng AI",
+    "loadError": "Không thể tải trình tối ưu hóa",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "và thêm {count} gợi ý nữa"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "Đang lấy dữ liệu chuẩn từ những hồ sơ hàng đầu",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "Không có cải thiện nhanh nào"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "Nhận gợi ý AI để cải thiện hồ sơ của bạn",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "Kiếm điểm, mở khóa phần thưởng và theo dõi tiến trình",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "Lịch sử điểm của bạn sẽ xuất hiện tại đây.",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Mở khóa thành tích khi khám phá Meetzo.",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "Tín dụng tăng tốc thêm • Ghép đôi ưu tiên",
+      "gold": "Super Like hàng ngày • Hỗ trợ VIP • Sự kiện độc quyền",
+      "platinum": "Tăng tốc hàng tuần • Lời khen miễn phí • Truy cập tính năng sớm",
+      "diamond": "Super Like không giới hạn • Mai mối cá nhân • Sự kiện ngoài đời"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{points} điểm nữa đến {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "Yêu Cầu Đăng Nhập",
+    "signInRequiredDesc": "Vui lòng đăng nhập để xem trạng thái trung thành và nhận phần thưởng.",
+    "diamondBenefitsTitle": "🎉 Quyền Lợi Diamond!",
+    "diamondUnlocked": "Chúc mừng! Bạn đã mở khóa các quyền lợi độc quyền cấp Diamond:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "Nhập tiêu đề sự kiện",
+      "descriptionPlaceholder": "Mô tả sự kiện của bạn...",
+      "tagsPlaceholder": "thẻ1, thẻ2, thẻ3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "Đang tải sự kiện ảo...",
+    "gridView": "Chế Độ Lưới",
+    "listView": "Chế Độ Danh Sách"
   },
   "advancedSafety": {
     "title": "Trung tâm An toàn và Tin cậy",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "Thông tin AI về mẫu hẹn hò, tiềm năng ghép đôi và khuyến nghị cá nhân hóa của bạn",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "Chưa xác định điểm mạnh nào. Hãy hoàn thiện hồ sơ và tương tác nhiều hơn để thấy điểm mạnh của bạn!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "Không xác định được cơ hội lớn nào. Bạn đang làm rất tốt!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "Tỷ lệ phản hồi tin nhắn tiếp theo",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "Ngày kể từ lần đăng nhập gần nhất",
+      "daysSinceLastMatch": "Ngày kể từ trận ghép đôi gần nhất",
+      "daysSinceLastMessage": "Ngày kể từ tin nhắn gần nhất"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "Nâng cấp trải nghiệm với tính năng cao cấp, tiền ảo và vật phẩm độc quyền",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "Hủy vào cuối kỳ",
+      "confirmCancel": "Bạn có chắc chắn muốn hủy không?",
+      "confirmPause": "Bạn có chắc chắn muốn tạm dừng không? Bạn sẽ mất quyền truy cập tính năng cao cấp.",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "Mua xu, đá quý, tăng tốc và vật phẩm độc quyền",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "Chủ đề hồ sơ & Huy hiệu",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "Mã không hợp lệ hoặc đã hết hạn",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "Đang xem xét"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "Khám phá và kiểm thử mọi mô-đun nền tảng nâng cao tại một nơi",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "Bạn cần đăng nhập để truy cập các mô-đun hệ sinh thái",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "Khuyến nghị ML lai với lọc cộng tác, dựa trên nội dung và contextual bandits",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "Thị trường hàng hóa kỹ thuật số với tiền ảo, gói đăng ký và công cụ cho nhà sáng tạo",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "Giá: thấp đến cao",
+        "priceDesc": "Giá: cao đến thấp"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "Tối đa {max} mỗi người dùng",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "Mua hàng thất bại. Vui lòng thử lại.",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "Thử điều chỉnh bộ lọc hoặc từ khóa tìm kiếm của bạn",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "Triển khai dần, quy tắc nhắm mục tiêu, tích hợp thử nghiệm A/B và đánh giá thời gian thực",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "Thử điều chỉnh bộ lọc hoặc tìm kiếm của bạn",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "Quản lý kết nối, khám phá lẫn nhau, điểm ảnh hưởng, điểm tin cậy và khuyến nghị đồ thị",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "Bắt đầu xây dựng mạng lưới bằng cách thêm kết nối",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "Không tìm thấy kết nối chung",
+      "noMutualConnectionsDesc": "Kết nối với nhiều người hơn để khám phá các kết nối chung",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "Chưa kiểm tra điểm tin cậy nào",
+      "noTrustScoresDesc": "Nhập ID người dùng để kiểm tra điểm tin cậy của họ"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "Chỉ số doanh thu, nhóm giữ chân người dùng, phân tích phễu, thông tin tự động và bảng điều khiển tùy chỉnh",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "Doanh thu trung bình mỗi người dùng",
+        "arppu": "Doanh thu trung bình mỗi người dùng trả phí",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "Giữ chân trung bình tuần 1",
+        "avgWeek4Retention": "Giữ chân trung bình tuần 4",
+        "avgWeek12Retention": "Giữ chân trung bình tuần 12"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "Tạo phễu trong cài đặt phân tích",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "Chạy phân tích nhóm để xem dữ liệu",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "Chạy tạo thông tin để xem khuyến nghị tự động"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "Phát hiện dựa trên ML, quy trình duyệt thủ công, thực thi chính sách và báo cáo minh bạch",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "Nhập bất kỳ văn bản nào để xem chính sách kiểm duyệt của chúng tôi sẽ đánh giá nó như thế nào",
+      "placeholder": "Nhập văn bản để phân tích...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "Vi dịch vụ mô-đun với triển khai độc lập",
+        "item2": "Kiến trúc hướng sự kiện với hỗ trợ WebSocket thời gian thực",
+        "item3": "Kiểu TypeScript dùng chung trên mọi dịch vụ"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "Khuyến nghị AI với mô hình ML lai",
+        "item2": "Thị trường với tiền ảo và kinh tế nhà sáng tạo",
+        "item3": "Cờ tính năng với triển khai dần và thử nghiệm A/B",
+        "item4": "Đồ thị xã hội với chấm điểm ảnh hưởng và chỉ số tin cậy"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "API REST + WebSocket cho mọi mô-đun",
+        "item2": "Xác thực dùng chung và ngữ cảnh người dùng",
+        "item3": "Truyền sự kiện thời gian thực giữa các dịch vụ"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "Hệ thống khuyến nghị đa chiến lược với lọc cộng tác, lọc dựa trên nội dung và phương pháp lai"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "Một điểm kiểm tra riêng tư, trung thực sau mỗi buổi hẹn — bạn cảm thấy thế nào, điều gì đã châm lửa, và điều gì bạn cần tiếp theo. Chỉ chia sẻ với đối tác khi cả hai cùng chọn.",
+    "signIn": "Đăng nhập để suy ngẫm về các buổi hẹn của bạn.",
+    "loadError": "Chúng tôi không thể tải những suy ngẫm của bạn.",
+    "saveError": "Chúng tôi không thể lưu suy ngẫm đó.",
+    "deleteError": "Không thể xóa suy ngẫm đó.",
+    "mutualError": "Hiện không thể tải chế độ xem chung.",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "Đã lưu. Dữ liệu trung thực, được giữ nhẹ nhàng.",
+    "savedLowComfort": "Đã lưu. Điều đã xảy ra rất quan trọng — nếu bạn cảm thấy không an toàn, hãy liên hệ ngay.",
+    "pickPartner": "Chọn suy ngẫm này nói về ai.",
+    "confirmDelete": "Xóa suy ngẫm này? Hành động này không thể hoàn tác.",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "Có vẻ buổi hẹn đó đã không khiến bạn cảm thấy an toàn. Bạn quan trọng hơn sự lịch sự.",
+    "safetyLink": "Mở Trung tâm An toàn",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "Mới nhất trước. Chạm biểu tượng chia sẻ để bật/tắt khả năng xem của đối tác cho từng mục.",
+      "empty": "Chưa suy ngẫm gì cả. Mục đầu tiên của bạn chưa đầy một phút.",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "Thêm một vài suy ngẫm nữa và xu hướng tia lửa sẽ xuất hiện tại đây.",
+      "trendUp": "Tia lửa đang tăng (+{value} so với năm lần trước của bạn).",
+      "trendDown": "Tia lửa đang giảm (−{value} so với năm lần trước của bạn).",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count} suy ngẫm đã gắn cờ lo ngại về sự thoải mái.",
+      "tags": "Thẻ xuất hiện với bạn",
+      "tagStat": "{count}× · tâm trạng trung bình {mood}",
+      "noTags": "Gắn thẻ cho suy ngẫm của bạn để thấy mẫu tại đây.",
+      "notes": "Dữ liệu của bạn đang nói gì",
+      "noNotes": "Các mẫu sẽ nổi lên khi bạn suy ngẫm."
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "Khi cả hai bạn chia sẻ suy ngẫm cho cùng một buổi hẹn, cả hai sẽ thấy bản đọc căn chỉnh nhẹ nhàng — không bao giờ là ghi chú thô.",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "Chỉ tâm trạng, năng lượng, tia lửa, phán quyết và thẻ mới được chia sẻ. Ghi chú và sự thoải mái luôn giữ riêng tư.",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "{count} buổi hẹn chung đã được tiết lộ",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "Cả hai bạn cần chia sẻ một suy ngẫm cho cùng một buổi hẹn. Khi cả hai làm vậy, nó sẽ tự động xuất hiện tại đây.",
+      "deltas": "Δ tâm trạng {mood} · Δ năng lượng {energy} · Δ tia lửa {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "Các nhóm sẽ xuất hiện khi đủ thành viên tham gia.",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "Định nghĩa phễu để xem phân tích chuyển đổi.",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "Thông tin sẽ xuất hiện khi dữ liệu tích lũy.",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "Phân tích sản phẩm và tăng trưởng",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "Xóa liên kết xã hội này?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "Lời chứng thực từ các thành viên khác sẽ xuất hiện tại đây.",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "Đăng nhập để quản lý uy tín xã hội của bạn.",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "Xây dựng niềm tin bằng xác thực và lời chứng thực",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "Mức độ các thành viên khác tin tưởng hồ sơ này",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "Nhập ID người dùng",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "Mức độ ảnh hưởng của thành viên này trong mạng lưới",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "Kết nối với mọi người để mở rộng mạng lưới của bạn.",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "Không tìm thấy kết nối chung với thành viên này.",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "Khuyến nghị sẽ xuất hiện khi mạng lưới của bạn lớn lên.",
+    "noTrustScores": "Chưa có điểm tin cậy",
+    "noTrustScoresDesc": "Điểm tin cậy sẽ xuất hiện tại đây khi được tính.",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "Thử tìm kiếm hoặc danh mục khác.",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "Giá: thấp đến cao",
+      "priceDesc": "Giá: cao đến thấp"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "Tiêu tín dụng cho phong cách hồ sơ và đặc quyền",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "Gặp Gỡ Mentor & Chuyên Gia Của Chúng Tôi",
+    "creatorsSubtitle": "Kết nối với các nhà sáng tạo giàu kinh nghiệm có thể hướng dẫn hành trình của bạn trên Meetzo",
+    "searchCreatorsPlaceholder": "Tìm kiếm nhà sáng tạo...",
+    "allSpecialties": "Mọi Chuyên Môn",
+    "datingCoach": "Huấn Luyện Viên Hẹn Hò",
+    "communication": "Giao Tiếp",
+    "verifiedBadge": "Đã Xác Thực",
+    "reviewsCount": "{count} đánh giá",
+    "sessionsCount": "{count} phiên",
+    "close": "Đóng",
+    "messageCreator": "Nhắn tin cho {name}",
+    "message": "Tin nhắn",
+    "viewProfile": "Xem Hồ Sơ",
+    "noCreatorsFound": "Không tìm thấy nhà sáng tạo phù hợp với tìm kiếm của bạn.",
+    "loadCreatorsError": "Lỗi tải nhà sáng tạo: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "Tạo cờ để bắt đầu.",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "Quản lý triển khai tính năng và thử nghiệm",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "Mỗi dòng một quy tắc…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "Phân tách các thẻ bằng dấu phẩy.",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "Đang tải lời mời",
+    "joinRequestsFor": "Yêu cầu tham gia vào {name}",
+    "membershipRequests": "Yêu cầu thành viên",
+    "membershipRequestsDesc": "Xem xét những người đã xin tham gia nhóm này."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "Không thể tải bài đánh giá",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "Chưa có dữ liệu tính cách",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo cho Android",
+    "title": "Tải Meetzo trên Google Play",
+    "redirecting": "Đang chuyển bạn đến ứng dụng Meetzo Android chính thức trên Cửa hàng Google Play.",
+    "button": "Tải xuống trên Google Play",
+    "continueWeb": "Tiếp tục trên Meetzo Web"
+  },
+  "ecosystemDemo": {
+    "loading": "Đang tải...",
+    "title": "Bản Demo Tính Năng Hệ Sinh Thái",
+    "requiresAuth": "Yêu cầu xác thực",
+    "footerNote": "Mọi điểm cuối đều yêu cầu xác thực JWT hợp lệ. Dùng trình khám phá API hoặc tích hợp vào ứng dụng của bạn.",
+    "tabPersonality": "Tính Cách AI",
+    "tabSocial": "Đồ Thị Xã Hội",
+    "tabCreator": "Kinh Tế Nhà Sáng Tạo",
+    "tabAnalytics": "Phân Tích Dự Đoán",
+    "tabHealth": "Sức Khỏe Mối Quan Hệ",
+    "tabSafety": "An Toàn Nâng Cao",
+    "personalityEmpty": "Nhấp vào \"Tải Dữ Liệu\" để xem hồ sơ tính cách của bạn",
+    "traitOpenness": "Cởi Mở",
+    "traitConscientiousness": "Tận Tâm",
+    "traitExtraversion": "Hướng Ngoại",
+    "traitAgreeableness": "Dễ Chịu",
+    "traitEmotionalStability": "Ổn Định Cảm Xúc",
+    "mbtiType": "Loại MBTI",
+    "attachmentStyle": "Phong Cách Gắn Bó",
+    "loveLanguage": "Ngôn Ngữ Tình Yêu",
+    "communication": "Giao Tiếp",
+    "conflictStyle": "Phong Cách Xung Đột",
+    "personalizedInsights": "Thông Tin Cá Nhân Hóa",
+    "categoryLabel": "Danh mục: {category}",
+    "noFriendRecs": "Chưa có gợi ý bạn bè nào. Hoàn thiện hồ sơ để nhận gợi ý cá nhân hóa.",
+    "recommendedConnections": "Kết Nối Được Đề Xuất",
+    "userLabel": "Người dùng {id}...",
+    "matchScore": "Độ khớp: {score}%",
+    "connect": "Kết Nối",
+    "creatorEmpty": "Trở thành nhà sáng tạo để xem bảng phân tích của bạn",
+    "subscribers": "Người Đăng Ký",
+    "revenue": "Doanh Thu",
+    "churnRate": "Tỷ Lệ Rời Bỏ",
+    "topContent": "Nội Dung Hàng Đầu",
+    "topPerformingContent": "Nội Dung Hiệu Suất Cao Nhất",
+    "contentStats": "{views} lượt xem · ${earnings} kiếm được",
+    "loadingChurn": "Đang tải dự đoán rời bỏ...",
+    "churnRiskTitle": "Đánh Giá Rủi Ro Rời Bỏ",
+    "churnRiskDesc": "Xác suất người dùng rời bỏ trong 30 ngày tới",
+    "keyRiskFactors": "Yếu Tố Rủi Ro Chính",
+    "recommendedActions": "Hành Động Đề Xuất",
+    "healthEmptyTitle": "Chọn một cặp đôi để xem sức khỏe mối quan hệ",
+    "healthEmptyDesc": "Tính năng này yêu cầu kết nối cặp đôi đang hoạt động",
+    "healthScoreTitle": "Điểm Sức Khỏe Mối Quan Hệ",
+    "healthScoreDesc": "Đánh giá phúc lợi tổng thể",
+    "activeAlerts": "Cảnh Báo Đang Hoạt Động",
+    "severityLabel": "Mức độ: {severity}/10",
+    "loadingSafety": "Đang tải điểm an toàn...",
+    "safetyScoreTitle": "Điểm An Toàn",
+    "safetyScoreDesc": "Đánh giá an toàn nền tảng của bạn",
+    "earnedBadges": "Huy Hiệu Kiếm Được",
+    "scoreLabel": "Điểm: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "Đóng thông báo",
+    "maintenance": "{product} đang được cập nhật. Một số tính năng có thể tạm thời không khả dụng."
+  },
+  "connectionReadiness": {
+    "title": "Mức độ sẵn sàng kết nối",
+    "description": "Một suy ngẫm riêng tư giúp bạn nhận thấy điều gì đã sẵn sàng và điều gì có thể cần thêm thời gian. Câu trả lời của bạn không được chia sẻ với các trận ghép.",
+    "refresh": "Làm mới điểm danh sẵn sàng",
+    "scaleHint": "Chọn một câu trả lời cho mỗi nhận định. 1 = Hoàn toàn không · 5 = Rất nhiều",
+    "scoreOf": "{score} trên 5",
+    "attemptsLabel": "Điểm danh đã hoàn thành: {count}",
+    "save": "Lưu điểm danh riêng tư",
+    "saving": "Đang lưu…",
+    "latestLabel": "Suy ngẫm mới nhất: {score}% · {archetype}",
+    "loadError": "Không thể tải điểm danh sẵn sàng của bạn.",
+    "saveError": "Không thể lưu điểm danh của bạn.",
+    "savedNotice": "Điểm danh riêng tư của bạn đã được lưu.",
+    "updateRequired": "Bài đánh giá này cần cập nhật ứng dụng trước khi có thể hoàn thành. Vui lòng thử lại sau.",
+    "questions": {
+      "rq_past_peace": "Tôi đã hòa giải với những phần quan trọng trong lịch sử quan hệ quá khứ của mình.",
+      "rq_knowing_self": "Tôi hiểu rõ mình là ai và muốn gì trong một mối quan hệ.",
+      "rq_life_stability": "Cuộc sống hiện tại của tôi cảm thấy đủ ổn định để dành chỗ cho một mối quan hệ.",
+      "rq_emotional_availability": "Tôi cảm thấy sẵn sàng về mặt cảm xúc để làm quen với người mới.",
+      "rq_calm_disagreement": "Tôi có thể vượt qua bất đồng một cách bình tĩnh và tôn trọng.",
+      "rq_time_energy": "Tôi có thời gian và năng lượng để đầu tư vào hẹn hò.",
+      "rq_trust_judgment": "Tôi tin vào phán đoán của mình khi làm quen với người mới.",
+      "rq_needs_communication": "Tôi có thể truyền đạt rõ ràng nhu cầu và ranh giới của mình."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "Đăng nhập bằng tài khoản nhân viên được ủy quyền.",
+    "restrictedWorkspace": "Không gian làm việc nhân viên giới hạn",
+    "recentAudit": "Kiểm toán điều hành gần đây",
+    "waitingOnUser": "Đang chờ người dùng",
+    "operationsTitle": "Vận Hành Meetzo",
+    "signalsNote": "Tín hiệu chỉ là công cụ hỗ trợ xem xét. Cấm tài khoản cần quyết định của con người và giữ đường kháng cáo.",
+    "replyPlaceholder": "Trả lời (tùy chọn)",
+    "operationsSubtitle": "Quyết định trường hợp, phát hành theo giai đoạn, tín hiệu sản phẩm và tình trạng worker."
+  },
+  "spotlightAnalytics": {
+    "title": "Phân tích Spotlight",
+    "subtitle": "Theo dõi hiệu suất các vị trí Spotlight của bạn",
+    "exportReport": "Xuất báo cáo",
+    "lastDays": "{days} ngày gần đây",
+    "viewTitle": "Xem phân tích Spotlight",
+    "viewDesc": "Chọn một Spotlight để xem phân tích chi tiết",
+    "yourSessions": "Các phiên Spotlight của bạn",
+    "chooseSession": "Chọn một phiên",
+    "sessionOption": "{date} · {minutes} phút · {impressions} hiển thị",
+    "spotlightIdPlaceholder": "Nhập ID Spotlight hoặc dán liên kết...",
+    "viewAnalytics": "Xem phân tích",
+    "sessionsLoadError": "Không thể tải các phiên Spotlight của bạn. Bạn vẫn có thể nhập ID phiên.",
+    "noSpotlightSelected": "Chưa chọn Spotlight nào",
+    "selectSpotlightHint": "Chọn một Spotlight ở trên để xem phân tích",
+    "impressions": "Hiển thị",
+    "uniqueViewers": "Người xem duy nhất",
+    "profileViews": "Lượt xem hồ sơ",
+    "matches": "Trận ghép",
+    "failedToLoad": "Không thể tải phân tích",
+    "engagementRate": "Tỷ lệ tương tác",
+    "engagementDesc": "Lượt nhấp hồ sơ chia cho hiển thị trong kỳ đã chọn."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "Vui lòng đăng nhập để truy cập quản lý API.",
+    "subtitle": "Quản lý khóa API, cờ tính năng và thí nghiệm",
+    "keysTitle": "Khóa API",
+    "loadingKeys": "Đang tải khóa API...",
+    "loadError": "Lỗi tải khóa API: {error}",
+    "noKeys": "Không tìm thấy khóa API nào. Tạo một khóa bên dưới.",
+    "scopesLabel": "Phạm vi: {scopes}",
+    "createdLabel": "Đã tạo: {date}",
+    "revoke": "Thu hồi",
+    "createKeyTitle": "Tạo Khóa Mới",
+    "keyNamePlaceholder": "Tên khóa",
+    "selectScopes": "Chọn Phạm Vi",
+    "createKeyButton": "Tạo Khóa API",
+    "flagsTitle": "Cờ tính năng",
+    "loadingFlags": "Đang tải cờ tính năng...",
+    "enabled": "Đã bật",
+    "experimentsTitle": "Thí nghiệm",
+    "loadingExperiments": "Đang tải thí nghiệm...",
+    "assign": "Gán",
+    "defaultKeyName": "Khóa API Mới"
+  },
+  "wallet": {
+    "title": "Ví của tôi",
+    "signInRequired": "Vui lòng đăng nhập để truy cập ví của bạn.",
+    "subtitle": "Kiếm, tiêu và theo dõi số dư tiền ảo của bạn",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "Token quà tặng",
+    "earnByParticipating": "Kiếm bằng cách tham gia tích cực",
+    "coinUse": "Dùng cho tăng tốc, quà tặng và tính năng cao cấp",
+    "weeklyBonus": "Thưởng Hàng Tuần",
+    "weeklyBonusRemaining": "Còn lại 700 xu",
+    "claimBonus": "Nhận Thưởng",
+    "viewHistory": "Xem Lịch Sử",
+    "sendToFriends": "Gửi cho bạn bè và trận ghép",
+    "sendAsGifts": "Gửi dưới dạng quà cho các trận ghép của bạn",
+    "sendGift": "Gửi Quà",
+    "transactionHistory": "Lịch Sử Giao Dịch",
+    "quickActions": "Thao Tác Nhanh",
+    "quickActionsDesc": "Kiếm hoặc tiêu xu ngay lập tức",
+    "dailyLogin": "Đăng Nhập Hàng Ngày",
+    "earnCoinsAmount": "Kiếm {count} xu",
+    "claimNow": "Nhận Ngay",
+    "completeProfile": "Hoàn Thiện Hồ Sơ",
+    "completed": "Đã hoàn thành",
+    "viewMatches": "Xem Trận Ghép",
+    "view": "Xem",
+    "recentActivity": "Hoạt Động Gần Đây",
+    "recentActivityDesc": "Thu nhập và chi tiêu xu gần đây của bạn",
+    "balanceLabel": "Số dư: {balance}",
+    "noTransactions": "Chưa có lịch sử giao dịch",
+    "loadError": "Lỗi tải ví: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "Gợi Ý Cộng Đồng",
+    "signInDesc": "Vui lòng đăng nhập để nhận gợi ý cá nhân hóa.",
+    "title": "Cộng Đồng Được Đề Xuất",
+    "subtitle": "Các cộng đồng chúng tôi nghĩ bạn sẽ thích dựa trên sở thích và kết nối của bạn",
+    "loadError": "Lỗi tải gợi ý: {error}",
+    "members": "{count} thành viên",
+    "activity": "{score} hoạt động",
+    "whyRecommended": "Lý do đề xuất:",
+    "joined": "Đã tham gia",
+    "joining": "Đang tham gia…",
+    "joinCommunity": "Tham Gia Cộng Đồng",
+    "share": "Chia sẻ",
+    "noRecommendations": "Chưa có gợi ý nào",
+    "noRecommendationsDesc": "Hoàn thiện hồ sơ và tương tác với ứng dụng để nhận gợi ý cộng đồng cá nhân hóa.",
+    "completeProfile": "Hoàn Thiện Hồ Sơ Của Bạn",
+    "joinedNotice": "Đã tham gia {name}",
+    "alreadyMemberNotice": "Bạn đã là thành viên của {name}",
+    "joinError": "Không thể tham gia cộng đồng này. Vui lòng thử lại.",
+    "linkCopied": "Liên kết đã sao chép vào bảng tạm",
+    "copyLinkHint": "Sao chép liên kết trang từ thanh địa chỉ của bạn để chia sẻ"
   }
 }

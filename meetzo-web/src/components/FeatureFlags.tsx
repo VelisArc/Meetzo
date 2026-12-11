@@ -12,7 +12,6 @@ export interface FeatureFlag {
   name: string;
   description: string;
   category: "release" | "experiment" | "operational" | "permission" | "kill_switch";
-  type: "boolean" | "string" | "number" | "json";
   defaultValue: unknown;
   variants: Array<{
     id: string;
@@ -40,11 +39,7 @@ export interface FeatureFlag {
   rolloutPercentage: number;
   isActive: boolean;
   isArchived: boolean;
-  ownerId: string;
   tags: string[];
-  createdAt: string;
-  updatedAt: string;
-  expiresAt?: string;
 }
 
 export interface FlagEvaluation {
@@ -70,7 +65,6 @@ export interface FlagOverride {
 
 interface FeatureFlagsProps {
   className?: string;
-  adminOnly?: boolean;
 }
 
 const CATEGORY_COLORS = {
@@ -89,7 +83,7 @@ const CATEGORY_ICONS = {
   kill_switch: Bug,
 };
 
-export function FeatureFlags({ className = "", adminOnly: _adminOnly = false }: FeatureFlagsProps) {
+export function FeatureFlags({ className = "" }: FeatureFlagsProps) {
   const t = useTranslations("featureFlags");
   const { user, getIdToken } = useAuth();
   const [flags, setFlags] = useState<FeatureFlag[]>([]);
@@ -115,24 +109,35 @@ export function FeatureFlags({ className = "", adminOnly: _adminOnly = false }: 
 
       if (!response.ok) throw new Error(`Failed to fetch flags: ${response.status}`);
       
-      const data = await response.json();
-      const rawFlags = data?.flags;
-      const normalizedFlags: FeatureFlag[] = Array.isArray(rawFlags)
-        ? rawFlags
-        : rawFlags && typeof rawFlags === "object"
-          ? Object.entries(rawFlags as Record<string, boolean>).map(([key, enabled]) => ({
+      const data = await response.json() as {
+        flags?: FeatureFlag[] | Record<string, boolean>;
+        details?: Record<string, { description: string | null; rolloutPercentage: number | null }>;
+      };
+      const normalizedFlags: FeatureFlag[] = Array.isArray(data.flags)
+        ? data.flags
+        : Object.entries(data.flags ?? {}).map(([key, enabled]) => {
+            const detail = data.details?.[key];
+            const rolloutPercentage = detail?.rolloutPercentage ?? (enabled ? 100 : 0);
+            return {
               id: key,
               key,
               name: key.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()),
-              description: `Server feature flag: ${key}`,
-              enabled: Boolean(enabled),
-              type: "boolean",
-              defaultValue: Boolean(enabled),
-              rolloutPercentage: enabled ? 100 : 0,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            }))
-          : [];
+              description: detail?.description ?? "",
+              category: "release",
+              defaultValue: enabled,
+              variants: [
+                { id: "true", key: "true", name: t("enabled"), value: true, weight: rolloutPercentage },
+                { id: "false", key: "false", name: t("disabled"), value: false, weight: 100 - rolloutPercentage },
+              ],
+              targetingRules: [],
+              dependencies: [],
+              conflicts: [],
+              tags: [],
+              rolloutPercentage,
+              isActive: enabled,
+              isArchived: false,
+            };
+          });
       setFlags(normalizedFlags);
     } catch (err) {
       console.error("Failed to fetch feature flags:", err);
@@ -140,7 +145,7 @@ export function FeatureFlags({ className = "", adminOnly: _adminOnly = false }: 
     } finally {
       setLoading(false);
     }
-  }, [user, getIdToken]);
+  }, [user, getIdToken, t]);
 
   const evaluateFlag = async (flagKey: string) => {
     if (!user) return;
@@ -448,7 +453,8 @@ function FlagRow({
   const categoryClass = CATEGORY_COLORS[flag.category] || CATEGORY_COLORS.release;
   const defaultVariant = flag.variants.find(v => v.key === "default") || flag.variants[0];
   const currentValue = evaluation?.value ?? flag.defaultValue;
-  const currentVariant = evaluation?.variantKey ?? defaultVariant?.key ?? "default";
+  const currentVariant = evaluation?.variantKey
+    ?? (typeof currentValue === "boolean" ? String(currentValue) : defaultVariant?.key ?? "default");
   const reason = evaluation?.reason ?? "default";
   const reasonLabels = {
     default: t("reason.default"),

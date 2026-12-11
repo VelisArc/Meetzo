@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { getApiUrl } from "@/lib/api";
 import { useAppStore } from "@/lib/store";
 import { 
@@ -68,6 +69,7 @@ interface SafetyScore {
 }
 
 export function EcosystemFeaturesDemo() {
+  const t = useTranslations("ecosystemDemo");
   const [activeTab, setActiveTab] = useState<"personality" | "social" | "creator" | "analytics" | "health" | "safety">("personality");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<{
@@ -80,12 +82,12 @@ export function EcosystemFeaturesDemo() {
   }>({});
 
   const tabs = [
-    { id: "personality", label: "AI Personality", icon: Brain, color: "text-purple-600" },
-    { id: "social", label: "Social Graph", icon: Users, color: "text-blue-600" },
-    { id: "creator", label: "Creator Economy", icon: DollarSign, color: "text-green-600" },
-    { id: "analytics", label: "Predictive Analytics", icon: TrendingUp, color: "text-orange-600" },
-    { id: "health", label: "Relationship Health", icon: Heart, color: "text-pink-600" },
-    { id: "safety", label: "Advanced Safety", icon: Shield, color: "text-red-600" },
+    { id: "personality", label: t("tabPersonality"), icon: Brain, color: "text-purple-600" },
+    { id: "social", label: t("tabSocial"), icon: Users, color: "text-blue-600" },
+    { id: "creator", label: t("tabCreator"), icon: DollarSign, color: "text-green-600" },
+    { id: "analytics", label: t("tabAnalytics"), icon: TrendingUp, color: "text-orange-600" },
+    { id: "health", label: t("tabHealth"), icon: Heart, color: "text-pink-600" },
+    { id: "safety", label: t("tabSafety"), icon: Shield, color: "text-red-600" },
   ];
 
   const fetchData = useCallback(async (tab: typeof activeTab) => {
@@ -154,17 +156,17 @@ export function EcosystemFeaturesDemo() {
 
   const renderPersonality = () => {
     const p = data.personality;
-    if (!p) return <div className="text-center py-8 text-gray-500">Click &quot;Load Data&quot; to see your personality profile</div>;
+    if (!p) return <div className="text-center py-8 text-gray-500">{t("personalityEmpty")}</div>;
 
     return (
       <div className="space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {[
-            { label: "Openness", value: p.bigFive.openness, color: "bg-purple-500" },
-            { label: "Conscientiousness", value: p.bigFive.conscientiousness, color: "bg-blue-500" },
-            { label: "Extraversion", value: p.bigFive.extraversion, color: "bg-green-500" },
-            { label: "Agreeableness", value: p.bigFive.agreeableness, color: "bg-yellow-500" },
-            { label: "Emotional Stability", value: 100 - p.bigFive.neuroticism, color: "bg-pink-500" },
+            { label: t("traitOpenness"), value: p.bigFive.openness, color: "bg-purple-500" },
+            { label: t("traitConscientiousness"), value: p.bigFive.conscientiousness, color: "bg-blue-500" },
+            { label: t("traitExtraversion"), value: p.bigFive.extraversion, color: "bg-green-500" },
+            { label: t("traitAgreeableness"), value: p.bigFive.agreeableness, color: "bg-yellow-500" },
+            { label: t("traitEmotionalStability"), value: 100 - p.bigFive.neuroticism, color: "bg-pink-500" },
           ].map((trait) => (
             <div key={trait.label} className="bg-white rounded-lg p-4 border">
               <div className="flex items-center justify-between mb-2">
@@ -180,11 +182,11 @@ export function EcosystemFeaturesDemo() {
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           {[
-            { label: "MBTI Type", value: p.mbtiType, icon: Award },
-            { label: "Attachment Style", value: p.attachmentStyle.replace("_", " "), icon: Heart },
-            { label: "Love Language", value: p.loveLanguage.replace("_", " "), icon: MessageCircle },
-            { label: "Communication", value: p.communicationStyle, icon: MessageCircle },
-            { label: "Conflict Style", value: p.conflictResolution.replace("_", " "), icon: AlertCircle },
+            { label: t("mbtiType"), value: p.mbtiType, icon: Award },
+            { label: t("attachmentStyle"), value: p.attachmentStyle.replace("_", " "), icon: Heart },
+            { label: t("loveLanguage"), value: p.loveLanguage.replace("_", " "), icon: MessageCircle },
+            { label: t("communication"), value: p.communicationStyle, icon: MessageCircle },
+            { label: t("conflictStyle"), value: p.conflictResolution.replace("_", " "), icon: AlertCircle },
           ].map((item) => (
             <div key={item.label} className="bg-white rounded-lg p-4 border flex items-center gap-3">
               <item.icon className="text-gray-400" size={20} />
@@ -197,7 +199,7 @@ export function EcosystemFeaturesDemo() {
         </div>
 
         <div className="space-y-3">
-          <h3 className="font-semibold">Personalized Insights</h3>
+          <h3 className="font-semibold">{t("personalizedInsights")}</h3>
           {p.insights.map((insight, i) => (
             <div key={i} className="bg-white rounded-lg p-4 border border-l-4 border-purple-500">
               <div className="flex items-start gap-3">
@@ -207,7 +209,7 @@ export function EcosystemFeaturesDemo() {
                 <div className="flex-1">
                   <p className="font-medium">{insight.title}</p>
                   <p className="text-sm text-gray-600 mt-1">{insight.description}</p>
-                  <p className="text-xs text-gray-500 mt-1">Category: {insight.category}</p>
+                  <p className="text-xs text-gray-500 mt-1">{t("categoryLabel", { category: insight.category })}</p>
                 </div>
               </div>
             </div>
@@ -219,11 +221,11 @@ export function EcosystemFeaturesDemo() {
 
   const renderSocial = () => {
     const friends = data.friends;
-    if (!friends || friends.length === 0) return <div className="text-center py-8 text-gray-500">No friend recommendations yet. Complete your profile to get personalized suggestions.</div>;
+    if (!friends || friends.length === 0) return <div className="text-center py-8 text-gray-500">{t("noFriendRecs")}</div>;
 
     return (
       <div className="space-y-4">
-        <h3 className="font-semibold">Recommended Connections</h3>
+        <h3 className="font-semibold">{t("recommendedConnections")}</h3>
         {friends.map((friend, i) => (
           <div key={i} className="bg-white rounded-lg p-4 border flex items-center gap-4">
             <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-lg">
@@ -231,11 +233,11 @@ export function EcosystemFeaturesDemo() {
             </div>
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <span className="font-medium">User {friend.targetUid.slice(0, 8)}...</span>
+                <span className="font-medium">{t("userLabel", { id: friend.targetUid.slice(0, 8) })}</span>
                 <span className={`px-2 py-1 text-xs rounded-full ${getReasonColor(friend.reason)}`}>
                   {friend.reason.replace("_", " ")}
                 </span>
-                <span className="text-sm text-gray-500">Match: {Math.round(friend.score)}%</span>
+                <span className="text-sm text-gray-500">{t("matchScore", { score: Math.round(friend.score) })}</span>
               </div>
               <p className="text-sm text-gray-600">{friend.explanation}</p>
               {friend.sharedInterests.length > 0 && (
@@ -247,7 +249,7 @@ export function EcosystemFeaturesDemo() {
               )}
             </div>
             <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-              Connect
+              {t("connect")}
             </button>
           </div>
         ))}
@@ -257,16 +259,16 @@ export function EcosystemFeaturesDemo() {
 
   const renderCreator = () => {
     const c = data.creator;
-    if (!c) return <div className="text-center py-8 text-gray-500">Become a creator to see your analytics dashboard</div>;
+    if (!c) return <div className="text-center py-8 text-gray-500">{t("creatorEmpty")}</div>;
 
     return (
       <div className="space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: "Subscribers", value: c.metrics.totalSubscribers.toLocaleString(), icon: Users, color: "text-blue-600" },
-            { label: "Revenue", value: `$${(c.metrics.totalRevenue / 100).toLocaleString()}`, icon: DollarSign, color: "text-green-600" },
-            { label: "Churn Rate", value: `${(c.metrics.churnRate * 100).toFixed(1)}%`, icon: TrendingUp, color: c.metrics.churnRate > 0.1 ? "text-red-600" : "text-green-600" },
-            { label: "Top Content", value: c.metrics.topContent.length.toString(), icon: Award, color: "text-purple-600" },
+            { label: t("subscribers"), value: c.metrics.totalSubscribers.toLocaleString(), icon: Users, color: "text-blue-600" },
+            { label: t("revenue"), value: `$${(c.metrics.totalRevenue / 100).toLocaleString()}`, icon: DollarSign, color: "text-green-600" },
+            { label: t("churnRate"), value: `${(c.metrics.churnRate * 100).toFixed(1)}%`, icon: TrendingUp, color: c.metrics.churnRate > 0.1 ? "text-red-600" : "text-green-600" },
+            { label: t("topContent"), value: c.metrics.topContent.length.toString(), icon: Award, color: "text-purple-600" },
           ].map((stat) => (
             <div key={stat.label} className="bg-white rounded-lg p-4 border flex items-center gap-3">
               <div className={`p-2 rounded-lg bg-opacity-10 ${stat.color}bg`}><stat.icon /></div>
@@ -279,13 +281,13 @@ export function EcosystemFeaturesDemo() {
         </div>
 
         <div>
-          <h3 className="font-semibold mb-3">Top Performing Content</h3>
+          <h3 className="font-semibold mb-3">{t("topPerformingContent")}</h3>
           <div className="space-y-2">
             {c.metrics.topContent.map((content, i) => (
               <div key={i} className="bg-white rounded-lg p-3 border flex items-center justify-between">
                 <div>
                   <p className="font-medium">{content.title}</p>
-                  <p className="text-sm text-gray-500">{content.views} views · ${(content.earnings / 100).toFixed(2)} earned</p>
+                  <p className="text-sm text-gray-500">{t("contentStats", { views: content.views, earnings: (content.earnings / 100).toFixed(2) })}</p>
                 </div>
                 <span className="text-green-600 font-medium">${(content.earnings / 100).toFixed(2)}</span>
               </div>
@@ -298,7 +300,7 @@ export function EcosystemFeaturesDemo() {
 
   const renderAnalytics = () => {
     const churn = data.churn;
-    if (!churn) return <div className="text-center py-8 text-gray-500">Loading churn prediction...</div>;
+    if (!churn) return <div className="text-center py-8 text-gray-500">{t("loadingChurn")}</div>;
 
     const riskColors = { low: "text-green-600 bg-green-100", medium: "text-yellow-600 bg-yellow-100", high: "text-orange-600 bg-orange-100", critical: "text-red-600 bg-red-100" };
 
@@ -307,8 +309,8 @@ export function EcosystemFeaturesDemo() {
         <div className="bg-white rounded-lg p-6 border">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-bold">Churn Risk Assessment</h3>
-              <p className="text-gray-600">Probability of user churning in next 30 days</p>
+              <h3 className="text-xl font-bold">{t("churnRiskTitle")}</h3>
+              <p className="text-gray-600">{t("churnRiskDesc")}</p>
             </div>
             <div className={`px-4 py-2 rounded-full ${riskColors[churn.riskLevel as keyof typeof riskColors]}`}>
               {churn.riskLevel.toUpperCase()} - {Math.round(churn.probability * 100)}%
@@ -318,7 +320,7 @@ export function EcosystemFeaturesDemo() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <h4 className="font-semibold mb-3">Key Risk Factors</h4>
+            <h4 className="font-semibold mb-3">{t("keyRiskFactors")}</h4>
             <div className="space-y-2">
               {churn.keyFactors.map((factor, i) => (
                 <div key={i} className="bg-white rounded-lg p-3 border flex items-center gap-3">
@@ -335,7 +337,7 @@ export function EcosystemFeaturesDemo() {
           </div>
 
           <div>
-            <h4 className="font-semibold mb-3">Recommended Actions</h4>
+            <h4 className="font-semibold mb-3">{t("recommendedActions")}</h4>
             <div className="space-y-2">
               {churn.recommendedActions.map((action, i) => (
                 <div key={i} className="bg-white rounded-lg p-3 border flex items-center gap-3">
@@ -355,8 +357,8 @@ export function EcosystemFeaturesDemo() {
     if (!health) return (
       <div className="text-center py-8 text-gray-500">
         <Heart className="mx-auto mb-4 text-gray-300" size={48} />
-        <p>Select a couple to view relationship health</p>
-        <p className="text-sm">This feature requires an active couple connection</p>
+        <p>{t("healthEmptyTitle")}</p>
+        <p className="text-sm">{t("healthEmptyDesc")}</p>
       </div>
     );
 
@@ -365,8 +367,8 @@ export function EcosystemFeaturesDemo() {
         <div className="bg-white rounded-lg p-6 border">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-bold">Relationship Health Score</h3>
-              <p className="text-gray-600">Overall wellness assessment</p>
+              <h3 className="text-xl font-bold">{t("healthScoreTitle")}</h3>
+              <p className="text-gray-600">{t("healthScoreDesc")}</p>
             </div>
             <div className="text-4xl font-bold text-pink-600">{health.overallScore}</div>
           </div>
@@ -391,14 +393,14 @@ export function EcosystemFeaturesDemo() {
 
         {health.alerts.length > 0 && (
           <div>
-            <h3 className="font-semibold mb-3">Active Alerts</h3>
+            <h3 className="font-semibold mb-3">{t("activeAlerts")}</h3>
             <div className="space-y-2">
               {health.alerts.map((alert, i) => (
                 <div key={i} className="bg-white rounded-lg p-3 border border-l-4 border-red-500 flex items-center gap-3">
                   <AlertCircle className="text-red-500" size={20} />
                   <div>
                     <p className="font-medium">{alert.message}</p>
-                    <p className="text-sm text-gray-500">Severity: {alert.severity}/10</p>
+                    <p className="text-sm text-gray-500">{t("severityLabel", { severity: alert.severity })}</p>
                   </div>
                 </div>
               ))}
@@ -411,15 +413,15 @@ export function EcosystemFeaturesDemo() {
 
   const renderSafety = () => {
     const safety = data.safety;
-    if (!safety) return <div className="text-center py-8 text-gray-500">Loading safety score...</div>;
+    if (!safety) return <div className="text-center py-8 text-gray-500">{t("loadingSafety")}</div>;
 
     return (
       <div className="space-y-6">
         <div className="bg-white rounded-lg p-6 border">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-bold">Safety Score</h3>
-              <p className="text-gray-600">Your platform safety rating</p>
+              <h3 className="text-xl font-bold">{t("safetyScoreTitle")}</h3>
+              <p className="text-gray-600">{t("safetyScoreDesc")}</p>
             </div>
             <div className={`text-4xl font-bold ${safety.overallScore >= 70 ? "text-green-600" : safety.overallScore >= 40 ? "text-yellow-600" : "text-red-600"}`}>
               {safety.overallScore}
@@ -439,14 +441,14 @@ export function EcosystemFeaturesDemo() {
               <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
                 <div className={`h-full rounded-full ${factor.score >= 70 ? "bg-green-500" : factor.score >= 40 ? "bg-yellow-500" : "bg-red-500"}`} style={{ width: `${factor.score}%` }} />
               </div>
-              <p className="text-sm text-gray-600 mt-1">Score: {factor.score}/100</p>
+              <p className="text-sm text-gray-600 mt-1">{t("scoreLabel", { score: factor.score })}</p>
             </div>
           ))}
         </div>
 
         {safety.badges.length > 0 && (
           <div>
-            <h3 className="font-semibold mb-3">Earned Badges</h3>
+            <h3 className="font-semibold mb-3">{t("earnedBadges")}</h3>
             <div className="flex flex-wrap gap-3">
               {safety.badges.map((badge, i) => (
                 <div key={i} className="bg-white rounded-lg p-3 border flex items-center gap-3">
@@ -494,8 +496,8 @@ export function EcosystemFeaturesDemo() {
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Ecosystem Features Demo</h1>
-        <span className="text-sm text-gray-500">Requires authentication</span>
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <span className="text-sm text-gray-500">{t("requiresAuth")}</span>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-2">
@@ -519,7 +521,7 @@ export function EcosystemFeaturesDemo() {
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="animate-spin text-blue-600" size={32} />
-            <span className="ml-3 text-gray-600">Loading...</span>
+            <span className="ml-3 text-gray-600">{t("loading")}</span>
           </div>
         ) : (
           <>
@@ -534,7 +536,7 @@ export function EcosystemFeaturesDemo() {
       </div>
 
       <div className="text-center text-sm text-gray-500">
-        <p>All endpoints require valid JWT authentication. Use the API explorer or integrate into your app.</p>
+        <p>{t("footerNote")}</p>
       </div>
     </div>
   );

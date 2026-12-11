@@ -237,7 +237,7 @@
     "yesterday": "أمس",
     "send": "إرسال",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "تحليل الملف الشخصي وتحسينه بالذكاء الاصطناعي",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "عامة",
     "visibility_private": "خاصة",
     "visibility_hidden": "مخفية",
-    "visibility_invite_only": "بالدعوة فقط"
+    "visibility_invite_only": "بالدعوة فقط",
+    "removeAttachment": "إزالة المرفق"
   },
   "matches": {
     "title": "التطابقات",
@@ -569,7 +570,14 @@
     "suggestOpeners": "اقتراحات لبدء المحادثة",
     "refreshOpeners": "أفكار جديدة",
     "editBeforeSending": "اختر افتتاحية لتعديلها؛ لن تُرسل حتى تضغط على إرسال.",
-    "browseCuratedOpeners": "تصفّح بادئات المحادثة"
+    "browseCuratedOpeners": "تصفّح بادئات المحادثة",
+    "transcribeVoiceNote": "تفريغ الرسالة الصوتية",
+    "scheduleMessage": "جدولة الرسالة",
+    "pendingCount": "{count} قيد الانتظار",
+    "deliverAt": "التسليم في",
+    "schedulePlaintext": "جدولة رسالة نصية عادية",
+    "schedulePlaintextNote": "تُحفظ الرسالة كنص عادي وتُسلَّم إلى هذا التطابق في الوقت المحدد. يمكنك إلغاؤها أثناء انتظارها.",
+    "cancelScheduled": "إلغاء"
   },
   "activity": {
     "title": "النشاط",
@@ -954,7 +962,11 @@
     "digitLabel": "الرقم {index}",
     "resetCodeGroupLabel": "رمز إعادة التعيين المكون من 6 أرقام",
     "codeIncomplete": "يرجى إدخال رمز التحقق المكتمل المكون من 6 أرقام.",
-    "resetCodeIncomplete": "أدخل الرمز المكتمل المكون من 6 أرقام."
+    "resetCodeIncomplete": "أدخل الرمز المكتمل المكون من 6 أرقام.",
+    "twoFactorTitle": "المصادقة الثنائية",
+    "twoFactorDesc": "هذا الحساب محمي بتطبيق مصادقة.",
+    "twoFactorCodeLabel": "رمز المصادقة أو النسخ الاحتياطي",
+    "twoFactorPlaceholder": "123456 أو XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "التفضيلات",
@@ -1031,7 +1043,8 @@
     "diet": "النظام الغذائي",
     "politics": "السياسة",
     "smoking": "التدخين",
-    "drinking": "الشرب"
+    "drinking": "الشرب",
+    "dealBreakersHint": "استخدمها كعوامل حاسمة: كل فئة محددة مطلوبة. الاختيارات المتعددة في فئة واحدة بدائل. امسح اختيارًا كلما تغيرت أولوياتك."
   },
   "report": {
     "report": "إبلاغ",
@@ -1085,7 +1098,23 @@
     "shareTitle": "{name} على Meetzo",
     "shareText": "اطّلع على ملف {name} على Meetzo! ✨",
     "prevPhoto": "الصورة السابقة",
-    "nextPhoto": "الصورة التالية"
+    "nextPhoto": "الصورة التالية",
+    "reportProfile": "الإبلاغ عن الملف",
+    "blockProfile": "حظر الملف",
+    "shareProfile": "مشاركة الملف",
+    "likedWaiting": "أُعجب — بانتظار قبولهم",
+    "voiceIntroduction": "تعريف صوتي",
+    "reasonsIntro": "تقارن هذه الأسباب تفاصيل الملف التي اخترتما مشاركتها. ليست درجة توافق ولا وعدًا بعلاقة.",
+    "reasonsUseful": "هل كانت هذه الأسباب مفيدة؟",
+    "useful": "مفيدة",
+    "notUseful": "غير مفيدة",
+    "reasonsSaved": "تم الحفظ؛ سيأخذه ترتيب الاكتشاف المستقبلي بعين الاعتبار.",
+    "profileUnavailable": "الملف غير متاح",
+    "profileUnavailableDesc": "قد يكون هذا الملف قد حُذف أو ضُبط على الوضع الخفي، أو الرابط غير صالح.",
+    "aboutMe": "عني",
+    "lifestyleTraits": "نمط الحياة والسمات",
+    "openInApp": "فتح في تطبيق Meetzo",
+    "exploreSingles": "استكشف العزاب في Meetzo"
   },
   "labels": {
     "woman": "امرأة",
@@ -1323,7 +1352,8 @@
     "yearsOld": "عاما. ",
     "yourNamePreview": "اسمك",
     "namePreviewCaption": "معاينة الملف الشخصي — هذه هي الطريقة التي ستظهر بها للمطابقة.",
-    "nameChangeLater": "يمكنك تغيير هذا لاحقًا في ملفك الشخصي."
+    "nameChangeLater": "يمكنك تغيير هذا لاحقًا في ملفك الشخصي.",
+    "cityPlaceholder": "مثال: الرياض، جدة، الدمام"
   },
   "verify": {
     "title": "تحقق من بريدك الإلكتروني",
@@ -1688,7 +1718,21 @@
     "cookies": "ملفات تعريف الارتباط",
     "guidelines": "إرشادات المجتمع",
     "dataDeletion": "حذف البيانات",
-    "refund": "سياسة الاسترداد"
+    "refund": "سياسة الاسترداد",
+    "linksLabel": "روابط قانونية",
+    "supportLink": "الدعم",
+    "childSafetyLink": "سلامة الأطفال",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "لوحة الإدارة",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "الخطط والباقات والاستردادات",
     "rewardsHub": "المكافآت",
     "coupleSpace": "مساحة مشتركة",
-    "coupleSpaceDesc": "مكان خاص للذكريات والمحطات والخطط المشتركة."
+    "coupleSpaceDesc": "مكان خاص للذكريات والمحطات والخطط المشتركة.",
+    "privacyCenterDesc": "الاكتشاف والموقع والاحتفاظ بالرسائل والأجهزة"
   },
   "error": {
     "title": "حدث خطأ ما",
@@ -2501,7 +2546,8 @@
     "confirm": "تأكيد تسجيل الوصول",
     "signIn": "سجّل الدخول لتسجيل وصولك",
     "footnote": "رابط تسجيل الوصول لغرض واحد ومحدود زمنيًا.",
-    "error": "تعذر إكمال تسجيل الوصول."
+    "error": "تعذر إكمال تسجيل الوصول.",
+    "eyebrow": "فعالية Meetzo"
   },
   "trustedContact": {
     "title": "قبول دعوة جهة اتصال موثوقة",
@@ -2577,7 +2623,7 @@
     "passOwned": "البطاقة مفعلة",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "تعذّر استلام المكافأة",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "سجّل الدخول لتتبع تقدّمك.",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "XP حتى المستوى التالي",
+    "dailyLogin": {
+      "dayStreak": "سلسلة الأيام",
+      "title": "مكافأة تسجيل الدخول اليومية",
+      "alreadyCheckedIn": "تم تسجيل الحضور اليوم بالفعل!",
+      "pointsAwarded": "تم منح +{points} نقطة!",
+      "checkInFailed": "تعذّر تسجيل الحضور الآن.",
+      "milestoneReached": "🎉 تم بلوغ مرحلة مهمة! استلم مكافأتك الإضافية!",
+      "dailyHint": "سجّل الدخول كل يوم لكسب النقاط وبناء سلسلتك",
+      "claimed": "تم الاستلام!",
+      "processing": "جارٍ المعالجة...",
+      "points": "+{points} نقطة"
+    },
+    "achievementsHint": "أكمل المراحل لاستلام نقاط ولاء إضافية.",
+    "claimButton": "استلام",
+    "claimedPoints": "تم استلام +{points} نقطة ولاء!",
+    "claimUnavailable": "تعذّر الاستلام الآن.",
+    "achievementItems": {
+      "first_match": {
+        "title": "أول تطابق",
+        "description": "احصل على أول تطابق لك في Meetzo"
+      },
+      "first_message": {
+        "title": "أول رسالة",
+        "description": "أرسل أول رسالة لك إلى تطابق"
+      },
+      "profile_complete": {
+        "title": "اكتمل الملف",
+        "description": "املأ جميع أقسام الملف الشخصي"
+      },
+      "verified_account": {
+        "title": "حساب موثّق",
+        "description": "وثّق ملفك الشخصي"
+      },
+      "first_super_like": {
+        "title": "نجم Super Like",
+        "description": "أرسل أول Super Like لك"
+      },
+      "100_total_likes": {
+        "title": "محترف الإعجاب",
+        "description": "أرسل 100 إعجاب إجمالًا"
+      },
+      "500_total_likes": {
+        "title": "عاشق الحب",
+        "description": "أرسل 500 إعجاب إجمالًا"
+      },
+      "100_messages": {
+        "title": "رفيق الدردشة",
+        "description": "أرسل 100 رسالة"
+      },
+      "5_referrals": {
+        "title": "بنّاء الصداقات",
+        "description": "احصل على 5 إحالات ناجحة"
+      },
+      "first_referral": {
+        "title": "بطل المساعدة",
+        "description": "أحِل صديقًا بنجاح"
+      }
+    },
+    "profileBadges": "شارات الملف الشخصي",
+    "badgesSelectHint": "اختر حتى 6 شارات لعرضها في ملفك الشخصي",
+    "rewardsCatalog": "كتالوج المكافآت"
   },
   "accessibilityCenter": {
     "eyebrow": "إمكانية الوصول",
@@ -3265,7 +3372,7 @@
     "copied": "تم النسخ",
     "close": "إغلاق",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "إجماليات الطلبات اليومية حسب نقطة النهاية وفئة الاستجابة.",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{requests} طلبًا عبر {days} يومًا",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "لم تُسجَّل أي طلبات لهذا المفتاح في هذه الفترة.",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "تعذّر تحميل بيانات الاستخدام. حاول مرة أخرى.",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "تُحتفظ بعدّادات الاستخدام لمدة {days} أيام. لا تُخزَّن نصوص الطلبات وسلاسل الاستعلام ومفاتيح API وعناوين IP.",
+    "usageRevokedKey": "هذا المفتاح ملغي؛ يعرض التقرير السجل المحفوظ فقط.",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "مساعدك الشخصي بالذكاء الاصطناعي لمواعدة أفضل. احصل على ملاحظات حول ملفك ومساعدة في المحادثات وأفكار للمواعيد ونصائح للعلاقات.",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "جارٍ تحميل مدرب المواعدة بالذكاء الاصطناعي...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "حلّل ملفك واحصل على تحسينات قابلة للتنفيذ",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "احصل على اقتراحات للرسائل لأي مرحلة محادثة",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "خطط للموعد المثالي المصمم خصيصًا لشريكك",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "إرشاد خبير لتحديات المواعدة",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "محادثات مستمرة مع مدربك بالذكاء الاصطناعي",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "راقب نقاط ملفك الشخصي عبر الزمن",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "لم تُحدَّد نقاط قوة بعد. شغّل تحليلًا لمعرفة ما ينجح!",
+    "noImprovements": "لا حاجة لتحسينات كبيرة. أحسنت!",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "لا توجد تطابقات بعد. ابدأ التمرير للعثور على شخص ما!",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "علامات حمراء يجب الانتباه لها",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "اختر تطابقًا ومرحلة محادثة، ثم انقر على «الحصول على اقتراحات»",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "المشي لمسافات طويلة، القهوة، الفن (مفصولة بفواصل)",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "لا توجد خطط مواعيد بعد",
+    "noPlansDesc": "اختر تطابقًا وحدد التفضيلات وانقر على «تخطيط موعد»",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "مثال: 3 أشهر، سنة واحدة",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "صف ما يشغل بالك...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "التواصل، الثقة، الخطط المستقبلية (مفصولة بفواصل)",
+    "issuesHint": "قائمة مفصولة بفواصل لمشاكل محددة",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "اختر تطابقًا وصف قلقك وانقر على «الحصول على نصيحة»",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "ابدأ محادثة مع مدرب المواعدة بالذكاء الاصطناعي حول أي موضوع",
+    "topicPlaceholder": "مثال: كيفية التعامل مع توتر الموعد الأول، ملاحظات الملف، مهارات المحادثة...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "أدخل موضوع جلستك",
+    "fillRequired": "يرجى ملء جميع الحقول المطلوبة",
+    "error": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "انقر على «تحليل الملف» للحصول على ملاحظات مخصصة حول صورك وسيرتك الذاتية وملفك العام",
+    "noSessionsYet": "لا توجد جلسات تدريب بعد",
+    "noSessionsDesc": "ابدأ جلسة للدردشة مع مدربك بالذكاء الاصطناعي حول أي شيء متعلق بالمواعدة",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "لا توجد مكاسب سريعة هنا",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "مقابل أفضل تطابقاتك"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "مقارنة ملفك بأعضاء مشابهين…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "لا توجد أفكار مواعيد بعد",
+      "datesDesc": "أنشئ أفكار مواعيد مصممة لكما.",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "ستظهر هنا رؤى من محادثاتكما.",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "ستُحتفل هنا بالمحطات التي تحققانها معًا.",
+      "patterns": "لم تُكتشف أنماط بعد",
+      "patternsDesc": "واصلا المحادثة — ستظهر الأنماط المتكررة تلقائيًا."
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "أنشئ أول رؤية لك",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "تعذّر تحميل مدربك. يرجى المحاولة مرة أخرى.",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "لا توجد جلسات تدريب بعد",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "ما تكشفه محادثاتكما عن أسلوب التواصل.",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "اسأل مدربك أي شيء…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "دفعة تشجيعية قبل الموعد",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "خطط جديدة لموعدك التالي",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "حسّن ما ترسله",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "إرشادات لوضعك",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "سجّل الدخول للتحدث مع مدربك.",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "تدريب شخصي لملفك ومحادثاتك ومواعيدك.",
+    "welcomeTitle": "مدرب علاقاتك بالذكاء الاصطناعي",
+    "datingCoachPlaceholder": "اسأل مدرب المواعدة الخاص بك..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "مساعدك الشخصي للمواعدة بالذكاء الاصطناعي لتحسين الملف وتحليل المحادثات وتخطيط المواعيد والاستراتيجية",
+    "subtitle": "احصل على إرشاد مخصص لتحسين نجاحك في المواعدة",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "مرحبًا بك في مدرب المواعدة بالذكاء الاصطناعي",
+      "description": "احصل على إرشاد مخصص حول ملفك ومحادثاتك واستراتيجية مواعدتك. يحلّل مدرب الذكاء الاصطناعي نشاطك ويقدم توصيات قابلة للتنفيذ.",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "توصيات سريعة بناءً على نشاطك الحالي",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "لا توجد توصيات عاجلة حاليًا. واصل العمل الجيد!",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "تحليل بالذكاء الاصطناعي لملفك مع توصيات تحسين محددة",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "تعمّق في أنماط محادثاتك مع تطابقات محددة",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "رؤى بالذكاء الاصطناعي حول ديناميكيات محادثاتك",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "ابدأ التمرير للعثور على اتصالات لتحليلها!",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "أفكار مواعيد مقترحة بالذكاء الاصطناعي مصممة لاهتماماتكما المشتركة",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "اقتراحات مخصصة بناءً على الاهتمامات المشتركة",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "اختر تطابقًا للحصول على أفكار مواعيد مخصصة"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "ليس لديك أي تطابقات بعد. ابدأ التمرير للعثور على أشخاص!",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "خطة عمل شخصية لمدة 4 أسابيع لنجاح المواعدة",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "تحدث مع مدرب المواعدة الشخصي الخاص بك",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "أهلًا! أنا مدرب المواعدة بالذكاء الاصطناعي",
+        "description": "اسألني أي شيء حول ملفك ومحادثاتك ومواعيدك أو استراتيجية مواعدتك. أنا هنا لمساعدتك على النجاح.",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "اسألني أي شيء عن المواعدة...",
+      "noMessages": "ابدأ المحادثة بطرح سؤال!",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "محادثاتكما تبدو صحية.",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "ملخص حول سير هذه المحادثة.",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "تدريب شخصي للمواعدة والعلاقات",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "ليس لديك أي تطابقات بعد.",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "أنشئ خطط مواعيد مصممة لكما.",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "اكتب شيئًا الآن، واختر متى يُفتح، ودع ذاتك المستقبلية (أو من تهتم به) تتلقاه في اللحظة المناسبة تمامًا.",
+    "signIn": "سجّل الدخول لختم كبسولاتك الزمنية وفتحها.",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "يُفتح {title} خلال {time}",
+    "loadError": "تعذّر تحميل كبسولاتك.",
+    "saveError": "تعذّر ختم تلك الكبسولة.",
+    "actionError": "لم يتم تنفيذ ذلك الإجراء.",
+    "invalidDate": "اختر تاريخ فتح صالحًا.",
+    "sealedNotice": "تم الختم. ستُفتح عندما يحين الوقت.",
+    "openedNotice": "تم الفتح. خذ وقتك معها.",
+    "confirmCancel": "سحب هذه الكبسولة؟ لن يراها المستلم أبدًا.",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "يمكن للكبسولة أن تحتوي على رسالة أو وعد أو صورة أو ذكرى من اليوم.",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "تُفتح خلال {time}. وتبقى الكلمات بداخلها حتى ذلك الحين.",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "كيف شعرت؟",
+    "reacted": "تفاعلك لدى المرسل الآن.",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "اختم كبسولة جديدة",
+      "hint": "يمكنك وحدك تعديلها قبل فتحها. بعد ذلك، تعود للحظة.",
+      "recipient": "لمن هي؟",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "اكتب ما تريد أن يقرأوه لاحقًا…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "أضف ملاحظة (اختياري)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "كيف تشعر اليوم؟",
+      "moodLabel": "المزاج",
+      "veryLow": "منخفض جدًا",
+      "veryHigh": "مرتفع جدًا",
+      "notePlaceholder": "هل هناك شيء في ذهنك؟"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "لا بيانات بعد",
+      "noDataDesc": "أكمل أول تسجيل لمزاجك لرؤية التحليلات.",
+      "noMoodData": "لا بيانات مزاج متاحة بعد."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "أكمل بعض تسجيلات المزاج لعرض سجلك."
+      "noData": "أكمل بعض تسجيلات المزاج لعرض سجلك.",
+      "checkinsTitle": "{day}: {count} تسجيل",
+      "hoverHint": "مرّر فوق الأيام لرؤية عدد تسجيلات الدخول"
+    },
+    "moods": {
+      "happy": "سعيد",
+      "sad": "حزين",
+      "anxious": "قلق",
+      "energetic": "نشيط",
+      "tired": "متعب",
+      "neutral": "محايد",
+      "excited": "متحمس",
+      "stressed": "متوتر",
+      "relaxed": "مسترخٍ"
+    },
+    "categories": {
+      "emotional": "عاطفي",
+      "physical": "جسدي",
+      "social": "اجتماعي",
+      "career": "مهني",
+      "relationships": "علاقات",
+      "personal_growth": "نمو شخصي",
+      "stress": "توتر",
+      "sleep": "نوم",
+      "diet": "غذاء",
+      "exercise": "رياضة",
+      "mindfulness": "يقظة ذهنية"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "تحليل الملف الشخصي وتحسينه بالذكاء الاصطناعي",
+    "loadError": "تعذّر تحميل المُحسِّن",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "و{count} اقتراحات أخرى"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "جلب بيانات المقارنة من أفضل الأداء",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "لا توجد مكاسب سريعة متاحة"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "احصل على اقتراحات بالذكاء الاصطناعي لتحسين ملفك الشخصي",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "اكسب النقاط وافتح المكافآت وتتبّع تقدّمك",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "سيظهر سجل نقاطك هنا.",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "افتح الإنجازات أثناء استكشافك Meetzo.",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "أرصدة تعزيز إضافية • مطابقة ذات أولوية",
+      "gold": "Super Like يومي • دعم VIP • فعاليات حصرية",
+      "platinum": "تعزيز أسبوعي • مجاملات مجانية • وصول مبكر للميزات",
+      "diamond": "Super Likes غير محدودة • خاطبة شخصية • فعاليات واقعية"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{points} نقطة حتى {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "تسجيل الدخول مطلوب",
+    "signInRequiredDesc": "يرجى تسجيل الدخول لعرض حالة ولائك وكسب المكافآت.",
+    "diamondBenefitsTitle": "🎉 مزايا Diamond!",
+    "diamondUnlocked": "تهانينا! لقد فتحت مزايا مستوى Diamond الحصرية:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "أدخل عنوان الفعالية",
+      "descriptionPlaceholder": "صِف فعاليتك...",
+      "tagsPlaceholder": "وسم1، وسم2، وسم3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "جارٍ تحميل الفعاليات الافتراضية...",
+    "gridView": "عرض الشبكة",
+    "listView": "عرض القائمة"
   },
   "advancedSafety": {
     "title": "مركز الأمان والثقة",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "رؤى بالذكاء الاصطناعي حول أنماط مواعدتك وإمكانات التوافق والتوصيات المخصصة",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "لم تُحدَّد أي نقاط قوة بعد. أكمل ملفك وتفاعل أكثر لرؤية نقاط قوتك!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "لم تُحدَّد فرص رئيسية. أنت تبلي بلاءً حسنًا!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "معدل الاستجابة للرسالة التالية",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "أيام منذ آخر تسجيل دخول",
+      "daysSinceLastMatch": "أيام منذ آخر تطابق",
+      "daysSinceLastMessage": "أيام منذ آخر رسالة"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "طوّر تجربتك بميزات مميزة وعملة افتراضية وعناصر حصرية",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "الإلغاء في نهاية الفترة",
+      "confirmCancel": "هل أنت متأكد من الإلغاء؟",
+      "confirmPause": "هل أنت متأكد من الإيقاف المؤقت؟ ستفقد الوصول إلى الميزات المميزة.",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "اشترِ العملات والجواهر والتعزيزات والعناصر الحصرية",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "سمات الملف الشخصي والشارات",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "رمز غير صالح أو منتهٍ",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "قيد المراجعة"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "استكشف واختبر جميع وحدات المنصة المتقدمة في مكان واحد",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "تحتاج إلى تسجيل الدخول للوصول إلى وحدات النظام البيئي",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "توصيات هجينة بالتعلم الآلي مع الترشيح التعاوني والمبني على المحتوى والسياقي",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "سوق سلع رقمية بعملة افتراضية واشتراكات وأدوات للمبدعين",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "السعر: من الأقل إلى الأعلى",
+        "priceDesc": "السعر: من الأعلى إلى الأقل"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "الحد الأقصى {max} لكل مستخدم",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "فشلت عملية الشراء. يرجى المحاولة مرة أخرى.",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "جرّب تعديل عوامل التصفية أو مصطلحات البحث",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "عمليات إطلاق تدريجية وقواعد استهداف وتكامل اختبارات A/B وتقييم فوري",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "جرّب تعديل عوامل التصفية أو البحث",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "إدارة الاتصالات والاكتشاف المتبادل ونقاط التأثير ونقاط الثقة وتوصيات الرسم البياني",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "ابدأ ببناء شبكتك بإضافة الاتصالات",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "لم تُعثر على اتصالات مشتركة",
+      "noMutualConnectionsDesc": "تواصل مع مزيد من الأشخاص لاكتشاف الاتصالات المشتركة",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "لم تُفحص أي نقاط ثقة بعد",
+      "noTrustScoresDesc": "أدخل معرّف مستخدم للتحقق من نقاط ثقته"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "مقاييس الإيرادات ومجموعات الاحتفاظ وتحليل مسارات التحويل ورؤى آلية ولوحات مخصصة",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "متوسط الإيراد لكل مستخدم",
+        "arppu": "متوسط الإيراد لكل مستخدم دافع",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "متوسط احتفاظ الأسبوع 1",
+        "avgWeek4Retention": "متوسط احتفاظ الأسبوع 4",
+        "avgWeek12Retention": "متوسط احتفاظ الأسبوع 12"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "أنشئ مسارات تحويل في إعدادات التحليلات",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "شغّل تحليل المجموعات لرؤية البيانات",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "شغّل إنشاء الرؤى لرؤية التوصيات الآلية"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "كشف قائم على التعلم الآلي وسير عمل المراجعة البشرية وإنفاذ السياسات وتقارير الشفافية",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "أدخل أي نص لترى كيف ستقيّم سياسات الإشراف لدينا النص",
+      "placeholder": "أدخل النص المراد تحليله...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "خدمات مصغرة معيارية بنشر مستقل",
+        "item2": "بنية قائمة على الأحداث مع دعم WebSocket فوري",
+        "item3": "أنواع TypeScript مشتركة عبر جميع الخدمات"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "توصيات بالذكاء الاصطناعي مع نماذج تعلم آلي هجينة",
+        "item2": "سوق بعملة افتراضية واقتصاد مبدعين",
+        "item3": "أعلام ميزات بإطلاق تدريجي واختبارات A/B",
+        "item4": "رسم اجتماعي مع تسجيل التأثير ومقاييس الثقة"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "واجهات REST + WebSocket لجميع الوحدات",
+        "item2": "مصادقة مشتركة وسياق مستخدم",
+        "item3": "بث أحداث فوري عبر الخدمات"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "نظام توصية متعدد الاستراتيجيات مع ترشيح تعاوني ومبني على المحتوى وهجين"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "نقطة مراجعة خاصة وصادقة بعد كل موعد — كيف شعرت، وما أثار الشرارة، وما تحتاجه تاليًا. شاركها مع شريكك فقط عندما تختاران ذلك.",
+    "signIn": "سجّل الدخول للتفكير في مواعيدك.",
+    "loadError": "تعذّر تحميل تأملاتك.",
+    "saveError": "تعذّر حفظ ذلك التأمل.",
+    "deleteError": "تعذّر حذف ذلك التأمل.",
+    "mutualError": "تعذّر تحميل العرض المتبادل الآن.",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "تم الحفظ. بيانات صادقة، محفوظة بلطف.",
+    "savedLowComfort": "تم الحفظ. ما حدث مهم — إذا شعرت بعدم الأمان، يرجى التواصل الآن.",
+    "pickPartner": "اختر من يتعلق به هذا التأمل.",
+    "confirmDelete": "حذف هذا التأمل؟ لا يمكن التراجع عن هذا.",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "يبدو أن هذا الموعد لم يكن آمنًا. أنت أهم من الأدب.",
+    "safetyLink": "افتح مركز السلامة",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "الأحدث أولًا. انقر أيقونة المشاركة لتبديل رؤية الشريك لكل إدخال.",
+      "empty": "لا شيء تم تأمله بعد. إدخالك الأول يستغرق أقل من دقيقة.",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "بعض التأملات الإضافية وسيظهر اتجاه الشرارة هنا.",
+      "trendUp": "الشرارة في صعود (+{value} مقابل آخر خمسة لك).",
+      "trendDown": "الشرارة في هبوط (−{value} مقابل آخر خمسة لك).",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count} تأمل(ات) أشار إلى قلق من الراحة.",
+      "tags": "وسوم تظهر لك",
+      "tagStat": "{count}× · متوسط المزاج {mood}",
+      "noTags": "وسّم تأملاتك لرؤية الأنماط هنا.",
+      "notes": "ما تقوله بياناتك",
+      "noNotes": "ستظهر الأنماط مع تأملاتك."
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "عندما يشارك كلٌّ منكما تأملًا لنفس الموعد، سيرى كلاكما قراءة توافق لطيفة — وليس الملاحظات الخام أبدًا.",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "تُشارك فقط المزاج والطاقة والشرارة والحكم والوسوم. وتبقى الملاحظات والراحة خاصة دائمًا.",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "تم كشف {count} موعد(مواعيد) متبادلة",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "يحتاج كلاكما لمشاركة تأمل لنفس الموعد. وبمجرد أن يفعلا، يظهر هنا تلقائيًا.",
+      "deltas": "Δ المزاج {mood} · Δ الطاقة {energy} · Δ الشرارة {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "ستظهر المجموعات بمجرد انضمام عدد كافٍ من الأعضاء.",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "عرّف مسار تحويل لرؤية تحليلات التحويل.",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "ستظهر الرؤى مع تراكم البيانات.",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "تحليلات المنتج والنمو",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "إزالة هذا الرابط الاجتماعي؟",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "ستظهر تأييدات الأعضاء الآخرين هنا.",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "سجّل الدخول لإدارة إثباتك الاجتماعي.",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "ابنِ الثقة من خلال التحققات والتأييدات",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "مدى ثقة الأعضاء الآخرين بهذا الملف الشخصي",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "أدخل معرّف مستخدم",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "تأثير هذا العضو في الشبكة",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "تواصل مع الأشخاص لتنمية شبكتك.",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "لم تُعثر على اتصالات مشتركة مع هذا العضو.",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "ستظهر التوصيات مع نمو شبكتك.",
+    "noTrustScores": "لا توجد نقاط ثقة بعد",
+    "noTrustScoresDesc": "ستظهر نقاط الثقة هنا بمجرد حسابها.",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "جرّب بحثًا أو فئة مختلفة.",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "السعر: من الأقل إلى الأعلى",
+      "priceDesc": "السعر: من الأعلى إلى الأقل"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "أنفق الرصيد على مظهر الملف الشخصي والمزايا",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "تعرف على مرشدينا وخبرائنا",
+    "creatorsSubtitle": "تواصل مع مبدعين ذوي خبرة يمكنهم توجيه رحلتك في Meetzo",
+    "searchCreatorsPlaceholder": "ابحث عن المبدعين...",
+    "allSpecialties": "جميع التخصصات",
+    "datingCoach": "مدرب مواعدة",
+    "communication": "تواصل",
+    "verifiedBadge": "موثّق",
+    "reviewsCount": "{count} تقييم",
+    "sessionsCount": "{count} جلسة",
+    "close": "إغلاق",
+    "messageCreator": "راسل {name}",
+    "message": "رسالة",
+    "viewProfile": "عرض الملف",
+    "noCreatorsFound": "لم يُعثر على مبدعين مطابقين لبحثك.",
+    "loadCreatorsError": "خطأ في تحميل المبدعين: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "أنشئ علامة للبدء.",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "أدر عمليات إطلاق الميزات والتجارب",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "قاعدة واحدة في كل سطر…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "افصل بين الوسوم بفواصل.",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "جارٍ تحميل الدعوات",
+    "joinRequestsFor": "طلبات الانضمام إلى {name}",
+    "membershipRequests": "طلبات العضوية",
+    "membershipRequestsDesc": "راجع الأشخاص الذين طلبوا الانضمام إلى هذه المجموعة."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "تعذّر تحميل التقييم",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "لا توجد بيانات شخصية بعد",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo لنظام Android",
+    "title": "احصل على Meetzo على Google Play",
+    "redirecting": "جارٍ تحويلك إلى تطبيق Meetzo الرسمي لنظام Android على متجر Google Play.",
+    "button": "التنزيل من Google Play",
+    "continueWeb": "المتابعة على Meetzo Web"
+  },
+  "ecosystemDemo": {
+    "loading": "جارٍ التحميل...",
+    "title": "عرض ميزات النظام البيئي",
+    "requiresAuth": "يتطلب المصادقة",
+    "footerNote": "تتطلب جميع نقاط النهاية مصادقة JWT صالحة. استخدم مستكشف API أو ادمجه في تطبيقك.",
+    "tabPersonality": "شخصية الذكاء الاصطناعي",
+    "tabSocial": "الرسم الاجتماعي",
+    "tabCreator": "اقتصاد المبدعين",
+    "tabAnalytics": "التحليلات التنبؤية",
+    "tabHealth": "صحة العلاقة",
+    "tabSafety": "السلامة المتقدمة",
+    "personalityEmpty": "انقر على «تحميل البيانات» لرؤية ملف شخصيتك",
+    "traitOpenness": "الانفتاح",
+    "traitConscientiousness": "الضمير الحي",
+    "traitExtraversion": "الانبساطية",
+    "traitAgreeableness": "الودودية",
+    "traitEmotionalStability": "الاستقرار العاطفي",
+    "mbtiType": "نوع MBTI",
+    "attachmentStyle": "أسلوب الارتباط",
+    "loveLanguage": "لغة الحب",
+    "communication": "التواصل",
+    "conflictStyle": "أسلوب الخلاف",
+    "personalizedInsights": "رؤى مخصصة",
+    "categoryLabel": "الفئة: {category}",
+    "noFriendRecs": "لا توصيات أصدقاء بعد. أكمل ملفك للحصول على اقتراحات مخصصة.",
+    "recommendedConnections": "اتصالات مقترحة",
+    "userLabel": "المستخدم {id}...",
+    "matchScore": "التطابق: {score}%",
+    "connect": "تواصل",
+    "creatorEmpty": "كن مبدعًا لرؤية لوحة تحليلاتك",
+    "subscribers": "المشتركون",
+    "revenue": "الإيرادات",
+    "churnRate": "معدل التسرب",
+    "topContent": "أفضل المحتويات",
+    "topPerformingContent": "المحتوى الأعلى أداءً",
+    "contentStats": "{views} مشاهدة · ${earnings} مكتسبة",
+    "loadingChurn": "جارٍ تحميل توقع التسرب...",
+    "churnRiskTitle": "تقييم خطر التسرب",
+    "churnRiskDesc": "احتمالية مغادرة المستخدم خلال 30 يومًا القادمة",
+    "keyRiskFactors": "عوامل الخطر الرئيسية",
+    "recommendedActions": "إجراءات مقترحة",
+    "healthEmptyTitle": "اختر ثنائيًا لعرض صحة العلاقة",
+    "healthEmptyDesc": "تتطلب هذه الميزة اتصال ثنائي نشط",
+    "healthScoreTitle": "درجة صحة العلاقة",
+    "healthScoreDesc": "تقييم شامل للعافية",
+    "activeAlerts": "تنبيهات نشطة",
+    "severityLabel": "الخطورة: {severity}/10",
+    "loadingSafety": "جارٍ تحميل درجة السلامة...",
+    "safetyScoreTitle": "درجة السلامة",
+    "safetyScoreDesc": "تقييم سلامتك على المنصة",
+    "earnedBadges": "الشارات المكتسبة",
+    "scoreLabel": "الدرجة: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "إغلاق الإعلان",
+    "maintenance": "يتم تحديث {product} الآن. قد تكون بعض الميزات غير متاحة لفترة وجيزة."
+  },
+  "connectionReadiness": {
+    "title": "الاستعداد للتواصل",
+    "description": "تأمل خاص لمساعدتك على ملاحظة ما يبدو جاهزًا وما قد يحتاج مزيدًا من الوقت. لا تُشارك إجاباتك مع التطابقات.",
+    "refresh": "تحديث تسجيل الاستعداد",
+    "scaleHint": "اختر إجابة واحدة لكل عبارة. 1 = إطلاقًا لا · 5 = جدًا",
+    "scoreOf": "{score} من 5",
+    "attemptsLabel": "تسجيلات مكتملة: {count}",
+    "save": "حفظ التسجيل الخاص",
+    "saving": "جارٍ الحفظ…",
+    "latestLabel": "أحدث تأمل: {score}% · {archetype}",
+    "loadError": "تعذّر تحميل تسجيل الاستعداد الخاص بك.",
+    "saveError": "تعذّر حفظ تسجيلك.",
+    "savedNotice": "تم حفظ تسجيلك الخاص.",
+    "updateRequired": "يحتاج هذا التقييم إلى تحديث التطبيق قبل إكماله. يرجى المحاولة لاحقًا.",
+    "questions": {
+      "rq_past_peace": "تصالحت مع جوانب مهمة من تاريخ علاقاتي الماضية.",
+      "rq_knowing_self": "لديّ شعور واضح بمن أنا وما أريده في العلاقة.",
+      "rq_life_stability": "حياتي الحالية تبدو مستقرة بما يكفي لإفساح المجال لعلاقة.",
+      "rq_emotional_availability": "أشعر أنني متاح عاطفيًا للتعرف على شخص جديد.",
+      "rq_calm_disagreement": "أستطيع تجاوز الخلافات بهدوء واحترام.",
+      "rq_time_energy": "لديّ الوقت والطاقة للاستثمار في المواعدة.",
+      "rq_trust_judgment": "أثق بحكمي عند التعرف على شخص جديد.",
+      "rq_needs_communication": "أستطيع التواصل بوضوح حول احتياجاتي وحدودي."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "سجّل الدخول بحساب موظف مصرح.",
+    "restrictedWorkspace": "مساحة عمل الموظفين المقيدة",
+    "recentAudit": "تدقيق الإشراف الأخير",
+    "waitingOnUser": "بانتظار المستخدم",
+    "operationsTitle": "عمليات Meetzo",
+    "signalsNote": "الإشارات مجرد أدوات مساعدة للمراجعة. تتطلب حظر الحسابات قرارًا بشريًا وتحتفظ بمسار للاستئناف.",
+    "replyPlaceholder": "رد (اختياري)",
+    "operationsSubtitle": "قرارات الحالات والإصدارات المرحلية وإشارات المنتج وصحة العمال."
+  },
+  "spotlightAnalytics": {
+    "title": "تحليلات Spotlight",
+    "subtitle": "راقب أداء مواضع Spotlight الخاصة بك",
+    "exportReport": "تصدير التقرير",
+    "lastDays": "آخر {days} أيام",
+    "viewTitle": "عرض تحليلات Spotlight",
+    "viewDesc": "اختر Spotlight لعرض التحليلات التفصيلية",
+    "yourSessions": "جلسات Spotlight الخاصة بك",
+    "chooseSession": "اختر جلسة",
+    "sessionOption": "{date} · {minutes} دقيقة · {impressions} ظهور",
+    "spotlightIdPlaceholder": "أدخل معرّف Spotlight أو الصق الرابط...",
+    "viewAnalytics": "عرض التحليلات",
+    "sessionsLoadError": "تعذّر تحميل جلسات Spotlight الخاصة بك. ما زال بإمكانك إدخال معرّف جلسة.",
+    "noSpotlightSelected": "لم يُختر أي Spotlight",
+    "selectSpotlightHint": "اختر Spotlight أعلاه لعرض التحليلات",
+    "impressions": "الظهورات",
+    "uniqueViewers": "مشاهدون فريدون",
+    "profileViews": "مشاهدات الملف",
+    "matches": "التطابقات",
+    "failedToLoad": "فشل تحميل التحليلات",
+    "engagementRate": "معدل التفاعل",
+    "engagementDesc": "نقرات الملف مقسومة على الظهورات للفترة المحددة."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "يرجى تسجيل الدخول للوصول إلى إدارة API.",
+    "subtitle": "إدارة مفاتيح API وأعلام الميزات والتجارب",
+    "keysTitle": "مفاتيح API",
+    "loadingKeys": "جارٍ تحميل مفاتيح API...",
+    "loadError": "خطأ في تحميل مفاتيح API: {error}",
+    "noKeys": "لم تُعثر على مفاتيح API. أنشئ واحدًا أدناه.",
+    "scopesLabel": "النطاقات: {scopes}",
+    "createdLabel": "أُنشئ: {date}",
+    "revoke": "إلغاء",
+    "createKeyTitle": "إنشاء مفتاح جديد",
+    "keyNamePlaceholder": "اسم المفتاح",
+    "selectScopes": "اختر النطاقات",
+    "createKeyButton": "إنشاء مفتاح API",
+    "flagsTitle": "أعلام الميزات",
+    "loadingFlags": "جارٍ تحميل أعلام الميزات...",
+    "enabled": "مفعّل",
+    "experimentsTitle": "التجارب",
+    "loadingExperiments": "جارٍ تحميل التجارب...",
+    "assign": "تعيين",
+    "defaultKeyName": "مفتاح API جديد"
+  },
+  "wallet": {
+    "title": "محفظتي",
+    "signInRequired": "يرجى تسجيل الدخول للوصول إلى محفظتك.",
+    "subtitle": "اربح وأنفق وتتبع رصيد عملتك الافتراضية",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "رموز الهدايا",
+    "earnByParticipating": "اربح بالمشاركة الفعالة",
+    "coinUse": "استخدمها للتعزيزات والهدايا والميزات المميزة",
+    "weeklyBonus": "المكافأة الأسبوعية",
+    "weeklyBonusRemaining": "تبقّى 700 عملة",
+    "claimBonus": "استلام المكافأة",
+    "viewHistory": "عرض السجل",
+    "sendToFriends": "أرسل إلى الأصدقاء والتطابقات",
+    "sendAsGifts": "أرسلها كهدايا إلى تطابقاتك",
+    "sendGift": "إرسال هدية",
+    "transactionHistory": "سجل المعاملات",
+    "quickActions": "إجراءات سريعة",
+    "quickActionsDesc": "اربح أو أنفق العملات فورًا",
+    "dailyLogin": "تسجيل الدخول اليومي",
+    "earnCoinsAmount": "اربح {count} عملة",
+    "claimNow": "استلم الآن",
+    "completeProfile": "أكمل الملف الشخصي",
+    "completed": "اكتمل",
+    "viewMatches": "عرض التطابقات",
+    "view": "عرض",
+    "recentActivity": "النشاط الأخير",
+    "recentActivityDesc": "أحدث أرباحك وإنفاقك من العملات",
+    "balanceLabel": "الرصيد: {balance}",
+    "noTransactions": "لا سجل معاملات بعد",
+    "loadError": "خطأ في تحميل المحفظة: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "توصيات المجتمعات",
+    "signInDesc": "يرجى تسجيل الدخول للحصول على توصيات مخصصة.",
+    "title": "المجتمعات المقترحة",
+    "subtitle": "مجتمعات نعتقد أنك ستعجب بها بناءً على اهتماماتك واتصالاتك",
+    "loadError": "خطأ في تحميل التوصيات: {error}",
+    "members": "{count} عضو",
+    "activity": "{score} نشاط",
+    "whyRecommended": "سبب الاقتراح:",
+    "joined": "انضممت",
+    "joining": "جارٍ الانضمام…",
+    "joinCommunity": "انضم إلى المجتمع",
+    "share": "مشاركة",
+    "noRecommendations": "لا توصيات بعد",
+    "noRecommendationsDesc": "أكمل ملفك وتفاعل مع التطبيق للحصول على توصيات مجتمعات مخصصة.",
+    "completeProfile": "أكمل ملفك الشخصي",
+    "joinedNotice": "انضممت إلى {name}",
+    "alreadyMemberNotice": "أنت عضو بالفعل في {name}",
+    "joinError": "تعذّر الانضمام إلى هذا المجتمع. يرجى المحاولة مرة أخرى.",
+    "linkCopied": "تم نسخ الرابط",
+    "copyLinkHint": "انسخ رابط الصفحة من شريط العنوان للمشاركة"
   }
 }

@@ -25,7 +25,7 @@ import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { dispatchPush } from "./pushDispatch.js";
 import { sendTransactionalEmail } from "./mailer.js";
-import { createNotification } from "./notifications.js";
+import { emitWebhookEvent } from "./webhookDeliveries.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
@@ -36,6 +36,18 @@ const rate = async (uid: string, key: string, limit = 100, windowMs = 60_000) =>
 const safeJson = <T>(value: unknown, fallback: T): T => {
   try { return typeof value === "string" ? JSON.parse(value) as T : fallback; } catch { return fallback; }
 };
+
+// The canonical notifications table (0064) requires kind NOT NULL, constrains
+// category to a fixed CHECK set, and stores priority as INTEGER 1-5. Map this
+// module's richer enums onto that contract at insert time — inserting the raw
+// values fails every send with a constraint error.
+const canonicalCategory = (category: string): string => ({
+  social: "social", match: "match", message: "message", date: "event",
+  safety: "safety", billing: "billing", system: "system",
+  marketing: "system", creator: "social", security: "system",
+} as Record<string, string>)[category] ?? "system";
+const priorityLevel = (priority: string): number =>
+  ({ low: 1, normal: 2, high: 4, critical: 5 } as Record<string, number>)[priority] ?? 2;
 
 // ============================================================================
 // TYPES & INTERFACES
@@ -276,21 +288,21 @@ export async function sendNotification(c: Ctx): Promise<Response> {
   const admin = await checkAdmin(auth.uid);
   if (!admin) return fail(c, "Admin access required", 403);
   
-  const body = await c.req.json().catch(() => ({})) as {
-    templateKey: string;
-    targetUids: string[];
+  const body = (await c.req.json<{
+    templateKey?: string;
+    targetUids?: string[];
     variables?: Record<string, unknown>;
     priority?: "low" | "normal" | "high" | "critical";
     scheduledAt?: string;
     channels?: NotificationChannel[];
-  };
+  } | null>().catch(() => null)) ?? {};
   
   const { templateKey, targetUids, variables = {}, priority, scheduledAt, channels } = body;
   
-  if (!templateKey || !targetUids?.length) return fail(c, "Template key and target UIDs required", 400);
+  if (!templateKey || !Array.isArray(targetUids) || !targetUids.length) return fail(c, "Template key and target UIDs required", 400);
   if (targetUids.length > 10000) return fail(c, "Max 10,000 recipients per request", 400);
+  if (scheduledAt && !Number.isFinite(Date.parse(scheduledAt))) return fail(c, "Invalid scheduled time", 400);
   
-  const db = getDB();
   const template = await getTemplate(templateKey);
   if (!template) return fail(c, "Template not found", 404);
   if (!template.isActive) return fail(c, "Template is inactive", 400);
@@ -348,16 +360,7 @@ export async function sendNotification(c: Ctx): Promise<Response> {
       notification.channelStatus[channel] = { status: "pending" };
     }
     
-    await db.prepare(`
-      INSERT INTO notifications (id, uid, template_key, category, priority, channels, title, body, image_url, action_url, action_text, data, status, channel_status, retry_count, max_retries, scheduled_at, expires_at, dedupe_key, grouping_key, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      notificationId, targetUid, templateKey, template.category, notification.priority,
-      JSON.stringify(effectiveChannels), rendered.title, rendered.body, rendered.imageUrl,
-      rendered.actionUrl, rendered.actionText, JSON.stringify({ ...variables, templateKey }),
-      "pending", JSON.stringify(notification.channelStatus), 0, 3,
-      notification.scheduledAt, notification.expiresAt, notification.dedupeKey, template.category, stamp, stamp
-    ).run();
+    if (!(await persistTemplateNotification(notification))) continue;
     
     notificationIds.push(notificationId);
     
@@ -381,7 +384,7 @@ export async function sendSingleNotification(
   variables: Record<string, unknown> = {},
   options: { priority?: NotificationTemplate["priority"]; channels?: NotificationChannel[]; scheduledAt?: string } = {}
 ): Promise<string | null> {
-  const db = getDB();
+  if (options.scheduledAt && !Number.isFinite(Date.parse(options.scheduledAt))) return null;
   const template = await getTemplate(templateKey);
   if (!template || !template.isActive) return null;
   
@@ -428,16 +431,7 @@ export async function sendSingleNotification(
     notification.channelStatus[channel] = { status: "pending" };
   }
   
-  await db.prepare(`
-    INSERT INTO notifications (id, uid, template_key, category, priority, channels, title, body, image_url, action_url, action_text, data, status, channel_status, retry_count, max_retries, scheduled_at, expires_at, dedupe_key, grouping_key, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(
-    notificationId, uid, templateKey, template.category, notification.priority,
-    JSON.stringify(effectiveChannels), rendered.title, rendered.body, rendered.imageUrl,
-    rendered.actionUrl, rendered.actionText, JSON.stringify({ ...variables, templateKey }),
-    "pending", JSON.stringify(notification.channelStatus), 0, 3,
-    notification.scheduledAt, notification.expiresAt, notification.dedupeKey, template.category, stamp, stamp
-  ).run();
+  if (!(await persistTemplateNotification(notification))) return null;
   
   // Queue for sending
   if (!options.scheduledAt || Date.parse(options.scheduledAt) <= Date.now()) {
@@ -445,6 +439,28 @@ export async function sendSingleNotification(
   }
   
   return notificationId;
+}
+
+async function persistTemplateNotification(notification: Notification): Promise<boolean> {
+  const data = JSON.stringify(notification.data);
+  const result = await getDB().prepare(`
+    INSERT INTO notifications (
+      id, uid, template_key, category, kind, priority, channels, title, body, image_url,
+      url, action_url, action_text, data, metadata_json, status, channel_status, retry_count,
+      max_retries, scheduled_at, expires_at, dedupe_key, grouping_key, created_at, updated_at
+    )
+    VALUES (?, ?, ?, ?, 'template', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT DO NOTHING
+  `).bind(
+    notification.id, notification.uid, notification.templateKey, canonicalCategory(notification.category),
+    priorityLevel(notification.priority), JSON.stringify(notification.channels),
+    notification.title, notification.body, notification.imageUrl, notification.actionUrl || "",
+    notification.actionUrl, notification.actionText, data, data, notification.status,
+    JSON.stringify(notification.channelStatus), notification.retryCount, notification.maxRetries,
+    notification.scheduledAt, notification.expiresAt, notification.dedupeKey, notification.groupingKey,
+    notification.createdAt, notification.updatedAt
+  ).run();
+  return result.meta.changes === 1;
 }
 
 async function sendNotificationNow(notificationId: string): Promise<void> {
@@ -501,30 +517,32 @@ async function sendViaChannel(notification: Notification, channel: NotificationC
 }
 
 async function sendPushNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
-  // In production, integrate with Firebase, Expo, or native push service
-  const db = getDB();
-  const devices = await db.prepare("SELECT token, platform FROM push_devices WHERE uid = ? AND is_active = 1").bind(notification.uid).all<{ token: string; platform: string }>();
-  
-  if (!devices.results?.length) return { success: false, error: "No push devices" };
-  
-  // Send to all devices
-  for (const device of devices.results || []) {
-    // Call push service
-    const extraData: Record<string, string> = {};
-    for (const [key, value] of Object.entries(notification.data || {})) {
-      extraData[key] = typeof value === "string" ? value : JSON.stringify(value);
-    }
-    await dispatchPush({
-      toUid: notification.uid,
-      kind: notification.templateKey,
-      title: notification.title,
-      body: notification.body,
-      url: notification.actionUrl,
-      extraData
-    });
+  // One dispatcher call delivers to every registered device (FCM + Web Push)
+  // and honours quiet hours/opt-outs. The previous loop re-dispatched once
+  // per device row and reported success regardless of the provider outcome.
+  const extraData: Record<string, string> = {};
+  for (const [key, value] of Object.entries(notification.data || {})) {
+    extraData[key] = typeof value === "string" ? value : JSON.stringify(value);
   }
-  
-  return { success: true, providerId: "fcm" };
+  const result = await dispatchPush({
+    toUid: notification.uid,
+    kind: notification.templateKey,
+    title: notification.title,
+    body: notification.body,
+    url: notification.actionUrl,
+    extraData,
+  });
+  const delivered = result.deliveredFcmCount + result.deliveredWebCount;
+  if (delivered > 0) return { success: true, providerId: "meetzo-push" };
+  return {
+    success: false,
+    providerId: "meetzo-push",
+    error: result.skipped
+      ? `Push skipped: ${result.skipped}`
+      : result.retryable
+        ? "Push provider failure (queued for retry)"
+        : "No push devices delivered",
+  };
 }
 
 async function sendEmailNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
@@ -547,17 +565,14 @@ async function sendEmailNotification(notification: Notification): Promise<{ succ
 }
 
 async function sendSMSNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
-  // In production, integrate with Twilio, Vonage, etc.
+  // No SMS provider is integrated anywhere in this codebase (the Twilio call
+  // below never existed), so reporting success here silently dropped SMS
+  // notifications. Fail closed until a provider + credentials are added;
+  // routing should prefer push/email/in-app in the meantime.
   const phone = await getUserPhone(notification.uid);
   if (!phone) return { success: false, error: "No phone number" };
-  
-  const template = await getTemplate(notification.templateKey);
-  if (!template) return { success: false, error: "Template not found" };
-  
-  const body = renderEmailTemplate(template.smsBody, notification.data);
-  // await twilio.send({ to: phone, body });
-  
-  return { success: true, providerId: "twilio" };
+  void notification;
+  return { success: false, providerId: "sms", error: "SMS channel is not configured (no SMS provider integrated)" };
 }
 
 async function storeInAppNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
@@ -566,7 +581,29 @@ async function storeInAppNotification(notification: Notification): Promise<{ suc
 }
 
 async function sendWebhookNotification(notification: Notification): Promise<{ success: boolean; providerId?: string; error?: string }> {
-  // In production, send to configured webhook URLs
+  // Queue a real signed delivery through the durable webhook pipeline
+  // (webhookDeliveries) instead of reporting success without sending.
+  const db = getDB();
+  const sub = await db.prepare(
+    "SELECT COUNT(*) AS c FROM webhook_subscriptions WHERE uid = ? AND is_active = 1"
+  ).bind(notification.uid).first<{ c: number }>();
+  if (!sub || Number(sub.c) === 0) {
+    return { success: false, providerId: "webhook", error: "Recipient has no active webhook subscription" };
+  }
+  await emitWebhookEvent(
+    "notification.created",
+    {
+      id: notification.id,
+      uid: notification.uid,
+      templateKey: notification.templateKey,
+      title: notification.title,
+      body: notification.body,
+      actionUrl: notification.actionUrl || null,
+      createdAt: notification.createdAt,
+    },
+    [notification.uid],
+    `notification.created:${notification.id}`,
+  );
   return { success: true, providerId: "webhook" };
 }
 
@@ -713,21 +750,6 @@ async function markAllAsRead(c: Ctx): Promise<Response> {
   return json( { ok: true });
 }
 
-async function dismissNotification(c: Ctx): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return fail(c, "Unauthorized", 401);
-  
-  const notificationId = c.req.param("id");
-  if (!notificationId) return fail(c, "Notification ID required", 400);
-  
-  const db = getDB();
-  const stamp = nowIso();
-  await db.prepare("UPDATE notifications SET status = 'dismissed', dismissed_at = ?, updated_at = ? WHERE id = ? AND uid = ?")
-    .bind(stamp, stamp, notificationId, auth.uid).run();
-  
-  return json( { ok: true });
-}
-
 async function getUnreadCount(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
@@ -823,7 +845,8 @@ async function createTemplate(c: Ctx): Promise<Response> {
     JSON.stringify(template.emailSubject), JSON.stringify(template.emailHtml),
     JSON.stringify(template.emailText), JSON.stringify(template.smsBody),
     JSON.stringify(template.inAppTitle), JSON.stringify(template.inAppBody),
-    template.actionUrl?.default, template.actionText?.default, template.imageUrl,
+    template.actionUrl ? JSON.stringify(template.actionUrl) : null,
+    template.actionText ? JSON.stringify(template.actionText) : null, template.imageUrl,
     JSON.stringify(template.variables), JSON.stringify(template.conditions),
     JSON.stringify(template.localization), template.version, 1, stamp, stamp
   ).run();
@@ -944,13 +967,16 @@ async function getTemplate(key: string): Promise<NotificationTemplate | null> {
 
 function renderNotification(template: NotificationTemplate, variables: Record<string, unknown>, locale: string): { title: string; body: string; imageUrl?: string; actionUrl?: string; actionText?: string } {
   const loc: Partial<TemplateLocalization> = template.localization?.[locale] || template.localization?.default || {};
+  const localize = (value?: LocalizedString) => value?.translations?.[locale] || value?.default || "";
+  const actionUrl = localize(template.actionUrl);
+  const actionText = localize(template.actionText);
   
   return {
-    title: renderTemplate(loc.inAppTitle || template.inAppTitle.translations[locale] || template.inAppTitle.default, variables),
-    body: renderTemplate(loc.inAppBody || template.inAppBody.translations[locale] || template.inAppBody.default, variables),
+    title: renderTemplate(loc.inAppTitle || localize(template.inAppTitle) || localize(template.subject), variables),
+    body: renderTemplate(loc.inAppBody || localize(template.inAppBody) || localize(template.body), variables),
     imageUrl: template.imageUrl,
-    actionUrl: template.actionUrl ? renderTemplate(template.actionUrl.translations[locale] || template.actionUrl.default, variables) : undefined,
-    actionText: template.actionText ? renderTemplate(template.actionText.translations[locale] || template.actionText.default, variables) : undefined
+    actionUrl: actionUrl ? renderTemplate(actionUrl, variables) : undefined,
+    actionText: actionText ? renderTemplate(actionText, variables) : undefined
   };
 }
 
@@ -1074,6 +1100,10 @@ function mapNotificationRow(row: Record<string, unknown>): Notification {
 }
 
 function mapTemplateRow(row: Record<string, unknown>): NotificationTemplate {
+  const localizeAction = (value: unknown): LocalizedString | undefined => {
+    if (typeof value !== "string" || !value) return undefined;
+    return safeJson<LocalizedString | undefined>(value, undefined) ?? { default: value, translations: {} };
+  };
   return {
     id: row.id as string,
     key: row.key as string,
@@ -1093,8 +1123,8 @@ function mapTemplateRow(row: Record<string, unknown>): NotificationTemplate {
     smsBody: safeJson(row.sms_body, { default: "", translations: {} }),
     inAppTitle: safeJson(row.in_app_title, { default: "", translations: {} }),
     inAppBody: safeJson(row.in_app_body, { default: "", translations: {} }),
-    actionUrl: safeJson(row.action_url, undefined),
-    actionText: safeJson(row.action_text, undefined),
+    actionUrl: localizeAction(row.action_url),
+    actionText: localizeAction(row.action_text),
     imageUrl: row.image_url as string | undefined,
     variables: safeJson(row.variables, []),
     conditions: safeJson(row.conditions, []),
@@ -1122,9 +1152,6 @@ export function registerComprehensiveNotificationRoutes(app: any): void {
 
   // Preferences update (`GET /api/notifications/preferences` is owned by notifications.ts)
   app.patch("/api/notifications/preferences", async (c: any) => updatePreferences(c));
-
-  // Notification Center dismiss (`GET /api/notifications`, `unread-count`, `read`, `read-all` are owned by notifications.ts)
-  app.post("/api/notifications/:id/dismiss", async (c: any) => dismissNotification(c));
 
   // Templates (admin)
   app.get("/api/notifications/templates", async (c: any) => getTemplates(c));

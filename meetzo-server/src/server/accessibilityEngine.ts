@@ -313,6 +313,9 @@ export async function handleRunAccessibilityAudit(c: Ctx): Promise<Response> {
   } | null;
 
   if (!body || !body.page) return err("Page URL is required", 400);
+  if (!body.html || !body.html.trim()) {
+    return err("html is required: the audit runs deterministic checks against the page HTML you submit", 400);
+  }
 
   const level = body.wcagLevel || "AA";
   const issues = await runAutomatedAudit(body.page, body.html, level);
@@ -345,35 +348,122 @@ export async function handleRunAccessibilityAudit(c: Ctx): Promise<Response> {
   return json(c, audit);
 }
 
-async function runAutomatedAudit(page: string, html: string | undefined, level: "A" | "AA" | "AAA"): Promise<AccessibilityIssue[]> {
-  // In production, use axe-core, pa11y, or similar
-  // This is a simplified simulation
+async function runAutomatedAudit(_page: string, html: string | undefined, level: "A" | "AA" | "AAA"): Promise<AccessibilityIssue[]> {
+  // Deterministic static checks over the submitted HTML. This previously
+  // failed each rule with Math.random() at an 85% pass rate, so the same page
+  // scored differently on every run and stored audits were fiction. Only
+  // checks that can be decided from markup alone are reported; contrast and
+  // other rendered-style rules are skipped rather than guessed.
   const issues: AccessibilityIssue[] = [];
+  const source = html || "";
+  const ruleById = new Map(WCAG_RULES.map((r) => [r.id, r]));
 
-  const applicableRules = WCAG_RULES.filter(r => {
+  const applicable = (id: string): boolean => {
+    const rule = ruleById.get(id);
+    if (!rule) return false;
     const levels = ["A", "AA", "AAA"];
-    return levels.indexOf(r.level) <= levels.indexOf(level);
-  });
+    return levels.indexOf(rule.level) <= levels.indexOf(level);
+  };
 
-  for (const rule of applicableRules) {
-    // Simulate test result (in production, run actual test)
-    const passed = Math.random() > 0.15; // 85% pass rate
+  const flag = (id: string, element: string, selector: string) => {
+    const rule = ruleById.get(id);
+    if (!rule) return;
+    const severity = rule.level === "A" ? "critical" : rule.level === "AA" ? "serious" : "moderate";
+    issues.push({
+      id: crypto.randomUUID(),
+      rule: rule.id,
+      wcagCriterion: rule.criterion,
+      level: rule.level,
+      severity,
+      description: rule.description,
+      element,
+      selector,
+      help: `Fix ${rule.id}: ${rule.description}`,
+      helpUrl: `https://www.w3.org/WAI/WCAG21/Understanding/${rule.criterion.toLowerCase().replace(".", "-")}`,
+    });
+  };
 
-    if (!passed) {
-      const severity = rule.level === "A" ? "critical" : rule.level === "AA" ? "serious" : "moderate";
-      issues.push({
-        id: crypto.randomUUID(),
-        rule: rule.id,
-        wcagCriterion: rule.criterion,
-        level: rule.level,
-        severity,
-        description: rule.description,
-        element: "<unknown>",
-        selector: "unknown",
-        help: `Fix ${rule.id}: ${rule.description}`,
-        helpUrl: `https://www.w3.org/WAI/WCAG21/Understanding/${rule.criterion.toLowerCase().replace(".", "-")}`,
-      });
+  const tags = (name: string): string[] => source.match(new RegExp(`<${name}\\b[^>]*>`, "gi")) || [];
+
+  // 1.1.1 image-alt
+  if (applicable("image-alt")) {
+    const bad = tags("img").filter((t) => !/\balt\s*=\s*("[^"]*"|'[^']*')/i.test(t) || /\balt\s*=\s*(""|'')/i.test(t));
+    if (bad.length > 0) flag("image-alt", bad[0], `img (${bad.length} without alt text)`);
+  }
+
+  // 1.2.2 video-captions
+  if (applicable("video-captions") && /<video\b/i.test(source)) {
+    if (!/<track\b[^>]*kind\s*=\s*["']captions["']/i.test(source)) {
+      flag("video-captions", "<video>", "video:not([captions])");
     }
+  }
+
+  // 3.1.1 language-page
+  if (applicable("language-page")) {
+    const htmlTag = (source.match(/<html\b[^>]*>/i) || [""])[0];
+    if (!/\blang\s*=\s*("[^"]+"|'[^']+')/i.test(htmlTag)) flag("language-page", htmlTag || "<html>", "html[lang]");
+  }
+
+  // 2.4.6 headings (also: missing/empty <title>)
+  if (applicable("headings")) {
+    const title = (source.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1];
+    if (!title || !title.trim()) {
+      flag("headings", "<title>", "head > title");
+    } else {
+      const levels = [...source.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
+      const skips = levels.some((lv, i) => i > 0 && lv > levels[i - 1] + 1);
+      if (!levels.includes(1) || skips) flag("headings", "<h1>", "h1, h2, h3, h4, h5, h6");
+    }
+  }
+
+  // 2.5.3/4.1.2 labels: text-like inputs need an associated label or aria name
+  if (applicable("labels")) {
+    const labelFors = new Set([...source.matchAll(/<label\b[^>]*\bfor\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]));
+    const textTypes = new Set(["text", "email", "password", "search", "tel", "url", "number", ""]);
+    const unlabeled = [...source.matchAll(/<(input|select|textarea)\b([^>]*)>/gi)].filter((m) => {
+      const type = ((m[2].match(/\btype\s*=\s*["']([^"']*)["']/i) || [])[1] || "").toLowerCase();
+      if (m[1].toLowerCase() === "input" && !textTypes.has(type)) return false;
+      if (/\baria-label(ledby)?\s*=/i.test(m[2])) return false;
+      const id = (m[2].match(/\bid\s*=\s*["']([^"']+)["']/i) || [])[1];
+      return !(id && labelFors.has(id));
+    });
+    if (unlabeled.length > 0) flag("labels", unlabeled[0][0], `input, select, textarea (${unlabeled.length} unlabeled)`);
+  }
+
+  // 4.1.2 name-role-value: icon-only buttons/links need an accessible name
+  if (applicable("name-role-value")) {
+    const emptyButton = [...source.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)]
+      .find((m) => !/\baria-label(ledby)?\s*=/i.test(m[1]) && !m[2].replace(/<[^>]*>/g, "").trim());
+    const emptyLink = [...source.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+      .find((m) => !/\baria-label(ledby)?\s*=/i.test(m[1]) && !m[2].replace(/<[^>]*>/g, "").trim());
+    if (emptyButton) flag("name-role-value", emptyButton[0].slice(0, 120), "button");
+    else if (emptyLink) flag("name-role-value", emptyLink[0].slice(0, 120), "a");
+  }
+
+  // 2.4.1 bypass-blocks: skip link or a <main> landmark
+  if (applicable("bypass-blocks")) {
+    const hasSkipLink = /<a\b[^>]*href\s*=\s*["']#(main|main-content|content)["']/i.test(source);
+    if (!hasSkipLink && !/<main\b/i.test(source)) flag("bypass-blocks", "<body>", "a[href^='#main']");
+  }
+
+  // 2.1.1 keyboard: click handlers on non-interactive elements
+  if (applicable("keyboard")) {
+    const divClick = [...source.matchAll(/<(div|span|li|p)\b[^>]*\bonclick\s*=/gi)];
+    if (divClick.length > 0) flag("keyboard", divClick[0][0], "div[onclick], span[onclick]");
+  }
+
+  // 2.4.7 focus-visible: some focus styling must be present somewhere
+  if (applicable("focus-visible")) {
+    if (!/:focus(-visible)?\b/i.test(source) && !/\boutline\s*:/i.test(source)) {
+      flag("focus-visible", "<style>", ":focus-visible");
+    }
+  }
+
+  // 4.1.1 parsing: duplicate ids break assistive-tech references
+  if (applicable("parsing")) {
+    const ids = [...source.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]);
+    const dup = ids.find((id, i) => ids.indexOf(id) !== i);
+    if (dup) flag("parsing", `id="${dup}"`, `#${dup}`);
   }
 
   return issues;

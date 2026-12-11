@@ -476,7 +476,7 @@ data class CollectionsResponse(
 
 @Serializable
 data class OkResponse(
-    val ok: Boolean
+    val ok: Boolean = true
 )
 
 // Request DTOs

@@ -2,7 +2,49 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
-## Unreleased (post-v2.35.0 working-tree changes)
+## v2.35.1 (2026-12-11)
+
+### Full ecosystem repair (2026-12-11)
+
+- `tools/api-parity.cjs` now counts only routes reachable from
+  `meetzo-server/src/index.ts` and reports unregistered server files
+  separately. The old scan counted files that were never mounted, which hid
+  92 missing client endpoints, 13 method mismatches, and 16 unregistered
+  modules (203 routes) that returned 404 at runtime despite clients calling
+  them. The release audit checked 806 client calls with 0 missing, 0 mismatches,
+  0 shadowed routes.
+- Removed the unmounted duplicate modules and their dead clients, and
+  replaced `Math.random()` simulation logic across
+  the server with deterministic, data-driven behavior (accessibility audit,
+  threat detection, content moderation, churn confidence, personality
+  vectors, health probes, notification/payment outcomes). Remaining
+  `Math.random()` uses are ID suffixes, template picks, and an intended
+  reward-probability roll.
+- Implemented the six previously missing endpoints: feature-flag evaluation
+  and per-user overrides (against `platform_feature_flags` plus the new
+  `flag_overrides` table from migration
+  `0141_feature_flag_overrides_and_currency_columns.sql`), admin ecosystem
+  creators/currencies, with profile completeness owned by the api.ts
+  15-field implementation. Verified by a 22-check live smoke run
+  (auth, ownership, admin gates, duplicate conflicts).
+- Security: `advancedApi` API keys and key IDs are now generated with
+  `crypto.randomBytes` instead of the predictable `Math.random()`.
+- Wired the four server suites that had no package script
+  (analytics-engine, api-key-platform, date-debrief, time-capsules) and
+  extended the root `npm test` chain to run all 21 server suites.
+- i18n: translated the 3,288-string untranslated-copy backlog (224 keys
+  across 19 locales; baseline regenerated to zero) and extracted all 159
+  hard-coded JSX literals (35 files) into message keys with translations
+  in all 20 locales. `jsx-literals --strict` is now part of `npm run audit`.
+  Legal-page strings remain English by policy (professional translation).
+
+- Fixed the ecosystem feature flag panel so boolean flags render and their
+  rollout details and evaluation previews work. The API shares rollout logic
+  between the catalog, evaluation, and feature gates.
+- Currency creation checks duplicate names, symbols, and codes in the database
+  write. The admin creator list handles legacy rows with no stats.
+- Notification templates preserve inbox action links, use the same database
+  write for single and bulk sends, and skip duplicate deliveries.
 
 - Fixed the Cloudflare Pages redirect for `/communities/groups`.
 - Aligned Android Date Safety Planner requests, responses, actions, scheduled

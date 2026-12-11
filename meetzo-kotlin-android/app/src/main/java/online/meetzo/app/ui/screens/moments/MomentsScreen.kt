@@ -1,5 +1,7 @@
 package online.meetzo.app.ui.screens.moments
 
+import android.net.Uri
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -504,11 +506,11 @@ fun MomentsScreen(
             viewModel = viewModel,
             onOpenChat = { matchId ->
                 viewerTarget = null
-                navController.navigate("chat/$matchId")
+                navController.navigate("chat/${Uri.encode(matchId)}")
             },
             onOpenProfile = { uid ->
                 viewerTarget = null
-                navController.navigate("profile/view/$uid")
+                navController.navigate("profile/view/${Uri.encode(uid)}")
             },
             onEditStory = { st -> editingStory = st },
             onDeleteStory = { st ->

@@ -399,7 +399,12 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("matches") { MatchesScreen(navController = navController) }
-                        composable("saved") { SavedProfilesScreen(onBack = { navController.popBackStack() }) }
+                        composable("saved") {
+                            SavedProfilesScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenChat = { matchId -> navController.navigate("chat/${Uri.encode(matchId)}") }
+                            )
+                        }
                         composable("settings") { SettingsScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("profile/edit") {
                             ProfileEditScreen(
@@ -426,7 +431,8 @@ class MainActivity : ComponentActivity() {
                         composable("profile/view/{uid}") { entry ->
                             PublicProfileScreen(
                                 uid = entry.arguments?.getString("uid").orEmpty(),
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                onOpenChat = { matchId -> navController.navigate("chat/${Uri.encode(matchId)}") }
                             )
                         }
                         composable("profile/optimizer") {

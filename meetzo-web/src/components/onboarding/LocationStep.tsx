@@ -279,7 +279,7 @@ export default function LocationStep() {
           type="text"
           value={data.city}
           onChange={(e) => updateData({ city: e.target.value })}
-          placeholder="e.g. Mumbai, New York, London"
+          placeholder={t("cityPlaceholder")}
           maxLength={60}
           className="w-full max-w-full box-border px-4 py-3 bg-surface border border-primary/10 rounded-xl text-sm text-primary placeholder:text-primary-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
         />

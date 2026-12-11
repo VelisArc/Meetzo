@@ -106,7 +106,7 @@ Required highlights (see `meetzo-web/.env.example` for the full contract):
 ---
 
 ## 🏷️ Versioning
-* Current Version: **v2.35.0**
+* Current Version: **v2.35.1**
 * One number across the root and project `package.json` files, each web/server client's `src/lib/version.ts`, and `meetzo-kotlin-android/app/build.gradle` (`versionName`). They had drifted before, so `/api/health`, the Play listing and the settings sheet each reported a different release. `node tools/deps-check.cjs` fails CI on any disagreement; `tools/deploy-api.sh` additionally compares the deployed API's `/api/health` against `APP_VERSION` on the host.
 * Refer to [`CHANGELOG.md`](./CHANGELOG.md) for full revision history. Historical entries may still mention `meetzo-mobile`; that project is retired.
 

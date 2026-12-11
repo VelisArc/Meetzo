@@ -124,6 +124,17 @@ export default function PremiumPage() {
     };
   }, []);
 
+  // Android handoff: the app opens /en/premium#plan=<id>&coupon=<code> so
+  // the selected plan/promo carries over. Read from the fragment (not
+  // useSearchParams) so the static export needs no Suspense boundary.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const plan = params.get("plan");
+    if (plan && PLANS_BY_ID[plan]) setSelectedPlan(plan);
+    const coupon = params.get("coupon");
+    if (coupon) setCouponCode(coupon.trim().toUpperCase());
+  }, []);
+
   useEffect(() => {
     setIsBoostActive(!!(
       profile?.boostActive &&

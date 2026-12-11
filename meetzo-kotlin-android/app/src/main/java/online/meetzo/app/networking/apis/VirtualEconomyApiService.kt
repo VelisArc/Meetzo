@@ -31,6 +31,18 @@ data class UserCurrencyBalanceDto(
     val lastUpdated: String,
 )
 
+// Moved from AdvancedApiApiService.kt (deleted as dead code): this DTO is
+// the return type of getCurrencies() below, so it must live with its user.
+@Serializable
+data class VirtualCurrencyDto(
+    val id: String = "",
+    val name: String = "",
+    val symbol: String = "",
+    val balance: Long = 0L,
+    val type: String = "virtual",
+    val source: String = "system"
+)
+
 @Serializable
 data class CurrencyTransactionDto(
     val id: String,

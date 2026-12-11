@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { MOOD_EMOJIS, MOOD_COLORS, type Mood, type WellnessCategory } from "@/hooks/useWellness";
 import { Send, Smile as _Smile, CloudLightning as _CloudLightning, RefreshCw } from "lucide-react";
 
@@ -15,6 +16,7 @@ const WELLNESS_CATEGORIES: WellnessCategory[] = [
 ];
 
 export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinFormProps) {
+  const t = useTranslations("wellness");
   const [mood, setMood] = useState<Mood | "">("");
   const [intensity, setIntensity] = useState(5);
   const [category, setCategory] = useState<WellnessCategory>("emotional");
@@ -37,14 +39,14 @@ export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinF
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-        How are you feeling today?
+        {t("checkin.todayHeading")}
       </h3>
 
       <div className="space-y-6">
         {/* Mood Selection */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Mood
+            {t("checkin.moodLabel")}
           </label>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(MOOD_EMOJIS) as Mood[]).map((m) => (
@@ -56,7 +58,7 @@ export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinF
                     ? "ring-2 ring-blue-500 scale-110"
                     : "hover:scale-110 hover:ring-1 hover:ring-gray-300"
                 }`}
-                title={m}
+                title={t(`moods.${m}`)}
               >
                 {MOOD_EMOJIS[m]}
               </button>
@@ -67,7 +69,7 @@ export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinF
         {/* Intensity Slider */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Intensity: {intensity}/10 {mood && <span style={{ color: MOOD_COLORS[mood] }}>({MOOD_EMOJIS[mood]})</span>}
+            {t("checkin.intensity")}: {intensity}/10 {mood && <span style={{ color: MOOD_COLORS[mood] }}>({MOOD_EMOJIS[mood]})</span>}
           </label>
           <input
             type="range"
@@ -78,15 +80,15 @@ export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinF
             className="w-full"
           />
           <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-            <span>Very Low</span>
-            <span>Very High</span>
+            <span>{t("checkin.veryLow")}</span>
+            <span>{t("checkin.veryHigh")}</span>
           </div>
         </div>
 
         {/* Category Selection */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Category
+            {t("checkin.category")}
           </label>
           <select
             value={category}
@@ -95,7 +97,7 @@ export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinF
           >
             {WELLNESS_CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {c.replace("_", " ").replace(/\b\w/g, l => l.toUpperCase())}
+                {t.has(`categories.${c}`) ? t(`categories.${c}`) : c.replace("_", " ").replace(/\b\w/g, l => l.toUpperCase())}
               </option>
             ))}
           </select>
@@ -104,12 +106,12 @@ export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinF
         {/* Note */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Note (optional)
+            {t("checkin.note")}
           </label>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Anything on your mind?"
+            placeholder={t("checkin.notePlaceholder")}
             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 focus:ring-2 focus:ring-blue-500"
             rows={3}
             maxLength={200}
@@ -127,7 +129,7 @@ export function MoodCheckinForm({ onSubmit, isSubmitting = false }: MoodCheckinF
           ) : (
             <Send className="h-4 w-4" />
           )}
-          {isSubmitting ? "Sending..." : "Send Check-in"}
+          {isSubmitting ? t("checkin.sending") : t("checkin.send")}
         </button>
       </div>
     </div>

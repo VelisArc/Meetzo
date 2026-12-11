@@ -1,4 +1,7 @@
+"use client";
+
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { apiFetch } from "@/lib/database";
 import { TrendingUp, Users, Eye } from "lucide-react";
 
@@ -23,6 +26,7 @@ async function fetchSpotlightStats(spotlightId: string, periodDays: number): Pro
 }
 
 export function SpotlightAnalytics({ spotlightId, periodDays }: SpotlightAnalyticsProps) {
+  const t = useTranslations("spotlightAnalytics");
   const { data, isLoading, error } = useQuery({
     queryKey: ["spotlight-analytics", spotlightId, periodDays],
     queryFn: () => fetchSpotlightStats(spotlightId, periodDays),
@@ -32,7 +36,7 @@ export function SpotlightAnalytics({ spotlightId, periodDays }: SpotlightAnalyti
   if (isLoading) {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Spotlight Analytics</h3>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t("title")}</h3>
         <div className="animate-pulse space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             {[...Array(5)].map((_, i) => (
@@ -50,8 +54,8 @@ export function SpotlightAnalytics({ spotlightId, periodDays }: SpotlightAnalyti
   if (error) {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Spotlight Analytics</h3>
-        <p className="text-red-600 text-sm">Failed to load analytics</p>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t("title")}</h3>
+        <p className="text-red-600 text-sm">{t("failedToLoad")}</p>
       </div>
     );
   }
@@ -61,16 +65,16 @@ export function SpotlightAnalytics({ spotlightId, periodDays }: SpotlightAnalyti
   const { stats } = data;
 
   const metrics = [
-    { label: "Impressions", value: stats.totalImpressions.toLocaleString(), icon: Eye, color: "text-blue-600" },
-    { label: "Unique Viewers", value: stats.uniqueViewers.toLocaleString(), icon: Users, color: "text-green-600" },
-    { label: "Profile Views", value: stats.profileViews.toLocaleString(), icon: Eye, color: "text-purple-600" },
+    { label: t("impressions"), value: stats.totalImpressions.toLocaleString(), icon: Eye, color: "text-blue-600" },
+    { label: t("uniqueViewers"), value: stats.uniqueViewers.toLocaleString(), icon: Users, color: "text-green-600" },
+    { label: t("profileViews"), value: stats.profileViews.toLocaleString(), icon: Eye, color: "text-purple-600" },
   ];
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 space-y-6">
       <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
         <TrendingUp className="w-5 h-5 mr-2 text-orange-500" />
-        Spotlight Analytics
+        {t("title")}
       </h3>
 
       {/* Metrics Grid */}
@@ -85,11 +89,11 @@ export function SpotlightAnalytics({ spotlightId, periodDays }: SpotlightAnalyti
       </div>
 
       <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-700">
-        <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">Engagement rate</h4>
+        <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">{t("engagementRate")}</h4>
         <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
           {stats.totalImpressions ? ((stats.profileViews / stats.totalImpressions) * 100).toFixed(1) : "0.0"}%
         </p>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Profile clicks divided by impressions for the selected period.</p>
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("engagementDesc")}</p>
       </div>
     </div>
   );

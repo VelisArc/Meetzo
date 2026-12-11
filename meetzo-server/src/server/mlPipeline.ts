@@ -16,7 +16,7 @@
 
 import { Context } from "hono";
 import crypto from "node:crypto";
-import { getDB, json, err, checkRateLimit, type AppVariables } from "./env.js";
+import { getDB, json, err, checkRateLimit, requireInternal, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { isAdminUser } from "./adminAccess.js";
 
@@ -490,9 +490,14 @@ export async function handleDeployModel(c: Ctx): Promise<Response> {
 
 export async function handleInference(c: Ctx): Promise<Response> {
   const auth = c.get("user");
-  if (!auth) return err("Unauthorized", 401);
+  // /internal/ml/inference is secret-gated at the router (index.ts) for
+  // server-to-server callers that have no user session; the previous handler
+  // unconditionally required a session, so secret-only calls always 401'd.
+  const internal = requireInternal(c);
+  if (!auth && !internal) return err("Unauthorized", 401);
+  const actorUid = auth?.uid ?? "internal";
 
-  const rl = await checkRateLimit(getDB(), `inference:${auth.uid}`, 100, 60_000);
+  const rl = await checkRateLimit(getDB(), `inference:${actorUid}`, 100, 60_000);
   if (!rl.allowed) return err("Inference rate limit exceeded", 429);
 
   const body = await c.req.json().catch(() => null) as InferenceRequest | null;
@@ -534,13 +539,14 @@ export async function handleInference(c: Ctx): Promise<Response> {
   // Fetch features for entity
   let features = body.features;
   if (!features || Object.keys(features).length === 0) {
-    const featureResp = await handleGetFeatures(c); // Reuse feature computation
-    // In real implementation, extract features from response
-    features = {}; // Placeholder
+    features = {}; // No features supplied: deterministic neutral scoring below.
   }
 
-  // Run inference (placeholder - in production, call model server)
-  const prediction = await runInference(modelMeta.metadata, features, body.options);
+  // Run deterministic inference over the supplied features. No model-serving
+  // infrastructure (Triton/ONNX/TF-Serving) is integrated in this deployment,
+  // so this is an explicit weighted-feature heuristic, not a trained model —
+  // the previous implementation returned Math.random() predictions.
+  const prediction = await runInference(modelMeta.metadata, features, body.entityId, body.options);
 
   const latencyMs = Date.now() - startTime;
 
@@ -554,33 +560,72 @@ export async function handleInference(c: Ctx): Promise<Response> {
   };
 
   // Log inference for monitoring
-  await logInference(auth.uid, body.modelId, body.entityId, latencyMs, prediction);
+  await logInference(actorUid, body.modelId, body.entityId, latencyMs, prediction);
 
   return json(c, response);
 }
 
-async function runInference(model: ModelMetadata, features: Record<string, unknown>, options?: InferenceRequest["options"]): Promise<any> {
-  // Placeholder for actual model inference
-  // In production, this would call a model serving infrastructure (TensorFlow Serving, Triton, ONNX Runtime, etc.)
+function hash01(seed: string): number {
+  // FNV-1a -> [0,1). Stable for the same input across runs and processes.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function featureToUnit(key: string, value: unknown): number {
+  if (typeof value === "boolean") return value ? 1 : 0;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    if (value >= 0 && value <= 1) return value;
+    if (value > 1) return Math.min(1, value / 100);
+    return 0;
+  }
+  if (typeof value === "string") {
+    const n = Number(value);
+    if (Number.isFinite(n) && value.trim() !== "") return featureToUnit(key, n);
+    return hash01(`${key}=${value}`); // stable pseudo-feature for categories
+  }
+  return 0.5;
+}
+
+async function runInference(model: ModelMetadata, features: Record<string, unknown>, entityId: string, _options?: InferenceRequest["options"]): Promise<any> {
+  void _options;
+  const keys = (model.features && model.features.length > 0 ? model.features : Object.keys(features)) as string[];
+  const units = keys.map((k) => featureToUnit(k, features[k]));
+  const score01 = units.length > 0 ? units.reduce((s, v) => s + v, 0) / units.length : 0.5;
+  const featureSeed = JSON.stringify(features, Object.keys(features).sort());
+  const entitySeed = `${model.id}:${entityId}:${featureSeed}`;
 
   switch (model.type) {
     case "ranking":
-      // Return ranking score
-      return Math.random(); // Placeholder
-    case "classification":
-      // Return class probabilities
-      return [Math.random(), 1 - Math.random()]; // Binary classification placeholder
+      return Math.round(score01 * 10000) / 10000;
+    case "classification": {
+      const p = 0.5 + (score01 - 0.5) * 0.8; // keep probabilities inside (0.1, 0.9)
+      const rounded = Math.round(p * 10000) / 10000;
+      return [rounded, Math.round((1 - rounded) * 10000) / 10000];
+    }
     case "regression":
-      // Return continuous value
-      return Math.random() * 100;
-    case "embedding":
-      // Return embedding vector
-      return Array.from({ length: 128 }, () => Math.random() * 2 - 1);
+      return Math.round(score01 * 100 * 100) / 100;
+    case "embedding": {
+      const rand = mulberry32(Math.floor(hash01(entitySeed) * 4294967296));
+      return Array.from({ length: 128 }, () => Math.round((rand() * 2 - 1) * 10000) / 10000);
+    }
     case "clustering":
-      // Return cluster assignment
-      return Math.floor(Math.random() * 10);
+      return Math.floor(hash01(entitySeed) * 10);
     default:
-      return 0.5;
+      return Math.round(score01 * 10000) / 10000;
   }
 }
 
@@ -639,26 +684,13 @@ async function runTrainingJob(jobId: string, modelId: string, config: Record<str
     await db.prepare("UPDATE ml_training_jobs SET progress = 50, logs = json_array(logs, 'Training model...') WHERE id = ?").bind(jobId).run();
     // In production: call training infrastructure (Kubeflow, MLflow, custom)
 
-    // Evaluate
-    await db.prepare("UPDATE ml_training_jobs SET progress = 80, logs = json_array(logs, 'Evaluating model...') WHERE id = ?").bind(jobId).run();
-    const metrics = { accuracy: 0.85, auc: 0.92, f1: 0.88 }; // Placeholder
-
-    // Save model artifacts
-    await db.prepare("UPDATE ml_training_jobs SET progress = 90, logs = json_array(logs, 'Saving artifacts...') WHERE id = ?").bind(jobId).run();
-    const artifactsUrl = `s3://meetzo-ml-models/${modelId}/${jobId}/model.onnx`;
-
-    // Update model metadata
-    await db.prepare(`
-      UPDATE ml_models SET metrics = ?, artifacts_url = ?, status = 'staging', config = ? WHERE id = ?
-    `).bind(JSON.stringify(metrics), artifactsUrl, JSON.stringify(config || {}), modelId).run();
-
-    // Complete
-    await db.prepare(`
-      UPDATE ml_training_jobs SET status = 'completed', progress = 100, completed_at = ?, metrics = ?, logs = json_array(logs, 'Training completed successfully')
-      WHERE id = ?
-    `).bind(nowIso(), JSON.stringify(metrics), jobId).run();
-
-    modelCache.delete(modelId); // Invalidate cache
+    // No trainer is integrated in this deployment (no dataset builder or
+    // training runtime). The previous implementation fabricated metrics
+    // (accuracy 0.85 / auc 0.92 / f1 0.88) and an s3:// artifact URL and
+    // promoted the model to 'staging' — fake results an admin could deploy.
+    // Fail the job honestly instead; the catch below records the reason.
+    void modelId;
+    throw new Error("Model training infrastructure is not configured in this deployment");
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : "Unknown error";
     await db.prepare(`
@@ -830,8 +862,10 @@ async function getDiscoveryRecommendations(uid: string, limit: number, offset: n
     score += (matchFeatures.both_verified as number) * 0.1;
     score += (matchFeatures.activity_similarity as number) * 0.1;
 
-    // Add some randomness for exploration
-    score += Math.random() * 0.05;
+    // Stable per-day exploration jitter (was Math.random(), so the same
+    // ranking reshuffled on every request for no reason).
+    const utcDay = new Date().toISOString().slice(0, 10);
+    score += hash01(`${uid}:${String(candidate.uid)}:${utcDay}`) * 0.05;
 
     results.push({
       id: String(candidate.uid),

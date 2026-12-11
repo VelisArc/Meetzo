@@ -150,3 +150,57 @@ event/query wiring, IDOR ownership, redirects, locale URL prefixes.
 - The GitHub and Cloudflare credentials pasted into chat should be rotated. Any
   Android signing credentials that were exposed in a process invocation should
   also be replaced.
+
+## Full ecosystem repair (2026-12-11, working tree)
+
+Executed and verified in this pass:
+
+- **API parity truth**: `tools/api-parity.cjs` now follows imports from
+  `meetzo-server/src/index.ts` and only counts reachable routes; unregistered
+  files are reported separately. That exposed 92 missing client endpoints,
+  13 method mismatches, and 16 unregistered modules (203 routes) returning
+  404 at runtime. After removing the unmounted duplicates (staged deletions
+  in the working tree) and implementing the six remaining endpoints, parity
+  is green: 810 client calls, 0 missing, 0 method mismatches, 0 shadowed.
+- **Deterministic server logic**: `Math.random()` simulations (random
+  accessibility failures, fake threat detections, random moderation flags,
+  dice-roll verification outcomes in removed modules, random churn
+  confidence, random personality jitter, simulated health checks) were
+  replaced with deterministic checks over real data or explicit
+  "no signal, no fabrication" behavior. A fresh survey shows remaining
+  `Math.random()` uses are ID suffixes, template/variant picks, alias
+  generation, and one intended reward-probability roll.
+- **Missing endpoints**: `POST /api/feature-flags/evaluate`,
+  `POST/DELETE /api/feature-flags/overrides` (new `flag_overrides` table,
+  migration `0141_feature_flag_overrides_and_currency_columns.sql`),
+  `GET /api/admin/ecosystem/creators`, and
+  `POST /api/admin/ecosystem/currencies` are implemented and mounted.
+  Profile completeness is owned by the api.ts 15-field implementation;
+  a duplicate module was removed. A 22-check live smoke run against the
+  built server passed (401/403/404/409 paths, override scoping, admin
+  gates, currency creation + listing).
+- **Security**: `advancedApi` API keys/key IDs now use
+  `crypto.randomBytes` (previously `Math.random()`).
+- **Test wiring**: `test-analytics-engine`, `test-api-key-platform`,
+  `test-date-debrief`, and `test-time-capsules` gained package scripts;
+  the root `npm test` chain now runs all 21 server suites plus the
+  harnesses (previously 12 suites were not in the chain).
+- **i18n**: the 3,288 locale-string untranslated backlog (224 keys × 19
+  locales) is translated; the baseline is regenerated at zero and
+  `npm run audit:copy -- --strict` is clean for product strings. All 159
+  hard-coded JSX literals (35 files) were extracted to message keys with
+  translations in all 20 locales (~320 new keys); `jsx-literals --strict`
+  is now part of `npm run audit` and reports 0 findings. Legal pages
+  (860 strings incl. child-safety, keyed under `legal.*`) remain English
+  by policy for professional translation.
+
+Verified green in this pass: `npm run audit` (exit 0), `audit:i18n`,
+api-parity (exit 0), `test:migrations` (167 files), web typecheck, the
+22-check endpoint smoke, and all 21 server suites individually.
+
+Still open: a final full `npm run verify` + static-export build +
+Android build pass on this 8GB host (a concurrent session's Gradle/Node
+builds left under 1GB free and OOM-spawned typechecks; rerun when quiet),
+306 unconsumed server routes awaiting triage (admin/internal/ops surfaces
+with no client caller), and the Android release artifact (the debug APK
+on disk predates the current sources).

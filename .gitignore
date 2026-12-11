@@ -49,3 +49,10 @@ meetzo-web/out/
 .tmp-*.db-wal
 .tmp-*.db-shm
 tmp/
+
+# Ad-hoc typecheck/audit/log captures dropped at the repo root and in the
+# package dirs during debugging sessions (never source). 2026-12-11 cleanup
+# removed ~30 such files (tsc_*.txt, errs_group_*.txt, *.sql.bak, …).
+/*.txt
+/*/*.txt
+/*.bak

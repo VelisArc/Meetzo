@@ -178,7 +178,7 @@ data class EmbeddingResponse(
 
 @Serializable
 data class OkResponse(
-    val ok: Boolean
+    val ok: Boolean = true
 )
 
 @Serializable

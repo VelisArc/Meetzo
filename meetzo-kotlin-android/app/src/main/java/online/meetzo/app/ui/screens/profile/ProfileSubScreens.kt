@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.ProfileAvatar
 import online.meetzo.app.ui.components.ProfileDetailSheet
+import online.meetzo.app.viewmodel.AuthViewModel
+import online.meetzo.app.viewmodel.MatchViewModel
 import online.meetzo.app.viewmodel.ProfileCoachViewModel
 import online.meetzo.app.viewmodel.UserViewModel
 
@@ -155,14 +157,25 @@ fun ProfileCoachScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SavedProfilesScreen(onBack: () -> Unit) {
+fun SavedProfilesScreen(
+    onBack: () -> Unit,
+    onOpenChat: (String) -> Unit = {}
+) {
     val userViewModel: UserViewModel = hiltViewModel()
+    val matchViewModel: MatchViewModel = hiltViewModel()
+    val authViewModel: AuthViewModel = hiltViewModel()
     val saved by userViewModel.savedProfiles.observeAsState(emptyList())
+    val matches by matchViewModel.matches.observeAsState(emptyList())
+    val myAuthUser by authViewModel.userData.observeAsState()
+    val matchedUidToMatchId = remember(matches, myAuthUser?.uid) {
+        matches.associate { it.resolvePartnerUid(myAuthUser?.uid) to it.id }.filterKeys { it.isNotBlank() }
+    }
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var detailUser by remember { mutableStateOf<ProfileUserData?>(null) }
 
     LaunchedEffect(Unit) {
+        matchViewModel.loadMatches()
         userViewModel.loadSavedProfiles()
         loading = false
     }
@@ -223,12 +236,20 @@ fun SavedProfilesScreen(onBack: () -> Unit) {
     }
 
     detailUser?.let { p ->
+        var detailLikeState by remember(p.uid) { mutableStateOf<LikeStateResponse?>(null) }
+        LaunchedEffect(p.uid) {
+            detailLikeState = userViewModel.getLikeState(p.uid).dataOrNull
+        }
+        val resolvedMatchId = matchedUidToMatchId[p.uid] ?: detailLikeState?.matchId
         ProfileDetailSheet(
             profile = p,
             isSaved = true,
+            isMatched = !resolvedMatchId.isNullOrBlank(),
+            likeState = detailLikeState,
             onDismiss = { detailUser = null },
             onLike = { scope.launch { userViewModel.swipe(p.uid, "like") } },
             onPass = { scope.launch { userViewModel.swipe(p.uid, "pass") } },
+            onMessage = resolvedMatchId?.let { id -> { onOpenChat(id) } },
             onToggleSave = {
                 scope.launch {
                     userViewModel.removeSavedProfile(p.uid)
@@ -244,15 +265,26 @@ fun SavedProfilesScreen(onBack: () -> Unit) {
 @Composable
 fun PublicProfileScreen(
     uid: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenChat: (String) -> Unit = {}
 ) {
     val userViewModel: UserViewModel = hiltViewModel()
+    val matchViewModel: MatchViewModel = hiltViewModel()
+    val authViewModel: AuthViewModel = hiltViewModel()
+    val matches by matchViewModel.matches.observeAsState(emptyList())
+    val myAuthUser by authViewModel.userData.observeAsState()
+    val matchedUidToMatchId = remember(matches, myAuthUser?.uid) {
+        matches.associate { it.resolvePartnerUid(myAuthUser?.uid) to it.id }.filterKeys { it.isNotBlank() }
+    }
     var profile by remember { mutableStateOf<ProfileUserData?>(null) }
+    var likeState by remember { mutableStateOf<LikeStateResponse?>(null) }
     var loading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(uid) {
+        matchViewModel.loadMatches()
         userViewModel.getProfile(uid).onSuccess { profile = it }
+        likeState = userViewModel.getLikeState(uid).dataOrNull
         loading = false
     }
 
@@ -269,12 +301,16 @@ fun PublicProfileScreen(
                 loading -> CircularProgressIndicator()
                 profile == null -> Text("Profile not found.")
                 else -> {
+                    val resolvedMatchId = matchedUidToMatchId[uid] ?: likeState?.matchId
                     ProfileDetailSheet(
                         profile = profile!!,
+                        isMatched = !resolvedMatchId.isNullOrBlank(),
+                        likeState = likeState,
                         onDismiss = onBack,
                         dismissOnAction = false,
                         onLike = { scope.launch { userViewModel.swipe(uid, "like"); onBack() } },
-                        onPass = { scope.launch { userViewModel.swipe(uid, "pass"); onBack() } }
+                        onPass = { scope.launch { userViewModel.swipe(uid, "pass"); onBack() } },
+                        onMessage = resolvedMatchId?.let { id -> { onOpenChat(id) } }
                     )
                 }
             }

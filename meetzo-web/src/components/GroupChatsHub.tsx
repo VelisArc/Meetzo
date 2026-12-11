@@ -850,7 +850,7 @@ function ChatPane({
                 <div className="mb-2 flex items-center gap-2 rounded-lg bg-gray-50 px-2 py-1 text-xs text-gray-600">
                   <span className="font-semibold uppercase">{mediaDraft.type}</span>
                   <span className="min-w-0 flex-1 truncate">{mediaDraft.url}</span>
-                  <button type="button" onClick={() => setMediaDraft(null)} aria-label="Remove attachment"><X size={13} /></button>
+                  <button type="button" onClick={() => setMediaDraft(null)} aria-label={t("removeAttachment")}><X size={13} /></button>
                 </div>
               )}
               <div className="flex items-end gap-2">

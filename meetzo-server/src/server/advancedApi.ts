@@ -113,8 +113,10 @@ export type IntegrationEndpoint = {
 
 export async function generateApiKey(name: string, scopes: string[], uid?: string): Promise<{ apiKey: string; keyId: string }> {
   const db = getDB();
-  const keyId = `key_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  const apiKey = `${keyId}_${Math.random().toString(36).substr(2, 16)}`;
+  // CSPRNG only: Math.random() output is predictable from observed keys,
+  // which would let an attacker reconstruct adjacent API key material.
+  const keyId = `key_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
+  const apiKey = `${keyId}_${crypto.randomBytes(24).toString("hex")}`;
   const hash = crypto.createHash('sha256').update(apiKey).digest('hex');
   
   await db.prepare(`
@@ -131,8 +133,8 @@ export async function rotateApiKey(keyId: string): Promise<{ apiKey: string } | 
   const existing = await db.prepare("SELECT * FROM api_keys WHERE id = ?").bind(keyId).first();
   if (!existing) return null;
 
-  const newKeyId = `key_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  const newApiKey = `${newKeyId}_${Math.random().toString(36).substr(2, 16)}`;
+  const newKeyId = `key_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
+  const newApiKey = `${newKeyId}_${crypto.randomBytes(24).toString("hex")}`;
   const hash = crypto.createHash('sha256').update(newApiKey).digest('hex');
   
   await db.prepare(`
@@ -369,7 +371,7 @@ export async function recordApiUsage(
     INSERT INTO api_usage (id, integration_id, uid, endpoint, method, status_code, latency_ms, timestamp, user_agent, ip)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
-    `usage_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    `usage_${crypto.randomUUID()}`,
     options?.integrationId || null,
     options?.uid || null,
     endpoint,

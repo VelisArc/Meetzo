@@ -923,6 +923,7 @@ fun ChatScreen(
     if (showProfileSheet && partnerProfile != null) {
         ProfileDetailSheet(
             profile = partnerProfile!!,
+            isMatched = true,
             onDismiss = { showProfileSheet = false },
             onReport = { reason, details ->
                 scope.launch { userViewModel.reportUser(partnerUid, reason, details) }

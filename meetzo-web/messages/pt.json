@@ -237,7 +237,7 @@
     "yesterday": "Ontem",
     "send": "Enviar",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "Análise e otimização de perfil com IA",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "Público",
     "visibility_private": "Privado",
     "visibility_hidden": "Oculto",
-    "visibility_invite_only": "Somente com convite"
+    "visibility_invite_only": "Somente com convite",
+    "removeAttachment": "Remover anexo"
   },
   "matches": {
     "title": "Matchs",
@@ -569,7 +570,14 @@
     "suggestOpeners": "Sugestões para começar",
     "refreshOpeners": "Ver novas ideias",
     "editBeforeSending": "Escolha uma frase para editar; ela só será enviada quando você tocar em Enviar.",
-    "browseCuratedOpeners": "Ver iniciadores de conversa"
+    "browseCuratedOpeners": "Ver iniciadores de conversa",
+    "transcribeVoiceNote": "Transcrever nota de voz",
+    "scheduleMessage": "Agendar mensagem",
+    "pendingCount": "{count} pendentes",
+    "deliverAt": "Entregar às",
+    "schedulePlaintext": "Agendar mensagem em texto simples",
+    "schedulePlaintextNote": "A mensagem é armazenada em texto simples e entregue a este match no horário selecionado. Você pode cancelá-la enquanto estiver pendente.",
+    "cancelScheduled": "Cancelar"
   },
   "activity": {
     "title": "Atividade",
@@ -954,7 +962,11 @@
     "digitLabel": "Dígito {index}",
     "resetCodeGroupLabel": "Código de redefinição de 6 dígitos",
     "codeIncomplete": "Introduz o código de verificação completo de 6 dígitos.",
-    "resetCodeIncomplete": "Introduz o código completo de 6 dígitos."
+    "resetCodeIncomplete": "Introduz o código completo de 6 dígitos.",
+    "twoFactorTitle": "Autenticação em duas etapas",
+    "twoFactorDesc": "Esta conta está protegida com um aplicativo autenticador.",
+    "twoFactorCodeLabel": "Código de autenticação ou backup",
+    "twoFactorPlaceholder": "123456 ou XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "Preferências",
@@ -1031,7 +1043,8 @@
     "diet": "Dieta",
     "politics": "Política",
     "smoking": "Fumo",
-    "drinking": "Bebida"
+    "drinking": "Bebida",
+    "dealBreakersHint": "Use estes como critérios eliminatórios: cada categoria selecionada é obrigatória. Várias opções em uma categoria são alternativas. Limpe uma escolha sempre que suas prioridades mudarem."
   },
   "report": {
     "report": "Denunciar",
@@ -1085,7 +1098,23 @@
     "shareTitle": "{name} no Meetzo",
     "shareText": "Veja o perfil de {name} no Meetzo! ✨",
     "prevPhoto": "Foto anterior",
-    "nextPhoto": "Próxima foto"
+    "nextPhoto": "Próxima foto",
+    "reportProfile": "Denunciar Perfil",
+    "blockProfile": "Bloquear Perfil",
+    "shareProfile": "Compartilhar Perfil",
+    "likedWaiting": "Curtiu — aguardando aceitação",
+    "voiceIntroduction": "Apresentação de Voz",
+    "reasonsIntro": "Esses motivos comparam detalhes do perfil que vocês dois escolheram compartilhar. Eles não são uma pontuação de compatibilidade nem uma promessa sobre um relacionamento.",
+    "reasonsUseful": "Esses motivos foram úteis?",
+    "useful": "Útil",
+    "notUseful": "Não útil",
+    "reasonsSaved": "Salvo; a descoberta futura levará isso em consideração.",
+    "profileUnavailable": "Perfil Indisponível",
+    "profileUnavailableDesc": "Este perfil pode ter sido removido, definido como incógnito, ou o link é inválido.",
+    "aboutMe": "Sobre Mim",
+    "lifestyleTraits": "Estilo de Vida & Traços",
+    "openInApp": "Abrir no App Meetzo",
+    "exploreSingles": "Explorar Solteiros no Meetzo"
   },
   "labels": {
     "woman": "Mulher",
@@ -1323,7 +1352,8 @@
     "yearsOld": "de idade",
     "yourNamePreview": "O seu nome",
     "namePreviewCaption": "Pré-visualização do perfil — é assim que aparecerá nas correspondências.",
-    "nameChangeLater": "Pode alterar isto mais tarde no seu perfil."
+    "nameChangeLater": "Pode alterar isto mais tarde no seu perfil.",
+    "cityPlaceholder": "ex. São Paulo, Rio de Janeiro, Salvador"
   },
   "verify": {
     "title": "Verifique seu email",
@@ -1688,7 +1718,21 @@
     "cookies": "Cookies",
     "guidelines": "Diretrizes da Comunidade",
     "dataDeletion": "Exclusão de Dados",
-    "refund": "Política de Reembolso"
+    "refund": "Política de Reembolso",
+    "linksLabel": "Links legais",
+    "supportLink": "Suporte",
+    "childSafetyLink": "Segurança infantil",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "Console de Administração",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "Planos, packs e reembolsos",
     "rewardsHub": "Recompensas",
     "coupleSpace": "Espaço compartilhado",
-    "coupleSpaceDesc": "Um espaço privado para lembranças, marcos e planos compartilhados."
+    "coupleSpaceDesc": "Um espaço privado para lembranças, marcos e planos compartilhados.",
+    "privacyCenterDesc": "Descoberta, localização, retenção de mensagens e dispositivos"
   },
   "error": {
     "title": "Algo deu errado",
@@ -2501,7 +2546,8 @@
     "confirm": "Confirmar check-in",
     "signIn": "Entrar para fazer o check-in",
     "footnote": "O link de check-in é de uso único e limitado no tempo.",
-    "error": "Não foi possível concluir o check-in."
+    "error": "Não foi possível concluir o check-in.",
+    "eyebrow": "Evento Meetzo"
   },
   "trustedContact": {
     "title": "Aceitar um convite de contato de confiança",
@@ -2577,7 +2623,7 @@
     "passOwned": "Passe ativo",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "Não foi possível resgatar a recompensa",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "Faça login para acompanhar seu progresso.",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "XP para o próximo nível",
+    "dailyLogin": {
+      "dayStreak": "Sequência diária",
+      "title": "Bônus de login diário",
+      "alreadyCheckedIn": "Já fez check-in hoje!",
+      "pointsAwarded": "+{points} pts concedidos!",
+      "checkInFailed": "Não foi possível fazer check-in agora.",
+      "milestoneReached": "🎉 Marco alcançado! Resgate sua recompensa bônus!",
+      "dailyHint": "Entre todos os dias para ganhar pontos e construir sua sequência",
+      "claimed": "Resgatado!",
+      "processing": "Processando...",
+      "points": "+{points} pts"
+    },
+    "achievementsHint": "Complete marcos para resgatar pontos de fidelidade bônus.",
+    "claimButton": "Resgatar",
+    "claimedPoints": "+{points} pontos de fidelidade resgatados!",
+    "claimUnavailable": "Não é possível resgatar agora.",
+    "achievementItems": {
+      "first_match": {
+        "title": "Primeiro match",
+        "description": "Consiga seu primeiro match no Meetzo"
+      },
+      "first_message": {
+        "title": "Primeira mensagem",
+        "description": "Envie sua primeira mensagem para um match"
+      },
+      "profile_complete": {
+        "title": "Perfil completo",
+        "description": "Preencha todas as seções do perfil"
+      },
+      "verified_account": {
+        "title": "Conta verificada",
+        "description": "Verifique seu perfil"
+      },
+      "first_super_like": {
+        "title": "Estrela do Super Like",
+        "description": "Envie seu primeiro Super Like"
+      },
+      "100_total_likes": {
+        "title": "Profissional do like",
+        "description": "Envie 100 likes no total"
+      },
+      "500_total_likes": {
+        "title": "Entusiasta do amor",
+        "description": "Envie 500 likes no total"
+      },
+      "100_messages": {
+        "title": "Companheiro tagarela",
+        "description": "Envie 100 mensagens"
+      },
+      "5_referrals": {
+        "title": "Construtor de amizades",
+        "description": "Consiga 5 indicações bem-sucedidas"
+      },
+      "first_referral": {
+        "title": "Herói ajudante",
+        "description": "Indique um amigo com sucesso"
+      }
+    },
+    "profileBadges": "Distintivos de Perfil",
+    "badgesSelectHint": "Selecione até 6 distintivos para exibir no seu perfil",
+    "rewardsCatalog": "Catálogo de Recompensas"
   },
   "accessibilityCenter": {
     "eyebrow": "ACESSIBILIDADE",
@@ -3265,7 +3372,7 @@
     "copied": "Copiada",
     "close": "Fechar",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "Totais diários de requisições por endpoint e categoria de resposta.",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{requests} requisições em {days} dias",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "Nenhuma requisição foi registrada para esta chave neste período.",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "Não foi possível carregar os dados de uso. Tente novamente.",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "As contagens de uso são retidas por {days} dias. Corpos de requisição, strings de consulta, chaves de API e endereços IP não são armazenados.",
+    "usageRevokedKey": "Esta chave foi revogada; o relatório mostra apenas o histórico retido.",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3808,7 +3915,8 @@
     "tryAnalysis": "Run analysis",
     "view": "View",
     "welcomeDesc": "Coaching personalizado para seu perfil, conversas e encontros.",
-    "welcomeTitle": "Seu coach de relacionamentos com IA"
+    "welcomeTitle": "Seu coach de relacionamentos com IA",
+    "datingCoachPlaceholder": "Pergunte ao seu coach de encontros..."
   },
   "coach": {
     "title": "AI Dating Coach",
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "Adicione uma nota (opcional)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "Como você está se sentindo hoje?",
+      "moodLabel": "Humor",
+      "veryLow": "Muito baixo",
+      "veryHigh": "Muito alto",
+      "notePlaceholder": "Algo em mente?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "Ainda sem dados",
+      "noDataDesc": "Faça seu primeiro check-in de humor para ver as análises.",
+      "noMoodData": "Ainda não há dados de humor disponíveis."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Faça alguns registros de humor para ver seu histórico."
+      "noData": "Faça alguns registros de humor para ver seu histórico.",
+      "checkinsTitle": "{day}: {count} check-ins",
+      "hoverHint": "Passe o cursor sobre os dias para ver a contagem de check-ins"
+    },
+    "moods": {
+      "happy": "Feliz",
+      "sad": "Triste",
+      "anxious": "Ansioso",
+      "energetic": "Energético",
+      "tired": "Cansado",
+      "neutral": "Neutro",
+      "excited": "Empolgado",
+      "stressed": "Estressado",
+      "relaxed": "Relaxado"
+    },
+    "categories": {
+      "emotional": "Emocional",
+      "physical": "Físico",
+      "social": "Social",
+      "career": "Carreira",
+      "relationships": "Relacionamentos",
+      "personal_growth": "Crescimento pessoal",
+      "stress": "Estresse",
+      "sleep": "Sono",
+      "diet": "Alimentação",
+      "exercise": "Exercício",
+      "mindfulness": "Atenção plena"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "Análise e otimização de perfil com IA",
+    "loadError": "Não foi possível carregar o otimizador",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "e mais {count} sugestões"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "Buscando dados de benchmark dos melhores perfis",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "Nenhuma melhoria rápida disponível"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "Receba sugestões com IA para melhorar seu perfil",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "Ganhe pontos, desbloqueie recompensas e acompanhe seu progresso",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "Seu histórico de pontos aparecerá aqui.",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Desbloqueie conquistas enquanto explora o Meetzo.",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "Créditos extras de impulso • Correspondência prioritária",
+      "gold": "Super Like diário • Suporte VIP • Eventos exclusivos",
+      "platinum": "Impulso semanal • Elogios grátis • Acesso antecipado a recursos",
+      "diamond": "Super Likes ilimitados • Matchmaker pessoal • Eventos presenciais"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{points} pts para {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "Login Necessário",
+    "signInRequiredDesc": "Faça login para ver seu status de fidelidade e ganhar recompensas.",
+    "diamondBenefitsTitle": "🎉 Benefícios Diamond!",
+    "diamondUnlocked": "Parabéns! Você desbloqueou benefícios exclusivos do nível Diamond:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "Insira o título do evento",
+      "descriptionPlaceholder": "Descreva seu evento...",
+      "tagsPlaceholder": "tag1, tag2, tag3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "Carregando eventos virtuais...",
+    "gridView": "Visualização em Grade",
+    "listView": "Visualização em Lista"
   },
   "advancedSafety": {
     "title": "Central de Segurança e Confiança",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "Insights com IA sobre seus padrões de namoro, potencial de match e recomendações personalizadas",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "Nenhum ponto forte identificado ainda. Complete seu perfil e participe mais para ver seus pontos fortes!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "Nenhuma oportunidade importante identificada. Você está indo muito bem!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "Taxa de resposta à próxima mensagem",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "Dias desde o último login",
+      "daysSinceLastMatch": "Dias desde o último match",
+      "daysSinceLastMessage": "Dias desde a última mensagem"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "Melhore sua experiência com recursos premium, moeda virtual e itens exclusivos",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "Cancelar no Fim do Período",
+      "confirmCancel": "Tem certeza de que deseja cancelar?",
+      "confirmPause": "Tem certeza de que deseja pausar? Você perderá o acesso aos recursos premium.",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "Compre moedas, gemas, impulsos e itens exclusivos",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "Temas de Perfil e Insígnias",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "Código inválido ou expirado",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "Em análise"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "Explore e teste todos os módulos avançados da plataforma em um só lugar",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "Você precisa estar conectado para acessar os módulos do ecossistema",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "Recomendações híbridas com ML: filtragem colaborativa, baseada em conteúdo e bandits contextuais",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "Marketplace de bens digitais com moeda virtual, assinaturas e ferramentas para criadores",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "Preço: do menor para o maior",
+        "priceDesc": "Preço: do maior para o menor"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "Máx. {max} por usuário",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "A compra falhou. Tente novamente.",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "Tente ajustar seus filtros ou termos de busca",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "Lançamentos progressivos, regras de segmentação, integração de testes A/B e avaliação em tempo real",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "Tente ajustar seus filtros ou sua busca",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "Gerenciamento de conexões, descoberta mútua, pontuações de influência, pontuações de confiança e recomendações de grafo",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "Comece a construir sua rede adicionando conexões",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "Nenhuma conexão mútua encontrada",
+      "noMutualConnectionsDesc": "Conecte-se com mais pessoas para descobrir conexões mútuas",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "Nenhuma pontuação de confiança verificada ainda",
+      "noTrustScoresDesc": "Insira um ID de usuário para verificar sua pontuação de confiança"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "Métricas de receita, coortes de retenção, análise de funis, insights automatizados e painéis personalizados",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "Receita Média por Usuário",
+        "arppu": "Receita Média por Usuário Pagante",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "Retenção Média Semana 1",
+        "avgWeek4Retention": "Retenção Média Semana 4",
+        "avgWeek12Retention": "Retenção Média Semana 12"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "Crie funis nas configurações de análise",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "Execute a análise de coortes para ver os dados",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "Execute a geração de insights para ver recomendações automatizadas"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "Detecção baseada em ML, fluxos de revisão humana, aplicação de políticas e relatórios de transparência",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "Insira qualquer texto para ver como nossas políticas de moderação o avaliariam",
+      "placeholder": "Insira o texto a analisar...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "Microsserviços modulares com implantação independente",
+        "item2": "Arquitetura orientada a eventos com suporte a WebSocket em tempo real",
+        "item3": "Tipos TypeScript compartilhados entre todos os serviços"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "Recomendações com IA e modelos de ML híbridos",
+        "item2": "Marketplace com moeda virtual e economia de criadores",
+        "item3": "Feature flags com lançamentos progressivos e testes A/B",
+        "item4": "Grafo social com pontuação de influência e métricas de confiança"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "APIs REST + WebSocket para todos os módulos",
+        "item2": "Autenticação compartilhada e contexto do usuário",
+        "item3": "Streaming de eventos em tempo real entre serviços"
       }
     },
     "analyze": "Analyze",
@@ -5363,7 +5516,7 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "Sistema de recomendação multistrategy com filtragem colaborativa, filtragem baseada em conteúdo e abordagens híbridas"
   },
   "debrief": {
     "eyebrow": "After every date",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "As coortes aparecerão quando membros suficientes entrarem.",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "Defina um funil para ver a análise de conversão.",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "Os insights aparecerão conforme os dados se acumulam.",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "Análise de produto e crescimento",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "Remover este link social?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "Endossos de outros membros aparecerão aqui.",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "Faça login para gerenciar sua prova social.",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "Crie confiança com verificações e endossos",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "Quanta confiança outros membros têm neste perfil",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "Insira um ID de usuário",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "Quanta influência este membro tem na rede",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "Conecte-se com pessoas para expandir sua rede.",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "Nenhuma conexão mútua encontrada com este membro.",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "As recomendações aparecerão conforme sua rede cresce.",
+    "noTrustScores": "Nenhuma pontuação de confiança ainda",
+    "noTrustScoresDesc": "As pontuações de confiança aparecerão aqui quando calculadas.",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "Tente outra busca ou categoria.",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "Preço: do menor para o maior",
+      "priceDesc": "Preço: do maior para o menor"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "Gaste créditos em estilo de perfil e vantagens",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "Conheça Nossos Mentores & Especialistas",
+    "creatorsSubtitle": "Conecte-se com criadores experientes que podem guiar sua jornada no Meetzo",
+    "searchCreatorsPlaceholder": "Buscar criadores...",
+    "allSpecialties": "Todas as Especialidades",
+    "datingCoach": "Coach de Relacionamento",
+    "communication": "Comunicação",
+    "verifiedBadge": "Verificado",
+    "reviewsCount": "{count} avaliações",
+    "sessionsCount": "{count} sessões",
+    "close": "Fechar",
+    "messageCreator": "Mensagem para {name}",
+    "message": "Mensagem",
+    "viewProfile": "Ver Perfil",
+    "noCreatorsFound": "Nenhum criador encontrado para sua busca.",
+    "loadCreatorsError": "Erro ao carregar criadores: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "Crie um flag para começar.",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "Gerencie lançamentos de recursos e experimentos",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "Uma regra por linha…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "Separe as tags com vírgulas.",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "Carregando convites",
+    "joinRequestsFor": "Solicitações de participação para {name}",
+    "membershipRequests": "Solicitações de associação",
+    "membershipRequestsDesc": "Examine as pessoas que pediram para entrar neste grupo."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "Não foi possível carregar a avaliação",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "Nenhum dado de personalidade ainda",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo para Android",
+    "title": "Baixe o Meetzo no Google Play",
+    "redirecting": "Redirecionando você para o app Android oficial do Meetzo na Google Play Store.",
+    "button": "Baixar no Google Play",
+    "continueWeb": "Continuar no Meetzo Web"
+  },
+  "ecosystemDemo": {
+    "loading": "Carregando...",
+    "title": "Demo de Recursos do Ecossistema",
+    "requiresAuth": "Requer autenticação",
+    "footerNote": "Todos os endpoints requerem autenticação JWT válida. Use o explorador de API ou integre ao seu app.",
+    "tabPersonality": "Personalidade com IA",
+    "tabSocial": "Grafo Social",
+    "tabCreator": "Economia de Criadores",
+    "tabAnalytics": "Análise Preditiva",
+    "tabHealth": "Saúde do Relacionamento",
+    "tabSafety": "Segurança Avançada",
+    "personalityEmpty": "Clique em \"Carregar Dados\" para ver seu perfil de personalidade",
+    "traitOpenness": "Abertura",
+    "traitConscientiousness": "Conscienciosidade",
+    "traitExtraversion": "Extroversão",
+    "traitAgreeableness": "Agradabilidade",
+    "traitEmotionalStability": "Estabilidade Emocional",
+    "mbtiType": "Tipo MBTI",
+    "attachmentStyle": "Estilo de Apego",
+    "loveLanguage": "Linguagem do Amor",
+    "communication": "Comunicação",
+    "conflictStyle": "Estilo de Conflito",
+    "personalizedInsights": "Insights Personalizados",
+    "categoryLabel": "Categoria: {category}",
+    "noFriendRecs": "Ainda sem recomendações de amigos. Complete seu perfil para receber sugestões personalizadas.",
+    "recommendedConnections": "Conexões Recomendadas",
+    "userLabel": "Usuário {id}...",
+    "matchScore": "Match: {score}%",
+    "connect": "Conectar",
+    "creatorEmpty": "Torne-se um criador para ver seu painel de análise",
+    "subscribers": "Assinantes",
+    "revenue": "Receita",
+    "churnRate": "Taxa de Churn",
+    "topContent": "Melhor Conteúdo",
+    "topPerformingContent": "Conteúdo com Melhor Desempenho",
+    "contentStats": "{views} visualizações · ${earnings} ganhos",
+    "loadingChurn": "Carregando previsão de churn...",
+    "churnRiskTitle": "Avaliação de Risco de Churn",
+    "churnRiskDesc": "Probabilidade de o usuário cancelar nos próximos 30 dias",
+    "keyRiskFactors": "Fatores de Risco Principais",
+    "recommendedActions": "Ações Recomendadas",
+    "healthEmptyTitle": "Selecione um casal para ver a saúde do relacionamento",
+    "healthEmptyDesc": "Este recurso requer uma conexão de casal ativa",
+    "healthScoreTitle": "Pontuação de Saúde do Relacionamento",
+    "healthScoreDesc": "Avaliação geral de bem-estar",
+    "activeAlerts": "Alertas Ativos",
+    "severityLabel": "Gravidade: {severity}/10",
+    "loadingSafety": "Carregando pontuação de segurança...",
+    "safetyScoreTitle": "Pontuação de Segurança",
+    "safetyScoreDesc": "Sua avaliação de segurança na plataforma",
+    "earnedBadges": "Distintivos Conquistados",
+    "scoreLabel": "Pontuação: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "Dispensar anúncio",
+    "maintenance": "{product} está sendo atualizado. Alguns recursos podem ficar indisponíveis brevemente."
+  },
+  "connectionReadiness": {
+    "title": "Prontidão para conexão",
+    "description": "Uma reflexão privada para ajudá-lo a notar o que parece pronto e o que pode precisar de mais tempo. Suas respostas não são compartilhadas com matches.",
+    "refresh": "Atualizar check-in de prontidão",
+    "scaleHint": "Escolha uma resposta para cada afirmação. 1 = Nem um pouco · 5 = Muito",
+    "scoreOf": "{score} de 5",
+    "attemptsLabel": "Check-ins concluídos: {count}",
+    "save": "Salvar check-in privado",
+    "saving": "Salvando…",
+    "latestLabel": "Última reflexão: {score}% · {archetype}",
+    "loadError": "Não foi possível carregar seu check-in de prontidão.",
+    "saveError": "Não foi possível salvar seu check-in.",
+    "savedNotice": "Seu check-in privado foi salvo.",
+    "updateRequired": "Esta avaliação precisa de uma atualização do app antes de poder ser concluída. Tente novamente mais tarde.",
+    "questions": {
+      "rq_past_peace": "Fiz as pazes com partes importantes do meu histórico de relacionamentos passados.",
+      "rq_knowing_self": "Tenho clareza sobre quem sou e o que quero em um relacionamento.",
+      "rq_life_stability": "Minha vida atual parece estável o suficiente para abrir espaço para um relacionamento.",
+      "rq_emotional_availability": "Sinto-me emocionalmente disponível para conhecer alguém novo.",
+      "rq_calm_disagreement": "Consigo atravessar desentendimentos com calma e respeito.",
+      "rq_time_energy": "Tenho tempo e energia para investir em encontros.",
+      "rq_trust_judgment": "Confio no meu julgamento ao conhecer uma pessoa nova.",
+      "rq_needs_communication": "Consigo comunicar minhas necessidades e limites com clareza."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "Entre com uma conta de funcionário autorizada.",
+    "restrictedWorkspace": "Área de trabalho restrita da equipe",
+    "recentAudit": "Auditoria de moderação recente",
+    "waitingOnUser": "Aguardando usuário",
+    "operationsTitle": "Operações Meetzo",
+    "signalsNote": "Os sinais são apenas auxílios de revisão. Banimentos de conta exigem decisão humana e mantêm uma via de apelação.",
+    "replyPlaceholder": "Responder (opcional)",
+    "operationsSubtitle": "Decisões de casos, lançamentos graduais, sinais do produto e saúde dos workers."
+  },
+  "spotlightAnalytics": {
+    "title": "Análise Spotlight",
+    "subtitle": "Monitore o desempenho das suas colocações Spotlight",
+    "exportReport": "Exportar relatório",
+    "lastDays": "Últimos {days} dias",
+    "viewTitle": "Ver análise Spotlight",
+    "viewDesc": "Selecione um Spotlight para ver análises detalhadas",
+    "yourSessions": "Suas sessões Spotlight",
+    "chooseSession": "Escolha uma sessão",
+    "sessionOption": "{date} · {minutes} min · {impressions} impressões",
+    "spotlightIdPlaceholder": "Insira o ID do Spotlight ou cole o link...",
+    "viewAnalytics": "Ver análise",
+    "sessionsLoadError": "Não foi possível carregar suas sessões Spotlight. Você ainda pode inserir um ID de sessão.",
+    "noSpotlightSelected": "Nenhum Spotlight selecionado",
+    "selectSpotlightHint": "Selecione um Spotlight acima para ver a análise",
+    "impressions": "Impressões",
+    "uniqueViewers": "Espectadores únicos",
+    "profileViews": "Visualizações de perfil",
+    "matches": "Matches",
+    "failedToLoad": "Falha ao carregar a análise",
+    "engagementRate": "Taxa de engajamento",
+    "engagementDesc": "Cliques no perfil divididos pelas impressões do período selecionado."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "Faça login para acessar o gerenciamento de API.",
+    "subtitle": "Gerencie chaves de API, feature flags e experimentos",
+    "keysTitle": "Chaves de API",
+    "loadingKeys": "Carregando chaves de API...",
+    "loadError": "Erro ao carregar chaves de API: {error}",
+    "noKeys": "Nenhuma chave de API encontrada. Crie uma abaixo.",
+    "scopesLabel": "Scopes: {scopes}",
+    "createdLabel": "Criada em: {date}",
+    "revoke": "Revogar",
+    "createKeyTitle": "Criar Nova Chave",
+    "keyNamePlaceholder": "Nome da Chave",
+    "selectScopes": "Selecionar Scopes",
+    "createKeyButton": "Criar Chave de API",
+    "flagsTitle": "Feature Flags",
+    "loadingFlags": "Carregando feature flags...",
+    "enabled": "Ativado",
+    "experimentsTitle": "Experimentos",
+    "loadingExperiments": "Carregando experimentos...",
+    "assign": "Atribuir",
+    "defaultKeyName": "Nova Chave de API"
+  },
+  "wallet": {
+    "title": "Minha Carteira",
+    "signInRequired": "Faça login para acessar sua carteira.",
+    "subtitle": "Ganhe, gaste e acompanhe seu saldo em moeda virtual",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "Gift Tokens",
+    "earnByParticipating": "Ganhe participando ativamente",
+    "coinUse": "Use para impulsos, presentes e recursos premium",
+    "weeklyBonus": "Bônus Semanal",
+    "weeklyBonusRemaining": "700 moedas restantes",
+    "claimBonus": "Resgatar Bônus",
+    "viewHistory": "Ver Histórico",
+    "sendToFriends": "Enviar para amigos e matches",
+    "sendAsGifts": "Envie como presentes para seus matches",
+    "sendGift": "Enviar Presente",
+    "transactionHistory": "Histórico de Transações",
+    "quickActions": "Ações Rápidas",
+    "quickActionsDesc": "Ganhe ou gaste moedas instantaneamente",
+    "dailyLogin": "Login Diário",
+    "earnCoinsAmount": "Ganhe {count} moedas",
+    "claimNow": "Resgatar Agora",
+    "completeProfile": "Completar Perfil",
+    "completed": "Concluído",
+    "viewMatches": "Ver Matches",
+    "view": "Ver",
+    "recentActivity": "Atividade Recente",
+    "recentActivityDesc": "Seus ganhos e gastos recentes em moedas",
+    "balanceLabel": "Saldo: {balance}",
+    "noTransactions": "Nenhum histórico de transações ainda",
+    "loadError": "Erro ao carregar carteira: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "Recomendações de Comunidades",
+    "signInDesc": "Faça login para receber recomendações personalizadas.",
+    "title": "Comunidades Recomendadas",
+    "subtitle": "Comunidades que achamos que você vai gostar com base nos seus interesses e conexões",
+    "loadError": "Erro ao carregar recomendações: {error}",
+    "members": "{count} membros",
+    "activity": "{score} de atividade",
+    "whyRecommended": "Por que recomendada:",
+    "joined": "Entrou",
+    "joining": "Entrando…",
+    "joinCommunity": "Entrar na Comunidade",
+    "share": "Compartilhar",
+    "noRecommendations": "Ainda sem recomendações",
+    "noRecommendationsDesc": "Complete seu perfil e interaja com o app para receber recomendações personalizadas de comunidades.",
+    "completeProfile": "Complete Seu Perfil",
+    "joinedNotice": "Entrou em {name}",
+    "alreadyMemberNotice": "Você já é membro de {name}",
+    "joinError": "Não foi possível entrar nesta comunidade. Tente novamente.",
+    "linkCopied": "Link copiado para a área de transferência",
+    "copyLinkHint": "Copie o link da página da barra de endereços para compartilhar"
   }
 }

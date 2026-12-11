@@ -237,7 +237,7 @@
     "yesterday": "Kemarin",
     "send": "Kirim",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "Analisis dan optimisasi profil bertenaga AI",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "Publik",
     "visibility_private": "Privat",
     "visibility_hidden": "Tersembunyi",
-    "visibility_invite_only": "Hanya undangan"
+    "visibility_invite_only": "Hanya undangan",
+    "removeAttachment": "Hapus lampiran"
   },
   "matches": {
     "title": "Cocok",
@@ -569,7 +570,14 @@
     "suggestOpeners": "Saran pembuka obrolan",
     "refreshOpeners": "Cari ide baru",
     "editBeforeSending": "Pilih kalimat pembuka untuk diedit; pesan tidak terkirim sampai Anda menekan Kirim.",
-    "browseCuratedOpeners": "Lihat pembuka percakapan"
+    "browseCuratedOpeners": "Lihat pembuka percakapan",
+    "transcribeVoiceNote": "Transkripsikan catatan suara",
+    "scheduleMessage": "Jadwalkan pesan",
+    "pendingCount": "{count} tertunda",
+    "deliverAt": "Kirim pada",
+    "schedulePlaintext": "Jadwalkan pesan teks biasa",
+    "schedulePlaintextNote": "Pesan disimpan sebagai teks biasa dan dikirim ke match ini pada waktu yang dipilih. Anda dapat membatalkannya saat masih tertunda.",
+    "cancelScheduled": "Batalkan"
   },
   "activity": {
     "title": "Aktivitas",
@@ -954,7 +962,11 @@
     "digitLabel": "Digit {index}",
     "resetCodeGroupLabel": "Kode reset 6 digit",
     "codeIncomplete": "Masukkan kode verifikasi 6 digit secara lengkap.",
-    "resetCodeIncomplete": "Masukkan kode 6 digit secara lengkap."
+    "resetCodeIncomplete": "Masukkan kode 6 digit secara lengkap.",
+    "twoFactorTitle": "Autentikasi dua faktor",
+    "twoFactorDesc": "Akun ini dilindungi dengan aplikasi autentikator.",
+    "twoFactorCodeLabel": "Kode autentikasi atau cadangan",
+    "twoFactorPlaceholder": "123456 atau XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "Preferensi",
@@ -1031,7 +1043,8 @@
     "diet": "Pola Makan",
     "politics": "Politik",
     "smoking": "Merokok",
-    "drinking": "Minum"
+    "drinking": "Minum",
+    "dealBreakersHint": "Gunakan ini sebagai penentu: setiap kategori yang dipilih wajib. Beberapa pilihan dalam satu kategori adalah alternatif. Hapus pilihan kapan pun prioritas Anda berubah."
   },
   "report": {
     "report": "Laporkan",
@@ -1085,7 +1098,23 @@
     "shareTitle": "{name} di Meetzo",
     "shareText": "Lihat profil {name} di Meetzo! ✨",
     "prevPhoto": "Foto sebelumnya",
-    "nextPhoto": "Foto berikutnya"
+    "nextPhoto": "Foto berikutnya",
+    "reportProfile": "Laporkan Profil",
+    "blockProfile": "Blokir Profil",
+    "shareProfile": "Bagikan Profil",
+    "likedWaiting": "Disukai — menunggu mereka menerima",
+    "voiceIntroduction": "Perkenalan Suara",
+    "reasonsIntro": "Alasan ini membandingkan detail profil yang kalian berdua pilih untuk dibagikan. Ini bukan skor kecocokan atau janji tentang hubungan.",
+    "reasonsUseful": "Apakah alasan ini berguna?",
+    "useful": "Berguna",
+    "notUseful": "Tidak berguna",
+    "reasonsSaved": "Tersimpan; peringkat penemuan di masa depan akan mempertimbangkannya.",
+    "profileUnavailable": "Profil Tidak Tersedia",
+    "profileUnavailableDesc": "Profil ini mungkin telah dihapus, disetel ke inkognito, atau tautannya tidak valid.",
+    "aboutMe": "Tentang Saya",
+    "lifestyleTraits": "Gaya Hidup & Ciri",
+    "openInApp": "Buka di Aplikasi Meetzo",
+    "exploreSingles": "Jelajahi Lajang di Meetzo"
   },
   "labels": {
     "woman": "Wanita",
@@ -1323,7 +1352,8 @@
     "yearsOld": "Years Old",
     "yourNamePreview": "Nama Anda",
     "namePreviewCaption": "Pratinjau profil — inilah tampilan Anda yang cocok.",
-    "nameChangeLater": "Anda bisa mengubahnya nanti di profil Anda."
+    "nameChangeLater": "Anda bisa mengubahnya nanti di profil Anda.",
+    "cityPlaceholder": "mis. Jakarta, Bandung, Surabaya"
   },
   "verify": {
     "title": "Verifikasi email Anda",
@@ -1688,7 +1718,21 @@
     "cookies": "Cookie",
     "guidelines": "Pedoman Komunitas",
     "dataDeletion": "Penghapusan Data",
-    "refund": "Kebijakan Pengembalian Dana"
+    "refund": "Kebijakan Pengembalian Dana",
+    "linksLabel": "Tautan hukum",
+    "supportLink": "Dukungan",
+    "childSafetyLink": "Keselamatan Anak",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "Konsol Admin",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "Paket, pack, dan pengembalian",
     "rewardsHub": "Hadiah",
     "coupleSpace": "Ruang bersama",
-    "coupleSpaceDesc": "Ruang pribadi untuk kenangan, pencapaian, dan rencana bersama."
+    "coupleSpaceDesc": "Ruang pribadi untuk kenangan, pencapaian, dan rencana bersama.",
+    "privacyCenterDesc": "Penemuan, lokasi, retensi pesan, dan perangkat"
   },
   "error": {
     "title": "Terjadi kesalahan",
@@ -2501,7 +2546,8 @@
     "confirm": "Konfirmasi check-in",
     "signIn": "Masuk untuk check in",
     "footnote": "Tautan check-in hanya untuk satu tujuan dan dibatasi waktunya.",
-    "error": "Check-in tidak dapat diselesaikan."
+    "error": "Check-in tidak dapat diselesaikan.",
+    "eyebrow": "Event Meetzo"
   },
   "trustedContact": {
     "title": "Terima undangan kontak tepercaya",
@@ -2577,7 +2623,7 @@
     "passOwned": "Pass aktif",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "Tidak dapat mengklaim hadiah",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "Masuk untuk melacak kemajuan Anda.",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "XP ke level berikutnya",
+    "dailyLogin": {
+      "dayStreak": "Rentang Harian",
+      "title": "Bonus Login Harian",
+      "alreadyCheckedIn": "Sudah check-in hari ini!",
+      "pointsAwarded": "+{points} poin diberikan!",
+      "checkInFailed": "Tidak dapat check-in sekarang.",
+      "milestoneReached": "🎉 Tonggak tercapai! Klaim hadiah bonus Anda!",
+      "dailyHint": "Login setiap hari untuk mendapatkan poin dan membangun rentang Anda",
+      "claimed": "Diklaim!",
+      "processing": "Memproses...",
+      "points": "+{points} poin"
+    },
+    "achievementsHint": "Selesaikan tonggak untuk mengklaim poin loyalitas bonus.",
+    "claimButton": "Klaim",
+    "claimedPoints": "Diklaim +{points} poin loyalitas!",
+    "claimUnavailable": "Tidak dapat mengklaim sekarang.",
+    "achievementItems": {
+      "first_match": {
+        "title": "Match Pertama",
+        "description": "Dapatkan match pertama Anda di Meetzo"
+      },
+      "first_message": {
+        "title": "Pesan Pertama",
+        "description": "Kirim pesan pertama Anda ke sebuah match"
+      },
+      "profile_complete": {
+        "title": "Profil Lengkap",
+        "description": "Isi semua bagian profil"
+      },
+      "verified_account": {
+        "title": "Akun Terverifikasi",
+        "description": "Verifikasi profil Anda"
+      },
+      "first_super_like": {
+        "title": "Bintang Super Like",
+        "description": "Kirim Super Like pertama Anda"
+      },
+      "100_total_likes": {
+        "title": "Pro Like",
+        "description": "Kirim total 100 like"
+      },
+      "500_total_likes": {
+        "title": "Penggemar Cinta",
+        "description": "Kirim total 500 like"
+      },
+      "100_messages": {
+        "title": "Teman Mengobrol",
+        "description": "Kirim 100 pesan"
+      },
+      "5_referrals": {
+        "title": "Pembangun Teman",
+        "description": "Dapatkan 5 referral berhasil"
+      },
+      "first_referral": {
+        "title": "Pahlawan Penolong",
+        "description": "Berhasil mereferensikan seorang teman"
+      }
+    },
+    "profileBadges": "Lencana Profil",
+    "badgesSelectHint": "Pilih hingga 6 lencana untuk ditampilkan di profil Anda",
+    "rewardsCatalog": "Katalog Hadiah"
   },
   "accessibilityCenter": {
     "eyebrow": "AKSESIBILITAS",
@@ -3265,7 +3372,7 @@
     "copied": "Tersalin",
     "close": "Tutup",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "Total permintaan harian menurut endpoint dan kategori respons.",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{requests} permintaan dalam {days} hari",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "Tidak ada permintaan yang tercatat untuk kunci ini pada periode ini.",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "Tidak dapat memuat data penggunaan. Coba lagi.",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "Hitungan penggunaan disimpan selama {days} hari. Body permintaan, string kueri, kunci API, dan alamat IP tidak disimpan.",
+    "usageRevokedKey": "Kunci ini telah dicabut; laporan hanya menampilkan riwayat yang disimpan.",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3808,7 +3915,8 @@
     "tryAnalysis": "Run analysis",
     "view": "View",
     "welcomeDesc": "Pelatihan personal untuk profil, percakapan, dan kencan Anda.",
-    "welcomeTitle": "Pelatih hubungan AI Anda"
+    "welcomeTitle": "Pelatih hubungan AI Anda",
+    "datingCoachPlaceholder": "Tanyakan pelatih kencan Anda..."
   },
   "coach": {
     "title": "AI Dating Coach",
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "Tambahkan catatan (opsional)",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "Bagaimana perasaan Anda hari ini?",
+      "moodLabel": "Suasana hati",
+      "veryLow": "Sangat rendah",
+      "veryHigh": "Sangat tinggi",
+      "notePlaceholder": "Ada yang dipikirkan?"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "Belum ada data",
+      "noDataDesc": "Lengkapi check-in suasana hati pertama Anda untuk melihat analitik.",
+      "noMoodData": "Belum ada data suasana hati."
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "Lengkapi beberapa pencatatan suasana hati untuk melihat riwayat Anda."
+      "noData": "Lengkapi beberapa pencatatan suasana hati untuk melihat riwayat Anda.",
+      "checkinsTitle": "{day}: {count} check-in",
+      "hoverHint": "Arahkan kursor ke hari untuk melihat jumlah check-in"
+    },
+    "moods": {
+      "happy": "Senang",
+      "sad": "Sedih",
+      "anxious": "Cemas",
+      "energetic": "Bersemangat",
+      "tired": "Lelah",
+      "neutral": "Netral",
+      "excited": "Antusias",
+      "stressed": "Stres",
+      "relaxed": "Santai"
+    },
+    "categories": {
+      "emotional": "Emosional",
+      "physical": "Fisik",
+      "social": "Sosial",
+      "career": "Karier",
+      "relationships": "Hubungan",
+      "personal_growth": "Pertumbuhan pribadi",
+      "stress": "Stres",
+      "sleep": "Tidur",
+      "diet": "Pola makan",
+      "exercise": "Olahraga",
+      "mindfulness": "Kesadaran penuh"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "Analisis dan optimisasi profil bertenaga AI",
+    "loadError": "Tidak dapat memuat pengoptimal",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "dan {count} saran lainnya"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "Mengambil data benchmark dari profil berperforma terbaik",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "Tidak ada perbaikan cepat yang tersedia"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "Dapatkan saran bertenaga AI untuk meningkatkan profil Anda",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "Kumpulkan poin, buka hadiah, dan lacak kemajuan Anda",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "Riwayat poin Anda akan muncul di sini.",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "Buka pencapaian selagi menjelajahi Meetzo.",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "Kredit boost tambahan • Pencocokan prioritas",
+      "gold": "Super Like harian • Dukungan VIP • Event eksklusif",
+      "platinum": "Boost mingguan • Pujian gratis • Akses awal ke fitur",
+      "diamond": "Super Like tanpa batas • Mak comblang pribadi • Event dunia nyata"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "{points} poin menuju {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "Login Diperlukan",
+    "signInRequiredDesc": "Silakan masuk untuk melihat status loyalitas Anda dan mendapatkan hadiah.",
+    "diamondBenefitsTitle": "🎉 Manfaat Diamond!",
+    "diamondUnlocked": "Selamat! Anda telah membuka manfaat tingkat Diamond eksklusif:"
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "Masukkan judul event",
+      "descriptionPlaceholder": "Jelaskan event Anda...",
+      "tagsPlaceholder": "tag1, tag2, tag3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "Memuat event virtual...",
+    "gridView": "Tampilan Grid",
+    "listView": "Tampilan Daftar"
   },
   "advancedSafety": {
     "title": "Pusat Keamanan & Kepercayaan",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "Wawasan bertenaga AI tentang pola kencan, potensi match, dan rekomendasi personal Anda",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "Belum ada kekuatan yang teridentifikasi. Lengkapi profil Anda dan berinteraksi lebih banyak untuk melihat kekuatan Anda!"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "Tidak ada peluang besar yang teridentifikasi. Anda melakukannya dengan hebat!"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "Tingkat Respons Pesan Berikutnya",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "Hari Sejak Login Terakhir",
+      "daysSinceLastMatch": "Hari Sejak Match Terakhir",
+      "daysSinceLastMessage": "Hari Sejak Pesan Terakhir"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "Tingkatkan pengalaman Anda dengan fitur premium, mata uang virtual, dan item eksklusif",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "Batalkan di Akhir Periode",
+      "confirmCancel": "Yakin ingin membatalkan?",
+      "confirmPause": "Yakin ingin menjeda? Anda akan kehilangan akses ke fitur premium.",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "Beli koin, permata, boost, dan item eksklusif",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "Tema & Lencana Profil",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "Kode tidak valid atau kedaluwarsa",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "Sedang ditinjau"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "Jelajahi dan uji semua modul platform lanjutan di satu tempat",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "Anda harus masuk untuk mengakses modul ekosistem",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "Rekomendasi ML hibrida dengan pemfilteran kolaboratif, berbasis konten, dan bandit kontekstual",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "Marketplace barang digital dengan mata uang virtual, langganan, dan alat kreator",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "Harga: Rendah ke Tinggi",
+        "priceDesc": "Harga: Tinggi ke Rendah"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "Maks {max} per pengguna",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "Pembelian gagal. Silakan coba lagi.",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "Coba sesuaikan filter atau kata pencarian Anda",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "Peluncuran progresif, aturan penargetan, integrasi pengujian A/B, dan evaluasi real-time",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "Coba sesuaikan filter atau pencarian Anda",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "Manajemen koneksi, penemuan bersama, skor pengaruh, skor kepercayaan, dan rekomendasi graf",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "Mulai bangun jaringan Anda dengan menambahkan koneksi",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "Tidak ada koneksi bersama yang ditemukan",
+      "noMutualConnectionsDesc": "Terhubung dengan lebih banyak orang untuk menemukan koneksi bersama",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "Belum ada skor kepercayaan yang diperiksa",
+      "noTrustScoresDesc": "Masukkan ID pengguna untuk memeriksa skor kepercayaan mereka"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "Metrik pendapatan, kohort retensi, analisis corong, wawasan otomatis, dan dasbor khusus",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "Pendapatan Rata-rata per Pengguna",
+        "arppu": "Pendapatan Rata-rata per Pengguna Berbayar",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "Retensi Rata-rata Minggu 1",
+        "avgWeek4Retention": "Retensi Rata-rata Minggu 4",
+        "avgWeek12Retention": "Retensi Rata-rata Minggu 12"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "Buat corong di pengaturan analitik",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "Jalankan analisis kohort untuk melihat data",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "Jalankan pembuatan wawasan untuk melihat rekomendasi otomatis"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "Deteksi berbasis ML, alur peninjauan manusia, penegakan kebijakan, dan pelaporan transparansi",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "Masukkan teks apa pun untuk melihat bagaimana kebijakan moderasi kami akan mengevaluasinya",
+      "placeholder": "Masukkan teks untuk dianalisis...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "Layanan mikro modular dengan deployment independen",
+        "item2": "Arsitektur berbasis event dengan dukungan WebSocket real-time",
+        "item3": "Tipe TypeScript bersama di semua layanan"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "Rekomendasi bertenaga AI dengan model ML hibrida",
+        "item2": "Marketplace dengan mata uang virtual dan ekonomi kreator",
+        "item3": "Feature flag dengan peluncuran progresif dan pengujian A/B",
+        "item4": "Graf sosial dengan skor pengaruh dan metrik kepercayaan"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "API REST + WebSocket untuk semua modul",
+        "item2": "Autentikasi bersama dan konteks pengguna",
+        "item3": "Streaming event real-time lintas layanan"
       }
     },
     "analyze": "Analyze",
@@ -5363,7 +5516,7 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "Sistem rekomendasi multi-strategi dengan pemfilteran kolaboratif, pemfilteran berbasis konten, dan pendekatan hibrida"
   },
   "debrief": {
     "eyebrow": "After every date",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "Kohort akan muncul setelah cukup banyak anggota bergabung.",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "Tentukan corong untuk melihat analitik konversi.",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "Wawasan akan muncul seiring terkumpulnya data.",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "Analitik produk dan pertumbuhan",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "Hapus tautan sosial ini?",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "Dukungan dari anggota lain akan muncul di sini.",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "Masuk untuk mengelola bukti sosial Anda.",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "Bangun kepercayaan dengan verifikasi dan dukungan",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "Seberapa besar kepercayaan anggota lain pada profil ini",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "Masukkan ID pengguna",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "Seberapa besar pengaruh anggota ini dalam jaringan",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "Terhubung dengan orang-orang untuk menumbuhkan jaringan Anda.",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "Tidak ada koneksi bersama dengan anggota ini.",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "Rekomendasi akan muncul seiring jaringan Anda tumbuh.",
+    "noTrustScores": "Belum ada skor kepercayaan",
+    "noTrustScoresDesc": "Skor kepercayaan akan muncul di sini setelah dihitung.",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "Coba pencarian atau kategori lain.",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "Harga: rendah ke tinggi",
+      "priceDesc": "Harga: tinggi ke rendah"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "Belanjakan kredit untuk gaya profil dan keuntungan",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "Kenali Mentor & Pakar Kami",
+    "creatorsSubtitle": "Terhubung dengan kreator berpengalaman yang dapat memandu perjalanan Anda di Meetzo",
+    "searchCreatorsPlaceholder": "Cari kreator...",
+    "allSpecialties": "Semua Spesialisasi",
+    "datingCoach": "Pelatih Kencan",
+    "communication": "Komunikasi",
+    "verifiedBadge": "Terverifikasi",
+    "reviewsCount": "{count} ulasan",
+    "sessionsCount": "{count} sesi",
+    "close": "Tutup",
+    "messageCreator": "Kirim pesan ke {name}",
+    "message": "Pesan",
+    "viewProfile": "Lihat Profil",
+    "noCreatorsFound": "Tidak ada kreator yang cocok dengan pencarian Anda.",
+    "loadCreatorsError": "Error memuat kreator: {error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "Buat flag untuk memulai.",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "Kelola peluncuran fitur dan eksperimen",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "Satu aturan per baris…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "Pisahkan tag dengan koma.",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "Memuat undangan",
+    "joinRequestsFor": "Permintaan bergabung untuk {name}",
+    "membershipRequests": "Permintaan keanggotaan",
+    "membershipRequestsDesc": "Tinjau orang yang meminta bergabung dengan grup ini."
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "Tidak dapat memuat penilaian",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "Belum ada data kepribadian",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo untuk Android",
+    "title": "Dapatkan Meetzo di Google Play",
+    "redirecting": "Mengalihkan Anda ke aplikasi Android Meetzo resmi di Google Play Store.",
+    "button": "Download di Google Play",
+    "continueWeb": "Lanjutkan di Meetzo Web"
+  },
+  "ecosystemDemo": {
+    "loading": "Memuat...",
+    "title": "Demo Fitur Ekosistem",
+    "requiresAuth": "Memerlukan autentikasi",
+    "footerNote": "Semua endpoint memerlukan autentikasi JWT yang valid. Gunakan penjelajah API atau integrasikan ke aplikasi Anda.",
+    "tabPersonality": "Personality AI",
+    "tabSocial": "Graf Sosial",
+    "tabCreator": "Ekonomi Kreator",
+    "tabAnalytics": "Analitik Prediktif",
+    "tabHealth": "Kesehatan Hubungan",
+    "tabSafety": "Keamanan Lanjutan",
+    "personalityEmpty": "Klik \"Muat Data\" untuk melihat profil kepribadian Anda",
+    "traitOpenness": "Keterbukaan",
+    "traitConscientiousness": "Ketekunan",
+    "traitExtraversion": "Ekstraversi",
+    "traitAgreeableness": "Keramahan",
+    "traitEmotionalStability": "Stabilitas Emosional",
+    "mbtiType": "Tipe MBTI",
+    "attachmentStyle": "Gaya Keterikatan",
+    "loveLanguage": "Bahasa Cinta",
+    "communication": "Komunikasi",
+    "conflictStyle": "Gaya Konflik",
+    "personalizedInsights": "Wawasan yang Dipersonalisasi",
+    "categoryLabel": "Kategori: {category}",
+    "noFriendRecs": "Belum ada rekomendasi teman. Lengkapi profil Anda untuk mendapatkan saran yang dipersonalisasi.",
+    "recommendedConnections": "Koneksi yang Direkomendasikan",
+    "userLabel": "Pengguna {id}...",
+    "matchScore": "Match: {score}%",
+    "connect": "Hubungkan",
+    "creatorEmpty": "Jadilah kreator untuk melihat dasbor analitik Anda",
+    "subscribers": "Pelanggan",
+    "revenue": "Pendapatan",
+    "churnRate": "Tingkat Churn",
+    "topContent": "Konten Teratas",
+    "topPerformingContent": "Konten Berkinerja Terbaik",
+    "contentStats": "{views} tayangan · ${earnings} diperoleh",
+    "loadingChurn": "Memuat prediksi churn...",
+    "churnRiskTitle": "Penilaian Risiko Churn",
+    "churnRiskDesc": "Probabilitas pengguna berhenti dalam 30 hari ke depan",
+    "keyRiskFactors": "Faktor Risiko Utama",
+    "recommendedActions": "Tindakan yang Direkomendasikan",
+    "healthEmptyTitle": "Pilih pasangan untuk melihat kesehatan hubungan",
+    "healthEmptyDesc": "Fitur ini memerlukan koneksi pasangan yang aktif",
+    "healthScoreTitle": "Skor Kesehatan Hubungan",
+    "healthScoreDesc": "Penilaian kesejahteraan keseluruhan",
+    "activeAlerts": "Peringatan Aktif",
+    "severityLabel": "Tingkat: {severity}/10",
+    "loadingSafety": "Memuat skor keamanan...",
+    "safetyScoreTitle": "Skor Keamanan",
+    "safetyScoreDesc": "Peringkat keamanan platform Anda",
+    "earnedBadges": "Lencana yang Diperoleh",
+    "scoreLabel": "Skor: {score}/100"
+  },
+  "announcement": {
+    "dismiss": "Tutup pengumuman",
+    "maintenance": "{product} sedang diperbarui. Beberapa fitur mungkin tidak tersedia sebentar."
+  },
+  "connectionReadiness": {
+    "title": "Kesiapan terhubung",
+    "description": "Refleksi pribadi untuk membantu Anda menyadari apa yang terasa siap dan apa yang mungkin butuh lebih banyak waktu. Jawaban Anda tidak dibagikan dengan match.",
+    "refresh": "Segarkan check-in kesiapan",
+    "scaleHint": "Pilih satu jawaban untuk setiap pernyataan. 1 = Sama sekali tidak · 5 = Sangat",
+    "scoreOf": "{score} dari 5",
+    "attemptsLabel": "Check-in selesai: {count}",
+    "save": "Simpan check-in pribadi",
+    "saving": "Menyimpan…",
+    "latestLabel": "Refleksi terbaru: {score}% · {archetype}",
+    "loadError": "Tidak dapat memuat check-in kesiapan Anda.",
+    "saveError": "Tidak dapat menyimpan check-in Anda.",
+    "savedNotice": "Check-in pribadi Anda telah disimpan.",
+    "updateRequired": "Penilaian ini memerlukan pembaruan aplikasi sebelum dapat diselesaikan. Silakan coba lagi nanti.",
+    "questions": {
+      "rq_past_peace": "Saya telah berdamai dengan bagian-bagian penting dari sejarah hubungan masa lalu saya.",
+      "rq_knowing_self": "Saya memiliki gambaran jelas tentang siapa diri saya dan apa yang saya inginkan dalam hubungan.",
+      "rq_life_stability": "Hidup saya saat ini terasa cukup stabil untuk memberi ruang bagi hubungan.",
+      "rq_emotional_availability": "Saya merasa tersedia secara emosional untuk mengenal seseorang yang baru.",
+      "rq_calm_disagreement": "Saya dapat melewati perbedaan pendapat dengan tenang dan hormat.",
+      "rq_time_energy": "Saya punya waktu dan energi untuk diinvestasikan dalam berkencan.",
+      "rq_trust_judgment": "Saya memercayai penilaian saya saat mengenal orang baru.",
+      "rq_needs_communication": "Saya dapat mengomunikasikan kebutuhan dan batasan saya dengan jelas."
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "Masuk dengan akun staf yang berwenang.",
+    "restrictedWorkspace": "Ruang kerja staf terbatas",
+    "recentAudit": "Audit moderasi terbaru",
+    "waitingOnUser": "Menunggu pengguna",
+    "operationsTitle": "Operasi Meetzo",
+    "signalsNote": "Sinyal hanya alat bantu peninjauan. Pemblokiran akun memerlukan keputusan manusia dan tetap memberikan jalur banding.",
+    "replyPlaceholder": "Balas (opsional)",
+    "operationsSubtitle": "Keputusan kasus, rilis bertahap, sinyal produk, dan kesehatan worker."
+  },
+  "spotlightAnalytics": {
+    "title": "Analitik Spotlight",
+    "subtitle": "Pantau kinerja penempatan Spotlight Anda",
+    "exportReport": "Ekspor Laporan",
+    "lastDays": "Terakhir {days} hari",
+    "viewTitle": "Lihat Analitik Spotlight",
+    "viewDesc": "Pilih Spotlight untuk melihat analitik detail",
+    "yourSessions": "Sesi Spotlight Anda",
+    "chooseSession": "Pilih sesi",
+    "sessionOption": "{date} · {minutes} mnt · {impressions} impresi",
+    "spotlightIdPlaceholder": "Masukkan ID Spotlight atau tempel tautan...",
+    "viewAnalytics": "Lihat Analitik",
+    "sessionsLoadError": "Tidak dapat memuat sesi Spotlight Anda. Anda tetap dapat memasukkan ID sesi.",
+    "noSpotlightSelected": "Tidak ada Spotlight dipilih",
+    "selectSpotlightHint": "Pilih Spotlight di atas untuk melihat analitik",
+    "impressions": "Impresi",
+    "uniqueViewers": "Penonton Unik",
+    "profileViews": "Tayangan Profil",
+    "matches": "Match",
+    "failedToLoad": "Gagal memuat analitik",
+    "engagementRate": "Tingkat keterlibatan",
+    "engagementDesc": "Klik profil dibagi impresi untuk periode yang dipilih."
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "Silakan masuk untuk mengakses manajemen API.",
+    "subtitle": "Kelola kunci API, feature flag, dan eksperimen",
+    "keysTitle": "Kunci API",
+    "loadingKeys": "Memuat kunci API...",
+    "loadError": "Error memuat kunci API: {error}",
+    "noKeys": "Tidak ada kunci API ditemukan. Buat satu di bawah.",
+    "scopesLabel": "Scope: {scopes}",
+    "createdLabel": "Dibuat: {date}",
+    "revoke": "Cabut",
+    "createKeyTitle": "Buat Kunci Baru",
+    "keyNamePlaceholder": "Nama Kunci",
+    "selectScopes": "Pilih Scope",
+    "createKeyButton": "Buat Kunci API",
+    "flagsTitle": "Feature Flag",
+    "loadingFlags": "Memuat feature flag...",
+    "enabled": "Aktif",
+    "experimentsTitle": "Eksperimen",
+    "loadingExperiments": "Memuat eksperimen...",
+    "assign": "Tugaskan",
+    "defaultKeyName": "Kunci API Baru"
+  },
+  "wallet": {
+    "title": "Dompet Saya",
+    "signInRequired": "Silakan masuk untuk mengakses dompet Anda.",
+    "subtitle": "Dapatkan, belanjakan, dan lacak saldo mata uang virtual Anda",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "Gift Tokens",
+    "earnByParticipating": "Dapatkan dengan berpartisipasi aktif",
+    "coinUse": "Gunakan untuk boost, hadiah, dan fitur premium",
+    "weeklyBonus": "Bonus Mingguan",
+    "weeklyBonusRemaining": "700 koin tersisa",
+    "claimBonus": "Klaim Bonus",
+    "viewHistory": "Lihat Riwayat",
+    "sendToFriends": "Kirim ke teman dan match",
+    "sendAsGifts": "Kirim sebagai hadiah kepada match Anda",
+    "sendGift": "Kirim Hadiah",
+    "transactionHistory": "Riwayat Transaksi",
+    "quickActions": "Tindakan Cepat",
+    "quickActionsDesc": "Dapatkan atau belanjakan koin secara instan",
+    "dailyLogin": "Login Harian",
+    "earnCoinsAmount": "Dapatkan {count} koin",
+    "claimNow": "Klaim Sekarang",
+    "completeProfile": "Lengkapi Profil",
+    "completed": "Selesai",
+    "viewMatches": "Lihat Match",
+    "view": "Lihat",
+    "recentActivity": "Aktivitas Terkini",
+    "recentActivityDesc": "Pendapatan dan pengeluaran koin terbaru Anda",
+    "balanceLabel": "Saldo: {balance}",
+    "noTransactions": "Belum ada riwayat transaksi",
+    "loadError": "Error memuat dompet: {error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "Rekomendasi Komunitas",
+    "signInDesc": "Silakan masuk untuk mendapatkan rekomendasi yang dipersonalisasi.",
+    "title": "Komunitas yang Direkomendasikan",
+    "subtitle": "Komunitas yang menurut kami akan Anda sukai berdasarkan minat dan koneksi Anda",
+    "loadError": "Error memuat rekomendasi: {error}",
+    "members": "{count} anggota",
+    "activity": "{score} aktivitas",
+    "whyRecommended": "Alasan direkomendasikan:",
+    "joined": "Tergabung",
+    "joining": "Bergabung…",
+    "joinCommunity": "Gabung Komunitas",
+    "share": "Bagikan",
+    "noRecommendations": "Belum ada rekomendasi",
+    "noRecommendationsDesc": "Lengkapi profil Anda dan berinteraksi dengan aplikasi untuk mendapatkan rekomendasi komunitas yang dipersonalisasi.",
+    "completeProfile": "Lengkapi Profil Anda",
+    "joinedNotice": "Bergabung dengan {name}",
+    "alreadyMemberNotice": "Anda sudah menjadi anggota {name}",
+    "joinError": "Tidak dapat bergabung dengan komunitas ini. Silakan coba lagi.",
+    "linkCopied": "Tautan disalin ke papan klip",
+    "copyLinkHint": "Salin tautan halaman dari bilah alamat Anda untuk berbagi"
   }
 }

@@ -237,7 +237,7 @@
     "yesterday": "昨天",
     "send": "发送",
     "profileOptimizer": "Profile Optimizer",
-    "profileOptimizerDesc": "AI-powered profile analysis and optimization",
+    "profileOptimizerDesc": "AI 驱动的个人资料分析和优化",
     "date": "Date",
     "description": "Description",
     "duration": "Duration",
@@ -424,7 +424,8 @@
     "visibility_public": "公开",
     "visibility_private": "私密",
     "visibility_hidden": "隐藏",
-    "visibility_invite_only": "仅限邀请"
+    "visibility_invite_only": "仅限邀请",
+    "removeAttachment": "移除附件"
   },
   "matches": {
     "title": "配对",
@@ -569,7 +570,14 @@
     "suggestOpeners": "聊天开场建议",
     "refreshOpeners": "查看更多灵感",
     "editBeforeSending": "选择一句开场白进行编辑；点击发送前不会发送任何内容。",
-    "browseCuratedOpeners": "查看对话开场"
+    "browseCuratedOpeners": "查看对话开场",
+    "transcribeVoiceNote": "转写语音备忘录",
+    "scheduleMessage": "定时发送消息",
+    "pendingCount": "还有 {count} 条待发送",
+    "deliverAt": "发送时间",
+    "schedulePlaintext": "定时发送纯文本消息",
+    "schedulePlaintextNote": "消息以纯文本形式存储，并将在所选时间发送给这位匹配对象。等待期间你可以取消它。",
+    "cancelScheduled": "取消"
   },
   "activity": {
     "title": "动态",
@@ -954,7 +962,11 @@
     "digitLabel": "第 {index} 位",
     "resetCodeGroupLabel": "6 位重置验证码",
     "codeIncomplete": "请输入完整的 6 位验证码。",
-    "resetCodeIncomplete": "请输入完整的 6 位验证码。"
+    "resetCodeIncomplete": "请输入完整的 6 位验证码。",
+    "twoFactorTitle": "双重验证",
+    "twoFactorDesc": "此账号已通过验证器应用保护。",
+    "twoFactorCodeLabel": "验证码或备用码",
+    "twoFactorPlaceholder": "123456 或 XXXXX-XXXXX"
   },
   "filters": {
     "preferences": "偏好设置",
@@ -1031,7 +1043,8 @@
     "diet": "饮食",
     "politics": "政治",
     "smoking": "吸烟",
-    "drinking": "饮酒"
+    "drinking": "饮酒",
+    "dealBreakersHint": "将这些设为硬性条件：每个已选类别都是必需的。同一类别中的多个选项是备选项。优先级变化时清除选项。"
   },
   "report": {
     "report": "举报",
@@ -1085,7 +1098,23 @@
     "shareTitle": "{name} 在 Meetzo",
     "shareText": "快来看看 {name} 在 Meetzo 的个人资料！✨",
     "prevPhoto": "上一张照片",
-    "nextPhoto": "下一张照片"
+    "nextPhoto": "下一张照片",
+    "reportProfile": "举报个人资料",
+    "blockProfile": "拉黑个人资料",
+    "shareProfile": "分享个人资料",
+    "likedWaiting": "已喜欢 — 等待对方接受",
+    "voiceIntroduction": "语音介绍",
+    "reasonsIntro": "这些理由对比了你们俩选择分享的个人资料细节。它们不是兼容性评分，也不是对关系的承诺。",
+    "reasonsUseful": "这些理由有用吗？",
+    "useful": "有用",
+    "notUseful": "没用",
+    "reasonsSaved": "已保存；未来的发现排名会将此纳入考虑。",
+    "profileUnavailable": "个人资料不可用",
+    "profileUnavailableDesc": "此个人资料可能已被删除、设为隐身，或链接无效。",
+    "aboutMe": "关于我",
+    "lifestyleTraits": "生活方式与特质",
+    "openInApp": "在 Meetzo 应用中打开",
+    "exploreSingles": "在 Meetzo 探索单身人士"
   },
   "labels": {
     "woman": "女性",
@@ -1323,7 +1352,8 @@
     "yearsOld": "岁",
     "yourNamePreview": "您的姓名",
     "namePreviewCaption": "个人资料预览—这是您在匹配项中显示的方式。",
-    "nameChangeLater": "您可以在以后在您的个人资料上做这件事。"
+    "nameChangeLater": "您可以在以后在您的个人资料上做这件事。",
+    "cityPlaceholder": "例如：北京、上海、广州"
   },
   "verify": {
     "title": "验证你的邮箱",
@@ -1688,7 +1718,21 @@
     "cookies": "Cookie政策",
     "guidelines": "社区准则",
     "dataDeletion": "数据删除",
-    "refund": "退款政策"
+    "refund": "退款政策",
+    "linksLabel": "法律链接",
+    "supportLink": "支持",
+    "childSafetyLink": "儿童安全",
+    "childSafetyTitle": "Child Safety Standards",
+    "childSafetyEyebrow": "Meetzo Child Safety",
+    "childSafetyIntro": "Meetzo is an adults-only dating service. Users must be at least 18 years old. We do not knowingly allow children or minors to create accounts or use the service.",
+    "childSafetyZeroToleranceTitle": "Zero tolerance",
+    "childSafetyZeroToleranceBody": "Meetzo has zero tolerance for child sexual abuse and exploitation, sexual content involving minors, grooming, or attempts to move such content through the service. This content is prohibited in profiles, messages, images, calls, and any other user-generated content.",
+    "childSafetyReportingTitle": "Reporting and action",
+    "childSafetyReportingBody": "Use the in-app Report and Block tools immediately. Include the profile or conversation context without downloading or redistributing illegal material. We review reports, remove violating content or accounts, preserve relevant information when legally required, and report apparent child sexual exploitation to the appropriate authorities or reporting channels.",
+    "childSafetyContactTitle": "Contact",
+    "childSafetyContactBody": "For child-safety concerns, contact <link>safety@meetzo.online</link>. For immediate danger, contact local emergency services first. Do not send illegal content as an attachment.",
+    "childSafetyRemovalTitle": "Account removal",
+    "childSafetyRemovalBody": "Accounts found to be operated by minors or involved in prohibited conduct may be permanently removed and may not be eligible for restoration or refund, subject to applicable law."
   },
   "admin": {
     "title": "管理控制台",
@@ -1972,7 +2016,8 @@
     "myPurchasesDesc": "计划、礼包和退款",
     "rewardsHub": "奖励",
     "coupleSpace": "共享空间",
-    "coupleSpaceDesc": "用于保存共同回忆、里程碑和计划的私人空间。"
+    "coupleSpaceDesc": "用于保存共同回忆、里程碑和计划的私人空间。",
+    "privacyCenterDesc": "发现、位置、消息保留和设备"
   },
   "error": {
     "title": "出了点问题",
@@ -2501,7 +2546,8 @@
     "confirm": "确认签到",
     "signIn": "登录后签到",
     "footnote": "签到链接仅用于此目的且限时有效。",
-    "error": "无法完成签到。"
+    "error": "无法完成签到。",
+    "eyebrow": "Meetzo 活动"
   },
   "trustedContact": {
     "title": "接受可信联系人邀请",
@@ -2577,7 +2623,7 @@
     "passOwned": "通行证已激活",
     "activeQuests": "Active quests",
     "allAchievements": "All achievements",
-    "claimFailed": "Couldn't claim the reward",
+    "claimFailed": "无法领取奖励",
     "claimRewards": "Claim rewards",
     "claiming": "Claiming…",
     "credits": "Credits",
@@ -2598,7 +2644,7 @@
     "rewards": "Rewards",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to track your progress.",
+    "signInRequiredDesc": "登录以跟踪你的进度。",
     "tabs": {
       "achievements": "Achievements",
       "leaderboards": "Leaderboards",
@@ -2608,7 +2654,68 @@
     "topPlayers": "Top players",
     "totalXp": "Total XP",
     "unlocked": "Unlocked",
-    "xpToNextLevel": "XP to next level"
+    "xpToNextLevel": "距离下一等级的 XP",
+    "dailyLogin": {
+      "dayStreak": "连续打卡天数",
+      "title": "每日登录奖励",
+      "alreadyCheckedIn": "今天已经打卡了！",
+      "pointsAwarded": "获得 +{points} 积分！",
+      "checkInFailed": "现在无法打卡。",
+      "milestoneReached": "🎉 达成里程碑！领取你的奖励吧！",
+      "dailyHint": "每天登录赚取积分并保持连续打卡",
+      "claimed": "已领取！",
+      "processing": "处理中...",
+      "points": "+{points} 积分"
+    },
+    "achievementsHint": "完成里程碑即可领取额外忠诚积分。",
+    "claimButton": "领取",
+    "claimedPoints": "已领取 +{points} 忠诚积分！",
+    "claimUnavailable": "现在无法领取。",
+    "achievementItems": {
+      "first_match": {
+        "title": "首次匹配",
+        "description": "在 Meetzo 获得第一次匹配"
+      },
+      "first_message": {
+        "title": "第一条消息",
+        "description": "向匹配对象发送第一条消息"
+      },
+      "profile_complete": {
+        "title": "资料完整",
+        "description": "填写所有个人资料栏目"
+      },
+      "verified_account": {
+        "title": "已验证账号",
+        "description": "验证你的个人资料"
+      },
+      "first_super_like": {
+        "title": "Super Like 之星",
+        "description": "发送你的第一个 Super Like"
+      },
+      "100_total_likes": {
+        "title": "点赞达人",
+        "description": "总共发送 100 次点赞"
+      },
+      "500_total_likes": {
+        "title": "爱情爱好者",
+        "description": "总共发送 500 次点赞"
+      },
+      "100_messages": {
+        "title": "话痨伙伴",
+        "description": "发送 100 条消息"
+      },
+      "5_referrals": {
+        "title": "交友建筑师",
+        "description": "获得 5 次成功推荐"
+      },
+      "first_referral": {
+        "title": "助人英雄",
+        "description": "成功推荐一位朋友"
+      }
+    },
+    "profileBadges": "个人资料徽章",
+    "badgesSelectHint": "选择最多 6 个徽章展示在你的个人资料上",
+    "rewardsCatalog": "奖励目录"
   },
   "accessibilityCenter": {
     "eyebrow": "无障碍",
@@ -3265,7 +3372,7 @@
     "copied": "已复制",
     "close": "关闭",
     "usageTitle": "API key usage",
-    "usageHint": "Daily request totals by endpoint and response category.",
+    "usageHint": "按端点和响应类别划分的每日请求总数。",
     "usageKey": "Key",
     "usagePeriod": "Usage period",
     "usageRequests": "Requests",
@@ -3274,16 +3381,16 @@
     "usageClientErrors": "Client errors (4xx)",
     "usageServerErrors": "Server errors (5xx)",
     "usageDaily": "Daily request volume",
-    "usageChartDescription": "{requests} requests across {days} days",
+    "usageChartDescription": "{days} 天内 {requests} 次请求",
     "usageBreakdown": "Endpoint breakdown",
     "usageEndpoint": "Endpoint",
-    "usageEmpty": "No requests were recorded for this key in this period.",
+    "usageEmpty": "此期间没有为该密钥记录任何请求。",
     "usageLoading": "Loading usage…",
-    "usageLoadFailed": "Could not load usage data. Try again.",
+    "usageLoadFailed": "无法加载使用数据。请重试。",
     "usageRefresh": "Refresh",
     "usageRetry": "Retry",
-    "usageRetention": "Usage counts are retained for {days} days. Request bodies, query strings, API keys, and IP addresses are not stored.",
-    "usageRevokedKey": "This key is revoked; the report shows retained history only.",
+    "usageRetention": "使用计数保留 {days} 天。不会存储请求正文、查询字符串、API 密钥和 IP 地址。",
+    "usageRevokedKey": "此密钥已被撤销；报告仅显示保留的历史记录。",
     "revoke": "Revoke"
   },
   "questions": {
@@ -3543,21 +3650,21 @@
   },
   "aiCoach": {
     "aiDatingCoach": "AI Dating Coach",
-    "subtitle": "Your personal AI assistant for better dating. Get profile feedback, conversation help, date ideas, and relationship advice.",
+    "subtitle": "你更好的约会个人 AI 助手。获取个人资料反馈、对话帮助、约会想法和关系建议。",
     "aiPowered": "AI Powered",
-    "loading": "Loading AI Dating Coach...",
+    "loading": "正在加载 AI 约会教练...",
     "profileCoach": "Profile Coach",
-    "profileCoachDesc": "Analyze your profile and get actionable improvements",
+    "profileCoachDesc": "分析你的个人资料并获得可行的改进建议",
     "chatHelper": "Chat Helper",
-    "chatHelperDesc": "Get message suggestions for any conversation stage",
+    "chatHelperDesc": "获取任何对话阶段的消息建议",
     "datePlanner": "Date Planner",
-    "datePlannerDesc": "Plan the perfect date tailored to your match",
+    "datePlannerDesc": "为你的匹配对象规划完美约会",
     "relationshipAdvice": "Relationship Advice",
-    "relationshipAdviceDesc": "Expert guidance for dating challenges",
+    "relationshipAdviceDesc": "针对约会挑战的专家指导",
     "coachingSessions": "Coaching Sessions",
-    "coachingSessionsDesc": "Ongoing conversations with your AI coach",
+    "coachingSessionsDesc": "与你的 AI 教练的持续对话",
     "trackProgress": "Track Progress",
-    "trackProgressDesc": "Monitor your profile score over time",
+    "trackProgressDesc": "随时间监控你的个人资料评分",
     "analyzeNow": "Analyze Profile",
     "reAnalyze": "Re-Analyze",
     "analyzing": "Analyzing...",
@@ -3581,18 +3688,18 @@
     "keywords": "Keywords",
     "missingElements": "Missing Elements",
     "recommendations": "Recommendations",
-    "noStrengthsYet": "No strengths identified yet. Run an analysis to see what's working!",
-    "noImprovements": "No major improvements needed. Great job!",
+    "noStrengthsYet": "尚未识别出优势。运行分析看看哪些做得好！",
+    "noImprovements": "无需重大改进。做得很好！",
     "suggestions": "Suggestions",
     "selectMatch": "Select a Match",
     "chooseMatch": "Choose a match...",
-    "noMatchesYet": "No matches yet. Start swiping to find someone!",
+    "noMatchesYet": "暂无匹配。开始滑动寻找心仪对象吧！",
     "conversationStage": "Conversation Stage",
     "suggestedMessages": "Suggested Messages",
     "coachingTips": "Coaching Tips",
-    "redFlags": "Red Flags to Watch",
+    "redFlags": "需要注意的危险信号",
     "noSuggestionsYet": "No suggestions yet",
-    "noSuggestionsDesc": "Select a match and conversation stage, then click Get Suggestions",
+    "noSuggestionsDesc": "选择匹配对象和对话阶段，然后点击获取建议",
     "copied": "Copied!",
     "dateVibe": "Date Vibe",
     "budget": "Budget",
@@ -3602,11 +3709,11 @@
     "duration": "Duration",
     "minutes": "minutes",
     "sharedInterests": "Shared Interests",
-    "interestsPlaceholder": "hiking, coffee, art (comma separated)",
+    "interestsPlaceholder": "徒步、咖啡、艺术（逗号分隔）",
     "suggestedPlans": "Suggested Plans",
     "conversationStarters": "Conversation Starters",
-    "noPlansYet": "No date plans yet",
-    "noPlansDesc": "Select a match, set preferences, and click Plan Date",
+    "noPlansYet": "暂无约会计划",
+    "noPlansDesc": "选择匹配对象，设置偏好，然后点击规划约会",
     "steps": "Steps",
     "tips": "Tips",
     "backupPlan": "Backup Plan",
@@ -3616,39 +3723,39 @@
     "stageDating": "Dating",
     "stageExclusive": "Exclusive",
     "stageLongTerm": "Long-term",
-    "durationPlaceholder": "e.g., 3 months, 1 year",
+    "durationPlaceholder": "例如：3个月、1年",
     "concern": "Your Concern",
-    "concernPlaceholder": "Describe what's on your mind...",
+    "concernPlaceholder": "描述你心中的困扰...",
     "specificIssues": "Specific Issues",
-    "issuesPlaceholder": "communication, trust, future plans (comma separated)",
-    "issuesHint": "Comma-separated list of specific issues",
+    "issuesPlaceholder": "沟通、信任、未来计划（逗号分隔）",
+    "issuesHint": "具体问题列表（逗号分隔）",
     "analysis": "Analysis",
     "advice": "Advice",
     "actionPlan": "Action Plan",
     "resources": "Resources",
     "reflectionQuestions": "Reflection Questions",
     "noAdviceYet": "No advice yet",
-    "noAdviceDesc": "Select a match, describe your concern, and click Get Advice",
+    "noAdviceDesc": "选择匹配对象，描述你的困扰，然后点击获取建议",
     "newSession": "New Session",
     "newCoachingSession": "New Coaching Session",
-    "newSessionDesc": "Start a conversation with your AI dating coach about any topic",
-    "topicPlaceholder": "e.g., How to handle first date nerves, profile feedback, conversation skills...",
+    "newSessionDesc": "就任何话题与你的 AI 约会教练开始对话",
+    "topicPlaceholder": "例如：如何应对第一次约会的紧张、个人资料反馈、对话技巧...",
     "create": "Create Session",
     "cancel": "Cancel",
     "sessionCreated": "Session created!",
     "sessionArchived": "Session archived",
-    "enterTopic": "Enter a topic for your session",
-    "fillRequired": "Please fill in all required fields",
-    "error": "Something went wrong. Please try again.",
+    "enterTopic": "输入你会话的主题",
+    "fillRequired": "请填写所有必填字段",
+    "error": "出了点问题。请重试。",
     "notAnalyzed": "Not analyzed yet",
     "profileAnalysisComplete": "Profile analysis complete!",
     "conversationHelpReady": "Conversation suggestions ready!",
     "datePlansReady": "Date plans ready!",
     "adviceReady": "Advice ready!",
     "noAnalysisYet": "No analysis yet",
-    "noAnalysisDesc": "Click Analyze Profile to get personalized feedback on your photos, bio, and overall profile",
-    "noSessionsYet": "No coaching sessions yet",
-    "noSessionsDesc": "Start a session to chat with your AI coach about anything dating-related",
+    "noAnalysisDesc": "点击分析个人资料，获取关于你的照片、简介和整体资料的个性化反馈",
+    "noSessionsYet": "暂无教练辅导会话",
+    "noSessionsDesc": "开始一次会话，与 AI 教练聊任何约会相关的话题",
     "topic": "Topic",
     "status": "Status",
     "active": "Active",
@@ -3664,7 +3771,7 @@
     "areasToImprove": "Areas to improve",
     "category": {
       "details": "Category details",
-      "noQuickWin": "No quick win available here",
+      "noQuickWin": "这里没有快速提升项",
       "recommendations": "Recommendations"
     },
     "checkIn": {
@@ -3677,10 +3784,10 @@
       "compareTo": {
         "average": "vs. average member",
         "premium": "vs. premium members",
-        "topMatches": "vs. your top matches"
+        "topMatches": "与你的最佳匹配对比"
       },
       "loading": "Loading comparison…",
-      "loadingDesc": "Benchmarking your profile against similar members…",
+      "loadingDesc": "正在将你的个人资料与相似会员进行对比…",
       "needsWork": "Needs work",
       "similarTo": "Similar to",
       "vs": "vs",
@@ -3693,19 +3800,19 @@
       "why": "Why this plan"
     },
     "empty": {
-      "dates": "No date ideas yet",
-      "datesDesc": "Generate date ideas tailored to the two of you.",
+      "dates": "暂无约会想法",
+      "datesDesc": "生成专为你们两人定制的约会想法。",
       "insights": "No insights yet",
-      "insightsDesc": "Insights from your conversations will appear here.",
+      "insightsDesc": "对话洞察将显示在这里。",
       "milestones": "No milestones yet",
-      "milestonesDesc": "Milestones you reach together will be celebrated here.",
-      "patterns": "No patterns detected yet",
-      "patternsDesc": "Keep chatting — recurring patterns will surface automatically."
+      "milestonesDesc": "你们共同达成的里程碑将在此庆祝。",
+      "patterns": "尚未检测到模式",
+      "patternsDesc": "继续聊天——反复出现的模式会自动浮现。"
     },
     "enterToSend": "Enter to send",
     "flag": "Flag",
     "followUpQuestions": "Follow-up questions",
-    "generateFirst": "Generate your first insight",
+    "generateFirst": "生成你的第一条洞察",
     "generateMore": "Generate more",
     "generating": "Generating…",
     "getSuggestions": "Get suggestions",
@@ -3716,18 +3823,18 @@
       "showLess": "Show less",
       "showMore": "Show more"
     },
-    "loadError": "Couldn't load your coach. Please try again.",
+    "loadError": "无法加载你的教练。请重试。",
     "messages": "messages",
     "milestone": {
       "achieved": "Milestone reached",
       "target": "Target"
     },
     "mySessions": "My sessions",
-    "noSessions": "No coaching sessions yet",
+    "noSessions": "暂无教练辅导会话",
     "partner": "Partner",
     "patterns": {
       "concerning": "Concerning",
-      "description": "What your conversations reveal about communication style.",
+      "description": "你们的对话反映了怎样的沟通风格。",
       "healthy": "Healthy",
       "insights": "Pattern insights",
       "metrics": "Pattern metrics",
@@ -3736,19 +3843,19 @@
       "recommendations": "Recommendations"
     },
     "photo": "Photo",
-    "placeholder": "Ask your coach anything…",
+    "placeholder": "向你的教练问任何问题…",
     "profileFocus": "Profile focus",
     "quickAdvice": {
       "confidence": "Confidence boost",
-      "confidenceDesc": "A pep talk before the date",
+      "confidenceDesc": "约会前的打气话",
       "dates": "Date ideas",
-      "datesDesc": "Fresh plans for your next date",
+      "datesDesc": "为下一次约会准备的新计划",
       "messaging": "Messaging help",
-      "messagingDesc": "Improve what you send",
+      "messagingDesc": "改善你发送的内容",
       "profile": "Profile review",
       "profileDesc": "Point-by-point profile feedback",
       "relationships": "Relationship advice",
-      "relationshipsDesc": "Guidance for your situation",
+      "relationshipsDesc": "针对你处境的指导",
       "title": "Quick advice"
     },
     "reanalyze": "Re-analyze",
@@ -3780,7 +3887,7 @@
     "sessionTitlePlaceholder": "Session title…",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to talk to your coach.",
+    "signInRequiredDesc": "登录与你的教练对话。",
     "stats": {
       "avgResponse": "Avg. response time",
       "emotionalTone": "Emotional tone",
@@ -3807,13 +3914,14 @@
     "title": "AI Coach",
     "tryAnalysis": "Run analysis",
     "view": "View",
-    "welcomeDesc": "Personal coaching for your profile, conversations and dates.",
-    "welcomeTitle": "Your AI relationship coach"
+    "welcomeDesc": "针对你的个人资料、对话和约会的个性化指导。",
+    "welcomeTitle": "你的 AI 关系教练",
+    "datingCoachPlaceholder": "向你的约会教练提问..."
   },
   "coach": {
     "title": "AI Dating Coach",
-    "description": "Your personal AI dating assistant for profile optimization, conversation analysis, date planning, and strategy",
-    "subtitle": "Get personalized guidance to improve your dating success",
+    "description": "你的个人 AI 约会助手，涵盖个人资料优化、对话分析、约会规划和策略",
+    "subtitle": "获取个性化指导，提升约会成功率",
     "tabs": {
       "insights": "Insights",
       "profile": "Profile",
@@ -3823,17 +3931,17 @@
       "chat": "AI Chat"
     },
     "welcome": {
-      "title": "Welcome to Your AI Dating Coach",
-      "description": "Get personalized guidance on your profile, conversations, and dating strategy. Our AI coach analyzes your activity and provides actionable recommendations.",
+      "title": "欢迎使用你的 AI 约会教练",
+      "description": "获取关于你的个人资料、对话和约会策略的个性化指导。我们的 AI 教练会分析你的活动并提供可行的建议。",
       "startChat": "Start Chatting"
     },
     "insights": {
       "title": "Your Insights",
-      "description": "Quick recommendations based on your current activity",
+      "description": "基于你当前活动的快速建议",
       "recommendations": "Recommendations",
       "allGood": {
         "title": "You're doing great!",
-        "description": "No urgent recommendations at the moment. Keep up the good work!",
+        "description": "目前没有紧急建议。继续保持！",
         "action": "Browse Matches"
       },
       "profileScore": "Profile Score",
@@ -3851,7 +3959,7 @@
     },
     "profile": {
       "title": "Profile Optimization",
-      "description": "AI-powered analysis of your profile with specific improvement recommendations",
+      "description": "带具体改进建议的 AI 个人资料分析",
       "loading": "Analyzing your profile...",
       "completeness": "Profile Completeness",
       "strengths": "Strengths",
@@ -3868,11 +3976,11 @@
     },
     "conversations": {
       "title": "Conversation Analysis",
-      "description": "Deep dive into your chat patterns with specific matches",
+      "description": "深入分析你与特定匹配对象的聊天模式",
       "selectMatch": "Select a Match",
       "analyze": "Analyze Conversation",
       "analysisTitle": "Conversation Analysis",
-      "analysisDescription": "AI-powered insights into your chat dynamics",
+      "analysisDescription": "关于你聊天动态的 AI 洞察",
       "overallScore": "Overall Score",
       "metrics": {
         "balance": "Conversation Balance",
@@ -3886,20 +3994,20 @@
       "greenFlags": "Green Flags",
       "noMatches": {
         "title": "No matches yet",
-        "description": "Start swiping to find connections to analyze!",
+        "description": "开始滑动寻找可分析的连接！",
         "action": "Discover People"
       }
     },
     "dates": {
       "title": "Date Planner",
-      "description": "AI-suggested date ideas tailored to your shared interests",
+      "description": "根据共同兴趣定制的 AI 约会想法",
       "selectMatch": "Select a Match",
       "getPlans": "Get Date Plans",
       "plansFor": "Date plans for",
-      "suggestions": "Personalized suggestions based on shared interests",
+      "suggestions": "基于共同兴趣的个性化建议",
       "noPlans": {
         "title": "No plans generated",
-        "description": "Select a match to get personalized date ideas"
+        "description": "选择匹配对象获取个性化约会想法"
       },
       "tips": "Tips",
       "conversationStarters": "Conversation Starters",
@@ -3908,13 +4016,13 @@
       "location": "Location",
       "noMatches": {
         "title": "No matches yet",
-        "description": "You don't have any matches yet. Start swiping to find your people.",
+        "description": "你还没有任何匹配。开始滑动寻找你的对象吧。",
         "action": "Find matches"
       }
     },
     "strategy": {
       "title": "Dating Strategy",
-      "description": "Your personalized 4-week action plan for dating success",
+      "description": "为约会成功定制的 4 周行动计划",
       "currentApproach": "Your Current Approach",
       "recommendedApproach": "Recommended Approach",
       "focusAreas": "Focus Areas",
@@ -3929,14 +4037,14 @@
     },
     "chat": {
       "title": "AI Dating Coach",
-      "subtitle": "Chat with your personal dating coach",
+      "subtitle": "与你的个人约会教练聊天",
       "welcome": {
-        "title": "Hi! I'm your AI dating coach",
-        "description": "Ask me anything about your profile, conversations, dates, or dating strategy. I'm here to help you succeed.",
+        "title": "你好！我是你的 AI 约会教练",
+        "description": "关于你的个人资料、对话、约会或约会策略，随便问我。我来帮你取得成功。",
         "startChat": "Start Chat"
       },
-      "placeholder": "Ask me anything about dating...",
-      "noMessages": "Start the conversation by asking a question!",
+      "placeholder": "关于约会随便问我...",
+      "noMessages": "通过提问开始对话吧！",
       "online": "Online",
       "send": "Send",
       "actions": {
@@ -3948,10 +4056,10 @@
       "activeChats": "Active chats",
       "allGood": {
         "action": "Keep it up",
-        "description": "Your conversations look healthy.",
+        "description": "你们的对话看起来很健康。",
         "title": "All good!"
       },
-      "analysisDescription": "A summary of how this conversation is going.",
+      "analysisDescription": "这次对话进行情况的摘要。",
       "analysisTitle": "Conversation analysis",
       "analyze": "Analyze",
       "bio": "Bio",
@@ -3959,7 +4067,7 @@
       "conversationStarters": "Conversation starters",
       "currentApproach": "Current approach",
       "currentState": "Where things stand",
-      "description": "Personal coaching for dating and relationships",
+      "description": "约会与关系的个性化指导",
       "focusAreas": "Focus areas",
       "getPlans": "Get date plans",
       "greenFlags": "Green flags",
@@ -3976,11 +4084,11 @@
       "metricsToTrack": "Metrics to track",
       "noMatches": {
         "action": "Find matches",
-        "description": "You don't have any matches yet.",
+        "description": "你还没有任何匹配。",
         "title": "No matches yet"
       },
       "noPlans": {
-        "description": "Generate date plans tailored to the two of you.",
+        "description": "生成专为你们两人定制的约会计划。",
         "title": "No plans yet"
       },
       "overallScore": "Overall score",
@@ -4015,28 +4123,28 @@
   "capsules": {
     "title": "Time Capsules",
     "eyebrow": "Sealed with intention",
-    "subtitle": "Write something now, choose when it opens, and let the future you (or someone you care about) receive it at exactly the right moment.",
-    "signIn": "Sign in to seal and open your time capsules.",
+    "subtitle": "现在写下一些内容，选择打开时间，让未来的你（或你关心的人）在恰当的时刻收到它。",
+    "signIn": "登录以密封和打开你的时间胶囊。",
     "newCapsule": "Seal a capsule",
     "close": "Close",
     "aCapsule": "A capsule",
-    "nextUnlock": "{title} opens in {time}",
-    "loadError": "We could not load your capsules.",
-    "saveError": "We could not seal that capsule.",
-    "actionError": "That action did not go through.",
-    "invalidDate": "Choose a valid unlock date.",
-    "sealedNotice": "Sealed. It will open when the moment arrives.",
-    "openedNotice": "Opened. Take your time with it.",
-    "confirmCancel": "Withdraw this capsule? The recipient will never see it.",
+    "nextUnlock": "{title} 将在 {time} 后打开",
+    "loadError": "无法加载你的胶囊。",
+    "saveError": "无法密封该胶囊。",
+    "actionError": "该操作未成功。",
+    "invalidDate": "请选择有效的解锁日期。",
+    "sealedNotice": "已密封。时刻到来时将打开。",
+    "openedNotice": "已打开。慢慢品味吧。",
+    "confirmCancel": "撤回这个胶囊吗？收件人将永远看不到它。",
     "loading": "Opening the vault…",
     "loadingPhoto": "Loading photo…",
-    "emptyHint": "A capsule can hold a letter, a promise, a photo, or a memory of today.",
+    "emptyHint": "胶囊可以装一封信、一个承诺、一张照片或今天的回忆。",
     "from": "From",
     "to": "To",
     "you": "You",
     "readyToOpen": "Ready to open",
     "lockedTitle": "Still sealed",
-    "lockedHint": "It opens in {time}. The words inside are kept until then.",
+    "lockedHint": "将在 {time} 打开。里面的话语会一直保存到那时。",
     "cancel": "Cancel",
     "save": "Save",
     "openNow": "Open capsule",
@@ -4045,8 +4153,8 @@
     "removePhoto": "Remove photo",
     "withdraw": "Withdraw",
     "archive": "Archive",
-    "howDidItFeel": "How did it feel?",
-    "reacted": "Your reaction is with the sender.",
+    "howDidItFeel": "感觉如何？",
+    "reacted": "你的反应已送达发送者。",
     "stats": {
       "sealedSent": "Sealed by you",
       "sealedReceived": "Waiting for you",
@@ -4068,15 +4176,15 @@
       "cancelled": "Withdrawn"
     },
     "composer": {
-      "title": "Seal a new capsule",
-      "hint": "Only you can edit it before it opens. After that, it belongs to the moment.",
-      "recipient": "Who is it for?",
+      "title": "密封一个新胶囊",
+      "hint": "打开前只有你能编辑它。之后，它属于那个时刻。",
+      "recipient": "这是给谁的？",
       "self": "My future self",
       "unlock": "Opens at",
       "titleLabel": "Title",
       "titlePlaceholder": "For your birthday",
       "message": "Letter",
-      "messagePlaceholder": "Write the thing you want them to read later…",
+      "messagePlaceholder": "写下你希望他们日后读到的内容…",
       "theme": "Envelope",
       "seal": "Seal capsule"
     }
@@ -4099,7 +4207,12 @@
       "category": "Category",
       "note": "添加备注（可选）",
       "send": "Send Check-in",
-      "sending": "Sending..."
+      "sending": "Sending...",
+      "todayHeading": "今天感觉怎么样？",
+      "moodLabel": "心情",
+      "veryLow": "非常低",
+      "veryHigh": "非常高",
+      "notePlaceholder": "心里有什么事吗？"
     },
     "analytics": {
       "title": "Mood Analytics",
@@ -4110,7 +4223,10 @@
       "trendImproving": "Improving",
       "trendDeclining": "Declining",
       "trendStable": "Stable",
-      "moodDistribution": "Mood Distribution"
+      "moodDistribution": "Mood Distribution",
+      "noDataTitle": "暂无数据",
+      "noDataDesc": "完成你的第一次心情打卡即可查看分析。",
+      "noMoodData": "暂无心情数据。"
     },
     "insights": {
       "title": "Wellness Insights",
@@ -4120,13 +4236,39 @@
     },
     "calendar": {
       "title": "Mood Calendar",
-      "noData": "完成几次心情记录后即可查看历史记录。"
+      "noData": "完成几次心情记录后即可查看历史记录。",
+      "checkinsTitle": "{day}：{count} 次打卡",
+      "hoverHint": "将鼠标悬停在日期上查看打卡次数"
+    },
+    "moods": {
+      "happy": "开心",
+      "sad": "悲伤",
+      "anxious": "焦虑",
+      "energetic": "精力充沛",
+      "tired": "疲惫",
+      "neutral": "中性",
+      "excited": "兴奋",
+      "stressed": "压力大",
+      "relaxed": "放松"
+    },
+    "categories": {
+      "emotional": "情绪",
+      "physical": "身体",
+      "social": "社交",
+      "career": "事业",
+      "relationships": "人际关系",
+      "personal_growth": "个人成长",
+      "stress": "压力",
+      "sleep": "睡眠",
+      "diet": "饮食",
+      "exercise": "运动",
+      "mindfulness": "正念"
     }
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",
-    "subtitle": "AI-powered profile analysis and optimization",
-    "loadError": "Could not load optimizer",
+    "subtitle": "AI 驱动的个人资料分析和优化",
+    "loadError": "无法加载优化器",
     "tryAnalysis": "Run Analysis",
     "analyzing": "Analyzing...",
     "reanalyze": "Re-analyze",
@@ -4148,7 +4290,7 @@
       "priorityTips": "Priority Improvements",
       "otherTips": "Other Suggestions",
       "quickWins": "Quick Wins",
-      "moreTips": "and {count} more suggestions"
+      "moreTips": "以及另外 {count} 条建议"
     },
     "comparison": {
       "yourPercentile": "Your Percentile",
@@ -4157,7 +4299,7 @@
       "similarTo": "Similar To Average",
       "needsWork": "Needs Improvement",
       "loading": "Loading comparison...",
-      "loadingDesc": "Fetching benchmark data from top performers",
+      "loadingDesc": "正在从顶尖表现者获取基准数据",
       "compareTo": {
         "topMatches": "Top Matches",
         "average": "All Users",
@@ -4168,7 +4310,7 @@
     "category": {
       "details": "Details",
       "recommendations": "Recommendations",
-      "noQuickWin": "No quick win available"
+      "noQuickWin": "暂无快速提升项"
     },
     "tip": {
       "showMore": "Show more",
@@ -4177,13 +4319,13 @@
   },
   "profileOptimizerPage": {
     "title": "Profile Optimizer",
-    "subtitle": "Get AI-powered suggestions to improve your profile",
+    "subtitle": "获取 AI 建议来改善你的个人资料",
     "loading": "Loading optimizer...",
     "backToProfile": "Back to Profile"
   },
   "loyalty": {
     "title": "Loyalty Program",
-    "description": "Earn points, unlock rewards, and track your progress",
+    "description": "赚取积分、解锁奖励并跟踪进度",
     "status": "Your Status",
     "points": "Points",
     "tier": "Tier",
@@ -4194,10 +4336,10 @@
     "claim": "Claim",
     "transactions": "Transactions",
     "noTransactions": "No transactions yet",
-    "transactionsDesc": "Your points history will appear here.",
+    "transactionsDesc": "你的积分历史将显示在这里。",
     "achievements": "Achievements",
     "noAchievements": "No achievements yet",
-    "achievementsDesc": "Unlock achievements as you explore Meetzo.",
+    "achievementsDesc": "探索 Meetzo 时解锁成就。",
     "tierBenefits": {
       "bronze": "Bronze",
       "silver": "Silver",
@@ -4207,16 +4349,20 @@
     },
     "tierFeatures": {
       "bronze": "Profile badges",
-      "silver": "Extra boost credits • Priority matching",
-      "gold": "Daily Super Like • VIP support • Exclusive events",
-      "platinum": "Weekly boost • Free compliments • Early access features",
-      "diamond": "Unlimited Super Likes • Personal matchmaker • IRL events"
+      "silver": "额外加速积分 • 优先匹配",
+      "gold": "每日 Super Like • VIP 支持 • 独家活动",
+      "platinum": "每周加速 • 免费赞美 • 功能抢先体验",
+      "diamond": "无限 Super Like • 专属红娘 • 线下活动"
     },
     "progress": "Progress",
     "nextTier": "Next Tier",
-    "progressToNext": "{points} pts to {tier}",
+    "progressToNext": "还差 {points} 分达到 {tier}",
     "milestone": "Milestone reached!",
-    "vipBenefits": "VIP Benefits Unlocked!"
+    "vipBenefits": "VIP Benefits Unlocked!",
+    "signInRequiredTitle": "需要登录",
+    "signInRequiredDesc": "请登录查看你的忠诚度状态并赚取奖励。",
+    "diamondBenefitsTitle": "🎉 Diamond 专属权益！",
+    "diamondUnlocked": "恭喜！你已解锁 Diamond 等级的独家权益："
   },
   "virtualEvents": {
     "title": "Virtual Events",
@@ -4337,7 +4483,10 @@
       "thumbnailUrl": "Thumbnail URL",
       "bannerUrl": "Banner URL",
       "createButton": "Create Event",
-      "features": "Features"
+      "features": "Features",
+      "eventTitlePlaceholder": "输入活动标题",
+      "descriptionPlaceholder": "描述你的活动...",
+      "tagsPlaceholder": "标签1，标签2，标签3"
     },
     "advancedSettings": "Advanced settings",
     "allCategories": "All categories",
@@ -4377,7 +4526,10 @@
     "tagsPlaceholder": "Add tags…",
     "titlePlaceholder": "Event title",
     "upcomingOnly": "Upcoming only",
-    "statusLabel": "Status"
+    "statusLabel": "Status",
+    "loadingEvents": "正在加载虚拟活动...",
+    "gridView": "网格视图",
+    "listView": "列表视图"
   },
   "advancedSafety": {
     "title": "安全与信任中心",
@@ -4481,7 +4633,7 @@
   },
   "predictiveAnalytics": {
     "title": "Personal Insights",
-    "subtitle": "AI-powered insights about your dating patterns, match potential, and personalized recommendations",
+    "subtitle": "关于你的约会模式、匹配潜力和个性化推荐的 AI 洞察",
     "insights": {
       "title": "Your Insights",
       "strengths": "Strengths",
@@ -4493,11 +4645,11 @@
     },
     "strengths": {
       "title": "Your Strengths",
-      "empty": "No strengths identified yet. Complete your profile and engage more to see your strengths!"
+      "empty": "尚未识别出优势。完善资料并多互动，就能看到你的优势！"
     },
     "opportunities": {
       "title": "Areas for Growth",
-      "empty": "No major opportunities identified. You're doing great!"
+      "empty": "未发现重大机会。你表现得很好！"
     },
     "benchmarks": {
       "title": "How You Compare",
@@ -4515,7 +4667,7 @@
     "predictions": {
       "title": "Predictions",
       "nextMatchLikelihood": "Next Match Likelihood",
-      "nextMessageResponse": "Next Message Response Rate",
+      "nextMessageResponse": "下一条消息回复率",
       "churnRisk": "Churn Risk",
       "upgradeLikelihood": "Premium Upgrade Likelihood"
     },
@@ -4534,9 +4686,9 @@
       "avgResponseTime": "Avg Response Time",
       "conversationDepth": "Conversation Depth",
       "streakDays": "Activity Streak",
-      "daysSinceLastLogin": "Days Since Last Login",
-      "daysSinceLastMatch": "Days Since Last Match",
-      "daysSinceLastMessage": "Days Since Last Message"
+      "daysSinceLastLogin": "距上次登录的天数",
+      "daysSinceLastMatch": "距上次匹配的天数",
+      "daysSinceLastMessage": "距上次发消息的天数"
     },
     "churnPrediction": {
       "title": "Churn Risk Assessment",
@@ -4634,7 +4786,7 @@
   },
   "monetization": {
     "title": "Premium & Shop",
-    "description": "Upgrade your experience with premium features, virtual currency, and exclusive items",
+    "description": "用高级功能、虚拟货币和独家物品升级你的体验",
     "tabs": {
       "plans": "Plans",
       "shop": "Shop",
@@ -4665,21 +4817,21 @@
       "pause": "Pause",
       "resume": "Resume",
       "immediate": "Cancel Immediately",
-      "endOfPeriod": "Cancel at Period End",
-      "confirmCancel": "Are you sure you want to cancel?",
-      "confirmPause": "Are you sure you want to pause? You'll lose access to premium features.",
+      "endOfPeriod": "期末取消",
+      "confirmCancel": "确定要取消吗？",
+      "confirmPause": "确定要暂停吗？你将失去高级功能的使用权。",
       "paymentMethod": "Payment Method",
       "billingCycle": "Billing Cycle",
       "nextBilling": "Next Billing Date"
     },
     "shop": {
       "title": "Shop",
-      "description": "Buy coins, gems, boosts, and exclusive items",
+      "description": "购买金币、宝石、加速道具和独家物品",
       "currencyPacks": "Currency Packs",
       "boosts": "Profile Boosts",
       "superLikes": "Super Likes",
       "rewinds": "Rewinds",
-      "cosmetics": "Profile Themes & Badges",
+      "cosmetics": "个人资料主题与徽章",
       "gifts": "Gift Bundles",
       "buy": "Buy",
       "price": "Price",
@@ -4728,7 +4880,7 @@
       "apply": "Apply Code",
       "codePlaceholder": "Enter promo code",
       "valid": "Code is valid!",
-      "invalid": "Invalid or expired code",
+      "invalid": "无效或已过期的代码",
       "discount": "Discount",
       "currencyGrant": "Currency Grant",
       "featureUnlock": "Feature Unlock",
@@ -4814,7 +4966,8 @@
         "rejected": "Rejected",
         "expired": "Expired",
         "revoked": "Revoked"
-      }
+      },
+      "underReview": "审核中"
     },
     "score": {
       "title": "Safety Score",
@@ -5084,15 +5237,15 @@
   },
   "ecosystem": {
     "title": "Meetzo Ecosystem",
-    "subtitle": "Explore and test all advanced platform modules in one place",
+    "subtitle": "在一个地方探索和测试所有高级平台模块",
     "signInRequired": "Sign In Required",
-    "signInRequiredDesc": "You need to be signed in to access the ecosystem modules",
+    "signInRequiredDesc": "需要登录才能访问生态系统模块",
     "signIn": "Sign In",
     "backToModules": "Back to Modules",
     "version": "Version {version}",
     "aiRecommendations": {
       "title": "AI Recommendations",
-      "subtitle": "Hybrid ML-powered recommendations with collaborative filtering, content-based, and contextual bandits",
+      "subtitle": "结合协同过滤、基于内容的过滤和上下文 bandit 的混合 ML 推荐",
       "refresh": "Refresh",
       "error": "Error: {message}",
       "retry": "Retry",
@@ -5104,7 +5257,7 @@
     },
     "marketplace": {
       "title": "Marketplace",
-      "subtitle": "Digital goods marketplace with virtual currency, subscriptions, and creator tools",
+      "subtitle": "带虚拟货币、订阅和创作者工具的数字商品市场",
       "filters": "Filters",
       "searchPlaceholder": "Search items...",
       "allCategories": "All Categories",
@@ -5113,8 +5266,8 @@
       "sort": {
         "newest": "Newest",
         "popular": "Popular",
-        "priceAsc": "Price: Low to High",
-        "priceDesc": "Price: High to Low"
+        "priceAsc": "价格：从低到高",
+        "priceDesc": "价格：从高到低"
       },
       "category": {
         "gifts": "Gifts",
@@ -5135,21 +5288,21 @@
       },
       "limited": "Limited: {remaining} left",
       "sold": "{count} sold",
-      "maxPerUser": "Max {max} per user",
+      "maxPerUser": "每位用户最多 {max} 个",
       "buy": "Buy",
       "purchasing": "Purchasing...",
       "purchaseSuccess": "Successfully purchased {itemName}!",
-      "purchaseFailed": "Purchase failed. Please try again.",
+      "purchaseFailed": "购买失败。请重试。",
       "createItem": "Create Item",
       "noItemsFound": "No items found",
-      "noItemsFoundDesc": "Try adjusting your filters or search terms",
+      "noItemsFoundDesc": "尝试调整筛选条件或搜索词",
       "clearFilters": "Clear Filters",
       "loadMore": "Load More",
       "loadingMore": "Loading more..."
     },
     "featureFlags": {
       "title": "Feature Flags",
-      "subtitle": "Progressive rollouts, targeting rules, A/B testing integration, and real-time evaluation",
+      "subtitle": "渐进式发布、定位规则、A/B 测试集成和实时评估",
       "refresh": "Refresh",
       "evaluateAll": "Evaluate All",
       "searchPlaceholder": "Search flags...",
@@ -5178,7 +5331,7 @@
       "conflicts": "Conflicts",
       "tags": "Tags",
       "noFlagsFound": "No flags found",
-      "noFlagsFoundDesc": "Try adjusting your filters or search",
+      "noFlagsFoundDesc": "尝试调整筛选条件或搜索",
       "totalFlags": "Total Flags",
       "activeFlags": "Active Flags",
       "experimentsRunning": "Experiments Running",
@@ -5197,7 +5350,7 @@
     },
     "socialGraph": {
       "title": "Social Graph",
-      "subtitle": "Connection management, mutual discovery, influence scoring, trust scores, and graph recommendations",
+      "subtitle": "连接管理、相互发现、影响力评分、信任评分和图谱推荐",
       "refresh": "Refresh",
       "tabs": {
         "connections": "Connections",
@@ -5221,12 +5374,12 @@
       "viewProfile": "View Profile",
       "remove": "Remove",
       "noConnections": "No connections yet",
-      "noConnectionsDesc": "Start building your network by adding connections",
+      "noConnectionsDesc": "通过添加连接开始构建你的网络",
       "mutualConnections": "{count} mutual connections",
       "connectionTypes": "Connection Types: {types}",
       "viewDetails": "View Details",
-      "noMutualConnections": "No mutual connections found",
-      "noMutualConnectionsDesc": "Connect with more people to discover mutual connections",
+      "noMutualConnections": "未找到共同连接",
+      "noMutualConnectionsDesc": "结识更多人以发现共同连接",
       "strongestPath": "Strongest Path",
       "mutualDetails": "Mutual Details",
       "hops": "hops",
@@ -5251,12 +5404,12 @@
       "checkTrustScore": "Check Trust Score",
       "enterUserId": "Enter User ID",
       "check": "Check",
-      "noTrustScores": "No trust scores checked yet",
-      "noTrustScoresDesc": "Enter a user ID to check their trust score"
+      "noTrustScores": "尚未查看任何信任评分",
+      "noTrustScoresDesc": "输入用户 ID 查看其信任评分"
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "subtitle": "Revenue metrics, retention cohorts, funnel analysis, automated insights, and custom dashboards",
+      "subtitle": "收入指标、留存队列、漏斗分析、自动洞察和自定义仪表盘",
       "tabs": {
         "overview": "Overview",
         "revenue": "Revenue",
@@ -5269,8 +5422,8 @@
       "metrics": {
         "mrr": "Monthly Recurring Revenue",
         "arr": "Annual Recurring Revenue",
-        "arpu": "Average Revenue Per User",
-        "arppu": "Average Revenue Per Paying User",
+        "arpu": "每位用户平均收入",
+        "arppu": "每位付费用户平均收入",
         "ltv": "Lifetime Value",
         "cac": "Customer Acquisition Cost",
         "paybackPeriod": "Payback Period",
@@ -5283,9 +5436,9 @@
         "week1Retention": "Week 1 Retention",
         "week4Retention": "Week 4 Retention",
         "week12Retention": "Week 12 Retention",
-        "avgWeek1Retention": "Avg Week 1 Retention",
-        "avgWeek4Retention": "Avg Week 4 Retention",
-        "avgWeek12Retention": "Avg Week 12 Retention"
+        "avgWeek1Retention": "第 1 周平均留存",
+        "avgWeek4Retention": "第 4 周平均留存",
+        "avgWeek12Retention": "第 12 周平均留存"
       },
       "charts": {
         "revenueBreakdown": "Revenue Breakdown",
@@ -5316,22 +5469,22 @@
       "stepOrder": "Step {order}",
       "dropoff": "Dropoff: {rate}%",
       "noFunnels": "No funnels configured",
-      "noFunnelsDesc": "Create funnels in the analytics settings",
+      "noFunnelsDesc": "在分析设置中创建漏斗",
       "topInsights": "Top Insights",
       "noInsights": "No insights available",
       "detectedAt": "Detected: {date}",
       "noCohorts": "No cohorts found",
-      "noCohortsDesc": "Run cohort analysis to see data",
+      "noCohortsDesc": "运行队列分析查看数据",
       "periods": "Periods",
       "noRecommendations": "No insights available",
-      "noRecommendationsDesc": "Run insight generation to see automated recommendations"
+      "noRecommendationsDesc": "运行洞察生成查看自动推荐"
     },
     "contentModeration": {
       "title": "Content Moderation",
-      "description": "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
+      "description": "基于 ML 的检测、人工审核工作流、政策执行和透明度报告",
       "demoTitle": "Try Content Analysis",
-      "demoDesc": "Enter any text to see how our moderation policies would evaluate it",
-      "placeholder": "Enter text to analyze...",
+      "demoDesc": "输入任意文本，查看我们的审核政策如何评估它",
+      "placeholder": "输入要分析的文本...",
       "analyze": "Analyze",
       "analyzing": "Analyzing...",
       "results": "Analysis Results"
@@ -5340,22 +5493,22 @@
       "title": "Ecosystem Architecture",
       "architecture": {
         "title": "Architecture",
-        "item1": "Modular microservices with independent deployment",
-        "item2": "Event-driven architecture with real-time WebSocket support",
-        "item3": "Shared TypeScript types across all services"
+        "item1": "可独立部署的模块化微服务",
+        "item2": "支持实时 WebSocket 的事件驱动架构",
+        "item3": "所有服务共享的 TypeScript 类型"
       },
       "features": {
         "title": "Key Features",
-        "item1": "AI-powered recommendations with hybrid ML models",
-        "item2": "Marketplace with virtual currency and creator economy",
-        "item3": "Feature flags with progressive rollouts and A/B testing",
-        "item4": "Social graph with influence scoring and trust metrics"
+        "item1": "带混合 ML 模型的 AI 推荐",
+        "item2": "带虚拟货币和创作者经济的市场",
+        "item3": "带渐进式发布和 A/B 测试的功能开关",
+        "item4": "带影响力评分和信任指标的社交图谱"
       },
       "integration": {
         "title": "Integration",
-        "item1": "REST + WebSocket APIs for all modules",
-        "item2": "Shared authentication and user context",
-        "item3": "Real-time event streaming across services"
+        "item1": "所有模块的 REST + WebSocket API",
+        "item2": "共享身份验证和用户上下文",
+        "item3": "跨服务的实时事件流"
       }
     },
     "analyze": "Analyze",
@@ -5363,22 +5516,22 @@
   },
   "recommendationEngine": {
     "title": "Recommendation Engine",
-    "description": "Multi-strategy recommendation system with collaborative filtering, content-based filtering, and hybrid approaches"
+    "description": "结合协同过滤、基于内容的过滤和混合方法的多策略推荐系统"
   },
   "debrief": {
     "eyebrow": "After every date",
     "title": "Date Debriefs",
-    "subtitle": "A private, honest checkpoint after each date — how you felt, what sparked, and what you need next. Share with your match only when you both choose to.",
-    "signIn": "Sign in to reflect on your dates.",
-    "loadError": "We could not load your reflections.",
-    "saveError": "We could not save that reflection.",
-    "deleteError": "That reflection could not be deleted.",
-    "mutualError": "We could not load the mutual view right now.",
+    "subtitle": "每次约会后一次私密、诚实的复盘——你的感受、什么点燃了火花、你接下来需要什么。仅在双方都选择时与你的匹配对象分享。",
+    "signIn": "登录以回顾你的约会。",
+    "loadError": "无法加载你的复盘记录。",
+    "saveError": "无法保存该复盘记录。",
+    "deleteError": "无法删除该复盘记录。",
+    "mutualError": "此刻无法加载共同视图。",
     "loading": "Loading your debriefs…",
-    "savedNotice": "Saved. Honest data, gently kept.",
-    "savedLowComfort": "Saved. What happened matters — if you feel unsafe, please reach out now.",
-    "pickPartner": "Choose who this reflection is about.",
-    "confirmDelete": "Delete this reflection? This cannot be undone.",
+    "savedNotice": "已保存。诚实的数据，温柔保管。",
+    "savedLowComfort": "已保存。发生的事情很重要——如果你感到不安全，请立即寻求帮助。",
+    "pickPartner": "选择这条复盘记录的对象。",
+    "confirmDelete": "删除这条复盘记录吗？此操作不可撤销。",
     "stats": {
       "total": "Reflections",
       "streak": "Week streak",
@@ -5419,12 +5572,12 @@
       "submit": "Save reflection",
       "saving": "Saving…"
     },
-    "comfortWarning": "It sounds like this date didn't feel safe. You matter more than politeness.",
-    "safetyLink": "Open the Safety Center",
+    "comfortWarning": "这次约会似乎让你感到不安全。你比礼貌更重要。",
+    "safetyLink": "打开安全中心",
     "history": {
       "title": "Your reflections",
-      "hint": "Newest first. Tap the share icon to toggle partner visibility per entry.",
-      "empty": "Nothing reflected yet. Your first entry takes under a minute.",
+      "hint": "最新在前。点击分享图标可切换每条记录对伴侣的可见性。",
+      "empty": "还没有任何复盘记录。你的第一条不到一分钟就能完成。",
       "delete": "Delete reflection",
       "share": "Share with match",
       "shared": "Shared"
@@ -5437,27 +5590,27 @@
     },
     "insights": {
       "averages": "Your averages",
-      "trendNotEnough": "A few more reflections and a spark trend will appear here.",
-      "trendUp": "Spark is trending up (+{value} vs your previous five).",
-      "trendDown": "Spark is trending down (−{value} vs your previous five).",
+      "trendNotEnough": "再多几条复盘，火花趋势就会出现在这里。",
+      "trendUp": "火花正在上升（+{value}，对比你之前的五次）。",
+      "trendDown": "火花正在下降（−{value}，对比你之前的五次）。",
       "verdicts": "Would-see-again split",
-      "lowComfort": "{count} reflection(s) flagged a comfort concern.",
-      "tags": "Tags that show up for you",
-      "tagStat": "{count}× · avg mood {mood}",
-      "noTags": "Tag your reflections to see patterns here.",
-      "notes": "What your data is telling you",
-      "noNotes": "Patterns will surface as you reflect."
+      "lowComfort": "{count} 条复盘记录标记了舒适度问题。",
+      "tags": "经常出现在你身上的标签",
+      "tagStat": "{count}× · 平均心情 {mood}",
+      "noTags": "给复盘记录打标签，在这里查看模式。",
+      "notes": "你的数据在说什么",
+      "noNotes": "随着你持续复盘，模式将浮现出来。"
     },
     "mutual": {
       "title": "Mutual view",
-      "hint": "When you both share reflections for the same date, you'll both see a gentle alignment read — never the raw notes.",
+      "hint": "当你们双方为同一次约会分享复盘时，双方都能看到温和的一致性解读——绝不是原始笔记。",
       "pick": "Pick a match",
-      "privacy": "Only mood, energy, spark, verdict and tags are ever shared. Notes and comfort stay private, always.",
+      "privacy": "只有心情、精力、火花、判定和标签会被分享。笔记和舒适度永远保持私密。",
       "average": "Average alignment: {value}/100",
-      "sharedDates": "{count} mutual date(s) revealed",
+      "sharedDates": "已揭晓 {count} 次共同约会",
       "emptyTitle": "Nothing revealed yet",
-      "emptyHint": "Both of you need to share a reflection for the same date. Once you both do, it appears here automatically.",
-      "deltas": "Δ mood {mood} · Δ energy {energy} · Δ spark {spark}"
+      "emptyHint": "你们双方都需要为同一次约会分享一条复盘。一旦双方都分享，它会自动出现在这里。",
+      "deltas": "Δ 心情 {mood} · Δ 精力 {energy} · Δ 火花 {spark}"
     },
     "verdict": {
       "aligned": "Aligned",
@@ -5505,18 +5658,18 @@
       "totalUsers": "Total users"
     },
     "noCohorts": "No cohorts yet",
-    "noCohortsDesc": "Cohorts will appear once enough members join.",
+    "noCohortsDesc": "成员加入足够多后队列将出现。",
     "noFunnels": "No funnels yet",
-    "noFunnelsDesc": "Define a funnel to see conversion analytics.",
+    "noFunnelsDesc": "定义漏斗以查看转化分析。",
     "noInsights": "No insights yet",
-    "noInsightsDesc": "Insights will appear as data accumulates.",
+    "noInsightsDesc": "随着数据积累，洞察将出现。",
     "overallConversion": "Overall conversion",
     "period": "Period",
     "periods": "Periods",
     "refresh": "Refresh",
     "retry": "Try again",
     "stepOrder": "Step order",
-    "subtitle": "Product analytics and growth",
+    "subtitle": "产品分析和增长",
     "tabs": {
       "cohorts": "Cohorts",
       "funnels": "Funnels",
@@ -5536,7 +5689,7 @@
     "addSocialAccount": "Add social account",
     "breakdown": "Breakdown",
     "cancel": "Cancel",
-    "confirmRemoveLink": "Remove this social link?",
+    "confirmRemoveLink": "移除此社交链接？",
     "connect": "Connect",
     "connectedAccounts": "Connected accounts",
     "days": "days",
@@ -5550,7 +5703,7 @@
     "loading": "Loading…",
     "nextTier": "Next tier",
     "noEndorsements": "No endorsements yet",
-    "noEndorsementsDesc": "Endorsements from other members will appear here.",
+    "noEndorsementsDesc": "其他成员的推荐将显示在这里。",
     "pending": "Pending",
     "platform": "Platform",
     "premium": "Premium",
@@ -5559,14 +5712,14 @@
     "responseRate": "Response rate",
     "signIn": "Sign in",
     "signInRequired": "Sign in required",
-    "signInRequiredDesc": "Sign in to manage your social proof.",
+    "signInRequiredDesc": "登录以管理你的社交证明。",
     "status": {
       "expired": "Expired",
       "pending": "Pending",
       "rejected": "Rejected",
       "verified": "Verified"
     },
-    "subtitle": "Build trust with verifications and endorsements",
+    "subtitle": "通过验证和推荐建立信任",
     "summary": "Summary",
     "tabs": {
       "badges": "Badges",
@@ -5576,7 +5729,7 @@
     },
     "tierBenefits": "Tier benefits",
     "title": "Social proof",
-    "trustScoreDesc": "How much other members trust this profile",
+    "trustScoreDesc": "其他成员对该个人资料的信任程度",
     "trustScoreDetails": "Trust score breakdown",
     "username": "Username",
     "usernamePlaceholder": "@username",
@@ -5595,7 +5748,7 @@
     "checkTrustScore": "Check trust score",
     "connected": "Connected",
     "connectionTypes": "Connection types",
-    "enterUserId": "Enter a user ID",
+    "enterUserId": "输入用户 ID",
     "factor": {
       "connections": "Connections",
       "content": "Content",
@@ -5607,18 +5760,18 @@
     "factors": "Factors",
     "hops": "Hops",
     "influenceScore": "Influence score",
-    "influenceScoreDesc": "How much influence this member has in the network",
+    "influenceScoreDesc": "该成员在网络中的影响力",
     "mutual": "Mutual",
     "mutualConnections": "Mutual connections",
     "mutualDetails": "Mutual connection details",
     "noConnections": "No connections yet",
-    "noConnectionsDesc": "Connect with people to grow your network.",
+    "noConnectionsDesc": "与他人建立连接，扩大你的网络。",
     "noMutualConnections": "No mutual connections",
-    "noMutualConnectionsDesc": "No mutual connections found with this member.",
+    "noMutualConnectionsDesc": "未找到与该成员的共同连接。",
     "noRecommendations": "No recommendations yet",
-    "noRecommendationsDesc": "Recommendations will appear as your network grows.",
-    "noTrustScores": "No trust scores yet",
-    "noTrustScoresDesc": "Trust scores will appear here once calculated.",
+    "noRecommendationsDesc": "随着网络成长，推荐将出现。",
+    "noTrustScores": "暂无信任评分",
+    "noTrustScoresDesc": "计算完成后信任评分将显示在这里。",
     "percentile": "Percentile",
     "rank": "Rank",
     "refresh": "Refresh",
@@ -5664,7 +5817,7 @@
     "loadingMore": "Loading…",
     "maxPerUser": "Max per user",
     "noItemsFound": "No items found",
-    "noItemsFoundDesc": "Try a different search or category.",
+    "noItemsFoundDesc": "尝试其他搜索或分类。",
     "purchaseFailed": "Purchase failed",
     "purchaseSuccess": "Purchase complete",
     "rarity": {
@@ -5682,14 +5835,29 @@
     "sort": {
       "newest": "Newest",
       "popular": "Popular",
-      "priceAsc": "Price: low to high",
-      "priceDesc": "Price: high to low"
+      "priceAsc": "价格：从低到高",
+      "priceDesc": "价格：从高到低"
     },
     "sortBy": "Sort by",
-    "subtitle": "Spend credits on profile flair and perks",
+    "subtitle": "用积分兑换个人资料装饰和特权",
     "title": "Marketplace",
     "categoryLabel": "Category",
-    "rarityLabel": "Rarity"
+    "rarityLabel": "Rarity",
+    "creatorsTitle": "认识我们的导师与专家",
+    "creatorsSubtitle": "与能指导你在 Meetzo 旅程的经验丰富的创作者建立连接",
+    "searchCreatorsPlaceholder": "搜索创作者...",
+    "allSpecialties": "全部专长",
+    "datingCoach": "约会教练",
+    "communication": "沟通",
+    "verifiedBadge": "已验证",
+    "reviewsCount": "{count} 条评价",
+    "sessionsCount": "{count} 次咨询",
+    "close": "关闭",
+    "messageCreator": "给 {name} 发消息",
+    "message": "消息",
+    "viewProfile": "查看资料",
+    "noCreatorsFound": "未找到符合你搜索条件的创作者。",
+    "loadCreatorsError": "加载创作者出错：{error}"
   },
   "featureFlags": {
     "active": "Active",
@@ -5709,7 +5877,7 @@
     "inactive": "Inactive",
     "noDescription": "No description",
     "noFlagsFound": "No flags found",
-    "noFlagsFoundDesc": "Create a flag to get started.",
+    "noFlagsFoundDesc": "创建功能开关开始使用。",
     "noTargetingRules": "No targeting rules",
     "none": "None",
     "priority": "Priority",
@@ -5727,7 +5895,7 @@
     "rolloutPercentage": "Rollout percentage",
     "ruleMatched": "Rule matched",
     "searchPlaceholder": "Search flags…",
-    "subtitle": "Manage feature rollouts and experiments",
+    "subtitle": "管理功能发布和实验",
     "tags": "Tags",
     "targetingRules": "Targeting rules",
     "title": "Feature flags",
@@ -5769,12 +5937,16 @@
     "privacy": "Privacy",
     "privateGroup": "Private group",
     "rules": "Rules",
-    "rulesPlaceholder": "One rule per line…",
+    "rulesPlaceholder": "每行一条规则…",
     "searchGroups": "Search groups…",
     "tags": "Tags",
     "tagsHelp": "请用逗号分隔标签。",
     "tagsPlaceholder": "hiking, food, movies",
-    "writeSomething": "Write something…"
+    "writeSomething": "Write something…",
+    "loadingInvitations": "正在加载邀请",
+    "joinRequestsFor": "{name} 的加入申请",
+    "membershipRequests": "成员申请",
+    "membershipRequestsDesc": "审核申请加入这个群组的人。"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -5790,13 +5962,13 @@
     "conflictResolution": "Conflict resolution",
     "coreValues": "Core values",
     "dimensionProgress": "Your progress",
-    "errorLoading": "Couldn't load the assessment",
+    "errorLoading": "无法加载评估",
     "failedToLoad": "Failed to load",
     "loadingAssessment": "Loading assessment…",
     "loveLanguage": "Love language",
     "loveLanguageScore": "Love language score",
     "loveLanguages": "Love languages",
-    "noPersonalityData": "No personality data yet",
+    "noPersonalityData": "暂无性格数据",
     "noQuestions": "No questions yet",
     "personalityTraits": "Personality traits",
     "primaryLoveLanguage": "Primary love language",
@@ -5819,5 +5991,203 @@
     "retry": "Try again",
     "title": "Recommended for you",
     "whyThisRecommendation": "Why this recommendation?"
+  },
+  "download": {
+    "androidBadge": "Meetzo 安卓版",
+    "title": "在 Google Play 获取 Meetzo",
+    "redirecting": "正在将你跳转到 Google Play 商店上的官方 Meetzo 安卓应用。",
+    "button": "从 Google Play 下载",
+    "continueWeb": "继续使用 Meetzo 网页版"
+  },
+  "ecosystemDemo": {
+    "loading": "加载中...",
+    "title": "生态系统功能演示",
+    "requiresAuth": "需要身份验证",
+    "footerNote": "所有端点都需要有效的 JWT 身份验证。使用 API 探索器或集成到你的应用中。",
+    "tabPersonality": "AI 个性",
+    "tabSocial": "社交图谱",
+    "tabCreator": "创作者经济",
+    "tabAnalytics": "预测分析",
+    "tabHealth": "关系健康",
+    "tabSafety": "高级安全",
+    "personalityEmpty": "点击\"加载数据\"查看你的个性档案",
+    "traitOpenness": "开放性",
+    "traitConscientiousness": "尽责性",
+    "traitExtraversion": "外向性",
+    "traitAgreeableness": "宜人性",
+    "traitEmotionalStability": "情绪稳定性",
+    "mbtiType": "MBTI 类型",
+    "attachmentStyle": "依恋风格",
+    "loveLanguage": "爱的语言",
+    "communication": "沟通",
+    "conflictStyle": "冲突风格",
+    "personalizedInsights": "个性化洞察",
+    "categoryLabel": "类别：{category}",
+    "noFriendRecs": "暂无好友推荐。完善个人资料即可获得个性化建议。",
+    "recommendedConnections": "推荐连接",
+    "userLabel": "用户 {id}...",
+    "matchScore": "匹配度：{score}%",
+    "connect": "连接",
+    "creatorEmpty": "成为创作者即可查看你的分析仪表盘",
+    "subscribers": "订阅者",
+    "revenue": "收入",
+    "churnRate": "流失率",
+    "topContent": "热门内容",
+    "topPerformingContent": "表现最佳的内容",
+    "contentStats": "{views} 次查看 · 已赚 ${earnings}",
+    "loadingChurn": "正在加载流失预测...",
+    "churnRiskTitle": "流失风险评估",
+    "churnRiskDesc": "用户在未来 30 天内流失的概率",
+    "keyRiskFactors": "主要风险因素",
+    "recommendedActions": "推荐行动",
+    "healthEmptyTitle": "选择一对伴侣查看关系健康",
+    "healthEmptyDesc": "此功能需要活跃的伴侣连接",
+    "healthScoreTitle": "关系健康评分",
+    "healthScoreDesc": "整体健康度评估",
+    "activeAlerts": "活跃警告",
+    "severityLabel": "严重程度：{severity}/10",
+    "loadingSafety": "正在加载安全评分...",
+    "safetyScoreTitle": "安全评分",
+    "safetyScoreDesc": "你的平台安全评级",
+    "earnedBadges": "已获得徽章",
+    "scoreLabel": "评分：{score}/100"
+  },
+  "announcement": {
+    "dismiss": "关闭公告",
+    "maintenance": "{product} 正在更新。某些功能可能暂时不可用。"
+  },
+  "connectionReadiness": {
+    "title": "连接准备度",
+    "description": "一次私密的自我反思，帮助你觉察什么已经准备好了、什么可能还需要时间。你的回答不会与匹配对象共享。",
+    "refresh": "刷新准备度打卡",
+    "scaleHint": "为每条陈述选择一个答案。1 = 完全不是 · 5 = 非常是",
+    "scoreOf": "5 分制中的 {score} 分",
+    "attemptsLabel": "已完成的打卡：{count} 次",
+    "save": "保存私密打卡",
+    "saving": "正在保存…",
+    "latestLabel": "最新反思：{score}% · {archetype}",
+    "loadError": "无法加载你的准备度打卡。",
+    "saveError": "无法保存你的打卡。",
+    "savedNotice": "你的私密打卡已保存。",
+    "updateRequired": "此评估需要更新应用后才能完成。请稍后再试。",
+    "questions": {
+      "rq_past_peace": "我已经与过去感情经历的重要部分和解了。",
+      "rq_knowing_self": "我清楚地知道自己是谁、想要一段怎样的关系。",
+      "rq_life_stability": "我目前的生活感觉足够稳定，可以为一段关系腾出空间。",
+      "rq_emotional_availability": "我觉得自己在情感上准备好认识新人了。",
+      "rq_calm_disagreement": "我能平静而尊重地处理分歧。",
+      "rq_time_energy": "我有时间和精力投入约会。",
+      "rq_trust_judgment": "认识新的人时，我信任自己的判断。",
+      "rq_needs_communication": "我能清晰地表达我的需求和界限。"
+    }
+  },
+  "ecosystemAdmin": {
+    "signInRequired": "使用授权员工账号登录。",
+    "restrictedWorkspace": "受限员工工作区",
+    "recentAudit": "最近的内容审核审计",
+    "waitingOnUser": "等待用户处理",
+    "operationsTitle": "Meetzo 运营",
+    "signalsNote": "信号仅为审核辅助工具。封禁账号需要人工决策，并保留申诉通道。",
+    "replyPlaceholder": "回复（可选）",
+    "operationsSubtitle": "案例决策、分阶段发布、产品信号和工作器健康状况。"
+  },
+  "spotlightAnalytics": {
+    "title": "Spotlight 分析",
+    "subtitle": "监控你 Spotlight 位置的表现",
+    "exportReport": "导出报告",
+    "lastDays": "最近 {days} 天",
+    "viewTitle": "查看 Spotlight 分析",
+    "viewDesc": "选择一个 Spotlight 查看详细分析",
+    "yourSessions": "你的 Spotlight 会话",
+    "chooseSession": "选择一个会话",
+    "sessionOption": "{date} · {minutes} 分钟 · {impressions} 次展示",
+    "spotlightIdPlaceholder": "输入 Spotlight ID 或粘贴链接...",
+    "viewAnalytics": "查看分析",
+    "sessionsLoadError": "无法加载你的 Spotlight 会话。你仍可以输入会话 ID。",
+    "noSpotlightSelected": "未选择 Spotlight",
+    "selectSpotlightHint": "在上方选择一个 Spotlight 查看分析",
+    "impressions": "展示量",
+    "uniqueViewers": "独立访客",
+    "profileViews": "个人资料浏览量",
+    "matches": "匹配",
+    "failedToLoad": "分析加载失败",
+    "engagementRate": "互动率",
+    "engagementDesc": "所选期间内，个人资料点击量除以展示量。"
+  },
+  "apiGateway": {
+    "title": "API Gateway",
+    "signInRequired": "请登录以访问 API 管理。",
+    "subtitle": "管理 API 密钥、功能开关和实验",
+    "keysTitle": "API 密钥",
+    "loadingKeys": "正在加载 API 密钥...",
+    "loadError": "加载 API 密钥出错：{error}",
+    "noKeys": "未找到 API 密钥。在下方创建一个。",
+    "scopesLabel": "作用域：{scopes}",
+    "createdLabel": "创建于：{date}",
+    "revoke": "撤销",
+    "createKeyTitle": "创建新密钥",
+    "keyNamePlaceholder": "密钥名称",
+    "selectScopes": "选择作用域",
+    "createKeyButton": "创建 API 密钥",
+    "flagsTitle": "功能开关",
+    "loadingFlags": "正在加载功能开关...",
+    "enabled": "已启用",
+    "experimentsTitle": "实验",
+    "loadingExperiments": "正在加载实验...",
+    "assign": "分配",
+    "defaultKeyName": "新建 API 密钥"
+  },
+  "wallet": {
+    "title": "我的钱包",
+    "signInRequired": "请登录以访问你的钱包。",
+    "subtitle": "赚取、花销并追踪你的虚拟货币余额",
+    "meetzoCoin": "Meetzo Coin",
+    "giftTokens": "礼物代币",
+    "earnByParticipating": "通过积极参与赚取",
+    "coinUse": "用于加速道具、礼物和高级功能",
+    "weeklyBonus": "每周奖励",
+    "weeklyBonusRemaining": "还剩 700 金币",
+    "claimBonus": "领取奖励",
+    "viewHistory": "查看历史",
+    "sendToFriends": "发送给好友和匹配对象",
+    "sendAsGifts": "作为礼物发送给你的匹配对象",
+    "sendGift": "发送礼物",
+    "transactionHistory": "交易历史",
+    "quickActions": "快速操作",
+    "quickActionsDesc": "立即赚取或花销金币",
+    "dailyLogin": "每日登录",
+    "earnCoinsAmount": "赚取 {count} 金币",
+    "claimNow": "立即领取",
+    "completeProfile": "完善资料",
+    "completed": "已完成",
+    "viewMatches": "查看匹配",
+    "view": "查看",
+    "recentActivity": "近期活动",
+    "recentActivityDesc": "你最近的金币收入和支出",
+    "balanceLabel": "余额：{balance}",
+    "noTransactions": "暂无交易历史",
+    "loadError": "加载钱包出错：{error}"
+  },
+  "communityRecommendations": {
+    "titleSignedOut": "社区推荐",
+    "signInDesc": "请登录获取个性化推荐。",
+    "title": "推荐社区",
+    "subtitle": "根据你的兴趣和人脉，我们认为你会喜欢的社区",
+    "loadError": "加载推荐出错：{error}",
+    "members": "{count} 位成员",
+    "activity": "活跃度 {score}",
+    "whyRecommended": "推荐理由：",
+    "joined": "已加入",
+    "joining": "正在加入…",
+    "joinCommunity": "加入社区",
+    "share": "分享",
+    "noRecommendations": "暂无推荐",
+    "noRecommendationsDesc": "完善你的个人资料并与应用互动，即可获得个性化社区推荐。",
+    "completeProfile": "完善你的个人资料",
+    "joinedNotice": "已加入 {name}",
+    "alreadyMemberNotice": "你已经是 {name} 的成员了",
+    "joinError": "无法加入此社区。请重试。",
+    "linkCopied": "链接已复制到剪贴板",
+    "copyLinkHint": "从地址栏复制页面链接进行分享"
   }
 }

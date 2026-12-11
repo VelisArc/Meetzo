@@ -655,7 +655,7 @@ export default function CommunityGroups() {
                 Group invitations
                 {invitations.length > 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{invitations.length}</span>}
               </h2>
-              {invitationsLoading && <Loader2 className="h-4 w-4 animate-spin text-primary-muted" aria-label="Loading invitations" />}
+              {invitationsLoading && <Loader2 className="h-4 w-4 animate-spin text-primary-muted" aria-label={t("loadingInvitations")} />}
             </div>
             {invitationError && <p className="mb-3 text-sm text-rose-600" role="alert">{invitationError}</p>}
             <div className="space-y-3">
@@ -1537,11 +1537,12 @@ function GroupJoinRequests({
   onReview,
   onLoadMore,
 }: GroupJoinRequestsProps) {
+  const t = useTranslations("community");
   return (
-    <section className="p-4 space-y-4" aria-label={`Join requests for ${group.name}`}>
+    <section className="p-4 space-y-4" aria-label={t("joinRequestsFor", { name: group.name })}>
       <div>
-        <h3 className="font-semibold text-primary">Membership requests</h3>
-        <p className="text-sm text-primary-muted mt-1">Review people who asked to join this group.</p>
+        <h3 className="font-semibold text-primary">{t("membershipRequests")}</h3>
+        <p className="text-sm text-primary-muted mt-1">{t("membershipRequestsDesc")}</p>
       </div>
 
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}

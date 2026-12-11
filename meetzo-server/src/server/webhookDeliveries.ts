@@ -51,7 +51,7 @@ function isPublicIpv4(address: string): boolean {
   return true;
 }
 
-async function postWebhook(url: URL, payload: string, headers: Record<string, string>): Promise<{ status: number; body: string }> {
+export async function postWebhook(url: URL, payload: string, headers: Record<string, string>): Promise<{ status: number; body: string }> {
   const records = await dnsLookup(url.hostname, { family: 4, all: true, verbatim: true });
   if (records.length === 0 || records.some((record) => !isPublicIpv4(record.address))) {
     throw new Error("Webhook host resolves to a non-public address");

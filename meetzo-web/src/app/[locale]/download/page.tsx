@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { ArrowRight, Download, Smartphone, Sparkles } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { PLAY_STORE_URL } from "@/lib/appLinks";
 
 export default function DownloadAppPage() {
+  const t = useTranslations("download");
   useEffect(() => {
     const timer = window.setTimeout(() => {
       window.location.replace(PLAY_STORE_URL);
@@ -20,11 +22,11 @@ export default function DownloadAppPage() {
           <Smartphone size={28} />
         </div>
         <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-800">
-          <Sparkles size={12} /> Meetzo for Android
+          <Sparkles size={12} /> {t("androidBadge")}
         </p>
-        <h1 className="mt-3 font-serif text-3xl text-primary">Get Meetzo on Google Play</h1>
+        <h1 className="mt-3 font-serif text-3xl text-primary">{t("title")}</h1>
         <p className="mt-2 text-sm leading-relaxed text-primary-muted">
-          Redirecting you to the official Meetzo Android app on Google Play Store.
+          {t("redirecting")}
         </p>
         <a
           href={PLAY_STORE_URL}
@@ -32,12 +34,12 @@ export default function DownloadAppPage() {
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
         >
           <Download size={17} />
-          Download on Google Play
+          {t("button")}
           <ArrowRight size={15} />
         </a>
         <div className="mt-4">
           <Link href="/" className="text-xs font-medium text-primary-muted hover:text-primary">
-            Continue on Meetzo Web
+            {t("continueWeb")}
           </Link>
         </div>
       </div>

@@ -1,5 +1,7 @@
 package online.meetzo.app.ui.screens.ecosystem
 
+import android.net.Uri
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -692,7 +694,7 @@ private fun ChatDetail(
                 chat = chat,
                 members = members,
                 currentUid = currentUid,
-                onOpenProfile = { uid -> navController.navigate("profile/view/$uid") },
+                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") },
                 onKick = { uid ->
                     scope.launch {
                         vm.kick(chat.id, uid)

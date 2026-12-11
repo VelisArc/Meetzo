@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { AlertTriangle, Info, Megaphone, X } from "lucide-react";
 import { getApiUrl } from "@/lib/api";
 
@@ -18,6 +19,7 @@ const DISMISS_KEY = "meetzo.announcement.dismissed";
  * cached for ten minutes, and never blocks the app when the API is unreachable.
  */
 export default function AnnouncementBanner() {
+  const t = useTranslations("announcement");
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -75,7 +77,7 @@ export default function AnnouncementBanner() {
 
   const level = maintenance ? "warn" : announcement?.level || "info";
   const text = maintenance
-    ? `${config.productName || "Meetzo"} is getting an update. Some features may be briefly unavailable.`
+    ? t("maintenance", { product: config.productName || "Meetzo" })
     : announcement?.text || "";
   if (!text) return null;
 
@@ -106,7 +108,7 @@ export default function AnnouncementBanner() {
           try { window.sessionStorage.setItem(DISMISS_KEY, text); } catch { /* ignore */ }
         }}
         className="shrink-0 rounded p-0.5 opacity-55 transition-opacity hover:opacity-100"
-        aria-label="Dismiss announcement"
+        aria-label={t("dismiss")}
       >
         <X size={13} />
       </button>

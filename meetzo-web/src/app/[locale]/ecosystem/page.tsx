@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter } from "@/i18n/navigation";
+import { APP_VERSION } from "@/lib/version";
 import { LayoutDashboard as _LayoutDashboard, Zap, Brain, Users, ShoppingBag, BarChart2, Shield, Star, Settings as _Settings, ChevronRight as _ChevronRight } from "lucide-react";
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { Marketplace } from "@/components/Marketplace";
@@ -107,7 +108,7 @@ export default function EcosystemPage() {
       case "marketplace":
         return <Marketplace />;
       case "feature-flags":
-        return <FeatureFlags adminOnly={false} />;
+        return <FeatureFlags />;
       case "social-graph":
         return <SocialGraph />;
       case "analytics":
@@ -143,7 +144,7 @@ export default function EcosystemPage() {
             </button>
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 text-sm font-medium bg-primary/10 text-primary/70 rounded-full">
-                {t("version", { version: "2.34.0" })}
+                {t("version", { version: APP_VERSION })}
               </span>
             </div>
           </div>

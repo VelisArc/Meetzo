@@ -503,15 +503,15 @@ async function handleSeen(c: Ctx): Promise<Response> {
   return json(c, { ok: true });
 }
 
-async function handleArchive(c: Ctx): Promise<Response> {
+async function handleArchive(c: Ctx, dismiss = false): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
   const id = c.req.param("id");
   if (!ID_RE.test(id)) return fail(c, "Notification not found.", 404);
   const stamp = nowIso();
   const result = await getDB()
-    .prepare("UPDATE notifications SET archived_at=?,read_at=COALESCE(read_at,?),seen_at=COALESCE(seen_at,?) WHERE id=? AND uid=?")
-    .bind(stamp, stamp, stamp, id, auth.uid)
+    .prepare("UPDATE notifications SET archived_at=?,read_at=COALESCE(read_at,?),seen_at=COALESCE(seen_at,?),dismissed_at=COALESCE(dismissed_at,?) WHERE id=? AND uid=?")
+    .bind(stamp, stamp, stamp, dismiss ? stamp : null, id, auth.uid)
     .run();
   if (Number(result.meta?.changes ?? 0) !== 1) {
     const exists = await getDB().prepare("SELECT 1 FROM notifications WHERE id=? AND uid=?").bind(id, auth.uid).first();
@@ -943,7 +943,8 @@ export function registerNotificationRoutes(app: any): void {
   app.post("/api/notifications/delete-all", handleDeleteAll);
   app.post("/api/notifications/:id/read", handleRead);
   app.post("/api/notifications/:id/seen", handleSeen);
-  app.post("/api/notifications/:id/archive", handleArchive);
+  app.post("/api/notifications/:id/archive", (c) => handleArchive(c));
+  app.post("/api/notifications/:id/dismiss", (c) => handleArchive(c, true));
   app.delete("/api/notifications/:id", handleDelete);
 
   app.post("/api/admin/notifications/broadcast", handleBroadcastCreate);

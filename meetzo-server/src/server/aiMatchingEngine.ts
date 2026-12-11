@@ -8,6 +8,7 @@
 import { Context } from "hono";
 import { getDB, json, err, checkRateLimit } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { isAdminUser } from "./adminAccess.js";
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -320,9 +321,11 @@ function extractPersonalityFromPrompts(prompts: { question_id: string; answer: s
   traits[8] = 1 - countKeywords(text, ["anxious", "worry", "stress", "moody", "sensitive", "emotional"]) / 6;
   traits[9] = countKeywords(text, ["calm", "stable", "resilient", "confident", "secure", "relaxed"]) / 6;
   
-  // Fill remaining with semantic analysis
+  // Remaining dimensions: deterministic hash-derived values in the same
+  // near-neutral band. (Previously Math.random() jitter, so the same user's
+  // personality vector changed on every recompute and match scores drifted.)
   for (let i = 10; i < 32; i++) {
-    traits[i] = 0.5 + (Math.random() - 0.5) * 0.1;
+    traits[i] = 0.45 + (hashString(`${text}:${i}`) % 100) / 1000;
   }
   
   return traits.map(t => Math.max(0, Math.min(1, t)));
@@ -1267,11 +1270,10 @@ export function registerAIMatchingEngineRoutes(app: {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     
-    // Check admin
-    const db = getDB();
-    const isAdmin = await db.prepare("SELECT 1 FROM admin_users WHERE uid = ?").bind(auth.uid).first();
-    if (!isAdmin) return err("Forbidden", 403);
-    
+    // Canonical admin source is admin_roles + ADMIN_UIDS (adminAccess.ts);
+    // admin_users is never populated, so the old check 403'd every admin.
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
+
     const metrics = await getModelMetrics();
     return json({ metrics });
   });
@@ -1281,10 +1283,8 @@ export function registerAIMatchingEngineRoutes(app: {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     
-    const db = getDB();
-    const isAdmin = await db.prepare("SELECT 1 FROM admin_users WHERE uid = ?").bind(auth.uid).first();
-    if (!isAdmin) return err("Forbidden", 403);
-    
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
+
     const metrics = await trainMatchingModel();
     return json({ metrics, message: "Model retraining completed" });
   });

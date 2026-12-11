@@ -577,10 +577,18 @@ private fun EntryCard(
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AssistChip(onClick = {}, label = { Text("Mood ${entry.mood}") })
-                AssistChip(onClick = {}, label = { Text("Energy ${entry.energy}") })
-                AssistChip(onClick = {}, label = { Text("Spark ${entry.spark}") })
-                AssistChip(onClick = {}, label = { Text(entry.wouldSeeAgain.replaceFirstChar { c -> c.uppercase() }) })
+                // Informational labels, not actions — plain surfaces instead
+                // of tappable chips with empty handlers.
+                @Composable
+                fun LabelChip(text: String) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Text(text, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
+                }
+                LabelChip("Mood ${entry.mood}")
+                LabelChip("Energy ${entry.energy}")
+                LabelChip("Spark ${entry.spark}")
+                LabelChip(entry.wouldSeeAgain.replaceFirstChar { c -> c.uppercase() })
             }
             if (entry.note.isNotBlank()) {
                 Text(entry.note, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
