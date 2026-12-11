@@ -80,8 +80,8 @@ export default function PrivacyPage() {
                         ))}
                         {section.id === "advertising" && (
                           <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-                            <a className="text-primary underline" href="https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure" target="_blank" rel="noreferrer">Google Mobile Ads data disclosure</a>
-                            <a className="text-primary underline" href="https://developers.google.com/admob/android/privacy" target="_blank" rel="noreferrer">Google UMP consent information</a>
+                            <a className="text-primary underline" href="https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure" target="_blank" rel="noreferrer">{t("privacyGoogleAdsDisclosure")}</a>
+                            <a className="text-primary underline" href="https://developers.google.com/admob/android/privacy" target="_blank" rel="noreferrer">{t("privacyGoogleConsent")}</a>
                           </p>
                         )}
                       </div>
