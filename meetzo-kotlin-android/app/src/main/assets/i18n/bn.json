@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "র‍্যাঙ্কিংয়ে যোগ দিতে দুজনের সম্মতি লাগে। যেদিন দুজনেই একে অপরকে বার্তা পাঠান, সেদিন স্কোর বাড়ে। বাইরের ম্যাচ বা চ্যাটে স্কোর কমে। দুজনের অনুমতিতেই প্রোফাইল লিংক ও দেশ দেখানো হয়।",
+    "rules": "দুজনেরই সম্মতি প্রয়োজন। Couple Space ম্যাচে শুরুতে ১০ পয়েন্ট থাকে। দুজনেই সেখানে বার্তা পাঠালে প্রতিদিন ১ পয়েন্ট পান; বাইরের প্রতিটি নতুন ম্যাচ বা গৃহীত বন্ধুত্বে ১০ পয়েন্ট এবং বাইরে চ্যাটের প্রতিদিন ১ পয়েন্ট কমে। শুধু Meetzo-র কার্যকলাপ গণনা করা হয়; বাইরের আচরণ অনুমান করা হয় না। দুজন অনুমতি দিলেই প্রোফাইল লিংক ও দেশ দেখানো হয়।",
     "signIn": "র‍্যাঙ্কিং দেখতে সাইন ইন করুন",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "প্রোফাইল শেয়ার বন্ধ করুন",
@@ -60,7 +60,7 @@
     "heroSecondary": "আমার আগে থেকেই অ্যাকাউন্ট আছে",
     "heroFactOne": "প্রতিদিন ১০টি ফ্রি লাইক",
     "heroFactTwo": "ম্যাচ হওয়া ব্যক্তিদের সঙ্গে সরাসরি চ্যাট",
-    "heroFactThree": "২০টি ভাষা, কোনো বিজ্ঞাপন নেই",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "আপনার ডেক কীভাবে তৈরি হয়",
     "deckLead": "তিনটি ধাপ, এই ক্রমে। আপনি কাকে দেখবেন তা আর কিছু ঠিক করে না।",
     "deckStageOne": "আপনার ফিল্টার",
@@ -88,10 +88,10 @@
     "privacyLead": "বার্তা Meetzo সার্ভারে সংরক্ষিত হয় এবং HTTPS-এর মাধ্যমে পাঠানো হয়। চ্যাট এন্ড-টু-এন্ড এনক্রিপ্টেড নয়।",
     "privacyOne": "নতুন চ্যাট Meetzo সার্ভারে পড়া যায় এমনভাবে সংরক্ষিত হয়। পুরোনো এনক্রিপ্ট করা বার্তা কেবল মূল কী বা আগের ব্যাকআপ থাকলেই ফেরত পাওয়া যাবে; নতুন চ্যাট-কী ব্যাকআপ আর তৈরি হয় না।",
     "privacyTwo": "নতুন চ্যাট বার্তা Meetzo সার্ভারে সংরক্ষিত হয়; সংরক্ষণের সময়সীমা অ্যাকাউন্ট ও চ্যাট সেটিংসের ওপর নির্ভর করে।",
-    "privacyThree": "কোনো বিজ্ঞাপন, ট্র্যাকিং পিক্সেল বা আপনার কার্যকলাপে তৃতীয় পক্ষের অ্যানালিটিক্স নেই। সেটিংস থেকে সব এক্সপোর্ট করুন, বা অ্যাকাউন্ট ও তার সাথে যুক্ত প্রতিটি সারি মুছে দিন।",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "ব্লক, রিপোর্ট ও আনম্যাচ এক ট্যাপে, এবং যেকোনো মডারেশন সিদ্ধান্তের বিরুদ্ধে আপিল করা যায়।",
     "plansTitle": "ফ্রি একটি আসল প্ল্যান",
-    "plansLead": "দিনে দশটি লাইক, ফিল্টার, দৈনিক বাছাই, চ্যাট ও যাচাই বিনামূল্যে। প্রিমিয়াম সুবিধা ও নাগাল কেনে, ডেক কখনো নয়।",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "ফ্রি",
     "plansFreePrice": "₹০",
     "plansFreeItemOne": "প্রতিদিন ১০টি লাইক",
@@ -116,7 +116,7 @@
     "faqTwoQ": "এত কম প্রোফাইল কেন দেখি?",
     "faqTwoA": "ডেক শুধু আপনার ফিল্টারের ভেতরের মানুষ দেখায়, আর পুলটি আসল অ্যাকাউন্টের, ভরাটের নয়। বয়সের পরিসর বা দূরত্ব বাড়ান — খালি ডেক প্রায় সবসময় ফিল্টারের কারণে হয়, অ্যাপের নয়।",
     "faqThreeQ": "আপনারা কি আমার ডেটা বিক্রি করেন?",
-    "faqThreeA": "না। কোনো বিজ্ঞাপন নেই এবং তৃতীয় পক্ষের অ্যানালিটিক্স নেই। এখানে শুধু প্রিমিয়াম বিক্রি হয়।",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "ফোন বদলালে আমার চ্যাটের কী হয়?",
     "faqFourA": "নতুন চ্যাট Meetzo সার্ভারে পড়া যায় এমনভাবে সংরক্ষিত হয়। পুরোনো এনক্রিপ্ট করা বার্তা কেবল মূল কী বা আগের ব্যাকআপ থাকলেই ফেরত পাওয়া যাবে; নতুন চ্যাট-কী ব্যাকআপ আর তৈরি হয় না।",
     "faqFiveQ": "কীভাবে যাচাই হব, বা কাউকে রিপোর্ট করব?",
@@ -253,7 +253,7 @@
     "pushMatchBody": "{name} আপনার সাথে ম্যাচ হয়েছে",
     "dailyPicks": "আজকের পছন্দ",
     "monthlyLimitTitle": "চাঁদা ছাড়া মাসিক ম্যাচ সীমা পৌঁছে গেছে",
-    "monthlyLimitDesc": "এই মাসে আপনি ৩টি ফ্রি ম্যাচই ব্যবহার করে ফেলেছেন। আনলিমিটেড ম্যাচের জন্য আপগ্রেড করুন।",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "সম্ভবত পরে",
     "connectionError": "সংযোগ ত্রুটি",
@@ -269,7 +269,7 @@
     "composeEmpty": "পাঠানোর আগে একটি সংক্ষিপ্ত প্রশংসা লিখুন।",
     "complimentSendFailed": "প্রশংসা পাঠানো যায়নি। আবার চেষ্টা করুন।",
     "freeMonthlyMatchesLabel": "মাসিক বিনামূল্যে ম্যাচ:",
-    "monthlyUsed": "{count} / 3 ব্যবহৃত",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "এই শেয়ার করা প্রোফাইলটি এখন উপলব্ধ নয়।",
     "rewindAction": "শেষবার বাদ দেওয়া ফিরিয়ে নিন",
     "rewindLimit": "বিনামূল্যের রিওয়াইন্ড এখন উপলভ্য নয়। Premium-এ সীমাহীন রিওয়াইন্ড আছে।",
@@ -289,8 +289,8 @@
     "loadingConversations": "কথোপকথন লোড হচ্ছে...",
     "userUnavailable": "ব্যবহারকারী অনুপলব্ধ",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "{used} / ৩ ব্যবহৃত",
-    "monthlyLimitReached": "এই মাসে আপনি ৩টি ফ্রি ম্যাচের সীমায় পৌঁছে গেছেন। আনলিমিটেড ম্যাচের জন্য Premium-তে আপগ্রেড করুন!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {এই মাসে ১টি ফ্রি ম্যাচ বাকি} other {এই মাসে #টি ফ্রি ম্যাচ বাকি}}",
     "sortRecent": "সাম্প্রতিক সক্রিয়",
     "sortNewest": "নতুন প্রথম",
@@ -448,7 +448,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "চাঁদা ছাড়া মাসিক ম্যাচ সীমা পৌঁছে গেছে",
-    "monthlyLimitDesc": "এই মাসে আপনি ৩টি ফ্রি ম্যাচই ব্যবহার করে ফেলেছেন। আনলিমিটেড ম্যাচের জন্য আপগ্রেড করুন।",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "আপনি পছন্দ করেছেন",
     "noSentLikes": "কোনো বকেয়া পছন্দ নেই",
     "noSentLikesDesc": "আপনার পাঠানো পছন্দগুলি যা এখনও উত্তর দেওয়া হয়নি তা এখানে দেখা যাবে ।",
@@ -463,7 +463,7 @@
     "clearHistory": "ইতিহাস মুছুন",
     "startSwiping": "স্ওয়াইপ করা শুরু করুন",
     "freeMatchesLimit": "বিনামূল্যে ম্যাচের সীমা",
-    "freeMatchesLimitDesc": "আপনার এই মাসের ৩টি ফ্রি ম্যাচ শেষ হয়েছে। আনলিমিটেড ম্যাচ ও তাৎক্ষণিক মেসেজিংয়ের জন্য প্রিমিয়ামে আপগ্রেড করুন!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "এখনই আপগ্রেড করুন",
     "itsAMatch": "এটি একটি ম্যাচ!",
     "youBothLiked": "আপনি এবং {name} একে অপরকে পছন্দ করেছেন।",
@@ -685,7 +685,10 @@
       "boost5": "৫x শীর্ষ প্রোফাইল বুস্ট",
       "compliments5": "ম্যাচের আগে ৫টি সরাসরি প্রশংসা",
       "premiumBadge": "প্রিমিয়াম ব্যাজ",
-      "boostIncluded": "২৪ ঘণ্টার প্রোফাইল বুস্ট অন্তর্ভুক্ত"
+      "boostIncluded": "২৪ ঘণ্টার প্রোফাইল বুস্ট অন্তর্ভুক্ত",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "প্রিমিয়াম সদস্যপদ সফলভাবে সক্রিয় হয়েছে!",
     "packAdded": "প্যাক \"{plan}\" আপনার অ্যাকাউন্টে যোগ হয়েছে!",
@@ -1189,7 +1192,7 @@
     "safetyTitle": "নিরাপত্তা নির্দেশিকা",
     "safetySub": "আপনার নিরাপত্তাই আমাদের অগ্রাধিকার",
     "lastUpdated": "সর্বশেষ আপডেট:",
-    "lastUpdatedDate": "নভেম্বর ২০২৬",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← লগইনে ফিরে যান",
     "allRightsReserved": "© {year} Meetzo. সর্বস্বত্ব সংরক্ষিত।",
     "terms": "পরিষেবার শর্তাবলী",
@@ -1231,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "সাবস্ক্রিপশন ও পেমেন্ট",
-        "content": "Meetzo বিনামূল্যে এবং প্রিমিয়াম ফিচার প্রদান করে। বর্তমান মেয়াদ শেষ হওয়ার 24 ঘণ্টা আগে বাতিল না করলে প্রিমিয়াম সাবস্ক্রিপশন স্বয়ংক্রিয়ভাবে নবায়িত হয়। দাম পরিবর্তন হতে পারে। রিফান্ড Apple/Google/Stripe-এর নীতিমালা অনুযায়ী পরিচালিত হয়।"
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1278,7 +1281,7 @@
       {
         "id": "sharing",
         "title": "তথ্য ভাগাভাগি",
-        "content": "আমরা আপনার ব্যক্তিগত তথ্য বিক্রি করি না, এবং অ্যাপে কোনো বিজ্ঞাপন SDK বা তৃতীয়-পক্ষের অ্যানালিটিক্স নেই। তা কেবল এইসব ক্ষেত্রে ভাগ করা হয়:\n• অন্য সদস্যদের সাথে: আপনি যে প্রোফাইল তথ্য দেখাতে চান তা (নাম, বয়স, ছবি, বায়ো, আগ্রহ) এবং একটি কার্ডে যে দূরত্ব দেখানো হয়।\n• যে প্রোফাইল লিঙ্ক আপনি ভাগ করা বেছে নেন তার মাধ্যমে: ওই লিঙ্ক যার কাছেই থাক না কেন, তিনি সাইন-ইন ছাড়াই আপনার প্রোফাইলের ঠিক একই প্রকাশ্য রূপ খুলতে পারবেন — নাম, বয়স, ছবি, বায়ো ও আগ্রহ। ইনকগনিটো মোডে থাকা প্রোফাইল কিংবা মডারেশনাধীন প্রোফাইল কখনও এইভাবে দেখানো হয় না।\n• যেসব সেবা Meetzo চালু রাখে তাদের সাথে: Cloudflare (স্ট্যাটিক হোস্টিং ও এজ), Google Firebase (সাইন-ইন ও মোবাইল পুশ), VAPID-সহ ওয়েব পুশ (ব্রাউজার বিজ্ঞপ্তি), Resend (লেনদেনভিত্তিক ইমেইল), Razorpay ও Google Play (পেমেন্ট)।\n• আইনি কারণে: যখন আইন দ্বারা, আদালতের নির্দেশে, বা কারও অধিকার বা নিরাপত্তা রক্ষার্থে আবশ্যক।\n• ব্যবসায়িক হস্তান্তরের সময়: একীভূতকরণ বা অধিগ্রহণ, আপনাকে জানানো হবে।"
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• অন্য সদস্যদের সাথে: আপনি যে প্রোফাইল তথ্য দেখাতে চান তা (নাম, বয়স, ছবি, বায়ো, আগ্রহ) এবং একটি কার্ডে যে দূরত্ব দেখানো হয়।\n• যে প্রোফাইল লিঙ্ক আপনি ভাগ করা বেছে নেন তার মাধ্যমে: ওই লিঙ্ক যার কাছেই থাক না কেন, তিনি সাইন-ইন ছাড়াই আপনার প্রোফাইলের ঠিক একই প্রকাশ্য রূপ খুলতে পারবেন — নাম, বয়স, ছবি, বায়ো ও আগ্রহ। ইনকগনিটো মোডে থাকা প্রোফাইল কিংবা মডারেশনাধীন প্রোফাইল কখনও এইভাবে দেখানো হয় না।\n• যেসব সেবা Meetzo চালু রাখে তাদের সাথে: Cloudflare (স্ট্যাটিক হোস্টিং ও এজ), Google Firebase (সাইন-ইন ও মোবাইল পুশ), VAPID-সহ ওয়েব পুশ (ব্রাউজার বিজ্ঞপ্তি), Resend (লেনদেনভিত্তিক ইমেইল), Razorpay ও Google Play (পেমেন্ট)।\n• আইনি কারণে: যখন আইন দ্বারা, আদালতের নির্দেশে, বা কারও অধিকার বা নিরাপত্তা রক্ষার্থে আবশ্যক।\n• ব্যবসায়িক হস্তান্তরের সময়: একীভূতকরণ বা অধিগ্রহণ, আপনাকে জানানো হবে।"
       },
       {
         "id": "location",
@@ -1298,7 +1301,7 @@
       {
         "id": "cookies",
         "title": "কুকিজ ও ট্র্যাকিং",
-        "content": "অ্যাপে কোনো বিজ্ঞাপন SDK এবং কোনো তৃতীয়-পক্ষের অ্যানালিটিক্স স্ক্রিপ্ট চলে না। সাইন-ইনে একটি টোকন ব্যবহার হয় যা অ্যাপ আপনার ডিভাইসে রাখে এবং আমাদের API-তে প্রতিটি অনুরোধের সাথে পাঠায়, ক্রস-সাইট কুকি নয় — তাই আমাদের সার্ভার কখনো অন্য সাইটের কুকি পায় না, অন্য সাইটও আমাদের কুকি পড়তে পারে না। আমরা যা রাখি তা হলো আমাদের নিজস্ব সার্ভারে প্রথম-পক্ষের পরিচালনগত তথ্য: কোন রুট কল হয়েছে, কত সময় লেগেছে, এজ যে দেশ জানায়, এবং অ্যাপের ভিতরের ক্রিয়া যেমন একটি সোয়াইপ, ফাঁকা ডেক, বা ব্যর্থ চেকআউট। এই কাউন্টারগুলোর উপরেই ডেক র‍্যাঙ্কিং ও অ্যাডমিন কনসোল চলে, এবং ডেটা সংরক্ষণের সময়সূচি অনুযায়ী এগুলোর মেয়াদ শেষ হয়।"
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1334,6 +1337,11 @@
         "id": "contact",
         "title": "আমাদের সাথে যোগাযোগ করুন",
         "content": "প্রশ্ন আছে? privacy@meetzo.online ইমেইলে বা অ্যাপের সহায়তা বিভাগের মাধ্যমে আমাদের ডেটা সুরক্ষা কর্মকর্তার সাথে যোগাযোগ করুন। আপনার স্থানীয় ডেটা সুরক্ষা কর্তৃপক্ষের কাছে অভিযোগ দায়ের করারও আপনার অধিকার আছে।"
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

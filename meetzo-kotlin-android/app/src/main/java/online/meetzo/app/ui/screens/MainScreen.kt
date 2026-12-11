@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -61,6 +62,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import online.meetzo.app.socket.ChatSocketManager
+import online.meetzo.app.ads.AdsConsentManager
+import online.meetzo.app.ads.FreeUserBannerAd
 import online.meetzo.app.ui.components.AnnouncementBanner
 import online.meetzo.app.ui.components.AppFeaturesDrawer
 import online.meetzo.app.ui.components.FeedbackModalDialog
@@ -104,6 +107,8 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
     val authUser by authViewModel.userData.observeAsState()
     val publicConfig by authViewModel.publicConfig.observeAsState()
     val myProfile by userViewModel.myProfile.observeAsState()
+    val canRequestAds by AdsConsentManager.canRequestAds.collectAsState()
+    val adsSdkReady by AdsConsentManager.adsSdkReady.collectAsState()
     val filterState by userViewModel.filterState.observeAsState()
     val matches by matchViewModel.matches.observeAsState(emptyList())
     val unreadNotifs by notificationsViewModel.unreadCount.observeAsState(0)
@@ -136,10 +141,19 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
         }
     }
 
+    LaunchedEffect(authUser?.uid, myProfile?.isPremiumActive) {
+        if (!authUser?.uid.isNullOrBlank() && myProfile != null && myProfile?.isPremiumActive == false) {
+            (context as? android.app.Activity)?.let(AdsConsentManager::requestConsent)
+        }
+    }
+
     val unreadChats = remember(matches, myProfile?.uid, authUser?.uid) {
         val uid = myProfile?.uid ?: authUser?.uid.orEmpty()
         matches.count { uid.isNotBlank() && uid in it.unreadBy }
     }
+    val isPremium = myProfile?.isPremiumActive == true
+    val ownCountry = (myProfile?.country?.takeIf { it.isNotBlank() }
+        ?: myProfile?.location?.substringAfterLast(',')?.trim()).orEmpty()
 
     val tabs = listOf(
         MainTabItem(I18nManager.t("nav.discover", "Discover"), Icons.Filled.LocalFireDepartment),
@@ -208,6 +222,15 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
             bottomBar = {
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp, shadowElevation = 4.dp) {
                     Column {
+                        if (
+                            selectedTab == 0 &&
+                            myProfile != null &&
+                            myProfile?.isPremiumActive == false &&
+                            canRequestAds &&
+                            adsSdkReady
+                        ) {
+                            FreeUserBannerAd()
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(
                             modifier = Modifier
@@ -288,13 +311,21 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
     if (filterSheetOpen) {
         GlobalFilterSheet(
             current = filterState ?: DiscoverFilterState(),
-            onApply = { nextFilters ->
+            onApply = { selectedFilters ->
                 filterSheetOpen = false
+                val nextFilters = if (isPremium) selectedFilters else selectedFilters.copy(
+                    anywhere = false,
+                    locationTarget = "country",
+                    country = ownCountry,
+                    countries = ownCountry.takeIf { it.isNotBlank() }?.let(::listOf).orEmpty()
+                )
                 userViewModel.updateFilters(nextFilters, myProfile?.uid ?: authUser?.uid)
                 scope.launch { userViewModel.getDiscover(limit = 20, filters = nextFilters) }
                 selectedTab = 0
             },
-            onDismiss = { filterSheetOpen = false }
+            onDismiss = { filterSheetOpen = false },
+            isPremium = isPremium,
+            ownCountry = ownCountry
         )
     }
 

@@ -98,7 +98,6 @@ import online.meetzo.app.utils.ProfileCatalog
 import online.meetzo.app.utils.ProfileOptions
 import online.meetzo.app.viewmodel.AuthViewModel
 import online.meetzo.app.viewmodel.UserViewModel
-import kotlin.math.roundToInt
 
 /**
  * Full 9-step onboarding wizard matching `meetzo-mobile/src/components/onboarding/OnboardingModal.tsx`.
@@ -118,8 +117,6 @@ import kotlin.math.roundToInt
 fun OnboardingScreen(onComplete: () -> Unit) {
     val userViewModel: UserViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
-    val authUser by authViewModel.userData.observeAsState()
-    val existingProfile by userViewModel.myProfile.observeAsState()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -127,7 +124,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     var step by remember { mutableIntStateOf(0) }
     val totalSteps = 9
 
-    var fullName by remember { mutableStateOf(authUser?.name ?: existingProfile?.fullName ?: "") }
+    var fullName by remember { mutableStateOf("") }
     var ageText by remember { mutableStateOf("") }
     var latitude by remember { mutableStateOf<Double?>(null) }
     var longitude by remember { mutableStateOf<Double?>(null) }
@@ -137,14 +134,13 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     var gpsStatus by remember { mutableStateOf<String?>(null) }
     var gpsErrorCode by remember { mutableStateOf<GpsErrorCode?>(null) }
     var gpsLoading by remember { mutableStateOf(false) }
-    var showCountryPicker by remember { mutableStateOf(false) }
 
     var gender by remember { mutableStateOf("") }
     val photos = remember { mutableStateListOf<String>() }
     var uploadingPhoto by remember { mutableStateOf(false) }
 
     var bio by remember { mutableStateOf("") }
-    var heightCm by remember { mutableFloatStateOf(170f) }
+    var heightText by remember { mutableStateOf("") }
     var includeHeight by remember { mutableStateOf(false) }
     var occupation by remember { mutableStateOf("") }
     var education by remember { mutableStateOf("") }
@@ -159,41 +155,16 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     var ethnicity by remember { mutableStateOf("") }
     var zodiac by remember { mutableStateOf("") }
 
-    val languages = remember { mutableStateListOf("english") }
+    val languages = remember { mutableStateListOf<String>() }
     val favorites = remember { mutableStateListOf<String>() }
     val interests = remember { mutableStateListOf<String>() }
 
-    var lookingFor by remember { mutableStateOf("everyone") }
-    var ageRange by remember { mutableStateOf(18f..35f) }
+    var lookingFor by remember { mutableStateOf("") }
+    var ageMinText by remember { mutableStateOf("") }
+    var ageMaxText by remember { mutableStateOf("") }
 
     var saving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        userViewModel.loadMyProfile()
-    }
-
-    LaunchedEffect(existingProfile) {
-        val p = existingProfile ?: return@LaunchedEffect
-        if (fullName.isBlank() && p.fullName.isNotBlank() && p.fullName != "New User") fullName = p.fullName
-        if (ageText.isBlank() && p.age != null) ageText = p.age.toString()
-        if (latitude == null && p.latitude != null) latitude = p.latitude
-        if (longitude == null && p.longitude != null) longitude = p.longitude
-        if (locationCountry.isBlank() && p.location.isNotBlank()) locationCountry = p.location
-        if (city.isBlank() && p.city.isNotBlank()) city = p.city
-        if (gender.isBlank() && !p.gender.isNullOrBlank()) gender = p.gender
-        if (photos.isEmpty() && p.photos.isNotEmpty()) photos.addAll(p.photos)
-        if (p.languages.isNotEmpty()) {
-            languages.clear()
-            languages.addAll(p.languages)
-        }
-        if (p.interests.isNotEmpty() && interests.isEmpty()) interests.addAll(p.interests)
-        if (p.favorites.isNotEmpty() && favorites.isEmpty()) favorites.addAll(p.favorites)
-        if (!p.lookingFor.isNullOrBlank()) lookingFor = p.lookingFor
-        if (p.ageMin != null && p.ageMax != null) {
-            ageRange = p.ageMin.coerceIn(18, 60).toFloat()..p.ageMax.coerceIn(18, 60).toFloat()
-        }
-    }
 
     fun captureLocation() {
         scope.launch {
@@ -208,7 +179,6 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 gpsStatus = "GPS locked (±${GeoHelper.formatAccuracy(fix.accuracyMeters)})"
                 val geo = GeoHelper.reverseGeocode(fix.latitude, fix.longitude)
                 if (geo != null) {
-                    if (geo.city.isNotBlank()) city = geo.city
                     val matchedCountry = ProfileCatalog.countries.firstOrNull {
                         it.equals(geo.country, ignoreCase = true)
                     } ?: geo.country
@@ -267,16 +237,20 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     }
 
     val parsedAge = ageText.toIntOrNull()
+    val parsedHeight = heightText.toIntOrNull()
+    val parsedAgeMin = ageMinText.toIntOrNull()?.takeIf { it in 18..60 }
+    val parsedAgeMax = ageMaxText.toIntOrNull()?.takeIf { it in 18..60 }
+    val ageRangeValid = parsedAgeMin != null && parsedAgeMax != null && parsedAgeMin <= parsedAgeMax
     val canProceed = when (step) {
         0 -> fullName.trim().length >= 2
         1 -> parsedAge != null && parsedAge in 18..99
         2 -> latitude != null && longitude != null && locationCountry.isNotBlank()
         3 -> gender.isNotBlank()
         4 -> photos.isNotEmpty() && !uploadingPhoto
-        5 -> true
+        5 -> !includeHeight || parsedHeight != null && parsedHeight in 140..215
         6 -> languages.isNotEmpty()
-        7 -> true
-        8 -> lookingFor.isNotBlank()
+        7 -> interests.isNotEmpty()
+        8 -> lookingFor.isNotBlank() && ageRangeValid
         else -> true
     }
 
@@ -289,14 +263,14 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 age = parsedAge,
                 gender = gender,
                 lookingFor = lookingFor,
-                ageMin = ageRange.start.roundToInt().coerceIn(18, 60),
-                ageMax = ageRange.endInclusive.roundToInt().coerceIn(18, 60),
+                ageMin = parsedAgeMin,
+                ageMax = parsedAgeMax,
                 bio = bio.trim().ifBlank { null },
                 location = locationCountry.trim(),
                 city = city.trim(),
                 latitude = latitude,
                 longitude = longitude,
-                height = if (includeHeight) heightCm.roundToInt() else null,
+                height = if (includeHeight) parsedHeight else null,
                 occupation = occupation.trim().ifBlank { null },
                 education = education.trim().ifBlank { null },
                 interests = interests.toList(),
@@ -447,13 +421,11 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         value = locationCountry,
                         onValueChange = { },
                         readOnly = true,
-                        label = { Text("Country") },
-                        trailingIcon = {
-                            TextButton(onClick = { showCountryPicker = true }) { Text("Select") }
-                        },
+                        label = { Text("Country (verified by GPS)") },
                         leadingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null) },
-                        modifier = Modifier.fillMaxWidth().clickable { showCountryPicker = true }
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    Text("Your country is set from your verified GPS location.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     OutlinedTextField(
                         value = city,
@@ -553,13 +525,26 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (includeHeight) "Height: ${heightCm.roundToInt()} cm" else "Height (optional)")
-                        TextButton(onClick = { includeHeight = !includeHeight }) {
-                            Text(if (includeHeight) "Clear" else "Set height")
+                        Text(if (includeHeight) "Height" else "Height (optional)")
+                        TextButton(onClick = {
+                            if (includeHeight) heightText = ""
+                            includeHeight = !includeHeight
+                        }) {
+                            Text(if (includeHeight) "Clear" else "Enter height")
                         }
                     }
                     if (includeHeight) {
-                        MeetzoSlider(value = heightCm, onValueChange = { heightCm = it }, valueRange = 140f..215f)
+                        OutlinedTextField(
+                            value = heightText,
+                            onValueChange = { heightText = it.filter(Char::isDigit).take(3) },
+                            label = { Text("Height in cm (140–215)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (heightText.isNotBlank() && (parsedHeight == null || parsedHeight !in 140..215)) {
+                            Text("Enter a height from 140 to 215 cm.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        }
                     }
                     OutlinedTextField(value = occupation, onValueChange = { occupation = it }, label = { Text("Occupation") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = education, onValueChange = { education = it }, label = { Text("Education") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -584,8 +569,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                             FilterChip(
                                 selected = selected,
                                 onClick = {
-                                    if (selected && languages.size > 1) languages.remove(key)
-                                    else if (!selected) languages.add(key)
+                                    if (selected) languages.remove(key) else languages.add(key)
                                 },
                                 label = { Text(label) }
                             )
@@ -605,7 +589,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                     }
                 }
                 7 -> {
-                    StepHeader("Your interests", "Pick things you love so we can find common ground.")
+                    StepHeader("Your interests", "Choose at least one interest so we can find common ground.")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ProfileOptions.popularInterests.forEach { tag ->
                             val selected = tag in interests
@@ -618,7 +602,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                     }
                 }
                 8 -> {
-                    StepHeader("Who would you like to meet?", "You can adjust these anytime in Profile or Filters.")
+                    StepHeader("Who would you like to meet?", "Choose your match preference and age range. You can change them later.")
                     ProfileOptions.lookingFor.forEach { (key, label) ->
                         val selected = lookingFor == key
                         Surface(
@@ -644,15 +628,28 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Age range: ${ageRange.start.roundToInt()} – ${ageRange.endInclusive.roundToInt()}",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    MeetzoRangeSlider(
-                        value = ageRange,
-                        onValueChange = { ageRange = it },
-                        valueRange = 18f..60f
-                    )
+                    Text("Preferred age range (18–60)", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = ageMinText,
+                            onValueChange = { ageMinText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Minimum age") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = ageMaxText,
+                            onValueChange = { ageMaxText = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Maximum age") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if ((ageMinText.isNotBlank() || ageMaxText.isNotBlank()) && !ageRangeValid) {
+                        Text("Enter ages from 18 to 60, with minimum not above maximum.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
                 }
             }
 
@@ -674,9 +671,10 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (step == 5 || step == 7) {
+                if (step == 5) {
                     OutlinedButton(
                         onClick = { step++ },
+                        enabled = canProceed,
                         modifier = Modifier.weight(1f).height(50.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) { Text("Skip") }
@@ -700,44 +698,6 @@ fun OnboardingScreen(onComplete: () -> Unit) {
         }
     }
 
-    if (showCountryPicker) {
-        var countryQuery by remember { mutableStateOf("") }
-        val filtered = remember(countryQuery) {
-            ProfileCatalog.countries.filter { it.contains(countryQuery, ignoreCase = true) }
-        }
-        AlertDialog(
-            onDismissRequest = { showCountryPicker = false },
-            title = { Text("Select Country") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = countryQuery,
-                        onValueChange = { countryQuery = it },
-                        placeholder = { Text("Search country") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                    )
-                    LazyColumn(modifier = Modifier.height(280.dp)) {
-                        items(filtered) { c ->
-                            Text(
-                                text = c,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        locationCountry = c
-                                        showCountryPicker = false
-                                    }
-                                    .padding(vertical = 10.dp, horizontal = 4.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCountryPicker = false }) { Text("Close") }
-            }
-        )
-    }
 }
 
 @Composable

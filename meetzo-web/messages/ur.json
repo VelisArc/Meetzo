@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "دونوں پارٹنرز کی رضامندی ضروری ہے۔ جن دنوں دونوں ایک دوسرے کو پیغام بھیجتے ہیں اسکور بڑھتا ہے۔ دوسرے میچز اور ان سے چیٹ کے دن اسکور کم کرتے ہیں۔ پروفائل لنکس اور ممالک تبھی نظر آتے ہیں جب دونوں اجازت دیں۔",
+    "rules": "دونوں پارٹنرز کی رضامندی ضروری ہے۔ Couple Space میچ 10 پوائنٹس سے شروع ہوتا ہے۔ جس دن دونوں وہاں پیغام بھیجیں، 1 پوائنٹ ملتا ہے؛ جوڑے سے باہر ہر نئے میچ یا قبول شدہ دوست رابطے پر 10 اور باہر چیٹ کے ہر دن پر 1 پوائنٹ کم ہوتا ہے۔ صرف Meetzo کی سرگرمی شمار ہوتی ہے؛ ایپ سے باہر کے رویے کا اندازہ نہیں لگایا جاتا۔ پروفائل اور ملک صرف دونوں کی اجازت سے دکھائے جاتے ہیں۔",
     "signIn": "درجہ بندی دیکھنے کے لیے سائن ان کریں",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "پروفائل شیئرنگ بند کریں",
@@ -175,7 +175,7 @@
     "pushMatchBody": "{name} نے آپ سے میچ کیا",
     "dailyPicks": "آج کے منتخب",
     "monthlyLimitTitle": "آپ مہانہ بلی میچ کی حد تک پہنچ گئے ہیں",
-    "monthlyLimitDesc": "آپ نے اس مہینے کے تمام ۳ مفتوح میچ استعمال کر لیے ہیں۔ لامحدود میچ کے لیے اپ گریڈ کریں۔",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "شاید بعد میں",
     "connectionError": "کنکشن کی خرابی",
@@ -191,7 +191,7 @@
     "composeEmpty": "بھیجنے سے پہلے ایک مختصر تعریف لکھیں۔",
     "complimentSendFailed": "تعریف نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔",
     "freeMonthlyMatchesLabel": "ماہانہ مفت میچز:",
-    "monthlyUsed": "{count} / 3 استعمال ہو گئے",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "یہ شیئر شدہ پروفائل اس وقت دستیاب نہیں ہے۔",
     "rewindAction": "آخری اسکیپ واپس لیں",
     "rewindLimit": "مفت ری وائنڈ دستیاب نہیں ہے۔ Premium میں لامحدود ری وائنڈ شامل ہیں۔",
@@ -211,8 +211,8 @@
     "loadingConversations": "گفتگو لوڈ ہو رہی ہے...",
     "userUnavailable": "صارف دستیاب نہیں",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "{used} / ۳ استعمال",
-    "monthlyLimitReached": "آپ اس مہینے کی ۳ مفتوح میچ کی حد تک پہنچ گئے ہیں۔ لامحدود میچ کے لیے Premium پر اپ گریڈ کریں!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {اس مہینے میں 1 مفتوح میچ باقی ہے} other {اس مہینے میں # مفتوح میچ باقی ہیں}}",
     "sortRecent": "حالیہ فعال",
     "sortNewest": "تازہ ترین پہلے",
@@ -518,7 +518,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "آپ مہانہ بلی میچ کی حد تک پہنچ گئے ہیں",
-    "monthlyLimitDesc": "آپ نے اس مہینے کے تمام ۳ مفتوح میچ استعمال کر لیے ہیں۔ لامحدود میچ کے لیے اپ گریڈ کریں۔",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "آپ کو پسند آیا",
     "noSentLikes": "کوئی زیر التوا لائکس نہیں",
     "noSentLikesDesc": "آپ نے جو لائیکس بھیجے ہیں جن کا ابھی تک جواب نہیں دیا گیا ہے وہ یہاں ظاہر ہوتے ہیں ۔",
@@ -533,7 +533,7 @@
     "clearHistory": "تاریخ صاف کریں",
     "startSwiping": "سووائپ کرنا شروع کریں",
     "freeMatchesLimit": "مفت میچ کی حد",
-    "freeMatchesLimitDesc": "آپ کے اس ماہ کے 3 مفت میچ ختم ہو گئے۔ لامحدود میچز اور فوری پیغام رسانی کے لیے پریمیم میں اپ گریڈ کریں۔",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "ابھی اپ گریڈ کریں",
     "itsAMatch": "یہ ایک میچ ہے!",
     "youBothLiked": "آپ اور {name} نے ایک دوسرے کو پسند کیا۔",
@@ -755,7 +755,10 @@
       "boost5": "5x ٹاپ پروفائل بوسٹس",
       "compliments5": "میچ سے پہلے 5 براہ راست تعریفیں",
       "premiumBadge": "پریمیم بیج",
-      "boostIncluded": "24 گھنٹے کا پروفائل بوسٹ شامل"
+      "boostIncluded": "24 گھنٹے کا پروفائل بوسٹ شامل",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "پریمیم ممبرشپ کامیابی سے فعال ہو گئی!",
     "packAdded": "پیک \"{plan}\" آپ کے اکاؤنٹ میں شامل ہو گیا!",
@@ -1286,7 +1289,7 @@
     "safetyTitle": "حفاظتی ہدایات",
     "safetySub": "آپ کی حفاظت ہماری اولین ترجیح ہے",
     "lastUpdated": "آخری اپ ڈیٹ:",
-    "lastUpdatedDate": "نومبر 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← لاگ ان پر واپس",
     "allRightsReserved": "© {year} Meetzo. جملہ حقوق محفوظ ہیں۔",
     "terms": "خدمات کی شرائط",
@@ -1328,7 +1331,7 @@
       {
         "id": "subscriptions",
         "title": "سبسکرپشنز اور ادائیگیاں",
-        "content": "Meetzo مفت اور پریمیم خصوصیات پیش کرتا ہے۔ پریمیم سبسکرپشنز خودکار طور پر تجدید ہوتی ہیں جب تک کہ موجودہ مدت کے ختم ہونے سے 24 گھنٹے پہلے منسوخ نہ کیا جائے۔ قیمتیں تبدیل ہو سکتی ہیں۔ رقم کی واپسی Apple/Google/Stripe کی پالیسیوں کے مطابق کی جاتی ہے۔"
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1375,7 +1378,7 @@
       {
         "id": "sharing",
         "title": "معلومات کا اشتراک",
-        "content": "ہم آپ کا ذاتی ڈیٹا فروخت نہیں کرتے، اور ایپ میں کوئی اشتہاری SDK یا تیسری پارٹی کا اینالیٹکس موجود نہیں ہے۔ یہ صرف ان حالات میں شیئر کیا جاتا ہے:\n• دیگر اراکین کے ساتھ: وہ پروفائل معلومات جنہیں آپ دکھانے کا انتخاب کرتے ہیں (نام، عمر، تصاویر، تعارف، دلچسپیاں) اور کارڈ پر جو فاصلہ دکھایا جاتا ہے۔\n• اس پروفائل لنک کے ذریعے جسے آپ خود شیئر کرتے ہیں: وہ لنک جس کے پاس بھی ہو، وہ بغیر سائن اِن کیے آپ کی پروفائل کا وہی عوامی منظر کھول سکتا ہے (نام، عمر، تصاویر، تعارف، دلچسپیاں)۔ انکگنیٹو موڈ والی پروفائلز اور موڈریشن میں موجود پروفائلز اس طریقے سے کبھی نہیں دکھائی جاتیں۔\n• ان خدمات کے ساتھ جو Meetzo کو چلاتی ہیں: Cloudflare (اسٹیٹک ہوسٹنگ اور edge)، Google Firebase (سائن اِن اور موبائل پش)، VAPID کے ساتھ ویب پش (براؤزر اطلاعات)، Resend (لین دین کی ای میلز)، Razorpay اور Google Play (ادائیگیاں)۔\n• قانونی وجوہات کی بنا پر: جب قانون کے تقاضا ہو، عدالتی حکم ہو، یا کسی کے حقوق یا تحفظ کے لیے ضروری ہو۔\n• کاروباری منتقلی میں: انضمام یا حصول کی صورت میں، آپ کو اطلاع دے کر۔"
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• دیگر اراکین کے ساتھ: وہ پروفائل معلومات جنہیں آپ دکھانے کا انتخاب کرتے ہیں (نام، عمر، تصاویر، تعارف، دلچسپیاں) اور کارڈ پر جو فاصلہ دکھایا جاتا ہے۔\n• اس پروفائل لنک کے ذریعے جسے آپ خود شیئر کرتے ہیں: وہ لنک جس کے پاس بھی ہو، وہ بغیر سائن اِن کیے آپ کی پروفائل کا وہی عوامی منظر کھول سکتا ہے (نام، عمر، تصاویر، تعارف، دلچسپیاں)۔ انکگنیٹو موڈ والی پروفائلز اور موڈریشن میں موجود پروفائلز اس طریقے سے کبھی نہیں دکھائی جاتیں۔\n• ان خدمات کے ساتھ جو Meetzo کو چلاتی ہیں: Cloudflare (اسٹیٹک ہوسٹنگ اور edge)، Google Firebase (سائن اِن اور موبائل پش)، VAPID کے ساتھ ویب پش (براؤزر اطلاعات)، Resend (لین دین کی ای میلز)، Razorpay اور Google Play (ادائیگیاں)۔\n• قانونی وجوہات کی بنا پر: جب قانون کے تقاضا ہو، عدالتی حکم ہو، یا کسی کے حقوق یا تحفظ کے لیے ضروری ہو۔\n• کاروباری منتقلی میں: انضمام یا حصول کی صورت میں، آپ کو اطلاع دے کر۔"
       },
       {
         "id": "location",
@@ -1395,7 +1398,7 @@
       {
         "id": "cookies",
         "title": "کوکیز اور ٹریکنگ",
-        "content": "ایپ میں نہ کوئی اشتہاری SDK چلتا ہے نہ تیسری پارٹی کا اینالیٹکس اسکرپٹ۔ سائن اِن ایک ایسے ٹوکن کا استعمال کرتا ہے جو ایپ آپ کے ڈیوائس پر رکھتی ہے اور ہر درخواست کے ساتھ ہماری API کو بھیجتی ہے، سائٹس کے درمیان کوک نہیں — لہٰذا ہمارے سروروں تک کبھی کسی دوسری سائٹ کا کوک نہیں آتا اور دوسری سائٹیں ہمارا کوک نہیں پڑھ سکتیں۔ ہم جو رکھتے ہیں وہ ہمارے اپنے سرور پر فرسٹ پارٹی آپریشنل ڈیٹا ہے: کون سا روٹ کال ہوا، اسے کتنا وقت لگا، edge نے جو ملک بتایا، اور ایپ کے اندر کے اعمال جیسے سوائپ، خالی ڈیک یا ناکام چیک آؤٹ۔ انہی کاؤنٹرز پر ڈیک رینکنگ اور ایڈمن کنسول چلتا ہے، اور ڈیٹا کی برقراری کے شیڈول کے مطابق یہ وقت گزرنے پر ختم ہو جاتے ہیں۔"
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1431,6 +1434,11 @@
         "id": "contact",
         "title": "ہم سے رابطہ کریں",
         "content": "سوالات؟ ہمارے ڈیٹا پروٹیکشن آفیسر سے privacy@meetzo.online یا ایپ کے سپورٹ سیکشن کے ذریعے رابطہ کریں۔ آپ کو اپنے مقامی ڈیٹا پروٹیکشن اتھارٹی کے پاس شکایت درج کرنے کا بھی حق حاصل ہے۔"
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [
@@ -1950,7 +1958,7 @@
     "heroSecondary": "میرے پاس پہلے سے اکاؤنٹ ہے",
     "heroFactOne": "ہر روز 10 مفت لائکس",
     "heroFactTwo": "اپنے میچز کے ساتھ براہِ راست چیٹ",
-    "heroFactThree": "20 زبانیں، کوئی اشتہار نہیں",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "آپ کا ڈیک کیسے بنتا ہے",
     "deckLead": "تین مراحل، اسی ترتیب میں۔ آپ کس کو دیکھیں گے یہ اور کچھ طے نہیں کرتا۔",
     "deckStageOne": "آپ کے فلٹر",
@@ -1978,10 +1986,10 @@
     "privacyLead": "پیغامات Meetzo کے سرورز پر محفوظ اور HTTPS کے ذریعے بھیجے جاتے ہیں۔ چیٹس اینڈ ٹو اینڈ انکرپٹڈ نہیں ہیں۔",
     "privacyOne": "نئی چیٹس Meetzo سرورز پر پڑھنے کے قابل شکل میں محفوظ ہوتی ہیں۔ پرانا خفیہ کردہ پیغام صرف تب بحال ہوسکتا ہے جب اصل کلید یا پرانا بیک اپ دستیاب ہو؛ نئی چیٹ کلید کا بیک اپ نہیں بنایا جاتا۔",
     "privacyTwo": "نئے چیٹ پیغامات Meetzo سرورز پر محفوظ ہوتے ہیں؛ مدت اکاؤنٹ اور چیٹ کی ترتیبات کے مطابق ہے۔",
-    "privacyThree": "کوئی اشتہار، ٹریکنگ پکسل یا آپ کی سرگرمی پر تیسرے فریق کا تجزیہ نہیں۔ سب کچھ ایکسپورٹ کریں، یا سیٹنگز سے اکاؤنٹ اور اس سے جڑی ہر قطار حذف کریں۔",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "بلاک، رپورٹ اور ان میچ ایک ٹیپ پر ہیں، اور کسی بھی موڈریشن فیصلے کے خلاف اپیل کی جا سکتی ہے۔",
     "plansTitle": "مفت ایک حقیقی پلان ہے",
-    "plansLead": "روز دس لائکس، فلٹر، روزانہ انتخاب، چیٹ اور تصدیق بلا قیمت۔ Premium سہولت اور پہنچ خریدتا ہے، ڈیک کبھی نہیں۔",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "مفت",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "ہر روز 10 لائکس",
@@ -2006,7 +2014,7 @@
     "faqTwoQ": "مجھے اتنی کم پروفائلیں کیوں دکھتی ہیں؟",
     "faqTwoA": "ڈیک صرف آپ کے فلٹر کے اندر کے لوگ دکھاتا ہے، اور مجموعہ بھرنے کے لیے نہیں اصل اکاؤنٹس کا ہے۔ عمر کی حد یا فاصلہ بڑھائیں — خالی ڈیک تقریباً ہمیشہ فلٹر کی وجہ سے ہوتا ہے، ایپ کی نہیں۔",
     "faqThreeQ": "کیا آپ میرا ڈیٹا بیچتے ہیں؟",
-    "faqThreeA": "نہیں۔ کوئی اشتہار نہیں اور تیسرے فریق کا تجزیہ نہیں۔ یہاں صرف Premium بیچا جاتا ہے۔",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "فون بدلنے پر میری چیٹس کا کیا ہوتا ہے؟",
     "faqFourA": "نئی چیٹس Meetzo سرورز پر پڑھنے کے قابل شکل میں محفوظ ہوتی ہیں۔ پرانا خفیہ کردہ پیغام صرف تب بحال ہوسکتا ہے جب اصل کلید یا پرانا بیک اپ دستیاب ہو؛ نئی چیٹ کلید کا بیک اپ نہیں بنایا جاتا۔",
     "faqFiveQ": "میں تصدیق کیسے کرواؤں، یا کسی کو رپورٹ کیسے کروں؟",

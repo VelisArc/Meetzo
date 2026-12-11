@@ -888,7 +888,7 @@ export default function DiscoverPage() {
                         const now = new Date();
                         return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
                       }).length + 1,
-                      3
+                      1
                     ),
                   })}
                 </span>

@@ -1133,7 +1133,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
             item {
                 PremiumHeroBanner(
                     title = "Global Couple Leaderboard",
-                    subtitle = "Celebrate connection streaks, check-ins, and milestones together.",
+                    subtitle = "Both partners opt in. Start with 10 points for your Couple Space match, gain 1 on days you both chat, and lose points for new matches, accepted friend links, or chat outside your Couple Space. Only Meetzo activity counts.",
                     badgeText = "${period.replaceFirstChar { it.uppercase() }} Standings",
                     icon = Icons.Filled.Favorite,
                     stats = listOf(
@@ -1228,7 +1228,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
                                 rank = e.rank.coerceAtLeast(1),
                                 title = e.displayTitle,
                                 subtitle = e.countries.firstOrNull().orEmpty(),
-                                metric = "${e.score}/100",
+                                metric = "${e.score} pts",
                                 isOwn = e.own
                             )
                         }
@@ -1248,7 +1248,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
                                 if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
-                                Text("${entry.score}/100", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                                Text("${entry.score} pts", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                             }
                         }
                     }

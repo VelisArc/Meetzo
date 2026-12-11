@@ -96,7 +96,7 @@ fun PremiumScreen(
             item {
                 PremiumHeroBanner(
                     title = if (profile?.isPremiumActive == true) "Premium Active (${profile?.planTier})" else "Unlock Meetzo Premium",
-                    subtitle = "Unlimited likes, see who liked you, advanced filters, weekly Super Likes, and Priority discovery.",
+                    subtitle = "Ad-free app access, discovery across countries, unlimited matches and likes, advanced filters, and weekly Super Likes.",
                     badgeText = if (profile?.isPremiumActive == true) "VIP Member" else "Global Membership",
                     icon = Icons.Filled.WorkspacePremium,
                     stats = listOf(

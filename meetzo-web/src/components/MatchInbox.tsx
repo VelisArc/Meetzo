@@ -307,7 +307,7 @@ export default function MatchInbox({
             <span className="flex min-w-0 items-center gap-2">
               <Crown size={15} className="shrink-0 text-amber-700" />
               <span className="truncate" title={t("monthlyFreeTitle")}>{t("monthlyFreeTitle")}</span>
-              <span className="shrink-0 font-bold">{t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) })}</span>
+              <span className="shrink-0 font-bold">{t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 1)) })}</span>
             </span>
             <button type="button" onClick={() => router.push("/premium")} className="min-h-10 shrink-0 rounded-lg px-1 font-bold text-amber-900 hover:underline">
               {t("upgrade")}

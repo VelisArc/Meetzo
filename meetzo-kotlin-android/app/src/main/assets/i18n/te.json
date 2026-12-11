@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "భాగస్వాములు ఇద్దరూ అంగీకరించాలి. ఇద్దరూ ఒకరికొకరు సందేశాలు పంపిన రోజుల్లో స్కోరు పెరుగుతుంది. ఇతరులతో మ్యాచ్ అయినప్పుడు లేదా చాట్ చేసిన రోజుల్లో స్కోరు తగ్గుతుంది. ఇద్దరూ అనుమతిస్తేనే ప్రొఫైల్ లింకులు, దేశాలు కనిపిస్తాయి.",
+    "rules": "ఇద్దరు భాగస్వాములు అంగీకరించాలి. Couple Space మ్యాచ్ 10 పాయింట్లతో ప్రారంభమవుతుంది. ఇద్దరూ అక్కడ సందేశం పంపిన ప్రతి రోజుకు 1 పాయింట్ వస్తుంది; జంటకు వెలుపల ప్రతి కొత్త మ్యాచ్ లేదా అంగీకరించిన స్నేహితుల కనెక్షన్‌కు 10 పాయింట్లు, బయట చాట్ చేసిన ప్రతి రోజుకు 1 పాయింట్ తగ్గుతుంది. Meetzo కార్యకలాపాలనే లెక్కిస్తాం; యాప్ వెలుపలి ప్రవర్తనను ఊహించము. ఇద్దరూ అనుమతిస్తేనే ప్రొఫైళ్లు, దేశాలు కనిపిస్తాయి.",
     "signIn": "ర్యాంకింగ్స్ చూడటానికి సైన్ ఇన్ చేయండి",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "ప్రొఫైల్ షేరింగ్ ఆపండి",
@@ -60,7 +60,7 @@
     "heroSecondary": "నాకు ఇప్పటికే ఖాతా ఉంది",
     "heroFactOne": "ప్రతిరోజూ 10 ఉచిత లైక్‌లు",
     "heroFactTwo": "మీ మ్యాచ్‌లతో నేరుగా చాట్",
-    "heroFactThree": "20 భాషలు, ప్రకటనలు లేవు",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "మీ డెక్ ఎలా నిర్మించబడుతుంది",
     "deckLead": "మూడు దశలు, ఈ క్రమంలో. మీరు ఎవరిని చూస్తారో మరేదీ నిర్ణయించదు.",
     "deckStageOne": "మీ ఫిల్టర్లు",
@@ -88,10 +88,10 @@
     "privacyLead": "సందేశాలు Meetzo సర్వర్లలో నిల్వ చేయబడి HTTPS ద్వారా పంపబడతాయి. చాట్ ఎండ్-టు-ఎండ్ ఎన్‌క్రిప్ట్ చేయబడదు.",
     "privacyOne": "కొత్త చాట్‌లు Meetzo సర్వర్లలో చదవగలిగే రూపంలో నిల్వ చేయబడతాయి. పాత ఎన్‌క్రిప్ట్ చేసిన సందేశం అసలు కీ లేదా పాత బ్యాకప్ ఉంటేనే తిరిగి పొందవచ్చు; కొత్త చాట్ కీ బ్యాకప్‌లు సృష్టించబడవు.",
     "privacyTwo": "కొత్త చాట్ సందేశాలు Meetzo సర్వర్లలో నిల్వ ఉంటాయి; నిల్వ వ్యవధి ఖాతా మరియు చాట్ సెట్టింగ్‌లపై ఆధారపడి ఉంటుంది.",
-    "privacyThree": "ప్రకటనలు, ట్రాకింగ్ పిక్సెల్‌లు లేదా మీ యాక్టివిటీపై మూడవ పక్ష విశ్లేషణ లేదు. అన్నింటినీ ఎగుమతి చేయండి, లేదా సెట్టింగ్‌ల నుండి ఖాతాను మరియు దానికి జోడించిన ప్రతి వరుసను తొలగించండి.",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "బ్లాక్, రిపోర్ట్ మరియు అన్‌మ్యాచ్ ఒక ట్యాప్ దూరంలో, ఏ మాడరేషన్ నిర్ణయానికైనా అప్పీల్ చేయవచ్చు.",
     "plansTitle": "ఉచితం ఒక నిజమైన ప్లాన్",
-    "plansLead": "రోజుకు పది లైక్‌లు, ఫిల్టర్లు, రోజువారీ ఎంపికలు, చాట్ మరియు ధృవీకరణ ఉచితం. Premium సౌలభ్యం మరియు చేరుకోవడాన్ని కొంటుంది, డెక్‌ను ఎప్పుడూ కాదు.",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "ఉచితం",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "ప్రతిరోజూ 10 లైక్‌లు",
@@ -116,7 +116,7 @@
     "faqTwoQ": "నాకు ఇంత తక్కువ ప్రొఫైల్‌లు ఎందుకు కనిపిస్తాయి?",
     "faqTwoA": "డెక్ మీ ఫిల్టర్లలో ఉన్నవారిని మాత్రమే చూపిస్తుంది, మరియు సమూహం నింపడం కాదు నిజమైన ఖాతాలు. వయస్సు పరిధి లేదా దూరాన్ని పెంచండి — ఖాళీ డెక్ దాదాపు ఎప్పుడూ ఫిల్టర్ వల్లే, యాప్ వల్ల కాదు.",
     "faqThreeQ": "మీరు నా డేటాను అమ్ముతారా?",
-    "faqThreeA": "లేదు. ప్రకటనలు లేవు, మూడవ పక్ష విశ్లేషణ లేదు. ఇక్కడ అమ్మేది Premium మాత్రమే.",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "ఫోన్ మార్చితే నా చాట్‌లకు ఏమవుతుంది?",
     "faqFourA": "కొత్త చాట్‌లు Meetzo సర్వర్లలో చదవగలిగే రూపంలో నిల్వ చేయబడతాయి. పాత ఎన్‌క్రిప్ట్ చేసిన సందేశం అసలు కీ లేదా పాత బ్యాకప్ ఉంటేనే తిరిగి పొందవచ్చు; కొత్త చాట్ కీ బ్యాకప్‌లు సృష్టించబడవు.",
     "faqFiveQ": "నేను ఎలా ధృవీకరించబడతాను, లేదా ఎవరినైనా ఎలా రిపోర్ట్ చేయాలి?",
@@ -253,7 +253,7 @@
     "pushMatchBody": "{name} మీతో మ్యాచ్ అయ్యారు",
     "dailyPicks": "నేటి ఎంపికలు",
     "monthlyLimitTitle": "మాసిక ఉచిత మ్యాచ్ పరిమితిని చేరుకున్నారు",
-    "monthlyLimitDesc": "ఈ నెలలోని 3 ఉచిత మ్యాచ్‌లనూ మీరు వాడేశారు. అన‌limited మ్యాచ్‌ల కోసం అప్‌గ్రేడ్ చేయండి.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "తర్వాత చూద్దాం",
     "connectionError": "కనెక్షన్ దోషం",
@@ -269,7 +269,7 @@
     "composeEmpty": "పంపే ముందు ఒక చిన్న ప్రశంస రాయండి.",
     "complimentSendFailed": "ప్రశంస పంపలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
     "freeMonthlyMatchesLabel": "నెలవారీ ఉచిత మ్యాచ్‌లు:",
-    "monthlyUsed": "{count} / 3 వాడినవి",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "ఈ షేర్ చేసిన ప్రొఫైల్ ప్రస్తుతం అందుబాటులో లేదు.",
     "rewindAction": "చివరిగా స్కిప్ చేసినదాన్ని వెనక్కి తీసుకోండి",
     "rewindLimit": "ఉచితంగా వెనక్కి తీసుకునే అవకాశం అందుబాటులో లేదు. Premiumలో అపరిమిత అవకాశాలు ఉన్నాయి.",
@@ -289,8 +289,8 @@
     "loadingConversations": "సంభాషణలు లోడ్ అవుతున్నాయి...",
     "userUnavailable": "వాడుకరి అందుబాటులో లేరు",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "{used} / 3 వాడబడ్డాయి",
-    "monthlyLimitReached": "ఈ నెలలో 3 ఉచిత మ్యాచ్‌ల పరిమితిని చేరుకున్నారు. పరిమితి లేని మ్యాచ్‌ల కోసం Premium‌కు అప్‌గ్రేడ్ చేయండి!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {ఈ నెలలో 1 ఉచిత మ్యాచ్ మిగిలింది} other {ఈ నెలలో # ఉచిత మ్యాచ్‌లు మిగిలాయి}}",
     "sortRecent": "ఇటీవలే యాక్టివ్",
     "sortNewest": "కొత్తవి ముందు",
@@ -448,7 +448,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "మాసిక ఉచిత మ్యాచ్ పరిమితిని చేరుకున్నారు",
-    "monthlyLimitDesc": "ఈ నెలలోని 3 ఉచిత మ్యాచ్‌లనూ మీరు వాడేశారు. పరిమితి లేని మ్యాచ్‌ల కోసం అప్‌గ్రేడ్ చేయండి.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "మీరు ఇష్టపడ్డారు",
     "noSentLikes": "పెండింగ్ ‌ లో ఉన్న ఇష్టాలు ఏవీ లేవు",
     "noSentLikesDesc": "ఇంకా సమాధానం ఇవ్వని మీరు పంపిన ఇష్టాలు ఇక్కడ కనిపిస్తాయి.",
@@ -463,7 +463,7 @@
     "clearHistory": "చరిత్రను తొలగించు",
     "startSwiping": "స్వైప్ చేయడం ప్రారంభించండి",
     "freeMatchesLimit": "ఉచిత మ్యాచ్‌ల పరిమితి",
-    "freeMatchesLimitDesc": "ఈ నెల మీ 3 ఉచిత మ్యాచ్‌లు పూర్తయ్యాయి. అపరిమిత మ్యాచ్‌లు మరియు తక్షణ సందేశాల కోసం Premium కి అప్‌గ్రేడ్ అవ్వండి!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "ఇప్పుడే అప్‌గ్రేడ్",
     "itsAMatch": "ఇది ఒక మ్యాచ్!",
     "youBothLiked": "మీరు మరియు {name} మీరిద్దరూ ఒకరినొకరు ఇష్టపడ్డారు.",
@@ -685,7 +685,10 @@
       "boost5": "5x టాప్ ప్రొఫైల్ బూస్ట్‌లు",
       "compliments5": "మ్యాచ్‌కు ముందు 5 ప్రత్యక్ష ప్రశంసలు",
       "premiumBadge": "ప్రీమియం బ్యాడ్జ్",
-      "boostIncluded": "24 గంటల ప్రొఫైల్ బూస్ట్ చేర్చబడింది"
+      "boostIncluded": "24 గంటల ప్రొఫైల్ బూస్ట్ చేర్చబడింది",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "ప్రీమియం సభ్యత్వం విజయవంతంగా సక్రియమైంది!",
     "packAdded": "\"{plan}\" ప్యాక్ మీ ఖాతాకు జోడించబడింది!",
@@ -1189,7 +1192,7 @@
     "safetyTitle": "భద్రతా మార్గదర్శకాలు",
     "safetySub": "మీ భద్రత మాకు అత్యంత ప్రాధాన్యత",
     "lastUpdated": "చివరిగా నవీకరించినది:",
-    "lastUpdatedDate": "నవంబర్ 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← లాగిన్‌కి తిరిగి వెళ్లండి",
     "allRightsReserved": "© {year} Meetzo. అన్ని హక్కులు ప్రత్యేకించబడ్డాయి.",
     "terms": "సేవా నిబంధనలు",
@@ -1231,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "సబ్‌స్క్రిప్షన్‌లు & చెల్లింపులు",
-        "content": "Meetzo ఉచిత మరియు ప్రీమియం ఫీచర్లను అందిస్తుంది. ప్రీమియం సబ్‌స్క్రిప్షన్‌లు ప్రస్తుత వ్యవధి ముగిసే 24 గంటల ముందు రద్దు చేయకపోతే స్వయంచాలకంగా పునరుద్ధరించబడతాయి. ధరలు మార్పుకు లోబడి ఉంటాయి. రీఫండ్‌లు Apple/Google/Stripe విధానాల ప్రకారం నిర్వహించబడతాయి."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1278,7 +1281,7 @@
       {
         "id": "sharing",
         "title": "సమాచార భాగస్వామ్యం",
-        "content": "మేము మీ వ్యక్తిగత డేటా అమ్మము, మరియు యాప్‌లో ఎలాంటి ప్రకటనల SDK లేదా మూడవ-పక్ష అనలిటిక్స్ లేవు. అది కేవలం క్రింది సందర్భాల్లో మాత్రమే షేర్ చేయబడుతుంది:\n• ఇతర సభ్యులతో: మీరు చూపించాలని ఎంచుకున్న ప్రొఫైల్ సమాచారం (పేరు, వయస్సు, ఫోటోలు, బయో, ఆసక్తులు) మరియు ఒక కార్డ్ చూపించే దూరం.\n• మీరు పంచుకోవాలని ఎంచుకున్న ప్రొఫైల్ లింక్ ద్వారా: ఆ లింక్ ఎవరి దగ్గర ఉన్నా, సైన్-ఇన్ లేకుండానే మీ ప్రొఫైల్‌లోని అదే బహిరంగ రూపాన్ని (పేరు, వయస్సు, ఫోటోలు, బయో, ఆసక్తులు) తెరిచి చూడవచ్చు. ఇన్‌కాగ్నిటో మోడ్‌లో ఉన్న ప్రొఫైల్‌లు, మాడరేషన్‌లో ఉన్న ప్రొఫైల్‌లు ఈ విధంగా ఎప్పటికీ చూపించబడవు.\n• Meetzo నడిపించే సేవలతో: Cloudflare (స్థిర హోస్టింగ్ మరియు ఎడ్జ్), Google Firebase (సైన్-ఇన్ మరియు మొబైల్ పుష్), VAPIDతో వెబ్ పుష్ (బ్రౌజర్ నోటిఫికేషన్లు), Resend (ట్రాన్సాక్షనల్ ఈమెయిల్లు), Razorpay మరియు Google Play (చెల్లింపులు).\n• చట్టపరమైన కారణాల వల్ల: చట్టం కోరినప్పుడు, న్యాయస్థాన ఆదేశం వచ్చినప్పుడు, లేదా ఎవరినైనా హక్కులు లేదా భద్రత రక్షించాల్సిన అవసరం వచ్చినప్పుడు.\n• వ్యాపార బదిలీలో: విలీనం లేదా స్వాధీనం జరిగినప్పుడు, మీకు సమాచారం ఇచ్చి."
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• ఇతర సభ్యులతో: మీరు చూపించాలని ఎంచుకున్న ప్రొఫైల్ సమాచారం (పేరు, వయస్సు, ఫోటోలు, బయో, ఆసక్తులు) మరియు ఒక కార్డ్ చూపించే దూరం.\n• మీరు పంచుకోవాలని ఎంచుకున్న ప్రొఫైల్ లింక్ ద్వారా: ఆ లింక్ ఎవరి దగ్గర ఉన్నా, సైన్-ఇన్ లేకుండానే మీ ప్రొఫైల్‌లోని అదే బహిరంగ రూపాన్ని (పేరు, వయస్సు, ఫోటోలు, బయో, ఆసక్తులు) తెరిచి చూడవచ్చు. ఇన్‌కాగ్నిటో మోడ్‌లో ఉన్న ప్రొఫైల్‌లు, మాడరేషన్‌లో ఉన్న ప్రొఫైల్‌లు ఈ విధంగా ఎప్పటికీ చూపించబడవు.\n• Meetzo నడిపించే సేవలతో: Cloudflare (స్థిర హోస్టింగ్ మరియు ఎడ్జ్), Google Firebase (సైన్-ఇన్ మరియు మొబైల్ పుష్), VAPIDతో వెబ్ పుష్ (బ్రౌజర్ నోటిఫికేషన్లు), Resend (ట్రాన్సాక్షనల్ ఈమెయిల్లు), Razorpay మరియు Google Play (చెల్లింపులు).\n• చట్టపరమైన కారణాల వల్ల: చట్టం కోరినప్పుడు, న్యాయస్థాన ఆదేశం వచ్చినప్పుడు, లేదా ఎవరినైనా హక్కులు లేదా భద్రత రక్షించాల్సిన అవసరం వచ్చినప్పుడు.\n• వ్యాపార బదిలీలో: విలీనం లేదా స్వాధీనం జరిగినప్పుడు, మీకు సమాచారం ఇచ్చి."
       },
       {
         "id": "location",
@@ -1298,7 +1301,7 @@
       {
         "id": "cookies",
         "title": "కుకీలు & ట్రాకింగ్",
-        "content": "యాప్‌లో ఎలాంటి ప్రకటనల SDK లేదా మూడవ-పక్ష అనలిటిక్స్ స్క్రిప్ట్ నడవదు. సైన్-ఇన్ అనేది యాప్ మీ పరికరంలో ఉంచి, మా APIకి ప్రతి అభ్యర్థనతో పంపే ఒక టోకెన్‌ను ఉపయోగిస్తుంది, సైట్ల మధ్య కూకీ కాదు; కాబట్టి మా సర్వర్లు ఎప్పటికీ మరొక సైట్ కూకీని అందుకోవు, మరొక సైట్లు మా కూకీని చదవలేవు. మేము నిజంగా నిల్వ చేసేది మా స్వంత సర్వర్‌పై ఫస్ట్-పార్టీ ఆపరేషనల్ డేటా: ఏ రూట్ అభ్యర్థించబడింది, దానికి ఎంత సమయం పట్టింది, ఎడ్జ్ నివేదించిన దేశం, మరియు యాప్ లోపలి చర్యలు — స్వైప్, ఖాళీ డెక్, విఫలమైన చెక్‌అవుట్ వంటివి. ఈ కౌంటర్ల మీదే డెక్ ర్యాంకింగ్ మరియు అడ్మిన్ కన్సోల్ నడుస్తాయి, మరియు డేటా నిలుపుదల షెడ్యూల్ ప్రకారం అవీ కాలం ముగిసి తొలగిపోతాయి."
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1334,6 +1337,11 @@
         "id": "contact",
         "title": "మమ్మల్ని సంప్రదించండి",
         "content": "ప్రశ్నలు? privacy@meetzo.online వద్ద మా డేటా రక్షణ అధికారిని సంప్రదించండి లేదా అనువర్తనం యొక్క మద్దతు విభాగం ద్వారా. మీ స్థానిక డేటా రక్షణ అధికారితో ఫిర్యాదు చేసే హక్కు కూడా మీకు ఉంది."
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

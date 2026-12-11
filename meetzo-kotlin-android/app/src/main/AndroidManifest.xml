@@ -47,6 +47,11 @@
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/primary" />
 
+        <!-- AdMob App ID (the debug variant uses Google's sample ID). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="@string/admob_app_id" />
+
         <!-- Google Sign In -->
         <meta-data
             android:name="com.google.android.gms.auth.api.signin.client_id"

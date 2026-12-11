@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "الترتيب يتطلب موافقة الطرفين. تزيد النقاط في الأيام التي يتبادل فيها الشريكان الرسائل، وتنخفض عند المطابقات أو الدردشات خارج العلاقة. لا تظهر روابط الملفات الشخصية والبلدان إلا بموافقتهما.",
+    "rules": "يجب أن يوافق الشريكان. يبدأ تطابق Couple Space بـ10 نقاط. اكسب نقطة عن كل يوم يرسل فيه كلاكما رسالة هناك؛ واخسر 10 لكل تطابق جديد أو اتصال صداقة مقبول خارج الزوج، ونقطة لكل يوم يتحدث فيه أحدكما في مكان آخر. تُحتسب أنشطة Meetzo فقط. لا تظهر الروابط والبلدان إلا بموافقة الطرفين.",
     "signIn": "سجّل الدخول لعرض الترتيب",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "إيقاف مشاركة الملف الشخصي",
@@ -60,7 +60,7 @@
     "heroSecondary": "لديّ حساب بالفعل",
     "heroFactOne": "10 إعجابات مجانية يوميًا",
     "heroFactTwo": "دردشة مباشرة مع الأشخاص الذين تطابقت معهم",
-    "heroFactThree": "20 لغة، بلا إعلانات",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "كيف تُبنى بطاقاتك",
     "deckLead": "ثلاث مراحل، بهذا الترتيب. ولا شيء آخر يقرّر من ترى.",
     "deckStageOne": "فلاترك",
@@ -88,10 +88,10 @@
     "privacyLead": "تُخزَّن الرسائل على خوادم Meetzo وتُرسل عبر HTTPS. الدردشة ليست مشفّرة من الطرف إلى الطرف.",
     "privacyOne": "تُخزَّن المحادثات الجديدة بصيغة مقروءة على خوادم Meetzo. لا يمكن استعادة رسالة قديمة مشفّرة إلا إذا كان مفتاحها الأصلي أو نسخة احتياطية سابقة ما زال متاحًا؛ ولا تُنشأ نسخ جديدة لمفاتيح الدردشة.",
     "privacyTwo": "تُخزَّن الرسائل الجديدة على خوادم Meetzo، وتخضع مدة الاحتفاظ لإعدادات الحساب والدردشة.",
-    "privacyThree": "لا إعلانات، ولا وحدات تتبع، ولا تحليلات من جهات خارجية تتابع نشاطك. يمكنك تصدير كل شيء، أو حذف الحساب وكل ما يرتبط به، من الإعدادات.",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "الحظر والإبلاغ وإلغاء التطابق على بعد لمسة واحدة، ويمكنك الاعتراض على أي قرار إشرافي.",
     "plansTitle": "المجاني خطة حقيقية",
-    "plansLead": "عشرة إعجابات يوميًا، والفلاتر، والترشيحات اليومية، والدردشة، والتوثيق — كلها بلا مقابل. بريميوم يشتري الراحة ووصولًا أوسع، لا البطاقات نفسها.",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "مجاني",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "10 إعجابات يوميًا",
@@ -116,7 +116,7 @@
     "faqTwoQ": "لماذا أرى عددًا قليلًا من الملفات الشخصية؟",
     "faqTwoA": "لا تعرض البطاقات إلا الأشخاص داخل فلاترك، والمجموعة حسابات حقيقية لا أسماء للتملئة. وسّع الفئة العمرية أو المسافة — فالبطاقات الفارغة سببها الفلتر دائمًا تقريبًا، لا التطبيق.",
     "faqThreeQ": "هل تبيعون بياناتي؟",
-    "faqThreeA": "لا. لا إعلانات ولا تحليلات من جهات خارجية. بريميوم هو الوحيد المعروض للبيع هنا.",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "ماذا يحدث لدردشاتي إذا غيّرت هاتفي؟",
     "faqFourA": "تُخزَّن المحادثات الجديدة بصيغة مقروءة على خوادم Meetzo. لا يمكن استعادة رسالة قديمة مشفّرة إلا إذا كان مفتاحها الأصلي أو نسخة احتياطية سابقة ما زال متاحًا؛ ولا تُنشأ نسخ جديدة لمفاتيح الدردشة.",
     "faqFiveQ": "كيف أوثّق حسابي، أو أبلغ عن شخص؟",
@@ -264,7 +264,7 @@
     "pushMatchBody": "أعجب {name} بك",
     "dailyPicks": "اختيارات اليوم",
     "monthlyLimitTitle": "تم بلوغ الحد الشهري للمطابقات المجانية",
-    "monthlyLimitDesc": "لقد استخدمت جميع المطابقات المجانية الثلاث لهذا الشهر. قم بالترقية للحصول على مطابقات غير محدودة.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "التجديد",
     "later": "ربما لاحقًا",
     "connectionError": "خطأ في الاتصال",
@@ -280,7 +280,7 @@
     "composeEmpty": "يرجى كتابة مجاملة قصيرة قبل الإرسال.",
     "complimentSendFailed": "تعذر إرسال المجاملة. حاول مرة أخرى.",
     "freeMonthlyMatchesLabel": "المطابقات المجانية لهذا الشهر:",
-    "monthlyUsed": "{count} / 3 تم استخدامها",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "هذا الملف الشخصي المشترك غير متاح الآن.",
     "rewindAction": "التراجع عن آخر تخطٍّ",
     "rewindLimit": "التراجع المجاني غير متاح. يتضمن Premium تراجعات غير محدودة.",
@@ -441,8 +441,8 @@
     "loadingConversations": "جارٍ تحميل المحادثات...",
     "userUnavailable": "المستخدم غير متاح",
     "monthlyFreeTitle": "المطابقات المجانية الشهرية",
-    "monthlyBadge": "{used} / ٣ مستخدمة",
-    "monthlyLimitReached": "لقد بلغت الحد الأقصى من المطابقات المجانية الثلاثة لهذا الشهر. قم بالترقية إلى Premium للحصول على مطابقات غير محدودة!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {بقيت مطابقة مجانية واحدة هذا الشهر} other {بقيت # مطابقات مجانية هذا الشهر}}",
     "sortRecent": "الأكثر نشاطاً مؤخراً",
     "sortNewest": "الأحدث أولاً",
@@ -607,7 +607,7 @@
     "upgrade": "التجديد",
     "later": "ربما لاحقًا",
     "monthlyLimitTitle": "تم بلوغ الحد الشهري للمطابقات المجانية",
-    "monthlyLimitDesc": "لقد استخدمت جميع المطابقات المجانية الثلاث لهذا الشهر. قم بالترقية للحصول على مطابقات غير محدودة.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "أعجبك",
     "noSentLikes": "لا توجد إعجابات معلقة",
     "noSentLikesDesc": "تظهر هنا الإعجابات التي أرسلتها والتي لم تتم الإجابة عليها بعد.",
@@ -622,7 +622,7 @@
     "clearHistory": "مسح السجل",
     "startSwiping": "ابدأ التمرير",
     "freeMatchesLimit": "حد المطابقات المجانية",
-    "freeMatchesLimitDesc": "وصلت إلى 3 مطابقاتك المجانية لهذا الشهر. انتقل إلى Premium لمطابقات غير محدودة ومراسلة فورية!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "ترقية الآن",
     "itsAMatch": "إنه تطابق!",
     "youBothLiked": "أعجبتما أنت و{name} ببعضكما.",
@@ -844,7 +844,10 @@
       "boost5": "5x دفعات ملف شخصي مميزة",
       "compliments5": "5 مجاملات مباشرة قبل المطابقة",
       "premiumBadge": "شارة مميزة",
-      "boostIncluded": "تعزيز الملف الشخصي لمدة 24 ساعة مشمول"
+      "boostIncluded": "تعزيز الملف الشخصي لمدة 24 ساعة مشمول",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "تم تفعيل العضوية المميزة بنجاح!",
     "packAdded": "تمت إضافة الحزمة \"{plan}\" إلى حسابك!",
@@ -1375,7 +1378,7 @@
     "safetyTitle": "إرشادات السلامة",
     "safetySub": "سلامتك هي أولويتنا",
     "lastUpdated": "آخر تحديث:",
-    "lastUpdatedDate": "نوفمبر 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← رجوع إلى تسجيل الدخول",
     "allRightsReserved": "© {year} ميتزو. جميع الحقوق محفوظة.",
     "terms": "شروط الخدمة",
@@ -1417,7 +1420,7 @@
       {
         "id": "subscriptions",
         "title": "الاشتراكات والمدفوعات",
-        "content": "يقدم ميتزو ميزات مجانية ومميزة. تتجدد الاشتراكات المميزة تلقائيًا ما لم يتم إلغاؤها قبل 24 ساعة من نهاية الفترة الحالية. الأسعار قابلة للتغيير. تتم معالجة عمليات الاسترداد وفقًا لسياسات Apple/Google/Stripe."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1464,7 +1467,7 @@
       {
         "id": "sharing",
         "title": "مشاركة المعلومات",
-        "content": "نحن لا نبيع بياناتك الشخصية، ولا يوجد في التطبيق أي SDK إعلاني أو أدوات تحليلات من جهات خارجية. ولا تُشارك البيانات إلا:\n• مع أعضاء آخرين: معلومات الملف الشخصي التي تختار عرضها (الاسم، العمر، الصور، النبذة، الاهتمامات) والمسافة التي تظهر على البطاقة.\n• عبر رابط الملف الشخصي الذي تختار مشاركته: يستطيع أي شخص لديه ذلك الرابط فتح العرض العام نفسه لملفك الشخصي — الاسم، العمر، الصور، النبذة والاهتمامات — دون تسجيل الدخول. ولا تُعرض بهذه الطريقة أبدًا الملفات الشخصية في الوضع الخفي ولا الملفات الخاضعة للإشراف.\n• مع الخدمات التي تُشغّل Meetzo: Cloudflare (الاستضافة الثابتة وشبكة الحافة)، Google Firebase (تسجيل الدخول والإشعارات الفورية للهاتف)، الإشعارات الفورية للويب باستخدام VAPID (إشعارات المتصفح)، Resend (رسائل البريد الإلكترونية الخاصة بالعمليات)، Google Play (المشتريات من متجر التطبيقات)، وRazorpay لمدفوعات البطاقات بمجرد إعداد بوابة الدفع تلك.\n• لأسباب قانونية: عندما يقتضي القانون أو أمر من المحكمة ذلك، أو لحماية حقوق شخص أو سلامته.\n• في حال انتقال تجاري: اندماج أو استحواذ، مع إشعارك بذلك."
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• مع أعضاء آخرين: معلومات الملف الشخصي التي تختار عرضها (الاسم، العمر، الصور، النبذة، الاهتمامات) والمسافة التي تظهر على البطاقة.\n• عبر رابط الملف الشخصي الذي تختار مشاركته: يستطيع أي شخص لديه ذلك الرابط فتح العرض العام نفسه لملفك الشخصي — الاسم، العمر، الصور، النبذة والاهتمامات — دون تسجيل الدخول. ولا تُعرض بهذه الطريقة أبدًا الملفات الشخصية في الوضع الخفي ولا الملفات الخاضعة للإشراف.\n• مع الخدمات التي تُشغّل Meetzo: Cloudflare (الاستضافة الثابتة وشبكة الحافة)، Google Firebase (تسجيل الدخول والإشعارات الفورية للهاتف)، الإشعارات الفورية للويب باستخدام VAPID (إشعارات المتصفح)، Resend (رسائل البريد الإلكترونية الخاصة بالعمليات)، Google Play (المشتريات من متجر التطبيقات)، وRazorpay لمدفوعات البطاقات بمجرد إعداد بوابة الدفع تلك.\n• لأسباب قانونية: عندما يقتضي القانون أو أمر من المحكمة ذلك، أو لحماية حقوق شخص أو سلامته.\n• في حال انتقال تجاري: اندماج أو استحواذ، مع إشعارك بذلك."
       },
       {
         "id": "location",
@@ -1484,7 +1487,7 @@
       {
         "id": "cookies",
         "title": "ملفات تعريف الارتباط والتتبع",
-        "content": "لا يعمل في التطبيق أي SDK إعلاني ولا أي نص برمجي للتحليلات من جهات خارجية. تنتقل الجلسة كرمز حامل (bearer token) يحتفظ به التطبيق على جهازك ويرفقه مع كل طلب يُرسَل إلى واجهتنا البرمجية؛ وإذا عجز أحد العملاء عن الاحتفاظ برمز، تقدّم واجهتنا البرمجية بدلاً منه ملف تعريف ارتباط للجلسة على نطاق الموقع نفسه مع خاصية httpOnly على مضيفها الخاص. ولا يُعد أيٌّ منهما ملف تعريف ارتباط للتتبع، ولا يُرسل أي شيء إلى موقع آخر، كما أننا لا نستقبل أيًّا منها من تلك المواقع أبداً. ما نحتفظ به فعلاً هو بيانات تشغيل من الطرف الأول على خادمنا الخاص: المسار (route) الذي استُدعي، وكم استغرق من الوقت، والبلد الذي تُبلّغ عنه الحافة، والإجراءات داخل التطبيق مثل السحب، أو مجموعة البطاقات الفارغة، أو فشل إتمام الدفع. تعمل ترتيبات مجموعة البطاقات ولوحة الإدارة على هذه العدادات، وتنتهي صلاحيتها وفق الجدول الوارد في قسم الاحتفاظ بالبيانات."
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1520,6 +1523,11 @@
         "id": "contact",
         "title": "اتصل بنا",
         "content": "لديك أسئلة؟ اتصل بمسؤول حماية البيانات لدينا على privacy@meetzo.online أو من خلال قسم الدعم في التطبيق. لديك أيضًا الحق في تقديم شكوى إلى سلطة حماية البيانات المحلية لديك."
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

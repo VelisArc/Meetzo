@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "Beide müssen zustimmen. Tage, an denen ihr euch gegenseitig schreibt, erhöhen die Punktzahl. Andere Matches und Tage mit anderen Chats senken sie. Profillinks und Länder erscheinen nur mit eurer beider Zustimmung.",
+    "rules": "Beide Partner müssen zustimmen. Das Couple-Space-Match startet mit 10 Punkten. Für jeden Tag, an dem beide dort schreiben, gibt es 1 Punkt; für jedes neue Match oder jede angenommene Freundschaft außerhalb des Paares 10 Punkte Abzug und für jeden Tag mit externem Chat 1 Punkt. Es zählt nur die Meetzo-Aktivität; Verhalten außerhalb der App wird nicht bewertet. Profile und Länder sind nur mit Zustimmung beider sichtbar.",
     "signIn": "Anmelden, um die Rangliste zu sehen",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "Profilfreigabe ausschalten",
@@ -60,7 +60,7 @@
     "heroSecondary": "Ich habe schon ein Konto",
     "heroFactOne": "10 kostenlose Likes pro Tag",
     "heroFactTwo": "Direkt chatten mit deinen Matches",
-    "heroFactThree": "20 Sprachen, keine Werbung",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "So entsteht dein Stapel",
     "deckLead": "Drei Stufen, in dieser Reihenfolge. Nichts anderes entscheidet, wen du siehst.",
     "deckStageOne": "Deine Filter",
@@ -88,10 +88,10 @@
     "privacyLead": "Nachrichten werden auf Meetzo-Servern gespeichert und über HTTPS übertragen. Chats sind nicht Ende-zu-Ende-verschlüsselt.",
     "privacyOne": "Neue Chats werden in lesbarer Form auf Meetzo-Servern gespeichert. Ältere verschlüsselte Nachrichten sind nur wiederherstellbar, wenn der ursprüngliche Schlüssel oder ein früheres Backup noch vorhanden ist; neue Schlüssel-Backups werden nicht erstellt.",
     "privacyTwo": "Neue Chatnachrichten werden auf Meetzo-Servern gespeichert. Die Aufbewahrung richtet sich nach Konto- und Chateinstellungen.",
-    "privacyThree": "Keine Werbung, keine Tracking-Pixel, keine Drittanbieter-Analytics zu deiner Aktivität. Exportiere alles oder lösche das Konto und jeden verknüpften Eintrag in den Einstellungen.",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "Blockieren, melden und unmatchen ist einen Tap entfernt, und jede Moderationsentscheidung kannst du anfechten.",
     "plansTitle": "Gratis ist ein echtes Angebot",
-    "plansLead": "Zehn Likes am Tag, Filter, tägliche Auswahl, Chat und Verifizierung kosten nichts. Premium kauft Komfort und Reichweite, nie den Stapel selbst.",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "Gratis",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "10 Likes jeden Tag",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Warum sehe ich so wenige Profile?",
     "faqTwoA": "Der Stapel zeigt nur Menschen innerhalb deiner Filter, und der Pool sind echte Konten statt Füllmaterial. Weite den Altersbereich oder die Entfernung auf — ein leerer Stapel liegt fast immer an den Filtern, nicht an der App.",
     "faqThreeQ": "Verkauft ihr meine Daten?",
-    "faqThreeA": "Nein. Es gibt keine Werbung und keine Analytics von Drittanbietern. Premium ist das Einzige, was hier verkauft wird.",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "Was passiert mit meinen Chats, wenn ich das Handy wechsle?",
     "faqFourA": "Neue Chats werden in lesbarer Form auf Meetzo-Servern gespeichert. Ältere verschlüsselte Nachrichten sind nur wiederherstellbar, wenn der ursprüngliche Schlüssel oder ein früheres Backup noch vorhanden ist; neue Schlüssel-Backups werden nicht erstellt.",
     "faqFiveQ": "Wie werde ich verifiziert oder melde jemanden?",
@@ -264,7 +264,7 @@
     "pushMatchBody": "{name} hat dich gematcht",
     "dailyPicks": "Tages-Picks",
     "monthlyLimitTitle": "Monatliches Limit der kostenlosen Matches erreicht",
-    "monthlyLimitDesc": "Du hast alle 3 kostenlosen Matches dieses Monats verbraucht. Upgrade für unbegrenzte Matches.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "Vielleicht später",
     "connectionError": "Verbindungsfehler",
@@ -280,7 +280,7 @@
     "composeEmpty": "Schreibe vor dem Senden ein kurzes Kompliment.",
     "complimentSendFailed": "Das Kompliment konnte nicht gesendet werden. Bitte versuche es erneut.",
     "freeMonthlyMatchesLabel": "Kostenlose Monatliche Matches:",
-    "monthlyUsed": "{count} / 3 verbraucht",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "Dieses geteilte Profil ist gerade nicht verfügbar.",
     "rewindAction": "Letzten Pass rückgängig machen",
     "rewindLimit": "Der kostenlose Rewind ist nicht verfügbar. Premium bietet unbegrenzte Rewinds.",
@@ -441,8 +441,8 @@
     "loadingConversations": "Unterhaltungen werden geladen...",
     "userUnavailable": "Benutzer nicht verfügbar",
     "monthlyFreeTitle": "Kostenlose monatliche Matches",
-    "monthlyBadge": "{used} / 3 genutzt",
-    "monthlyLimitReached": "Du hast dein Limit von 3 kostenlosen Matches in diesem Monat erreicht. Upgrade auf Premium für unbegrenzte Matches!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {1 kostenloses Match diesen Monat übrig} other {# kostenlose Matches diesen Monat übrig}}",
     "sortRecent": "Kürzlich aktiv",
     "sortNewest": "Neueste zuerst",
@@ -607,7 +607,7 @@
     "upgrade": "Upgrade",
     "later": "Vielleicht später",
     "monthlyLimitTitle": "Monatliches Limit der kostenlosen Matches erreicht",
-    "monthlyLimitDesc": "Du hast alle 3 kostenlosen Matches dieses Monats verbraucht. Upgrade für unbegrenzte Matches.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "Gefällt Ihnen",
     "noSentLikes": "Keine ausstehenden Likes",
     "noSentLikesDesc": "Likes, die Sie gesendet haben und die noch nicht beantwortet wurden, werden hier angezeigt.",
@@ -622,7 +622,7 @@
     "clearHistory": "Verlauf löschen",
     "startSwiping": "Swipe los!",
     "freeMatchesLimit": "Limit für kostenlose Matches",
-    "freeMatchesLimitDesc": "Du hast deine 3 kostenlosen Monats-Matches aufgebraucht. Hol dir Premium für unbegrenzte Matches und direktes Messaging!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "Jetzt upgraden",
     "itsAMatch": "Es ist ein Match!",
     "youBothLiked": "Du und {name} mögt euch.",
@@ -844,7 +844,10 @@
       "boost5": "5x Top-Profil-Boosts",
       "compliments5": "5 direkte Komplimente vor einem Match",
       "premiumBadge": "Premium-Abzeichen",
-      "boostIncluded": "24-Stunden-Profil-Boost inklusive"
+      "boostIncluded": "24-Stunden-Profil-Boost inklusive",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "Premium-Mitgliedschaft erfolgreich aktiviert!",
     "packAdded": "Paket \"{plan}\" wurde deinem Konto hinzugefügt!",
@@ -1375,7 +1378,7 @@
     "safetyTitle": "Sicherheitsrichtlinien",
     "safetySub": "Deine Sicherheit hat für uns oberste Priorität",
     "lastUpdated": "Zuletzt aktualisiert:",
-    "lastUpdatedDate": "November 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← Zurück zur Anmeldung",
     "allRightsReserved": "© {year} Meetzo. Alle Rechte vorbehalten.",
     "terms": "Nutzungsbedingungen",
@@ -1417,7 +1420,7 @@
       {
         "id": "subscriptions",
         "title": "Abonnements und Zahlungen",
-        "content": "Meetzo bietet kostenlose und Premium-Funktionen an. Premium-Abonnements verlängern sich automatisch, sofern sie nicht 24 Stunden vor Ablauf des aktuellen Zeitraums gekündigt werden. Preise können sich ändern. Rückerstattungen werden gemäß den Richtlinien von Apple/Google/Stripe abgewickelt."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1464,7 +1467,7 @@
       {
         "id": "sharing",
         "title": "Weitergabe von Informationen",
-        "content": "Wir verkaufen deine personenbezogenen Daten nicht, und in der App sind kein Werbe-SDK und kein Drittanbieter-Analysedienst vorhanden. Weitergegeben werden sie nur:\n• An andere Mitglieder: die Profilinformationen, die du anzeigen möchtest (Name, Alter, Fotos, Bio, Interessen), und die Entfernung, die eine Karte anzeigt.\n• Über einen Profil-Link, den du selbst teilst: Jede Person, die diesen Link hat, kann dieselbe öffentliche Ansicht deines Profils öffnen — Name, Alter, Fotos, Bio und Interessen — ohne sich anzumelden. Inkognito-Profile und Profile in Moderation werden auf diesem Weg nie angezeigt.\n• An die Dienste, die Meetzo am Laufen halten: Cloudflare (statisches Hosting und Edge-Netzwerk), Google Firebase (Anmeldung und mobiler Push), Web-Push mit VAPID (Browser-Benachrichtigungen), Resend (transaktionale E-Mails), Google Play (Käufe im App-Store) und Razorpay für Kartenzahlungen, sobald dieses Gateway eingerichtet ist.\n• Aus rechtlichen Gründen: wenn das Gesetz oder eine gerichtliche Anordnung es verlangt oder die Rechte oder die Sicherheit einer Person geschützt werden müssen.\n• Bei einer Unternehmensübertragung: eine Fusion oder Übernahme, mit Mitteilung an dich."
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• An andere Mitglieder: die Profilinformationen, die du anzeigen möchtest (Name, Alter, Fotos, Bio, Interessen), und die Entfernung, die eine Karte anzeigt.\n• Über einen Profil-Link, den du selbst teilst: Jede Person, die diesen Link hat, kann dieselbe öffentliche Ansicht deines Profils öffnen — Name, Alter, Fotos, Bio und Interessen — ohne sich anzumelden. Inkognito-Profile und Profile in Moderation werden auf diesem Weg nie angezeigt.\n• An die Dienste, die Meetzo am Laufen halten: Cloudflare (statisches Hosting und Edge-Netzwerk), Google Firebase (Anmeldung und mobiler Push), Web-Push mit VAPID (Browser-Benachrichtigungen), Resend (transaktionale E-Mails), Google Play (Käufe im App-Store) und Razorpay für Kartenzahlungen, sobald dieses Gateway eingerichtet ist.\n• Aus rechtlichen Gründen: wenn das Gesetz oder eine gerichtliche Anordnung es verlangt oder die Rechte oder die Sicherheit einer Person geschützt werden müssen.\n• Bei einer Unternehmensübertragung: eine Fusion oder Übernahme, mit Mitteilung an dich."
       },
       {
         "id": "location",
@@ -1484,7 +1487,7 @@
       {
         "id": "cookies",
         "title": "Cookies und Tracking",
-        "content": "In der App laufen weder ein Werbe-SDK noch ein Skript eines Drittanbieter-Analysedienstes. Die Sitzung reist als Bearer-Token, den die App auf deinem Gerät speichert und den sie bei jeder Anfrage an unsere API mitschickt; wo ein Client kein Token speichern kann, bietet unsere API stattdessen ein httpOnly-Same-Site-Sitzungscookie auf dem eigenen Host der API. Keines von beiden ist ein Tracking-Cookie, es wird nichts an eine andere Seite gesendet, und wir empfangen auch niemals eines von dort. Was wir auf unserem eigenen Server speichern, sind Erstanbieter-Betriebsdaten: welche Route aufgerufen wurde, wie lange sie dauerte, das vom Edge gemeldete Land und In-App-Aktionen wie ein Swipe, ein leeres Deck oder ein fehlgeschlagener Checkout. Auf diesen Zählern laufen das Deck-Ranking und die Admin-Konsole, und sie altern gemäß dem Zeitplan unter Datenspeicherung."
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1520,6 +1523,11 @@
         "id": "contact",
         "title": "Kontakt",
         "content": "Fragen? Kontaktiere unseren Datenschutzbeauftragten unter privacy@meetzo.online oder über den Support-Bereich der App. Du hast außerdem das Recht, bei deiner örtlichen Datenschutzbehörde Beschwerde einzulegen."
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

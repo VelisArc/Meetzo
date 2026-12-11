@@ -30,6 +30,8 @@ def buildConfigString = { value ->
     return '"' + safeValue + '"'
 }
 def firebaseValue = { envName, configValue -> System.getenv(envName) ?: configValue ?: "" }
+def admobAppId = "ca-app-pub-6370611592435649~4859375041"
+def admobBannerAdUnitId = "ca-app-pub-6370611592435649/9237603758"
 
 android {
     namespace 'online.meetzo.app'
@@ -47,14 +49,17 @@ android {
         applicationId "online.meetzo.app"
         minSdk 26
         targetSdk 36
-        versionCode 23503
-        versionName "2.35.1"
+        versionCode 23505
+        versionName "2.35.3"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
         buildConfigField "String", "API_URL", "\"https://api.meetzo.online\""
         buildConfigField "String", "SOCKET_URL", "\"wss://api.meetzo.online/chat\""
+        buildConfigField "String", "ADMOB_APP_ID", buildConfigString(admobAppId)
+        buildConfigField "String", "ADMOB_BANNER_AD_UNIT_ID", buildConfigString(admobBannerAdUnitId)
+        resValue "string", "admob_app_id", admobAppId
         buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"167471672911-qr8dbscil08svl7adg8v9eb1coietocq.apps.googleusercontent.com\""
         buildConfigField "String", "FIREBASE_API_KEY", buildConfigString(firebaseValue("MEETZO_FIREBASE_API_KEY", firebaseOptions.apiKey))
         buildConfigField "String", "FIREBASE_APP_ID", buildConfigString(firebaseValue("MEETZO_FIREBASE_APP_ID", firebaseOptions.appId))
@@ -108,6 +113,9 @@ android {
             debuggable true
             signingConfig signingConfigs.debug
             versionNameSuffix "-debug"
+            buildConfigField "String", "ADMOB_APP_ID", buildConfigString("ca-app-pub-3940256099942544~3347511713")
+            buildConfigField "String", "ADMOB_BANNER_AD_UNIT_ID", buildConfigString("ca-app-pub-3940256099942544/9214589741")
+            resValue "string", "admob_app_id", "ca-app-pub-3940256099942544~3347511713"
         }
         release {
             minifyEnabled true
@@ -221,6 +229,10 @@ dependencies {
     // Firebase (push + analytics)
     implementation 'com.google.firebase:firebase-messaging:24.1.0'
     implementation 'com.google.firebase:firebase-analytics:22.3.0'
+
+    // Google Mobile Ads Next-Gen and privacy consent
+    implementation 'com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
 
     // Tests
     testImplementation 'junit:junit:4.13.2'

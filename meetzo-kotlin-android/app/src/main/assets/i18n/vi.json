@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "Cả hai người đều phải đồng ý tham gia. Ngày hai bạn nhắn tin cho nhau sẽ tăng điểm. Lượt ghép đôi khác và những ngày trò chuyện với người khác sẽ giảm điểm. Liên kết hồ sơ và quốc gia chỉ hiện khi cả hai cho phép.",
+    "rules": "Cả hai người đều phải đồng ý. Kết nối Couple Space bắt đầu với 10 điểm. Cộng 1 điểm mỗi ngày cả hai cùng nhắn tin trong đó; trừ 10 điểm cho mỗi lượt ghép mới hoặc kết nối bạn bè được chấp nhận bên ngoài cặp đôi, và 1 điểm cho mỗi ngày trò chuyện ở nơi khác. Chỉ tính hoạt động trên Meetzo; không suy đoán hành vi ngoài ứng dụng. Hồ sơ và quốc gia chỉ hiển thị khi cả hai cho phép.",
     "signIn": "Đăng nhập để xem bảng xếp hạng",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "Tắt chia sẻ hồ sơ",
@@ -60,7 +60,7 @@
     "heroSecondary": "Tôi đã có tài khoản",
     "heroFactOne": "10 lượt thích miễn phí mỗi ngày",
     "heroFactTwo": "Trò chuyện trực tiếp với người đã ghép đôi",
-    "heroFactThree": "20 ngôn ngữ, không quảng cáo",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "Bộ thẻ hồ sơ của bạn được xếp thế nào",
     "deckLead": "Ba bước, theo đúng thứ tự này. Không gì khác quyết định bạn nhìn thấy ai.",
     "deckStageOne": "Bộ lọc của bạn",
@@ -88,10 +88,10 @@
     "privacyLead": "Tin nhắn được lưu trên máy chủ Meetzo và gửi qua HTTPS. Trò chuyện không được mã hóa đầu cuối.",
     "privacyOne": "Tin nhắn mới được lưu ở dạng có thể đọc trên máy chủ Meetzo. Tin nhắn cũ đã mã hóa chỉ khôi phục được nếu còn khóa gốc hoặc bản sao lưu cũ; không tạo bản sao lưu khóa chat mới.",
     "privacyTwo": "Tin nhắn mới được lưu trên máy chủ Meetzo; thời hạn lưu theo cài đặt tài khoản và trò chuyện.",
-    "privacyThree": "Không quảng cáo, không điểm ảnh theo dõi, không công cụ phân tích của bên thứ ba theo dõi hoạt động của bạn. Xuất mọi thứ, hoặc xóa tài khoản cùng mọi dòng dữ liệu gắn với nó, trong phần Cài đặt.",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "Chặn, báo cáo và bỏ ghép đôi chỉ cách một chạm, và mọi quyết định kiểm duyệt đều có thể kháng nghị.",
     "plansTitle": "Miễn phí là một gói thật",
-    "plansLead": "Mười lượt thích mỗi ngày, bộ lọc, lựa chọn hằng ngày, trò chuyện và xác minh đều không mất phí. Premium mua sự tiện lợi và phạm vi tiếp cận, chứ không mua bộ thẻ.",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "Miễn phí",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "10 lượt thích mỗi ngày",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Vì sao tôi thấy quá ít hồ sơ?",
     "faqTwoA": "Bộ thẻ chỉ hiện những người nằm trong bộ lọc của bạn, và nguồn hồ sơ là tài khoản thật chứ không phải dữ liệu cho có. Hãy nới khoảng tuổi hoặc khoảng cách — bộ thẻ trống gần như luôn do bộ lọc, không phải do ứng dụng.",
     "faqThreeQ": "Các bạn có bán dữ liệu của tôi không?",
-    "faqThreeA": "Không. Không có quảng cáo và không có phân tích của bên thứ ba. Premium là thứ duy nhất được bán ở đây.",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "Trò chuyện của tôi sẽ thế nào nếu tôi đổi điện thoại?",
     "faqFourA": "Tin nhắn mới được lưu ở dạng có thể đọc trên máy chủ Meetzo. Tin nhắn cũ đã mã hóa chỉ khôi phục được nếu còn khóa gốc hoặc bản sao lưu cũ; không tạo bản sao lưu khóa chat mới.",
     "faqFiveQ": "Làm sao để xác minh, hoặc báo cáo ai đó?",
@@ -253,7 +253,7 @@
     "pushMatchBody": "{name} đã ghép đôi với bạn",
     "dailyPicks": "Lựa chọn hôm nay",
     "monthlyLimitTitle": "Bạn đã đạt giới hạn lượt hẹn hò miễn phí trong tháng",
-    "monthlyLimitDesc": "Bạn đã dùng hết 3 lượt hẹn hò miễn phí trong tháng. Nâng cấp để có lượt hẹn hò không giới hạn.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "Có lẽ để sau",
     "connectionError": "Lỗi kết nối",
@@ -269,7 +269,7 @@
     "composeEmpty": "Hãy viết một lời khen ngắn trước khi gửi.",
     "complimentSendFailed": "Không thể gửi lời khen. Thử lại.",
     "freeMonthlyMatchesLabel": "Lượt ghép miễn phí tháng này:",
-    "monthlyUsed": "{count} / 3 đã dùng",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "Hồ sơ được chia sẻ này hiện không khả dụng.",
     "rewindAction": "Hoàn tác lượt bỏ qua gần nhất",
     "rewindLimit": "Lượt hoàn tác miễn phí hiện không khả dụng. Premium có lượt hoàn tác không giới hạn.",
@@ -289,8 +289,8 @@
     "loadingConversations": "Đang tải hội thoại...",
     "userUnavailable": "Người dùng không khả dụng",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "Đã dùng {used} / 3",
-    "monthlyLimitReached": "Bạn đã đạt giới hạn 3 lượt hẹn hò miễn phí trong tháng. Nâng cấp lên Premium để có lượt hẹn hò không giới hạn!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {Còn 1 lượt hẹn hò miễn phí trong tháng} other {Còn # lượt hẹn hò miễn phí trong tháng}}",
     "sortRecent": "Hoạt động gần đây",
     "sortNewest": "Mới nhất",
@@ -448,7 +448,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Bạn đã đạt giới hạn lượt hẹn hò miễn phí trong tháng",
-    "monthlyLimitDesc": "Bạn đã dùng hết 3 lượt hẹn hò miễn phí trong tháng. Nâng cấp để có lượt hẹn hò không giới hạn.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "Bạn đã thích",
     "noSentLikes": "Không có lượt thích đang chờ xử lý",
     "noSentLikesDesc": "Những lượt thích bạn đã gửi chưa được trả lời chưa xuất hiện ở đây.",
@@ -463,7 +463,7 @@
     "clearHistory": "Xóa lịch sử",
     "startSwiping": "Bắt đầu vuốt",
     "freeMatchesLimit": "Giới hạn ghép miễn phí",
-    "freeMatchesLimitDesc": "Bạn đã dùng hết 3 lượt ghép miễn phí tháng này. Nâng cấp lên Premium để ghép không giới hạn và nhắn tin tức thì!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "Nâng cấp ngay",
     "itsAMatch": "Kết hợp thành công!",
     "youBothLiked": "Bạn và {name} đã thích nhau.",
@@ -685,7 +685,10 @@
       "boost5": "5x đẩy hồ sơ nổi bật",
       "compliments5": "5 lời khen trực tiếp trước khi ghép đôi",
       "premiumBadge": "Huy hiệu cao cấp",
-      "boostIncluded": "Tặng kèm lượt đẩy hồ sơ 24 giờ"
+      "boostIncluded": "Tặng kèm lượt đẩy hồ sơ 24 giờ",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "Đã kích hoạt thành viên Premium thành công!",
     "packAdded": "Đã thêm gói \"{plan}\" vào tài khoản của bạn!",
@@ -1189,7 +1192,7 @@
     "safetyTitle": "Hướng dẫn an toàn",
     "safetySub": "Sự an toàn của bạn là ưu tiên hàng đầu của chúng tôi",
     "lastUpdated": "Cập nhật lần cuối:",
-    "lastUpdatedDate": "Tháng 11 năm 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← Quay lại Đăng nhập",
     "allRightsReserved": "© {year} Meetzo. Bảo lưu mọi quyền.",
     "terms": "Điều khoản dịch vụ",
@@ -1231,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "Gói đăng ký & Thanh toán",
-        "content": "Meetzo cung cấp các tính năng miễn phí và cao cấp. Các gói đăng ký cao cấp tự động gia hạn trừ khi bị hủy 24 giờ trước khi kết thúc kỳ hiện tại. Giá có thể thay đổi. Việc hoàn tiền được xử lý theo chính sách của Apple/Google/Stripe."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1278,7 +1281,7 @@
       {
         "id": "sharing",
         "title": "Chia sẻ thông tin",
-        "content": "Chúng tôi không bán dữ liệu cá nhân của bạn, và trong ứng dụng không có SDK quảng cáo hay công cụ phân tích của bên thứ ba. Dữ liệu chỉ được chia sẻ:\n• Với các thành viên khác: thông tin hồ sơ mà bạn chọn hiển thị (tên, tuổi, ảnh, tiểu sử, sở thích) và khoảng cách hiển thị trên một thẻ.\n• Qua đường link hồ sơ mà bạn chọn chia sẻ: bất kỳ ai có đường link đó đều có thể mở đúng dạng hiển thị công khai này của hồ sơ bạn — tên, tuổi, ảnh, tiểu sử, sở thích — mà không cần đăng nhập. Hồ sơ ở chế độ ẩn danh và hồ sơ đang bị kiểm duyệt không bao giờ được hiển thị theo cách này.\n• Với các dịch vụ vận hành Meetzo: Cloudflare (hosting tĩnh và mạng edge), Google Firebase (đăng nhập và push di động), web push với VAPID (thông báo trình duyệt), Resend (email giao dịch), Google Play (mua hàng qua cửa hàng ứng dụng) và Razorpay cho thanh toán bằng thẻ khi cổng thanh toán đó được cấu hình.\n• Vì lý do pháp lý: khi luật pháp yêu cầu, khi có lệnh của tòa án, hoặc để bảo vệ quyền hoặc sự an toàn của một người.\n• Trong một thương vụ chuyển giao doanh nghiệp: sáp nhập hoặc mua lại, kèm thông báo cho bạn."
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• Với các thành viên khác: thông tin hồ sơ mà bạn chọn hiển thị (tên, tuổi, ảnh, tiểu sử, sở thích) và khoảng cách hiển thị trên một thẻ.\n• Qua đường link hồ sơ mà bạn chọn chia sẻ: bất kỳ ai có đường link đó đều có thể mở đúng dạng hiển thị công khai này của hồ sơ bạn — tên, tuổi, ảnh, tiểu sử, sở thích — mà không cần đăng nhập. Hồ sơ ở chế độ ẩn danh và hồ sơ đang bị kiểm duyệt không bao giờ được hiển thị theo cách này.\n• Với các dịch vụ vận hành Meetzo: Cloudflare (hosting tĩnh và mạng edge), Google Firebase (đăng nhập và push di động), web push với VAPID (thông báo trình duyệt), Resend (email giao dịch), Google Play (mua hàng qua cửa hàng ứng dụng) và Razorpay cho thanh toán bằng thẻ khi cổng thanh toán đó được cấu hình.\n• Vì lý do pháp lý: khi luật pháp yêu cầu, khi có lệnh của tòa án, hoặc để bảo vệ quyền hoặc sự an toàn của một người.\n• Trong một thương vụ chuyển giao doanh nghiệp: sáp nhập hoặc mua lại, kèm thông báo cho bạn."
       },
       {
         "id": "location",
@@ -1298,7 +1301,7 @@
       {
         "id": "cookies",
         "title": "Cookie & Theo dõi",
-        "content": "Không có SDK quảng cáo và không có script phân tích của bên thứ ba nào chạy trong ứng dụng. Phiên được truyền đi dưới dạng bearer token mà ứng dụng giữ trên thiết bị của bạn và đính kèm vào mỗi yêu cầu gửi tới API của chúng tôi; với một máy khách không giữ được token, API của chúng tôi cung cấp thay thế một cookie phiên same-site có httpOnly trên chính host của chúng tôi. Cả hai đều không phải cookie theo dõi, không có gì được gửi tới trang khác, và chúng tôi cũng không bao giờ nhận cookie từ các trang đó. Những gì chúng tôi lưu giữ là dữ liệu vận hành bên thứ nhất trên máy chủ riêng của chúng tôi: tuyến nào được gọi, mất bao lâu, quốc gia do edge báo cáo, và các hành động trong ứng dụng như một lượt vuốt, một bộ thẻ trống hay một lần thanh toán thất bại. Chính các bộ đếm này là nền tảng cho xếp hạng bộ thẻ và Bảng Điều Khiển Quản Trị, và chúng tự hết hạn theo lịch nêu ở mục Lưu giữ dữ liệu."
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1334,6 +1337,11 @@
         "id": "contact",
         "title": "Liên hệ với chúng tôi",
         "content": "Có thắc mắc? Liên hệ với Cán bộ Bảo vệ Dữ liệu của chúng tôi qua privacy@meetzo.online hoặc qua mục hỗ trợ của Ứng dụng. Bạn cũng có quyền khiếu nại với cơ quan bảo vệ dữ liệu địa phương."
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

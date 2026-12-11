@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items
 import online.meetzo.app.BuildConfig
+import online.meetzo.app.ads.AdsConsentManager
 import online.meetzo.app.offline.OfflineDatabase
 import online.meetzo.app.ui.components.TwoStepConfirmationDialog
 import online.meetzo.app.ui.theme.ThemeState
@@ -54,6 +55,7 @@ fun SettingsScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val message by viewModel.message.observeAsState()
     val accountDeleted by viewModel.accountDeleted.observeAsState(false)
+    val privacyOptionsRequired by AdsConsentManager.privacyOptionsRequired.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showPasswordDialog by remember { mutableStateOf(false) }
@@ -184,6 +186,11 @@ fun SettingsScreen(
                 SettingsCard(title = "Privacy, Data & Controls", icon = Icons.Filled.PrivacyTip) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingsLinkButton("Privacy Control Center & Devices") { navController.navigate("privacy/controls") }
+                        if (privacyOptionsRequired) {
+                            SettingsLinkButton("Ads privacy options") {
+                                (context as? android.app.Activity)?.let(AdsConsentManager::showPrivacyOptionsForm)
+                            }
+                        }
                         SettingsLinkButton("Notification Center & Preferences") { navController.navigate("notifications") }
                         SettingsLinkButton("Data Export (JSON / CSV)") { navController.navigate("settings/data-export") }
                         SettingsLinkButton("Activity Log") { navController.navigate("settings/activity-log") }

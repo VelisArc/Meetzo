@@ -108,7 +108,7 @@ export default function CoupleRanking() {
                     {entry.profiles?.length ? <div className="flex flex-wrap gap-x-3 gap-y-1">{entry.profiles.map((profile) => <Link key={profile.uid} href={"/?profile=" + encodeURIComponent(profile.uid)} className="break-words text-sm font-bold text-violet-900 underline underline-offset-2">{profile.name || t("profile")}</Link>)}</div> : <p className="text-sm font-bold text-slate-900">{entry.own ? `${t("you")} · ${entry.alias}` : t("alias", { code: entry.alias })}</p>}
                     {entry.countries?.length > 0 && <p className="mt-1 text-xs text-slate-700">{entry.countries.join(" - ")}</p>}
                   </div>
-                  <strong className="rounded-xl bg-gradient-to-r from-violet-100 to-fuchsia-100 px-3 py-1 text-sm tabular-nums text-violet-950">{entry.score}/100</strong>
+                  <strong className="rounded-xl bg-gradient-to-r from-violet-100 to-fuchsia-100 px-3 py-1 text-sm tabular-nums text-violet-950">{entry.score} pts</strong>
                 </li>; })}</ol>
                 {ranking.total > 25 && <div className="mt-4 flex items-center justify-between">
                   <button type="button" disabled={page <= 1} aria-label={t("previous")} onClick={() => { setRanking(null); setPage(page - 1); }} className="rounded-xl border p-2 disabled:opacity-40"><ChevronLeft size={18} /></button>

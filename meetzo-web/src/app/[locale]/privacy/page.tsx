@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter, Link } from "@/i18n/navigation";
-import { ArrowLeft, Shield, User, Lock, Mail, MapPin, Database, Globe, Bell, Users, Clock, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Shield, User, Lock, Mail, MapPin, Database, Globe, Bell, Users, Clock, Megaphone, Image as ImageIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 interface LegalSection {
@@ -27,6 +27,7 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
   international: Globe,
   changes: Bell,
   contact: Mail,
+  advertising: Megaphone,
 };
 
 export default function PrivacyPage() {
@@ -77,6 +78,12 @@ export default function PrivacyPage() {
                         {section.content.split('\n').map((line, i) => (
                           <p key={i} className="mb-2">{line}</p>
                         ))}
+                        {section.id === "advertising" && (
+                          <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                            <a className="text-primary underline" href="https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure" target="_blank" rel="noreferrer">Google Mobile Ads data disclosure</a>
+                            <a className="text-primary underline" href="https://developers.google.com/admob/android/privacy" target="_blank" rel="noreferrer">Google UMP consent information</a>
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

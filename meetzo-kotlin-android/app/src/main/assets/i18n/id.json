@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "Kedua pasangan harus setuju. Hari ketika kalian saling mengirim pesan menaikkan skor. Match dan hari mengobrol di luar pasangan menurunkannya. Tautan profil dan negara hanya tampil jika kalian berdua mengizinkan.",
+    "rules": "Kedua pasangan harus setuju. Match Couple Space dimulai dengan 10 poin. Dapatkan 1 poin untuk setiap hari kalian berdua mengirim pesan di sana; kurangi 10 poin untuk setiap match baru atau koneksi teman yang diterima di luar pasangan, serta 1 poin untuk setiap hari mengobrol di tempat lain. Hanya aktivitas Meetzo yang dihitung; perilaku di luar aplikasi tidak ditebak. Profil dan negara hanya terlihat jika keduanya mengizinkan.",
     "signIn": "Masuk untuk melihat peringkat",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "Nonaktifkan berbagi profil",
@@ -60,7 +60,7 @@
     "heroSecondary": "Saya sudah punya akun",
     "heroFactOne": "10 like gratis setiap hari",
     "heroFactTwo": "Chat langsung dengan pasangan yang cocok",
-    "heroFactThree": "20 bahasa, tanpa iklan",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "Bagaimana tumpukan kartu Anda disusun",
     "deckLead": "Tiga tahap, dalam urutan ini. Tidak ada hal lain yang menentukan siapa yang Anda lihat.",
     "deckStageOne": "Filter Anda",
@@ -88,10 +88,10 @@
     "privacyLead": "Pesan disimpan di server Meetzo dan dikirim melalui HTTPS. Chat tidak dienkripsi ujung ke ujung.",
     "privacyOne": "Chat baru disimpan dalam bentuk yang dapat dibaca di server Meetzo. Pesan lama yang terenkripsi hanya dapat dipulihkan jika kunci asli atau cadangan lama masih tersedia; cadangan kunci chat baru tidak dibuat.",
     "privacyTwo": "Pesan chat baru disimpan di server Meetzo; masa penyimpanan mengikuti pengaturan akun dan chat.",
-    "privacyThree": "Tanpa iklan, tanpa piksel pelacakan, tanpa analitik pihak ketiga atas aktivitas Anda. Ekspor semuanya, atau hapus akun beserta setiap baris data yang terkait, dari Pengaturan.",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "Blokir, laporkan, dan hentikan kecocokan hanya satu ketukan, dan setiap keputusan moderasi bisa diajukan banding.",
     "plansTitle": "Gratis adalah paket sungguhan",
-    "plansLead": "Sepuluh like sehari, filter, pilihan harian, obrolan, dan verifikasi tidak berbayar. Premium membeli kemudahan dan jangkauan, bukan tumpukan kartunya.",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "Gratis",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "10 like setiap hari",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Kenapa profil yang saya lihat sedikit?",
     "faqTwoA": "Tumpukan kartu hanya menampilkan orang di dalam filter Anda, dan kolamnya berisi akun nyata, bukan pengisi. Perlebar rentang usia atau jarak — tumpukan yang kosong hampir selalu karena filter, bukan aplikasinya.",
     "faqThreeQ": "Apakah data saya dijual?",
-    "faqThreeA": "Tidak. Tidak ada iklan dan tidak ada analitik pihak ketiga. Premium adalah satu-satunya yang dijual di sini.",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "Apa yang terjadi pada obrolan saya jika saya berganti ponsel?",
     "faqFourA": "Chat baru disimpan dalam bentuk yang dapat dibaca di server Meetzo. Pesan lama yang terenkripsi hanya dapat dipulihkan jika kunci asli atau cadangan lama masih tersedia; cadangan kunci chat baru tidak dibuat.",
     "faqFiveQ": "Bagaimana cara verifikasi atau melaporkan orang?",
@@ -253,7 +253,7 @@
     "pushMatchBody": "{name} cocok dengan Anda",
     "dailyPicks": "Pilihan hari ini",
     "monthlyLimitTitle": "Batas kecocokan gratis bulanan sudah tercapai",
-    "monthlyLimitDesc": "Anda telah menggunakan 3 kecocokan gratis bulan ini. Upgrade untuk kecocokan tanpa batas.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "Nanti saja",
     "connectionError": "Kesalahan koneksi",
@@ -269,7 +269,7 @@
     "composeEmpty": "Tulis pujian singkat sebelum mengirim.",
     "complimentSendFailed": "Pujian tidak dapat dikirim. Coba lagi.",
     "freeMonthlyMatchesLabel": "Kecocokan gratis bulan ini:",
-    "monthlyUsed": "{count} / 3 terpakai",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "Profil yang dibagikan ini sedang tidak tersedia.",
     "rewindAction": "Batalkan lewatan terakhir",
     "rewindLimit": "Rewind gratis tidak tersedia. Premium menyediakan rewind tanpa batas.",
@@ -289,8 +289,8 @@
     "loadingConversations": "Memuat percakapan...",
     "userUnavailable": "Pengguna tidak tersedia",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "{used} / 3 terpakai",
-    "monthlyLimitReached": "Anda telah mencapai batas 3 kecocokan gratis bulan ini. Upgrade ke Premium untuk kecocokan tanpa batas!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {Sisa 1 kecocokan gratis bulan ini} other {Sisa # kecocokan gratis bulan ini}}",
     "sortRecent": "Aktif terbaru",
     "sortNewest": "Terbaru",
@@ -448,7 +448,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Batas kecocokan gratis bulanan sudah tercapai",
-    "monthlyLimitDesc": "Anda telah menggunakan 3 kecocokan gratis bulan ini. Upgrade untuk kecocokan tanpa batas.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "Anda Menyukai",
     "noSentLikes": "Tidak ada suka yang tertunda",
     "noSentLikesDesc": "Suka yang Anda kirim yang belum dijawab muncul di sini.",
@@ -463,7 +463,7 @@
     "clearHistory": "Hapus riwayat",
     "startSwiping": "Mulai geser",
     "freeMatchesLimit": "Batas kecocokan gratis",
-    "freeMatchesLimitDesc": "Kamu sudah memakai 3 kecocokan gratis bulan ini. Upgrade ke Premium untuk kecocokan dan pesan instan tanpa batas!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "Upgrade sekarang",
     "itsAMatch": "Ini cocok!",
     "youBothLiked": "Kamu dan {name} saling menyukai.",
@@ -685,7 +685,10 @@
       "boost5": "5x Boost profil unggulan",
       "compliments5": "5 pujian langsung sebelum cocok",
       "premiumBadge": "Lencana premium",
-      "boostIncluded": "Boost profil 24 jam disertakan"
+      "boostIncluded": "Boost profil 24 jam disertakan",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "Keanggotaan Premium berhasil diaktifkan!",
     "packAdded": "Paket \"{plan}\" ditambahkan ke akunmu!",
@@ -1189,7 +1192,7 @@
     "safetyTitle": "Panduan Keamanan",
     "safetySub": "Keamanan Anda adalah prioritas kami",
     "lastUpdated": "Terakhir diperbarui:",
-    "lastUpdatedDate": "November 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← Kembali ke Login",
     "allRightsReserved": "© {year} Meetzo. Semua hak dilindungi.",
     "terms": "Ketentuan Layanan",
@@ -1231,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "Langganan & Pembayaran",
-        "content": "Meetzo menawarkan fitur gratis dan premium. Langganan premium diperpanjang otomatis kecuali dibatalkan 24 jam sebelum akhir periode berjalan. Harga dapat berubah. Pengembalian dana ditangani sesuai kebijakan Apple/Google/Stripe."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1278,7 +1281,7 @@
       {
         "id": "sharing",
         "title": "Berbagi Informasi",
-        "content": "Kami tidak menjual data pribadi Anda, dan tidak ada SDK iklan maupun analitik pihak ketiga di dalam aplikasi. Data hanya dibagikan:\n• Kepada anggota lain: informasi profil yang Anda pilih untuk ditampilkan (nama, usia, foto, bio, minat) dan jarak yang ditampilkan pada kartu.\n• Melalui tautan profil yang Anda pilih untuk dibagikan: siapa pun yang memiliki tautan itu dapat membuka tampilan publik yang sama dari profil Anda — nama, usia, foto, bio, minat — tanpa masuk. Profil dalam mode penyamaran dan profil yang sedang dimoderasi tidak pernah ditampilkan dengan cara ini.\n• Kepada layanan yang menjalankan Meetzo: Cloudflare (hosting statis dan jaringan edge), Google Firebase (masuk dan push mobile), push web dengan VAPID (notifikasi browser), Resend (email transaksional), Google Play (pembelian di app store), dan Razorpay untuk pembayaran kartu begitu gateway tersebut dikonfigurasi.\n• Untuk alasan hukum: ketika diwajibkan oleh hukum, oleh perintah pengadilan, atau untuk melindungi hak atau keselamatan seseorang.\n• Dalam pengalihan bisnis: merger atau akuisisi, dengan pemberitahuan kepada Anda."
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• Kepada anggota lain: informasi profil yang Anda pilih untuk ditampilkan (nama, usia, foto, bio, minat) dan jarak yang ditampilkan pada kartu.\n• Melalui tautan profil yang Anda pilih untuk dibagikan: siapa pun yang memiliki tautan itu dapat membuka tampilan publik yang sama dari profil Anda — nama, usia, foto, bio, minat — tanpa masuk. Profil dalam mode penyamaran dan profil yang sedang dimoderasi tidak pernah ditampilkan dengan cara ini.\n• Kepada layanan yang menjalankan Meetzo: Cloudflare (hosting statis dan jaringan edge), Google Firebase (masuk dan push mobile), push web dengan VAPID (notifikasi browser), Resend (email transaksional), Google Play (pembelian di app store), dan Razorpay untuk pembayaran kartu begitu gateway tersebut dikonfigurasi.\n• Untuk alasan hukum: ketika diwajibkan oleh hukum, oleh perintah pengadilan, atau untuk melindungi hak atau keselamatan seseorang.\n• Dalam pengalihan bisnis: merger atau akuisisi, dengan pemberitahuan kepada Anda."
       },
       {
         "id": "location",
@@ -1298,7 +1301,7 @@
       {
         "id": "cookies",
         "title": "Cookie & Pelacakan",
-        "content": "Tidak ada SDK iklan dan tidak ada skrip analitik pihak ketiga yang berjalan di aplikasi. Sesi berjalan sebagai bearer token yang disimpan aplikasi di perangkat Anda dan dilampirkan pada setiap permintaan ke API kami; sebagai gantinya, untuk klien yang tidak dapat menyimpan token, API kami menawarkan cookie sesi httpOnly same-site di host kami sendiri. Keduanya bukan cookie pelacakan, tidak ada yang dikirim ke situs lain, dan kami tidak pernah menerima cookie dari situs-situs tersebut. Yang kami simpan adalah data operasional pihak pertama di server kami sendiri: rute mana yang dipanggil, berapa lama waktunya, negara yang dilaporkan oleh edge, dan tindakan di dalam aplikasi seperti swipe, deck kosong, atau checkout yang gagal. Penghitung inilah yang menjadi landasan peringkat deck dan Konsol Admin, dan data tersebut kedaluwarsa sesuai jadwal di bagian Retensi Data."
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1334,6 +1337,11 @@
         "id": "contact",
         "title": "Hubungi Kami",
         "content": "Ada pertanyaan? Hubungi Petugas Perlindungan Data kami di privacy@meetzo.online atau melalui bagian dukungan Aplikasi. Anda juga berhak mengajukan keluhan ke otoritas perlindungan data setempat."
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

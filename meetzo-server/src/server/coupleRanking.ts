@@ -6,7 +6,7 @@ import { checkRateLimit, getDB, json, err, type AppVariables } from "./env.js";
 type Ctx = Context<{ Variables: AppVariables }>;
 const periods = { week: 7, month: 30, year: 365 } as const;
 type Rank = {
-  id: string; score: number; own: number; sharing: number;
+  id: string; score: number; own: number; sharing: number; shared_days: number;
   first_uid: string; second_uid: string; first_name: string; second_name: string;
   first_location: string | null; second_location: string | null;
   first_hidden: string | null; second_hidden: string | null;
@@ -50,11 +50,27 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
           GROUP BY day HAVING count(DISTINCT m.sender_uid) = 2
         )) AS shared_days,
         (SELECT count(*) FROM (
-          SELECT substr(x.created_at, 1, 10) AS day FROM matches x
+          SELECT x.id AS event_id FROM matches x
           WHERE x.id <> w.match_id AND x.created_at >= substr(w.since,1,10) AND julianday(x.created_at) >= julianday(w.since)
             AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(x.users) THEN x.users ELSE '[]' END) u WHERE u.value IN (w.first_uid, w.second_uid))
-          UNION SELECT day FROM couple_ranking_signal_days WHERE space_id = w.id AND kind = 'match' AND day >= substr(w.since, 1, 10)
+          UNION SELECT event_id FROM couple_ranking_signal_events WHERE space_id = w.id AND kind = 'match'
+            AND event_at >= substr(w.since,1,10) AND julianday(event_at) >= julianday(w.since)
         )) AS other_matches,
+        (SELECT count(*) FROM (
+          SELECT fc.id AS event_id FROM friend_connections fc
+          WHERE fc.status = 'accepted'
+            AND julianday(COALESCE(fc.responded_at, fc.updated_at, fc.created_at, fc.initiated_at)) >= julianday(w.since)
+            AND (
+              COALESCE(fc.requester_uid, fc.uid) IN (w.first_uid, w.second_uid)
+              OR COALESCE(fc.addressee_uid, fc.friend_uid) IN (w.first_uid, w.second_uid)
+            )
+            AND NOT (
+              COALESCE(fc.requester_uid, fc.uid) IN (w.first_uid, w.second_uid)
+              AND COALESCE(fc.addressee_uid, fc.friend_uid) IN (w.first_uid, w.second_uid)
+            )
+          UNION SELECT event_id FROM couple_ranking_signal_events WHERE space_id = w.id AND kind = 'friend'
+            AND julianday(event_at) >= julianday(w.since)
+        )) AS other_friends,
         (SELECT count(*) FROM (
           SELECT substr(m.timestamp, 1, 10) AS day FROM messages m
           WHERE m.sender_uid IN (w.first_uid, w.second_uid) AND m.match_id <> w.match_id
@@ -63,13 +79,16 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
         )) AS other_chat_days
       FROM windows w
     )
-    SELECT m.id, m.own, m.sharing, m.first_uid, m.second_uid,
+    SELECT m.id, m.own, m.sharing, m.first_uid, m.second_uid, m.shared_days,
       a.full_name AS first_name, b.full_name AS second_name,
       a.location AS first_location, b.location AS second_location,
       pa.location_visibility AS first_hidden, pb.location_visibility AS second_hidden,
       (a.incognito = 0 AND a.moderation_status = 'clear') AS first_visible,
       (b.incognito = 0 AND b.moderation_status = 'clear') AS second_visible,
-      CAST(round(max(0, min(100, (100.0 * shared_days - 45 * other_chat_days - 100 * other_matches) / ?))) AS INTEGER) AS score
+      CAST(round(max(0,
+        CASE WHEN EXISTS (SELECT 1 FROM matches home WHERE home.id = m.match_id AND julianday(home.created_at) >= julianday(m.since)) THEN 10 ELSE 0 END
+        + m.shared_days - 10 * m.other_matches - 10 * m.other_friends - m.other_chat_days
+      )) AS INTEGER) AS score
     FROM measured m JOIN profiles a ON a.uid = m.first_uid JOIN profiles b ON b.uid = m.second_uid
     LEFT JOIN user_privacy_preferences pa ON pa.uid = a.uid
     LEFT JOIN user_privacy_preferences pb ON pb.uid = b.uid
@@ -77,7 +96,7 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
       (bl.blocker_uid = ? AND bl.blocked_uid IN (m.first_uid, m.second_uid)) OR
       (bl.blocked_uid = ? AND bl.blocker_uid IN (m.first_uid, m.second_uid)))
     ORDER BY score DESC, m.id
-  `).bind(user.uid, day, days, days, user.uid, user.uid).all<Rank>();
+  `).bind(user.uid, day, days, user.uid, user.uid).all<Rank>();
   const memberships = await db.prepare(
     "SELECT space_id, share_profile FROM couple_ranking_opt_in WHERE uid = ?",
   ).bind(user.uid).all<{ space_id: string; share_profile: number }>();
@@ -89,7 +108,7 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
       : [];
     return {
       alias: createHash("sha256").update(row.id).digest("hex").slice(0, 8).toUpperCase(),
-      score: row.score, own: Boolean(row.own), countries: [...new Set(locations)],
+      score: row.score, own: Boolean(row.own), countries: [...new Set(locations)], daysTogether: Number(row.shared_days || 0),
       profiles: visible ? [{ uid: row.first_uid, name: row.first_name }, { uid: row.second_uid, name: row.second_name }] : [],
     };
   });
@@ -116,6 +135,8 @@ export async function handleCoupleRankingConsent(c: Ctx): Promise<Response> {
   if (!body.enabled) {
     await db.batch([
       db.prepare("DELETE FROM couple_ranking_signal_days WHERE space_id = ? AND EXISTS (SELECT 1 FROM couple_ranking_opt_in WHERE space_id = ? AND uid = ?)")
+        .bind(body.spaceId, body.spaceId, user.uid),
+      db.prepare("DELETE FROM couple_ranking_signal_events WHERE space_id = ? AND EXISTS (SELECT 1 FROM couple_ranking_opt_in WHERE space_id = ? AND uid = ?)")
         .bind(body.spaceId, body.spaceId, user.uid),
       db.prepare("DELETE FROM couple_ranking_opt_in WHERE space_id = ? AND uid = ?").bind(body.spaceId, user.uid),
     ]);

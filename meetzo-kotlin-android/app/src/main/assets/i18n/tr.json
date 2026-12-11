@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "İki taraf da katılmayı kabul etmelidir. Birbirinize mesaj attığınız günler puanı artırır. Başka eşleşmeler ve başkalarıyla sohbet ettiğiniz günler puanı düşürür. Profil bağlantıları ve ülkeler yalnızca ikiniz de izin verirseniz gösterilir.",
+    "rules": "İki taraf da katılmalıdır. Couple Space eşleşmesi 10 puanla başlar. İkinizin de orada mesaj gönderdiği her gün 1 puan kazanırsınız; çift dışındaki her yeni eşleşme veya kabul edilen arkadaş bağlantısı 10 puan, başka yerde sohbet edilen her gün 1 puan düşürür. Yalnızca Meetzo etkinliği sayılır; uygulama dışındaki davranış tahmin edilmez. Profiller ve ülkeler ancak ikiniz de izin verirseniz gösterilir.",
     "signIn": "Sıralamayı görmek için giriş yap",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "Profil paylaşımını kapat",
@@ -60,7 +60,7 @@
     "heroSecondary": "Zaten hesabım var",
     "heroFactOne": "Her gün 10 ücretsiz beğeni",
     "heroFactTwo": "Eşleşmelerinle doğrudan sohbet",
-    "heroFactThree": "20 dil, reklam yok",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "Kart yığın nasıl oluşturulur",
     "deckLead": "Üç aşama, bu sırayla. Kimi gördüğüne başka hiçbir şey karar vermez.",
     "deckStageOne": "Filtrelerin",
@@ -88,10 +88,10 @@
     "privacyLead": "Mesajlar Meetzo sunucularında saklanır ve HTTPS üzerinden gönderilir. Sohbetler uçtan uca şifrelenmez.",
     "privacyOne": "Yeni sohbetler Meetzo sunucularında okunabilir biçimde saklanır. Eski şifreli mesajlar yalnızca özgün anahtar veya önceki yedek mevcutsa kurtarılabilir; yeni sohbet anahtarı yedeği oluşturulmaz.",
     "privacyTwo": "Yeni sohbet mesajları Meetzo sunucularında saklanır; saklama süresi hesap ve sohbet ayarlarına bağlıdır.",
-    "privacyThree": "Reklam yok, izleme pikseli yok, etkinliklerine bakan üçüncü taraf analitik yok. Her şeyi dışa aktarabilir ya da Ayarlar'dan hesabını ve ona bağlı tüm kayıtları silebilirsin.",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "Engelle, şikayet et ve eşleşmeyi bitir tek dokunuş uzakta; her moderasyon kararına itiraz edebilirsin.",
     "plansTitle": "Ücretsiz gerçek bir plandır",
-    "plansLead": "Günde on beğeni, filtreler, günün seçtikleri, sohbet ve doğrulama hiçbir şeye mal olmaz. Premium kolaylık ve erişim satın alır, kart yığınını asla.",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "Ücretsiz",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "Her gün 10 beğeni",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Neden bu kadar az profil görüyorum?",
     "faqTwoA": "Kart yığını yalnızca filtrelerinin içindeki insanları gösterir ve havuz dolgu değil gerçek hesaplardan oluşur. Yaş aralığını ya da mesafeyi genişlet — boş bir yığın neredeyse her zaman filtreden kaynaklanır, uygulamadan değil.",
     "faqThreeQ": "Verilerimi satıyor musunuz?",
-    "faqThreeA": "Hayır. Reklam da yok üçüncü taraf analitik de. Burada satılan tek şey Premium.",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "Telefon değiştirirsem sohbetlerime ne olur?",
     "faqFourA": "Yeni sohbetler Meetzo sunucularında okunabilir biçimde saklanır. Eski şifreli mesajlar yalnızca özgün anahtar veya önceki yedek mevcutsa kurtarılabilir; yeni sohbet anahtarı yedeği oluşturulmaz.",
     "faqFiveQ": "Nasıl doğrulanırım ya da birini nasıl şikayet ederim?",
@@ -253,7 +253,7 @@
     "pushMatchBody": "{name} seninle eşleşti",
     "dailyPicks": "Günün seçimleri",
     "monthlyLimitTitle": "Aylık ücretsiz eşleşme sınırına ulaştınız",
-    "monthlyLimitDesc": "Bu ayki 3 ücretsiz eşleşmenin hepsini kullandınız. Sınırsız eşleşme için yükseltin.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "Belki sonra",
     "connectionError": "Bağlantı hatası",
@@ -269,7 +269,7 @@
     "composeEmpty": "Göndermeden önce kısa bir iltifat yaz.",
     "complimentSendFailed": "İltifat gönderilemedi. Tekrar dene.",
     "freeMonthlyMatchesLabel": "Aylık ücretsiz eşleşmeler:",
-    "monthlyUsed": "{count} / 3 kullanıldı",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "Bu paylaşılan profil şu anda kullanılamıyor.",
     "rewindAction": "Son geçişi geri al",
     "rewindLimit": "Ücretsiz geri alma şu anda kullanılamıyor. Premium sınırsız geri alma sunar.",
@@ -289,8 +289,8 @@
     "loadingConversations": "Sohbetler yükleniyor...",
     "userUnavailable": "Kullanıcı müsait değil",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "{used} / 3 kullanıldı",
-    "monthlyLimitReached": "Bu ay 3 ücretsiz eşleşme sınırına ulaştınız. Sınırsız eşleşme için Premium'a geçin!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {Bu ay 1 ücretsiz eşleşmeniz kaldı} other {Bu ay # ücretsiz eşleşmeniz kaldı}}",
     "sortRecent": "Son aktif",
     "sortNewest": "En yeni önce",
@@ -448,7 +448,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Aylık ücretsiz eşleşme sınırına ulaştınız",
-    "monthlyLimitDesc": "Bu ayki 3 ücretsiz eşleşmenin hepsini kullandınız. Sınırsız eşleşme için yükseltin.",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "Beğendin",
     "noSentLikes": "Bekleyen beğeni yok",
     "noSentLikesDesc": "Henüz yanıtlanmamış gönderdiğiniz beğeniler burada görünür.",
@@ -463,7 +463,7 @@
     "clearHistory": "Geçmişi temizle",
     "startSwiping": "Kaydırmaya başla",
     "freeMatchesLimit": "Ücretsiz eşleşme sınırı",
-    "freeMatchesLimitDesc": "Aylık 3 ücretsiz eşleşmeni tükettin. Sınırsız eşleşme ve anlık mesajlaşma için Premium'a yükselt!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "Hemen yükselt",
     "itsAMatch": "Eşleştiniz!",
     "youBothLiked": "{name} ile birbirinizi beğendiniz.",
@@ -685,7 +685,10 @@
       "boost5": "5x üst profil öne çıkarma",
       "compliments5": "Eşleşmeden önce 5 doğrudan iltifat",
       "premiumBadge": "Premium rozet",
-      "boostIncluded": "24 saatlik profil öne çıkarma dahil"
+      "boostIncluded": "24 saatlik profil öne çıkarma dahil",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "Premium üyelik başarıyla etkinleştirildi!",
     "packAdded": "\"{plan}\" paketi hesabına eklendi!",
@@ -1189,7 +1192,7 @@
     "safetyTitle": "Güvenlik Kuralları",
     "safetySub": "Güvenliğin bizim önceliğimizdir",
     "lastUpdated": "Son güncelleme:",
-    "lastUpdatedDate": "Kasım 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← Girişe Dön",
     "allRightsReserved": "© {year} Meetzo. Tüm hakları saklıdır.",
     "terms": "Kullanım Şartları",
@@ -1231,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "Abonelikler ve Ödemeler",
-        "content": "Meetzo ücretsiz ve premium özellikler sunar. Premium abonelikler, mevcut dönemin bitiminden 24 saat önce iptal edilmediği sürece otomatik olarak yenilenir. Fiyatlar değişikliğe tabidir. İadeler, Apple/Google/Stripe politikalarına göre işlenir."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1278,7 +1281,7 @@
       {
         "id": "sharing",
         "title": "Bilgi Paylaşımı",
-        "content": "Kişisel verilerinizi satmayız ve uygulamada hiçbir reklam SDK'sı veya üçüncü taraf analitik yoktur. Veriler yalnızca şu durumlarda paylaşılır:\n• Diğer üyelerle: görüntülemeyi seçtiğiniz profil bilgileri (ad, yaş, fotoğraflar, biyografi, ilgi alanları) ve bir kartın gösterdiği mesafe.\n• Paylaşmayı seçtiğiniz profil bağlantısı üzerinden: o bağlantıya sahip olan herkes, giriş yapmadan profilinizin aynı herkese açık görünümünü (ad, yaş, fotoğraflar, biyografi, ilgi alanları) açabilir. Gizli moddaki profiller ve moderasyondaki profiller bu şekilde asla gösterilmez.\n• Meetzo'yu çalıştıran hizmetlerle: Cloudflare (statik barındırma ve edge ağı), Google Firebase (giriş ve mobil push), VAPID ile web push (tarayıcı bildirimleri), Resend (işlem e-postaları), Google Play (uygulama mağazası satın alımları) ve Razorpay — ilgili ağ geçidi yapılandırıldığında kart ödemeleri için.\n• Yasal nedenlerle: yasanın gerektirdiğinde, bir mahkeme kararıyla veya birinin haklarını ya da güvenliğini korumak için.\n• Bir iş devrinde: birleşme veya satın alma durumunda, size bildirilmek suretiyle."
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• Diğer üyelerle: görüntülemeyi seçtiğiniz profil bilgileri (ad, yaş, fotoğraflar, biyografi, ilgi alanları) ve bir kartın gösterdiği mesafe.\n• Paylaşmayı seçtiğiniz profil bağlantısı üzerinden: o bağlantıya sahip olan herkes, giriş yapmadan profilinizin aynı herkese açık görünümünü (ad, yaş, fotoğraflar, biyografi, ilgi alanları) açabilir. Gizli moddaki profiller ve moderasyondaki profiller bu şekilde asla gösterilmez.\n• Meetzo'yu çalıştıran hizmetlerle: Cloudflare (statik barındırma ve edge ağı), Google Firebase (giriş ve mobil push), VAPID ile web push (tarayıcı bildirimleri), Resend (işlem e-postaları), Google Play (uygulama mağazası satın alımları) ve Razorpay — ilgili ağ geçidi yapılandırıldığında kart ödemeleri için.\n• Yasal nedenlerle: yasanın gerektirdiğinde, bir mahkeme kararıyla veya birinin haklarını ya da güvenliğini korumak için.\n• Bir iş devrinde: birleşme veya satın alma durumunda, size bildirilmek suretiyle."
       },
       {
         "id": "location",
@@ -1298,7 +1301,7 @@
       {
         "id": "cookies",
         "title": "Çerezler ve İzleme",
-        "content": "Uygulamada ne bir reklam SDK'sı ne de üçüncü taraf bir analitik betiği çalışır. Oturum, uygulamanın cihazınızda tutup API'mize her istekte eklediği bir Bearer belirteci olarak taşınır; belirteç tutamayan istemciler içinse API'miz bunun yerine kendi host'u üzerinde httpOnly, aynı siteye ait bir oturum çerezi sunar. İkisi de izleme çerezi değildir, başka bir siteye hiçbir şey gönderilmez ve biz de onlardan asla çerez almayız. Sakladığımız şey, kendi sunucumuzda birinci taraf işleyiş verisidir: hangi rota çağrıldı, ne kadar sürdü, edge'in bildirdiği ülke ve kaydırma, boş deste veya başarısız ödeme gibi uygulama içi eylemler. Deste sıralaması ve Yönetici Konsolu bu sayaçlar üzerinde çalışır ve bunlar Veri Saklama bölümündeki takvime göre zaman aşımına uğrar."
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1334,6 +1337,11 @@
         "id": "contact",
         "title": "Bize Ulaşın",
         "content": "Sorularınız mı var? Veri Koruma Görevlimize privacy@meetzo.online adresinden veya Uygulamanın destek bölümü üzerinden ulaşın. Ayrıca yerel veri koruma makamına şikayette bulunma hakkına da sahipsiniz."
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

@@ -63,7 +63,7 @@ export default function ActivityPage() {
     }).length;
   }, [storeMatches]);
 
-  const freeMatchesLeft = Math.max(0, 3 - monthlyMatchesUsed);
+  const freeMatchesLeft = Math.max(0, 1 - monthlyMatchesUsed);
   const likesLocked = isFreeUser && freeMatchesLeft === 0;
 
   // /api/likes?type=sent returns every outbound like, including the ones that

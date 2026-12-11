@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "ทั้งสองคนต้องยินยอมเข้าร่วม วันที่ทั้งสองส่งข้อความหากันจะเพิ่มคะแนน ส่วนการจับคู่กับคนอื่นและวันที่แชตกับคนอื่นจะลดคะแนน ลิงก์โปรไฟล์และประเทศจะแสดงเมื่อทั้งคู่อนุญาตเท่านั้น",
+    "rules": "ทั้งคู่ต้องยินยอม การจับคู่ Couple Space เริ่มที่ 10 คะแนน ได้ 1 คะแนนในแต่ละวันที่ทั้งคู่ส่งข้อความในพื้นที่นี้ หัก 10 คะแนนต่อการจับคู่ใหม่หรือการเชื่อมต่อเพื่อนที่ยอมรับนอกคู่ และหัก 1 คะแนนต่อวันที่ฝ่ายใดฝ่ายหนึ่งแชตที่อื่น นับเฉพาะกิจกรรมใน Meetzo และไม่คาดเดาพฤติกรรมนอกแอป โปรไฟล์และประเทศจะแสดงเมื่อทั้งคู่อนุญาตเท่านั้น",
     "signIn": "เข้าสู่ระบบเพื่อดูอันดับ",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "ปิดการแชร์โปรไฟล์",
@@ -60,7 +60,7 @@
     "heroSecondary": "ฉันมีบัญชีอยู่แล้ว",
     "heroFactOne": "ไลก์ฟรี 10 ครั้งทุกวัน",
     "heroFactTwo": "แชทโดยตรงกับคู่แมตช์ของคุณ",
-    "heroFactThree": "20 ภาษา ไม่มีโฆษณา",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "ชุดการ์ดของคุณถูกจัดอย่างไร",
     "deckLead": "สามขั้นตอน เรียงตามลำดับนี้ ไม่มีสิ่งอื่นตัดสินว่าคุณจะเห็นใคร",
     "deckStageOne": "ตัวกรองของคุณ",
@@ -88,10 +88,10 @@
     "privacyLead": "ข้อความจัดเก็บบนเซิร์ฟเวอร์ Meetzo และส่งผ่าน HTTPS แชทไม่ได้เข้ารหัสแบบต้นทางถึงปลายทาง",
     "privacyOne": "แชตใหม่จะจัดเก็บในรูปแบบที่อ่านได้บนเซิร์ฟเวอร์ Meetzo ข้อความเก่าที่เข้ารหัสจะกู้คืนได้เฉพาะเมื่อยังมีคีย์เดิมหรือข้อมูลสำรองเดิม และจะไม่มีการสร้างข้อมูลสำรองคีย์แชตใหม่",
     "privacyTwo": "ข้อความแชทใหม่จัดเก็บบนเซิร์ฟเวอร์ Meetzo ระยะเวลาจัดเก็บเป็นไปตามการตั้งค่าบัญชีและแชท",
-    "privacyThree": "ไม่มีโฆษณา ไม่มีพิกเซลติดตาม ไม่มีระบบวิเคราะห์จากบุคคลที่สามกับกิจกรรมของคุณ ส่งออกทุกอย่าง หรือลบบัญชีพร้อมข้อมูลทุกแถวที่ผูกไว้ ได้ในการตั้งค่า",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "บล็อก รายงาน และเลิกแมตช์อยู่ห่างเพียงแตะเดียว และคุณอุทธรณ์การตัดสินใจของผู้ดูแลได้เสมอ",
     "plansTitle": "ฟรีคือแพ็กที่แท้จริง",
-    "plansLead": "ไลก์สิบครั้งต่อวัน ตัวกรอง ตัวเลือกประจำวัน แชท และการยืนยันตัวตนไม่มีค่าใช้จ่าย พรีเมียมซื้อความสะดวกและการเข้าถึง ไม่ใช่ตัวชุดการ์ด",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "ฟรี",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "ไลก์ 10 ครั้งทุกวัน",
@@ -116,7 +116,7 @@
     "faqTwoQ": "ทำไมฉันเห็นโปรไฟล์น้อยมาก",
     "faqTwoA": "ชุดการ์ดแสดงเฉพาะคนที่อยู่ในตัวกรองของคุณ และกลุ่มโปรไฟล์เป็นบัญชีจริงไม่ใช่ตัวเสริม ลองขยายช่วงอายุหรือระยะทาง — ชุดการ์ดที่ว่างแทบทุกครั้งมาจากตัวกรอง ไม่ใช่จากแอป",
     "faqThreeQ": "คุณขายข้อมูลของฉันไหม",
-    "faqThreeA": "ไม่ เราไม่มีโฆษณาและไม่มีระบบวิเคราะห์จากบุคคลที่สาม พรีเมียมคือสิ่งเดียวที่ถูกขายที่นี่",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "แชทของฉันจะเป็นอย่างไรถ้าฉันเปลี่ยนเครื่อง",
     "faqFourA": "แชตใหม่จะจัดเก็บในรูปแบบที่อ่านได้บนเซิร์ฟเวอร์ Meetzo ข้อความเก่าที่เข้ารหัสจะกู้คืนได้เฉพาะเมื่อยังมีคีย์เดิมหรือข้อมูลสำรองเดิม และจะไม่มีการสร้างข้อมูลสำรองคีย์แชตใหม่",
     "faqFiveQ": "ฉันจะยืนยันตัวตน หรือรายงานใครบางคนได้อย่างไร",
@@ -253,7 +253,7 @@
     "pushMatchBody": "{name} แมตช์กับคุณแล้ว",
     "dailyPicks": "คัดสรรประจำวัน",
     "monthlyLimitTitle": "คุณใช้คู่แมตช์ฟรีครบ 3 คู่ในเดือนนี้แล้ว",
-    "monthlyLimitDesc": "คุณใช้คู่แมตช์ฟรีครบ 3 คู่ในเดือนนี้แล้ว อัปเกรดเพื่อแมตช์ไม่จำกัด",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "ไว้ก่อน",
     "connectionError": "การเชื่อมต่อผิดพลาด",
@@ -269,7 +269,7 @@
     "composeEmpty": "โปรดเขียนคำชมสั้น ๆ ก่อนส่ง",
     "complimentSendFailed": "ส่งคำชมไม่ได้ โปรดลองอีกครั้ง",
     "freeMonthlyMatchesLabel": "จับคู่ฟรีประจำเดือนนี้:",
-    "monthlyUsed": "ใช้ไปแล้ว {count} / 3",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "โปรไฟล์ที่แชร์นี้ไม่พร้อมใช้งานขณะนี้",
     "rewindAction": "เลิกข้ามโปรไฟล์ล่าสุด",
     "rewindLimit": "ไม่สามารถใช้สิทธิ์ย้อนกลับฟรีได้ Premium ย้อนกลับได้ไม่จำกัด",
@@ -289,8 +289,8 @@
     "loadingConversations": "กำลังโหลดการสนทนา...",
     "userUnavailable": "ผู้ใช้ไม่พร้อมใช้งาน",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "ใช้แล้ว {used} / 3",
-    "monthlyLimitReached": "คุณใช้คู่แมตช์ฟรีครบ 3 คู่ในเดือนนี้แล้ว อัปเกรดเป็น Premium เพื่อแมตช์ไม่จำกัด!",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, one {เหลือคู่แมตช์ฟรี 1 คู่ในเดือนนี้} other {เหลือคู่แมตช์ฟรี # คู่ในเดือนนี้}}",
     "sortRecent": "ใช้งานล่าสุด",
     "sortNewest": "ใหม่ล่าสุด",
@@ -448,7 +448,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "คุณใช้คู่แมตช์ฟรีครบ 3 คู่ในเดือนนี้แล้ว",
-    "monthlyLimitDesc": "คุณใช้คู่แมตช์ฟรีครบ 3 คู่ในเดือนนี้แล้ว อัปเกรดเพื่อแมตช์ไม่จำกัด",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "คุณชอบ",
     "noSentLikes": "ไม่มีการถูกใจที่รอดำเนินการ",
     "noSentLikesDesc": "ยอดไลค์ที่คุณส่งที่ยังไม่ได้รับคำตอบปรากฏที่นี่",
@@ -463,7 +463,7 @@
     "clearHistory": "ล้างประวัติ",
     "startSwiping": "เริ่มปัด",
     "freeMatchesLimit": "ถึงขีดจำกัดแมตช์ฟรีแล้ว",
-    "freeMatchesLimitDesc": "คุณใช้แมตช์ฟรี 3 ครั้งของเดือนนี้ครบแล้ว อัปเกรดเป็น Premium เพื่อแมตช์ไม่อั้นและแชทได้ทันที!",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "อัปเกรดเลย",
     "itsAMatch": "จับคู่สำเร็จแล้ว!",
     "youBothLiked": "คุณและ {name} ถูกใจกันและกัน",
@@ -685,7 +685,10 @@
       "boost5": "5x บูสต์โปรไฟล์ยอดนิยม",
       "compliments5": "5 คำชมโดยตรงก่อนจับคู่",
       "premiumBadge": "ป้ายพรีเมียม",
-      "boostIncluded": "รวมการดันโปรไฟล์ 24 ชั่วโมง"
+      "boostIncluded": "รวมการดันโปรไฟล์ 24 ชั่วโมง",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "เปิดใช้งานสมาชิกพรีเมียมสำเร็จ!",
     "packAdded": "เพิ่มแพ็ก \"{plan}\" ลงในบัญชีของคุณแล้ว!",
@@ -1189,7 +1192,7 @@
     "safetyTitle": "แนวทางความปลอดภัย",
     "safetySub": "ความปลอดภัยของคุณคือสิ่งที่เราให้ความสำคัญที่สุด",
     "lastUpdated": "อัปเดตล่าสุด:",
-    "lastUpdatedDate": "พฤศจิกายน 2026",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← กลับไปหน้าเข้าสู่ระบบ",
     "allRightsReserved": "© {year} Meetzo สงวนลิขสิทธิ์",
     "terms": "ข้อกำหนดในการให้บริการ",
@@ -1231,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "การสมัครสมาชิกและการชำระเงิน",
-        "content": "Meetzo มีทั้งคุณสมบัติฟรีและแบบพรีเมียม การสมัครสมาชิกแบบพรีเมียมจะต่ออายุโดยอัตโนมัติเว้นแต่จะยกเลิกก่อนสิ้นสุดรอบปัจจุบัน 24 ชั่วโมง ราคาอาจมีการเปลี่ยนแปลง การคืนเงินเป็นไปตามนโยบายของ Apple/Google/Stripe"
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1278,7 +1281,7 @@
       {
         "id": "sharing",
         "title": "การแบ่งปันข้อมูล",
-        "content": "เราไม่ขายข้อมูลส่วนบุคคลของคุณ และในแอปไม่มี SDK โฆษณาหรือระบบวิเคราะห์จากบุคคลที่สาม ข้อมูลจะถูกแชร์เฉพาะ:\n• กับสมาชิกคนอื่น: ข้อมูลโปรไฟล์ที่คุณเลือกจะแสดง (ชื่อ อายุ ภาพถ่าย ประวัติส่วนตัว ความสนใจ) และระยะทางที่แสดงบนการ์ด\n• ผ่านลิงก์โปรไฟล์ที่คุณเลือกจะแชร์เอง: ผู้ที่ถือลิงก์นั้นสามารถเปิดดูหน้าโปรไฟล์แบบสาธารณะเดียวกันของคุณได้ (ชื่อ อายุ ภาพถ่าย ประวัติส่วนตัว ความสนใจ) โดยไม่ต้องเข้าสู่ระบบ โปรไฟล์ในโหมดไม่ระบุตัวตนและโปรไฟล์ที่อยู่ระหว่างการกลั่นกรองจะไม่นำมาแสดงด้วยวิธีนี้เด็ดขาด\n• กับบริการที่ทำให้ Meetzo ดำเนินไปได้: Cloudflare (โฮสต์แบบคงที่และ edge), Google Firebase (การเข้าสู่ระบบและ push บนมือถือ), web push ที่ใช้ VAPID (การแจ้งเตือนของเบราว์เซอร์), Resend (อีเมลสำหรับธุรกรรม), Razorpay และ Google Play (การชำระเงิน)\n• ด้วยเหตุผลทางกฎหมาย: เมื่อกฎหมายกำหนด เมื่อมีคำสั่งศาล หรือเพื่อปกป้องสิทธิหรือความปลอดภัยของบุคคล\n• ในการโอนย้ายธุรกิจ: การควบรวมหรือการซื้อกิจการ โดยมีการแจ้งให้คุณทราบ"
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• กับสมาชิกคนอื่น: ข้อมูลโปรไฟล์ที่คุณเลือกจะแสดง (ชื่อ อายุ ภาพถ่าย ประวัติส่วนตัว ความสนใจ) และระยะทางที่แสดงบนการ์ด\n• ผ่านลิงก์โปรไฟล์ที่คุณเลือกจะแชร์เอง: ผู้ที่ถือลิงก์นั้นสามารถเปิดดูหน้าโปรไฟล์แบบสาธารณะเดียวกันของคุณได้ (ชื่อ อายุ ภาพถ่าย ประวัติส่วนตัว ความสนใจ) โดยไม่ต้องเข้าสู่ระบบ โปรไฟล์ในโหมดไม่ระบุตัวตนและโปรไฟล์ที่อยู่ระหว่างการกลั่นกรองจะไม่นำมาแสดงด้วยวิธีนี้เด็ดขาด\n• กับบริการที่ทำให้ Meetzo ดำเนินไปได้: Cloudflare (โฮสต์แบบคงที่และ edge), Google Firebase (การเข้าสู่ระบบและ push บนมือถือ), web push ที่ใช้ VAPID (การแจ้งเตือนของเบราว์เซอร์), Resend (อีเมลสำหรับธุรกรรม), Razorpay และ Google Play (การชำระเงิน)\n• ด้วยเหตุผลทางกฎหมาย: เมื่อกฎหมายกำหนด เมื่อมีคำสั่งศาล หรือเพื่อปกป้องสิทธิหรือความปลอดภัยของบุคคล\n• ในการโอนย้ายธุรกิจ: การควบรวมหรือการซื้อกิจการ โดยมีการแจ้งให้คุณทราบ"
       },
       {
         "id": "location",
@@ -1298,7 +1301,7 @@
       {
         "id": "cookies",
         "title": "คุกกี้และการติดตาม",
-        "content": "ไม่มี SDK โฆษณาและไม่มีสคริปต์วิเคราะห์จากบุคคลที่สามทำงานในแอป การเข้าสู่ระบบใช้โทเคนซึ่งแอปเก็บไว้ในอุปกรณ์ของคุณและส่งไปกับทุกคำขอมายัง API ของเรา ไม่ใช่คุกกี้ข้ามไซต์ ดังนั้นเซิร์ฟเวอร์ของเราจึงไม่มีวันได้รับคุกกี้จากไซต์อื่น และไซต์อื่นก็ไม่สามารถอ่านคุกกี้ของเราได้ สิ่งที่เราเก็บไว้คือข้อมูลการดำเนินงานของฝ่ายแรก (first-party) บนเซิร์ฟเวอร์ของเราเอง: เรียกเส้นทาง (route) ใด, ใช้เวลานานเท่าใด, ประเทศที่รายงานโดย edge, และการกระทำในแอปอย่างการปัดการ์ด, สำรับการ์ดที่ว่างเปล่า หรือการชำระเงินที่ล้มเหลว ตัวนับเหล่านี้คือฐานที่การจัดอันดับสำรับการ์ดและคอนโซลผู้ดูแลระบบใช้ทำงาน และจะหมดอายุตามตารางเวลาในส่วน การเก็บรักษาข้อมูล"
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1334,6 +1337,11 @@
         "id": "contact",
         "title": "ติดต่อเรา",
         "content": "มีคำถาม? ติดต่อเจ้าหน้าที่คุ้มครองข้อมูลของเราที่ privacy@meetzo.online หรือผ่านส่วนสนับสนุนของแอปพลิเคชัน คุณยังมีสิทธิ์ยื่นเรื่องร้องเรียนต่อหน่วยงานคุ้มครองข้อมูลในท้องถิ่นของคุณ"
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

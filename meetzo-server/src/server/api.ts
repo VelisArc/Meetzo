@@ -8,7 +8,7 @@ import { handleAccountExport } from "./accountExport.js";
 import { deleteAccountMedia } from "./accountMedia.js";
 import { loadPublicPromptAnswers } from "./profilePromptAnswers.js";
 import { config } from "../config.js";
-import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, cityFromProfileLocation, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
+import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, cityFromProfileLocation, isPremiumActive, FREE_DAILY_LIKES, FREE_MONTHLY_MATCHES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
 import {
   handleReferralApply as referralApply,
@@ -55,6 +55,7 @@ import {
 import { PLANS_BY_ID } from "../shared/billingPlans.js";
 import { sendTransactionalEmail } from "./mailer.js";
 import { recordSpotlightImpressions, recordSpotlightTap } from "./relationshipDepth.js";
+import { createMatchWithinMonthlyLimit } from "./matchQuota.js";
 import {
   createRazorpayRefund,
   fetchLiveRefundedTotal,
@@ -1264,6 +1265,9 @@ interface DiscoverViewer {
   location: string | null;
   latitude: number | null;
   longitude: number | null;
+  plan_tier: string | null;
+  premium_status: string | null;
+  premium_expires_at: string | null;
 }
 
 /** Columns a FilterSheet preference tag (`column:value`) may target. */
@@ -1409,10 +1413,18 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   // cross-selected unrelated countries (filtering "Guinea" also returned
   // "Equatorial Guinea" and "Papua New Guinea"), so match the country part
   // exactly: whole value, or the suffix after the last comma.
-  const countries = [
-    (url.searchParams.get("country") || "").trim(),
-    ...(url.searchParams.get("countries") || "").split(",").map((v) => v.trim()),
-  ].filter(Boolean).slice(0, 20);
+  // A free account is always scoped to the country on its own profile. Ignore
+  // every client-supplied country/global override so old app builds and
+  // direct API requests cannot expose profiles from other countries.
+  const countries = isPremiumActive(me)
+    ? [
+        (url.searchParams.get("country") || "").trim(),
+        ...(url.searchParams.get("countries") || "").split(",").map((v) => v.trim()),
+      ].filter(Boolean).slice(0, 20)
+    : [countryFromLocation(me.location)].filter(Boolean);
+  if (!isPremiumActive(me) && countries.length === 0) {
+    conditions.push("1 = 0");
+  }
   if (countries.length > 0) {
     const perCountry = countries.map(() => "(p.location = ? OR p.location LIKE ? ESCAPE '\\' OR p.location LIKE ? ESCAPE '\\')").join(" OR ");
     conditions.push(`(${perCountry})`);
@@ -1732,7 +1744,7 @@ export async function handleDiscover(c: AppContext): Promise<Response> {
   const { limit, offset } = pageParams(url, 20, 50);
 
   const me = await db.prepare(
-    "SELECT gender, looking_for, age_min, age_max, location, latitude, longitude FROM profiles WHERE uid = ?"
+    "SELECT gender, looking_for, age_min, age_max, location, latitude, longitude, plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?"
   ).bind(auth.uid).first<DiscoverViewer>();
 
   if (!me) return c.json([], 200, corsHeaders(origin));
@@ -1769,7 +1781,7 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
   const date = new Date().toISOString().slice(0, 10);
 
   const me = await db.prepare(
-    "SELECT gender, looking_for, age_min, age_max, location, latitude, longitude FROM profiles WHERE uid = ?"
+    "SELECT gender, looking_for, age_min, age_max, location, latitude, longitude, plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?"
   ).bind(auth.uid).first<DiscoverViewer>();
 
   if (!me) return c.json({ date, picks: [] }, 200, corsHeaders(origin));
@@ -1935,6 +1947,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   let match = false;
   let matchId = "";
   let mutualMatch = false;
+  let monthlyMatchLimitReached = false;
   const spentSuperLike = chargedSuperLike;
 
   if (action === "like" || isSuperLike) {
@@ -1955,45 +1968,43 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
       matchId = `${uids[0]}_${uids[1]}`;
       const existing = await db.prepare("SELECT 1 FROM matches WHERE id = ?").bind(matchId).first();
       if (!existing) {
-        await db.batch([
-          db.prepare("INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)").bind(matchId, JSON.stringify(uids), now, "[]"),
-          db.prepare("INSERT OR IGNORE INTO match_participants (uid, match_id) VALUES (?, ?)").bind(auth.uid, matchId),
-          db.prepare("INSERT OR IGNORE INTO match_participants (uid, match_id) VALUES (?, ?)").bind(targetUid, matchId),
-        ]);
-        match = true;
-        // Both members get a durable card; only the other member gets a push
-        // because the liker already sees the match modal in this response.
-        void Promise.all([
-          createNotification({
-            uid: targetUid,
-            category: "match",
-            kind: "match_created",
-            title: "It's a match!",
-            body: "You both liked each other. Start the conversation.",
-            url: `/chat?match=${matchId}`,
-            actorUid: auth.uid,
-            entityType: "match",
-            entityId: matchId,
-            dedupeKey: `match:${matchId}:${targetUid}`,
-            priority: 4,
-            metadata: { matchId },
-          }),
-          createNotification({
-            uid: auth.uid,
-            category: "match",
-            kind: "match_created",
-            title: "It's a match!",
-            body: "You both liked each other. Start the conversation.",
-            url: `/chat?match=${matchId}`,
-            actorUid: targetUid,
-            entityType: "match",
-            entityId: matchId,
-            dedupeKey: `match:${matchId}:${auth.uid}`,
-            priority: 4,
-            push: false,
-            metadata: { matchId },
-          }),
-        ]).catch(() => {});
+        match = await createMatchWithinMonthlyLimit(auth.uid, targetUid, matchId, JSON.stringify(uids), now);
+        monthlyMatchLimitReached = !match;
+        if (match) {
+          // Both members get a durable card; only the other member gets a push
+          // because the liker already sees the match modal in this response.
+          void Promise.all([
+            createNotification({
+              uid: targetUid,
+              category: "match",
+              kind: "match_created",
+              title: "It's a match!",
+              body: "You both liked each other. Start the conversation.",
+              url: `/chat?match=${matchId}`,
+              actorUid: auth.uid,
+              entityType: "match",
+              entityId: matchId,
+              dedupeKey: `match:${matchId}:${targetUid}`,
+              priority: 4,
+              metadata: { matchId },
+            }),
+            createNotification({
+              uid: auth.uid,
+              category: "match",
+              kind: "match_created",
+              title: "It's a match!",
+              body: "You both liked each other. Start the conversation.",
+              url: `/chat?match=${matchId}`,
+              actorUid: targetUid,
+              entityType: "match",
+              entityId: matchId,
+              dedupeKey: `match:${matchId}:${auth.uid}`,
+              priority: 4,
+              push: false,
+              metadata: { matchId },
+            }),
+          ]).catch(() => {});
+        }
       }
     }
 
@@ -2001,6 +2012,14 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     // match moment (and both clients fire that push), so do not send both.
     if ((isNewLike || chargedSuperLike) && !mutual) notifyLikePush(targetUid, auth.uid, isSuperLike);
     if (isNewLike || chargedSuperLike) void notifyDailyMatchRequestEmail(db, targetUid);
+  }
+
+  if (monthlyMatchLimitReached) {
+    return c.json({
+      error: "Free match limit reached for this month. Upgrade to Premium for unlimited matches.",
+      code: "free_match_limit",
+      monthlyMatchesLimit: FREE_MONTHLY_MATCHES,
+    }, 429, corsHeaders(origin));
   }
 
   // The deck reads `matched` (to open the match modal and play the sound) plus

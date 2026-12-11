@@ -22,7 +22,7 @@ export const PREMIUM_WEEKLY_SUPER_LIKES = 5;
 export const DAILY_RESET_MS = 24 * 60 * 60 * 1000;
 export const WEEKLY_RESET_MS = 7 * DAILY_RESET_MS;
 
-export const FREE_MONTHLY_MATCHES = 3;
+export const FREE_MONTHLY_MATCHES = 1;
 
 /**
  * Columns that describe a *choice* the member has to make for themselves.

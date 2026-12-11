@@ -2,6 +2,7 @@ import { Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, json, err, checkRateLimit, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { createMatchWithinMonthlyLimit } from "./matchQuota.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -1038,15 +1039,17 @@ export async function expressSpeedDateInterest(c: AppContext): Promise<Response>
 
   await db.prepare("UPDATE speed_dating_rounds SET pairs = ? WHERE id = ?").bind(JSON.stringify(pairs), roundId).run();
 
+  let matchCreated = false;
   if (pair.matched) {
     // Create match
-    await ensureConversationMatch(auth.uid, pair.userA === auth.uid ? pair.userB : pair.userA);
-    // Notify both users
     const otherUid = pair.userA === auth.uid ? pair.userB : pair.userA;
-    await createNotification(otherUid, "speed_date_match", "You matched with someone from speed dating!", `/matches`, auth.uid);
+    matchCreated = Boolean(await ensureConversationMatch(auth.uid, otherUid));
+    if (matchCreated) {
+      await createNotification(otherUid, "speed_date_match", "You matched with someone from speed dating!", `/matches`, auth.uid);
+    }
   }
 
-  return json({ matched: pair.matched });
+  return json({ matched: matchCreated, matchLimitReached: pair.matched && !matchCreated });
 }
 
 // Helper for match creation
@@ -1055,16 +1058,10 @@ async function ensureConversationMatch(uidA: string, uidB: string): Promise<stri
   const users = [uidA, uidB].sort();
   const serialized = JSON.stringify(users);
   const existing = await db.prepare("SELECT id FROM matches WHERE users = ? ORDER BY created_at DESC LIMIT 1").bind(serialized).first<{ id: string }>();
-  const matchId = existing?.id || `${users[0]}_${users[1]}`;
+  if (existing) return existing.id;
+  const matchId = `${users[0]}_${users[1]}`;
   const stamp = nowIso();
-
-  await db.batch([
-    db.prepare("INSERT OR IGNORE INTO matches(id,users,created_at,unread_by,hidden_by) VALUES(?,?,?,'[]','[]')").bind(matchId, serialized, stamp),
-    db.prepare("INSERT OR IGNORE INTO match_participants(uid,match_id) VALUES(?,?)").bind(users[0], matchId),
-    db.prepare("INSERT OR IGNORE INTO match_participants(uid,match_id) VALUES(?,?)").bind(users[1], matchId),
-  ]);
-
-  return matchId;
+  return await createMatchWithinMonthlyLimit(users[0], users[1], matchId, serialized, stamp) ? matchId : "";
 }
 
 // Event feedback

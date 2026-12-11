@@ -2,6 +2,26 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.35.3 (2026-12-11)
+
+- Limited free accounts to one new match per month, enforced for swipe, event,
+  and speed-dating match creation. Premium retains unlimited matches.
+- Restricted free discovery to the country on the member's own profile.
+- Removed preselected profile-onboarding answers so members enter their own
+  age range, language, interests, and relationship preferences.
+- Expanded couple loyalty rankings: +10 for the Couple Space match, +1 for a
+  day both partners chat, and point deductions for outside matches, accepted
+  friend links, and outside chat activity. Both partners must opt in.
+- Updated Premium benefits, ad disclosures, and policy copy for AdMob and UMP.
+
+## v2.35.2 (2026-12-11)
+
+- Added Google AdMob adaptive banner ads to the Android Discover tab for free
+  accounts. Active Premium accounts never request or display ads.
+- Added Google UMP consent handling and a privacy-options entry point when
+  required by the user's region.
+- Added the AdMob seller record at the root of `meetzo.online` for app-ads.txt.
+
 ## v2.35.1 (2026-12-11)
 
 ### Full ecosystem repair (2026-12-11)

@@ -1,7 +1,7 @@
 {
   "coupleRanking": {
     "back": "Couple Space",
-    "rules": "双方都需要同意参与。互发消息的日期会提高分数，与其他人匹配或聊天的日期会降低分数。只有双方都允许，才会显示个人资料链接和国家。",
+    "rules": "双方都需同意参与。Couple Space 匹配从 10 分开始。双方在其中互发消息的每一天加 1 分；每次建立新的外部匹配或接受好友连接扣 10 分，外部聊天每一天扣 1 分。只统计 Meetzo 内的活动，不推断应用外行为。只有双方都允许才会显示资料和国家/地区。",
     "signIn": "登录查看排行榜",
     "yourSpace": "Your Couple Space",
     "hideProfiles": "关闭资料分享",
@@ -60,7 +60,7 @@
     "heroSecondary": "我已有账号",
     "heroFactOne": "每天 10 次免费喜欢",
     "heroFactTwo": "与匹配对象直接聊天",
-    "heroFactThree": "20 种语言，没有广告",
+    "heroFactThree": "20 languages · free Android app may show ads",
     "deckTitle": "你的卡片流是怎么生成的",
     "deckLead": "三个阶段，就按这个顺序。除此之外，没有任何东西能决定你能看到谁。",
     "deckStageOne": "你的筛选条件",
@@ -88,10 +88,10 @@
     "privacyLead": "消息存储在 Meetzo 服务器上，并通过 HTTPS 发送。聊天内容未采用端到端加密。",
     "privacyOne": "新聊天以可读形式存储在 Meetzo 服务器上。只有原始密钥或旧备份仍可用时，才能恢复旧的加密消息；系统不再创建新的聊天密钥备份。",
     "privacyTwo": "新聊天消息存储在 Meetzo 服务器上；保留期限取决于账户和聊天设置。",
-    "privacyThree": "没有广告、没有追踪像素、不会用第三方分析你的行为。你可以在设置中导出全部内容，或注销账号并删除与之关联的每一条数据。",
+    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "拉黑、举报和解除配对都是一键完成，任何审核决定都可以申诉。",
     "plansTitle": "免费版是实打实的套餐",
-    "plansLead": "每天 10 次喜欢、筛选、每日精选、聊天和认证都不花钱。会员买的是便利和触达，从来不是卡片流本身。",
+    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
     "plansFreeName": "免费",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "每天 10 次喜欢",
@@ -116,7 +116,7 @@
     "faqTwoQ": "为什么我能看到的资料这么少？",
     "faqTwoA": "卡片流只显示你筛选范围内的人，而且池子里都是真实账号，不是凑数的。放宽年龄范围或距离——卡片流见底，几乎总是筛选条件的问题，而不是应用的问题。",
     "faqThreeQ": "你们会卖我的数据吗？",
-    "faqThreeA": "不会。这里没有广告，也没有第三方分析。会员是我们唯一出售的东西。",
+    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "换手机后我的聊天会怎样？",
     "faqFourA": "新聊天以可读形式存储在 Meetzo 服务器上。只有原始密钥或旧备份仍可用时，才能恢复旧的加密消息；系统不再创建新的聊天密钥备份。",
     "faqFiveQ": "我该怎么获得认证，或者举报某人？",
@@ -253,7 +253,7 @@
     "pushMatchBody": "{name} 与你配对成功",
     "dailyPicks": "每日精选",
     "monthlyLimitTitle": "已达到本月免费匹配上限",
-    "monthlyLimitDesc": "您已用完本月 3 次免费匹配。升级即可获得无限匹配。",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "upgrade": "Upgrade",
     "later": "稍后再说",
     "connectionError": "连接错误",
@@ -269,7 +269,7 @@
     "composeEmpty": "发送前请写一句简短的赞美。",
     "complimentSendFailed": "赞美发送失败。请再试一次。",
     "freeMonthlyMatchesLabel": "本月免费匹配：",
-    "monthlyUsed": "已用 {count} / 3",
+    "monthlyUsed": "{count} / 1 used",
     "sharedProfileUnavailable": "此分享资料当前不可用。",
     "rewindAction": "撤销上次跳过",
     "rewindLimit": "免费撤销暂不可用。Premium 可无限撤销。",
@@ -289,8 +289,8 @@
     "loadingConversations": "正在加载对话...",
     "userUnavailable": "用户不可用",
     "monthlyFreeTitle": "Monthly Free Matches",
-    "monthlyBadge": "已用 {used} / 3",
-    "monthlyLimitReached": "您已达到本月 3 次免费匹配上限。升级到 Premium 即可获得无限匹配！",
+    "monthlyBadge": "{used} / 1 used",
+    "monthlyLimitReached": "You've used your one free match this month. Upgrade to Premium for unlimited matches!",
     "monthlyRemaining": "{count, plural, other {本月还剩 # 次免费匹配}}",
     "sortRecent": "最近活跃",
     "sortNewest": "最新优先",
@@ -448,7 +448,7 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "已达到本月免费匹配上限",
-    "monthlyLimitDesc": "您已用完本月 3 次免费匹配。升级即可获得无限匹配。",
+    "monthlyLimitDesc": "You've used this month's one free match. Upgrade to Premium for unlimited matches.",
     "sentLikes": "你已喜欢：",
     "noSentLikes": "没有待定点赞",
     "noSentLikesDesc": "您发送的尚未回答的点赞将显示在此处。",
@@ -463,7 +463,7 @@
     "clearHistory": "清除历史",
     "startSwiping": "开始滑动",
     "freeMatchesLimit": "免费匹配次数已达上限",
-    "freeMatchesLimitDesc": "你已用完本月 3 次免费匹配。升级到 Premium 即可无限匹配并即时通讯！",
+    "freeMatchesLimitDesc": "You've used your one free match this month. Upgrade to Premium for unlimited matches and instant messaging.",
     "upgradeNow": "立即升级",
     "itsAMatch": "配对了！",
     "youBothLiked": "你和 {name} 互相喜欢了对方。",
@@ -685,7 +685,10 @@
       "boost5": "5 次顶级资料曝光",
       "compliments5": "匹配前 5 个直接赞美",
       "premiumBadge": "高级徽章",
-      "boostIncluded": "包含24小时个人资料提升"
+      "boostIncluded": "包含24小时个人资料提升",
+      "unlimitedMatches": "Unlimited matches",
+      "globalDiscovery": "Global discovery across countries",
+      "adFree": "Ad-free Android app"
     },
     "premiumActivated": "高级会员已成功激活！",
     "packAdded": "套餐“{plan}”已添加到您的账户！",
@@ -1189,7 +1192,7 @@
     "safetyTitle": "安全指南",
     "safetySub": "你的安全是我们的首要任务",
     "lastUpdated": "最后更新：",
-    "lastUpdatedDate": "2026年11月",
+    "lastUpdatedDate": "December 2026",
     "backToLogin": "← 返回登录",
     "allRightsReserved": "© {year} Meetzo。保留所有权利。",
     "terms": "服务条款",
@@ -1231,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "订阅与支付",
-        "content": "Meetzo 提供免费和高级功能。高级订阅将自动续订，除非你在当期结束前 24 小时取消。价格如有变动，恕不另行通知。退款按 Apple/Google/Stripe 的政策处理。"
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1278,7 +1281,7 @@
       {
         "id": "sharing",
         "title": "信息共享",
-        "content": "我们不会出售你的个人数据，应用内也没有广告 SDK 或第三方分析。仅在以下情况下才会共享数据：\n• 与其他会员：你选择展示的资料信息（姓名、年龄、照片、简介、兴趣），以及卡片上显示的距离。\n• 通过你选择分享的资料链接：任何持有该链接的人都无需登录，即可打开你资料的同一公开视图（姓名、年龄、照片、简介、兴趣）。隐身模式的资料以及处于审核中的资料绝不会以此方式展示。\n• 与维持 Meetzo 运行的服务：Cloudflare（静态托管与边缘网络）、Google Firebase（登录与移动推送）、使用 VAPID 的 Web 推送（浏览器通知）、Resend（事务性邮件）、Google Play（应用商店购买），以及在相应网关配置完成后用于银行卡支付的 Razorpay。\n• 出于法律原因：法律要求、法院命令，或为保护他人的权利或安全时。\n• 在业务转让中：合并或收购，并会通知你。"
+        "content": "We do not sell your personal data. Free accounts may see Google AdMob ads in the Android app; active Premium accounts are ad-free. AdMob may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Information is shared only:\n• 与其他会员：你选择展示的资料信息（姓名、年龄、照片、简介、兴趣），以及卡片上显示的距离。\n• 通过你选择分享的资料链接：任何持有该链接的人都无需登录，即可打开你资料的同一公开视图（姓名、年龄、照片、简介、兴趣）。隐身模式的资料以及处于审核中的资料绝不会以此方式展示。\n• 与维持 Meetzo 运行的服务：Cloudflare（静态托管与边缘网络）、Google Firebase（登录与移动推送）、使用 VAPID 的 Web 推送（浏览器通知）、Resend（事务性邮件）、Google Play（应用商店购买），以及在相应网关配置完成后用于银行卡支付的 Razorpay。\n• 出于法律原因：法律要求、法院命令，或为保护他人的权利或安全时。\n• 在业务转让中：合并或收购，并会通知你。"
       },
       {
         "id": "location",
@@ -1298,7 +1301,7 @@
       {
         "id": "cookies",
         "title": "Cookie 与跟踪",
-        "content": "应用内不运行任何广告 SDK，也不运行任何第三方分析脚本。会话以一个 Bearer 令牌的形式传输：应用把它保存在你的设备上，并在每次向我们的 API 发起请求时随请求附上；对于无法保存令牌的客户端，我们的 API 会改由自己的主机提供一个 httpOnly 的同站会话 Cookie。两者都不是跟踪 Cookie，没有任何内容被发往其他网站，我们也绝不会从其他网站收到 Cookie。我们确实会在自己的服务器上保留第一方运营数据：调用了哪个路由、耗时多久、边缘节点上报的国家，以及应用内行为，例如一次滑动、空卡组或失败的结账。卡组排序和管理控制台正是基于这些计数运行的，它们会按“数据保留”中的时间表自动过期。"
+        "content": "Meetzo uses essential authentication tokens and local storage for sign-in and preferences. These are not advertising cookies. Free Android accounts may receive Google AdMob ads; see Advertising for details. We also keep first-party operational data such as route, response time, edge-reported country, and in-app actions. Retention details appear under Data Retention."
       },
       {
         "id": "security",
@@ -1334,6 +1337,11 @@
         "id": "contact",
         "title": "联系我们",
         "content": "有疑问？请联系我们的数据保护官：privacy@meetzo.online，或通过应用程序的支持部分。你也有权向当地数据保护机构提出投诉。"
+      },
+      {
+        "id": "advertising",
+        "title": "Advertising in the Android app",
+        "content": "Free accounts may see ads served by Google AdMob in the Android app; active Premium accounts are ad-free. AdMob and Google's User Messaging Platform may process approximate location, app interactions, diagnostics, and device or account identifiers for ad delivery, measurement, and fraud prevention. Where required, consent prompts and privacy options are managed through UMP. See Google's published data disclosures and consent information."
       }
     ],
     "safetySections": [

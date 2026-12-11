@@ -10,6 +10,7 @@ import { createNotification } from "./notifications.js";
 import { LOYALTY_TIERS, getLoyaltyStatus, getLoyaltyTransactions, processDailyLogin, claimAchievementBonus, processAnniversaryGift, awardLoyaltyPoints } from "./loyaltyProgram.js";
 import { submitMoodCheckin, getMoodAnalytics, getWellnessInsights, acknowledgeInsight, getDailyMoodStats } from "./moodDetection.js";
 import { evaluatePlatformFlag, type PlatformFlagRow } from "./featureFlags.js";
+import { createMatchWithinMonthlyLimit } from "./matchQuota.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 type Role = "owner" | "admin" | "manager" | "viewer";
@@ -104,15 +105,10 @@ async function ensureConversationMatch(uidA: string, uidB: string): Promise<stri
   const reversed = JSON.stringify([...users].reverse());
   const existing = await db.prepare("SELECT id FROM matches WHERE users=? OR users=? ORDER BY created_at DESC LIMIT 1")
     .bind(serialized, reversed).first<{ id: string }>();
-  const matchId = existing?.id || `${users[0]}_${users[1]}`;
+  if (existing) return existing.id;
+  const matchId = `${users[0]}_${users[1]}`;
   const stamp = nowIso();
-  await db.batch([
-    db.prepare("INSERT OR IGNORE INTO matches(id,users,created_at,unread_by,hidden_by) VALUES(?,?,?,'[]','[]')")
-      .bind(matchId, serialized, stamp),
-    db.prepare("INSERT OR IGNORE INTO match_participants(uid,match_id) VALUES(?,?)").bind(users[0], matchId),
-    db.prepare("INSERT OR IGNORE INTO match_participants(uid,match_id) VALUES(?,?)").bind(users[1], matchId),
-  ]);
-  return matchId;
+  return await createMatchWithinMonthlyLimit(users[0], users[1], matchId, serialized, stamp) ? matchId : "";
 }
 
 function allowedVenueUrl(raw: unknown): string {
@@ -590,14 +586,16 @@ async function handleEventInterest(c: Ctx): Promise<Response> {
   await db.prepare("INSERT INTO event_interest_votes(event_id,from_uid,to_uid,choice,created_at) VALUES(?,?,?,?,?) ON CONFLICT(event_id,from_uid,to_uid) DO UPDATE SET choice=excluded.choice,created_at=excluded.created_at")
     .bind(eventId, auth.uid, targetUid, body.choice, nowIso()).run();
   let matchId: string | null = null;
+  let matchLimitReached = false;
   if (body.choice === "interested") {
     const mutual = await db.prepare("SELECT choice FROM event_interest_votes WHERE event_id=? AND from_uid=? AND to_uid=?")
       .bind(eventId, targetUid, auth.uid).first<{ choice: string }>();
     if (mutual?.choice === "interested") {
       matchId = await ensureConversationMatch(auth.uid, targetUid);
+      matchLimitReached = !matchId;
     }
   }
-  return json(c, { ok: true, mutual: Boolean(matchId), matchId });
+  return json(c, { ok: true, mutual: Boolean(matchId), matchId, matchLimitReached });
 }
 
 async function handleSpeedDating(c: Ctx): Promise<Response> {
@@ -682,14 +680,16 @@ async function handleSpeedDating(c: Ctx): Promise<Response> {
       .bind(sessionId, round, auth.uid, partnerUid).all<{ uid: string; choice: string }>();
     const mutual = (votes.results || []).length === 2 && votes.results!.every((v) => v.choice === "interested");
     let matchId: string | null = null;
+    let matchLimitReached = false;
     if (mutual) {
       const blocked = await db.prepare("SELECT 1 FROM blocks WHERE (blocker_uid=? AND blocked_uid=?) OR (blocker_uid=? AND blocked_uid=?) LIMIT 1")
         .bind(auth.uid, partnerUid, partnerUid, auth.uid).first();
       if (!blocked) {
         matchId = await ensureConversationMatch(auth.uid, partnerUid);
+        matchLimitReached = !matchId;
       }
     }
-    return json(c, { ok: true, mutual: Boolean(matchId), matchId, waitingForPartner: body.choice === "interested" && (votes.results || []).length < 2 });
+    return json(c, { ok: true, mutual: Boolean(matchId), matchId, matchLimitReached, waitingForPartner: body.choice === "interested" && (votes.results || []).length < 2 });
   }
   const participant = await db.prepare("SELECT status FROM speed_date_participants WHERE session_id=? AND uid=?").bind(sessionId, auth.uid).first<{ status: string }>();
   if (!participant || participant.status !== "joined") return fail(c, "Join this session to see round details.", 403);

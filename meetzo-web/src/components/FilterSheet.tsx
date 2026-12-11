@@ -222,14 +222,26 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
   const distanceUnit = useDistanceUnit();
   const { profile } = useAppStore();
   const isFreeTier = !isPremiumActive(profile);
+  const userCountry = profile?.country?.trim() || "";
 
-  const [local, setLocal] = useState<FilterState>(filters);
+  const constrainFreeFilters = useCallback((value: FilterState): FilterState => {
+    if (!isFreeTier) return value;
+    return {
+      ...value,
+      anywhere: false,
+      locationTarget: "country",
+      country: userCountry,
+      countries: userCountry ? [userCountry] : [],
+    };
+  }, [isFreeTier, userCountry]);
+
+  const [local, setLocal] = useState<FilterState>(() => constrainFreeFilters(filters));
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [countrySearch, setCountrySearch] = useState("");
 
   useEffect(() => {
-    if (isOpen) setLocal(filters);
-  }, [isOpen, filters]);
+    if (isOpen) setLocal(constrainFreeFilters(filters));
+  }, [isOpen, filters, constrainFreeFilters]);
 
   const update = useCallback((patch: Partial<FilterState>) => {
     setLocal((prev) => ({ ...prev, ...patch }));
@@ -254,6 +266,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
   };
 
   const toggleTargetCountry = (country: string) => {
+    if (isFreeTier) return;
     setLocal((prev) => {
       const current = prev.countries || [];
       return current.includes(country)
@@ -267,20 +280,19 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
   };
 
   const handleApply = () => {
-    onApply(local);
+    onApply(constrainFreeFilters(local));
     onClose();
   };
 
   const reset = () => {
-    setLocal({ ...defaultFilters });
+    setLocal(constrainFreeFilters({ ...defaultFilters }));
     setCountrySearch("");
   };
 
   // Two exclusive location modes: Nearby (my country or my GPS location) or
   // Global (worldwide, optionally targeting countries).
-  const locationMode: "nearby" | "global" = local.anywhere ? "global" : "nearby";
+  const locationMode: "nearby" | "global" = !isFreeTier && local.anywhere ? "global" : "nearby";
   const nearbyMode = local.locationTarget;
-  const userCountry = profile?.country || "India";
   const activeCount = countActiveFilters(local);
 
   const selectLocationMode = (mode: "nearby" | "global") => {
@@ -388,27 +400,29 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                 {locationMode === "nearby" ? (
                   <>
                     <div className="mt-3 flex gap-2">
+                      {!isFreeTier && (
+                        <button
+                          type="button"
+                          onClick={() => update({ country: "", locationTarget: "location", anywhere: false })}
+                          aria-pressed={nearbyMode === "location"}
+                          className={`flex-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "location" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
+                        >
+                          <span className="block text-[13px] font-medium text-primary">{t("nearbyMyLocation")}</span>
+                          <span className="mt-0.5 block text-[12px] text-primary-muted">{formatDistance(local.distance, distanceUnit)}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => update({ country: "", locationTarget: "location", anywhere: false })}
-                        aria-pressed={nearbyMode === "location"}
-                        className={`flex-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "location" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
-                      >
-                        <span className="block text-[13px] font-medium text-primary">{t("nearbyMyLocation")}</span>
-                        <span className="mt-0.5 block text-[12px] text-primary-muted">{formatDistance(local.distance, distanceUnit)}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => update({ country: userCountry, locationTarget: "country", anywhere: false })}
+                        onClick={() => update({ country: userCountry, countries: userCountry ? [userCountry] : [], locationTarget: "country", anywhere: false })}
                         aria-pressed={nearbyMode === "country"}
-                        className={`flex-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "country" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
+                        className={`${isFreeTier ? "w-full" : "flex-1"} rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "country" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
                       >
                         <span className="block text-[13px] font-medium text-primary">{t("nearbyMyCountry")}</span>
-                        <span className="mt-0.5 block truncate text-[12px] text-primary-muted">{userCountry}</span>
+                        <span className="mt-0.5 block truncate text-[12px] text-primary-muted">{userCountry || "Country not set in profile"}</span>
                       </button>
                     </div>
 
-                    {nearbyMode === "location" && (
+                    {!isFreeTier && nearbyMode === "location" && (
                       <div className="mt-4">
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="text-primary-muted">{t("distance")}</span>
