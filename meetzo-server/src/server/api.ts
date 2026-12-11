@@ -3397,6 +3397,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM follows WHERE follower_uid = ? OR following_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid, auth.uid),
       db.prepare("DELETE FROM fraud_signals WHERE user_id = ?").bind(auth.uid),
       db.prepare("DELETE FROM friend_connections WHERE requester_uid = ? OR addressee_uid = ? OR uid = ? OR friend_uid = ?").bind(auth.uid, auth.uid, auth.uid, auth.uid),
+      db.prepare("DELETE FROM free_monthly_match_usage WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM friend_recommendations WHERE user_uid = ? OR target_uid = ? OR recommended_uid = ?").bind(auth.uid, auth.uid, auth.uid),
       db.prepare("DELETE FROM funnel_results WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM gamification_badges WHERE user_id = ?").bind(auth.uid),

@@ -1312,6 +1312,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM follows WHERE follower_uid = ? OR following_uid = ? OR target_uid = ?").bind(uid, uid, uid),
     db.prepare("DELETE FROM fraud_signals WHERE user_id = ?").bind(uid),
     db.prepare("DELETE FROM friend_connections WHERE requester_uid = ? OR addressee_uid = ? OR uid = ? OR friend_uid = ?").bind(uid, uid, uid, uid),
+    db.prepare("DELETE FROM free_monthly_match_usage WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM friend_recommendations WHERE user_uid = ? OR target_uid = ? OR recommended_uid = ?").bind(uid, uid, uid),
     db.prepare("DELETE FROM funnel_results WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM gamification_badges WHERE user_id = ?").bind(uid),
