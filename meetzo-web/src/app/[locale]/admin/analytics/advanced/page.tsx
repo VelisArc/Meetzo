@@ -19,6 +19,7 @@ import {
   Btn,
   Chip,
   MiniBars,
+  Notice,
   Panel,
   Segmented,
   SkeletonPage,
@@ -105,15 +106,17 @@ function BehavioralInsights({ insights }: { insights: BehavioralInsight[] }) {
 export default function AdvancedAnalyticsPage() {
   const [data, setData] = useState<AdminAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [timeRange, setTimeRange] = useState<"24h" | "7d" | "30d" | "90d">("7d");
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const result = await getAdminAnalytics();
       setData(result);
-    } catch (error) {
-      console.error("Failed to fetch analytics:", error);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -280,17 +283,18 @@ export default function AdvancedAnalyticsPage() {
         </div>
       </div>
 
-      {/* Metrics Grid */}
-      <AdvancedMetricsGrid metrics={advancedMetrics} />
+      {loadFailed && <Notice tone="danger" title="Analytics could not be refreshed" />}
+
+      {data && <AdvancedMetricsGrid metrics={advancedMetrics} />}
 
       {/* Request-level latency percentiles and service health */}
       <ApiHealthMonitor showEndpoints />
 
       {/* AI Insights */}
-      <BehavioralInsights insights={behavioralInsights} />
+      {data && <BehavioralInsights insights={behavioralInsights} />}
 
       {/* Live Engagement & Traffic Chart */}
-      <Panel title="User Engagement & Traffic Trends" icon={BarChart3} hint={`Window: ${timeRange.toUpperCase()} · ${chartSeries.values.length} data points`}>
+      {data && <Panel title="User Engagement & Traffic Trends" icon={BarChart3} hint={`Window: ${timeRange.toUpperCase()} · ${chartSeries.values.length} data points`}>
         {chartSeries.values.length > 0 ? (
           <div className="space-y-4">
             <MiniBars values={chartSeries.values} labels={chartSeries.labels} titles={chartSeries.titles} height={160} tone="info" />
@@ -318,7 +322,7 @@ export default function AdvancedAnalyticsPage() {
             <p className="text-sm text-slate-600">No traffic samples recorded yet for this window.</p>
           </div>
         )}
-      </Panel>
+      </Panel>}
     </div>
   );
 }

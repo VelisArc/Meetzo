@@ -88,13 +88,21 @@ export default function GamificationHub() {
         optionalRequest<{ badges: Badge[] }>("/api/gamification/badges", { badges: [] }),
         optionalRequest<{ rewards: CatalogReward[] }>("/api/gamification/rewards", { rewards: [] }),
       ]);
-      setData(result);
+      if (!result?.wallet || !result.streaks || !Array.isArray(result.challenges) || !Array.isArray(result.achievements)) {
+        throw new Error("Unexpected rewards dashboard response");
+      }
+      const badges = Array.isArray(badgeResult?.badges) ? badgeResult.badges : [];
+      setData({
+        ...result,
+        shopItems: result.shopItems ?? [],
+        giftInventory: result.giftInventory ?? [],
+      });
       setExtras({
-        badges: badgeResult.badges || [],
-        rewards: rewardResult.rewards || [],
+        badges,
+        rewards: Array.isArray(rewardResult?.rewards) ? rewardResult.rewards : [],
         leaderboards: result.leaderboard ? [result.leaderboard] : [],
       });
-      setSelectedBadgeIds((badgeResult.badges || []).filter((badge) => badge.owned && Boolean(badge.is_displayed)).map((badge) => badge.id));
+      setSelectedBadgeIds(badges.filter((badge) => badge.owned && Boolean(badge.is_displayed)).map((badge) => badge.id));
     } catch {
       if (quiet) setRefreshFailed(true);
       else setFailed(true);

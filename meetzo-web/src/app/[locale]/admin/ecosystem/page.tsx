@@ -19,11 +19,16 @@ import { ExperimentsManager } from "./components/ExperimentsManager";
 import { CreatorDashboard } from "./components/CreatorDashboard";
 import { VirtualEconomyDashboard } from "./components/VirtualEconomyDashboard";
 import { getAdminEcosystemFlags, getAdminExperiments, getAdminOverview } from "@/lib/adminApi";
+import { Btn, Notice } from "@/components/admin/ui";
+
+function SectionError({ title, onRetry }: { title: string; onRetry: () => void }) {
+  return <Notice tone="danger" title={title} action={<Btn variant="outline" onClick={onRetry}>Retry</Btn>} />;
+}
 
 export default function AdminEcosystemPage() {
   const { user } = useSession();
 
-  const { data: featureFlags, isLoading: flagsLoading } = useQuery({
+  const { data: featureFlags, isLoading: flagsLoading, isError: flagsFailed, refetch: refetchFlags } = useQuery({
     queryKey: ["admin-feature-flags"],
     queryFn: async () => {
       const res = await getAdminEcosystemFlags();
@@ -38,7 +43,7 @@ export default function AdminEcosystemPage() {
     staleTime: 30_000,
   });
 
-  const { data: experiments, isLoading: experimentsLoading } = useQuery({
+  const { data: experiments, isLoading: experimentsLoading, isError: experimentsFailed, refetch: refetchExperiments } = useQuery({
     queryKey: ["admin-experiments"],
     queryFn: async () => {
       const res = await getAdminExperiments();
@@ -66,7 +71,7 @@ export default function AdminEcosystemPage() {
       </div>
 
       <Tabs defaultValue="features" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:grid sm:grid-cols-5">
           <TabsTrigger value="features">Feature Flags</TabsTrigger>
           <TabsTrigger value="experiments">Experiments</TabsTrigger>
           <TabsTrigger value="creators">Creator Economy</TabsTrigger>
@@ -77,6 +82,8 @@ export default function AdminEcosystemPage() {
         <TabsContent value="features">
           {flagsLoading ? (
             <Skeleton className="h-96" />
+          ) : flagsFailed ? (
+            <SectionError title="Feature flags could not be loaded" onRetry={() => void refetchFlags()} />
           ) : (
             <FeatureFlagManager initialFlags={featureFlags || []} />
           )}
@@ -85,6 +92,8 @@ export default function AdminEcosystemPage() {
         <TabsContent value="experiments">
           {experimentsLoading ? (
             <Skeleton className="h-96" />
+          ) : experimentsFailed ? (
+            <SectionError title="Experiments could not be loaded" onRetry={() => void refetchExperiments()} />
           ) : (
             <ExperimentsManager initialExperiments={experiments || []} />
           )}
@@ -107,13 +116,13 @@ export default function AdminEcosystemPage() {
 }
 
 function EcosystemAnalyticsDashboard() {
-  const { data: overview, isLoading } = useQuery({
+  const { data: overview, isLoading, refetch } = useQuery({
     queryKey: ["ecosystem-stats"],
     queryFn: () => getAdminOverview(),
     staleTime: 60_000,
   });
 
-  if (isLoading || !overview) {
+  if (isLoading) {
     return (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
@@ -122,6 +131,7 @@ function EcosystemAnalyticsDashboard() {
       </div>
     );
   }
+  if (!overview) return <SectionError title="Ecosystem analytics could not be loaded" onRetry={() => void refetch()} />;
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

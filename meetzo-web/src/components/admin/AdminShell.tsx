@@ -218,7 +218,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     : null;
 
   return (
-    <div className="admin-ui flex min-h-0 flex-1 overflow-hidden bg-surface-muted">
+    <div className="admin-ui admin-shell flex min-h-0 flex-1 overflow-hidden bg-surface-muted">
       <a href="#admin-content" className="sr-only z-50 rounded-md bg-white px-3 py-2 font-semibold text-accent focus:not-sr-only focus:absolute focus:start-2 focus:top-2">Skip to content</a>
 
       <aside className={`admin-sidebar hidden shrink-0 flex-col lg:flex ${prefs.sidebarCollapsed ? "w-[68px]" : "w-[240px] xl:w-[248px]"}`}>
