@@ -206,20 +206,25 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   ]);
 
   if (authLoading || role === undefined) {
-    return <div className="admin-ui flex h-full items-center justify-center bg-surface-muted"><LoadingBlock label="Checking console access…" /></div>;
+    return (
+      <main className="admin-ui grid min-h-0 flex-1 place-items-center bg-surface-muted px-4">
+        <div className="w-full max-w-sm"><LoadingBlock label="Checking console access…" /></div>
+      </main>
+    );
   }
   if (!user) return null;
 
   if (role === null) {
     return (
-      <div className="admin-ui flex h-full flex-col items-center justify-center gap-4 bg-surface-muted px-6 text-center">
-        <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm">
-          <Shield size={28} />
+      <main className="admin-ui grid min-h-0 flex-1 place-items-center bg-surface-muted p-4">
+        <section className="admin-state-card flex w-full max-w-md flex-col items-center gap-4 p-6 text-center sm:p-8" aria-labelledby="admin-restricted-title">
+        <span className="grid size-12 place-items-center rounded-xl bg-[var(--admin-accent-soft)] text-accent">
+          <Shield size={24} aria-hidden="true" />
         </span>
         <div>
-          <h1 className="font-sans text-[20px] font-semibold tracking-tight text-slate-900">Access denied</h1>
-          <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-slate-500">
-            This account does not have a console role. Ask an owner to grant access, or copy your UID and share it with them.
+          <h1 id="admin-restricted-title" className="text-[23px] font-semibold tracking-tight text-primary">Admin access required</h1>
+          <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-primary-muted">
+            Share your user ID with a console owner to request access.
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -231,12 +236,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
               try { await navigator.clipboard.writeText(user.uid); } catch { /* ignore */ }
             }}
           >
-            Copy my UID
+            Copy user ID
           </Btn>
           <Btn size="md" variant="ghost" onClick={() => router.push("/")}>Back to app</Btn>
         </div>
-        <p className="max-w-xs font-mono text-[12px] leading-relaxed text-slate-400">{user.uid}</p>
-      </div>
+        <p className="max-w-full break-all rounded-md bg-surface-muted px-2 py-1 font-mono text-[12px] text-primary-muted">{user.uid}</p>
+        </section>
+      </main>
     );
   }
 
@@ -245,7 +251,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   return (
     <AdminContext.Provider value={value}>
       {children}
-      <div className="admin-ui pointer-events-none fixed bottom-4 right-4 z-[120] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2">
+      <div aria-live="polite" className="admin-ui pointer-events-none fixed bottom-4 end-4 z-[120] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2">
         {toasts.map((item) => (
           <div
             key={item.id}

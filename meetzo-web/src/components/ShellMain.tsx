@@ -16,7 +16,7 @@ export default function ShellMain({ children }: { children: React.ReactNode }) {
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   if (isAdmin) {
     return (
-      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
     );
   }
   return (

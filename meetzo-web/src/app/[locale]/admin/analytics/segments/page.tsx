@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AlertCircle, Clock3, Filter, Loader2, Plus, RefreshCw, Users } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
-import { Chip, Panel, SkeletonPage, fmtDateTime, fmtNum } from "@/components/admin/ui";
+import { Btn, Chip, Panel, SkeletonPage, fmtDateTime, fmtNum } from "@/components/admin/ui";
 import { apiFetch } from "@/lib/database";
 
 type FilterSchema = { field: string; operators: string[]; value: string };
@@ -258,7 +258,11 @@ export default function AudienceStudioPage() {
 
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setDraftFilters((current) => current.length < 20 ? [...current, newFilter("city", current.length)] : current)} disabled={draftFilters.length >= 20 || schema.length === 0} className="inline-flex min-h-10 items-center gap-2 border border-[#888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3] disabled:opacity-50"><Plus className="h-4 w-4" />Add condition</button>
-            <button type="submit" disabled={saving || schema.length === 0} className="inline-flex min-h-10 items-center gap-2 bg-black px-4 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editingSegmentId ? <RefreshCw className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{editingSegmentId ? "Save and recompute" : "Create and compute"}</button>
+            <Btn type="submit" variant="primary" size="md" disabled={saving || schema.length === 0}
+              icon={saving ? <Loader2 size={16} className="animate-spin" /> : editingSegmentId ? <RefreshCw size={16} /> : <Plus size={16} />}
+            >
+              {editingSegmentId ? "Save and recompute" : "Create and compute"}
+            </Btn>
             {editingSegmentId && <button type="button" onClick={cancelEdit} disabled={saving} className="min-h-10 border border-[#888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3]">Cancel edit</button>}
           </div>
         </form>

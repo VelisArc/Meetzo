@@ -15,7 +15,7 @@ import {
   updateAdminAccessibilityIssue,
   type AccessibilityAuditDraft,
 } from "@/lib/adminApi";
-import { Chip, EmptyState, Notice, Panel, StatTile, inputCls, selectCls, textareaCls } from "@/components/admin/ui";
+import { Btn, Chip, EmptyState, Notice, Panel, StatTile, inputCls, selectCls, textareaCls } from "@/components/admin/ui";
 
 type DraftIssue = AccessibilityAuditDraft["issues"][number];
 const EMPTY_ISSUE: DraftIssue = {
@@ -163,9 +163,9 @@ export default function AccessibilityReviewsPage() {
 
       <Panel title="Quick page scan" icon={Accessibility} hint="Checks the current page for missing image alternatives, control names, form labels, document language, and duplicate IDs. This browser scan is a triage aid, not a full WCAG conformance review.">
         <div className="space-y-3">
-          <button type="button" onClick={() => void checkAccessibility()} disabled={isScanning} className="inline-flex min-h-10 items-center gap-2 border border-black px-4 text-sm font-semibold text-black hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60">
+          <Btn size="md" onClick={() => void checkAccessibility()} disabled={isScanning}>
             <RefreshCw size={14} className={isScanning ? "animate-spin" : ""} /> {isScanning ? "Scanning page…" : "Scan current page"}
-          </button>
+          </Btn>
           {liveFindings.length > 0 ? <ul className="space-y-2" aria-live="polite">{liveFindings.map((finding, index) => (
             <li key={`${finding.rule}-${finding.element}-${index}`} className="flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
               <span className="font-semibold text-primary">{finding.rule} <code className="ml-1 font-normal">{finding.element}</code></span>
@@ -218,7 +218,13 @@ export default function AccessibilityReviewsPage() {
             </label>
 
             <div className="space-y-3 border-t border-slate-200 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold text-primary">Findings</h3><p className="mt-1 text-xs text-primary-muted">Add each failed criterion with its user impact and recommended fix.</p></div><button type="button" onClick={() => setDraftIssues((items) => [...items, { ...EMPTY_ISSUE }])} className="inline-flex min-h-9 items-center gap-1.5 border border-black px-3 text-xs font-semibold text-primary hover:bg-black hover:text-white"><Plus size={14} /> Add finding</button></div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-primary">Findings</h3>
+                  <p className="mt-1 text-xs text-primary-muted">Add each failed criterion with its user impact and recommended fix.</p>
+                </div>
+                <Btn icon={<Plus size={14} />} onClick={() => setDraftIssues((items) => [...items, { ...EMPTY_ISSUE }])}>Add finding</Btn>
+              </div>
               {draftIssues.length === 0 && <p className="border border-dashed border-slate-300 px-4 py-5 text-sm text-primary-muted">No findings added. Use this for a review with no recorded failures.</p>}
               {draftIssues.map((issue, index) => (
                 <fieldset key={index} className="space-y-3 border border-slate-200 p-3 sm:p-4">
@@ -239,7 +245,7 @@ export default function AccessibilityReviewsPage() {
                 </fieldset>
               ))}
             </div>
-            <button type="submit" disabled={saving} className="inline-flex min-h-10 items-center gap-2 bg-black px-4 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60">{saving ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={15} />} Save completed review</button>
+            <Btn type="submit" variant="primary" size="md" disabled={saving} icon={saving ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={15} />}>Save completed review</Btn>
           </form>
         </Panel>
       )}

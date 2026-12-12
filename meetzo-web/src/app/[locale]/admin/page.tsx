@@ -1,51 +1,37 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useFormatter } from "next-intl";
 import {
   Activity,
   ArrowUpRight,
   CheckCircle2,
   ChevronRight,
-  Clock,
   Database,
   Flag,
   Gavel,
-  Gift,
-  HardDrive,
   Heart,
   Inbox,
-  LayoutDashboard,
-  Mail,
   MessageSquare,
-  ShieldAlert,
   ShieldCheck,
   TrendingUp,
-  UserCheck,
   UserPlus,
   Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { useRouter } from "@/i18n/navigation";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
-import { formatProfileLocation } from "@/lib/profileLocation";
-import type { AdminOverview, Tone } from "@/components/admin/types";
+import { ADMIN_NAV, type AdminOverview, type Tone } from "@/components/admin/types";
 import {
-  Avatar,
-  Btn,
-  Chip,
-  EmptyState,
-  Notice,
-  Panel,
-  SkeletonPage,
-  StatTile,
-  TONE_CLASS,
-  fmtBytes,
-  fmtMoney,
-  fmtNum,
-  relTime,
+  Avatar, Btn, Chip, EmptyState, LoadingBlock, Notice, Panel, Segmented, SkeletonPage,
+  StatTile, StatusChip, TONE_CLASS, fmtBytes, fmtMoney, relTime,
 } from "@/components/admin/ui";
+import { getAdminAnalytics } from "@/lib/adminApi";
+import type { AdminAnalytics } from "@/lib/database";
+import { formatProfileLocation } from "@/lib/profileLocation";
 
 type FeedItem = {
   id: string;
@@ -57,372 +43,359 @@ type FeedItem = {
   href: string;
 };
 
-function buildFeed(overview: AdminOverview): FeedItem[] {
+function buildFeed({ recent }: AdminOverview, allowed: Set<string>): FeedItem[] {
   const items: FeedItem[] = [];
-  for (const user of overview.recent.users) {
-    items.push({
-      id: `u-${user.uid}`,
-      icon: UserPlus,
-      tone: "info",
-      title: `${user.fullName || "New member"} joined`,
-      detail: formatProfileLocation(user) || "no location set",
-      at: user.createdAt,
-      href: `/admin/users?q=${encodeURIComponent(user.uid)}`,
-    });
+  if (allowed.has("/admin/users")) {
+    for (const member of recent.users) {
+      items.push({
+        id: `member-${member.uid}`,
+        icon: UserPlus,
+        tone: "info",
+        title: `${member.fullName || "New member"} joined`,
+        detail: formatProfileLocation(member),
+        at: member.createdAt,
+        href: `/admin/users?q=${encodeURIComponent(member.uid)}`,
+      });
+    }
   }
-  for (const report of overview.recent.reports) {
-    items.push({
-      id: `r-${report.id}`,
-      icon: Flag,
-      tone: report.status === "open" ? "danger" : "neutral",
-      title: `Report on ${report.reported_name || report.reported_uid?.slice(0, 8)}`,
-      detail: report.reason,
-      at: report.created_at,
-      href: "/admin/reports",
-    });
+  if (allowed.has("/admin/reports")) {
+    for (const report of recent.reports) {
+      items.push({
+        id: `report-${report.id}`,
+        icon: Flag,
+        tone: report.status === "open" ? "danger" : "neutral",
+        title: `Report on ${report.reported_name || report.reported_uid.slice(0, 8)}`,
+        detail: report.reason,
+        at: report.created_at,
+        href: "/admin/reports",
+      });
+    }
   }
-  for (const payment of overview.recent.payments) {
-    items.push({
-      id: `p-${payment.id}`,
-      icon: Wallet,
-      tone: "ok",
-      title: `${fmtMoney(payment.amount)} payment ${payment.status}`,
-      detail: `${payment.plan_id || "plan"} · ${payment.uid.slice(0, 8)}…`,
-      at: payment.paid_at || payment.created_at,
-      href: "/admin/payments",
-    });
+  if (allowed.has("/admin/payments")) {
+    for (const payment of recent.payments) {
+      items.push({
+        id: `payment-${payment.id}`,
+        icon: Wallet,
+        tone: payment.status === "captured" ? "ok" : "neutral",
+        title: `${fmtMoney(payment.amount)} payment`,
+        detail: payment.status.replace(/_/g, " "),
+        at: payment.paid_at || payment.created_at,
+        href: "/admin/payments",
+      });
+    }
   }
-  for (const appeal of overview.recent.appeals) {
-    items.push({
-      id: `a-${appeal.id}`,
-      icon: Gavel,
-      tone: appeal.status === "open" ? "violet" : "neutral",
-      title: `Appeal from ${appeal.full_name || appeal.uid?.slice(0, 8)}`,
-      detail: appeal.reason,
-      at: appeal.created_at,
-      href: "/admin/appeals",
-    });
+  if (allowed.has("/admin/appeals")) {
+    for (const appeal of recent.appeals) {
+      items.push({
+        id: `appeal-${appeal.id}`,
+        icon: Gavel,
+        tone: "violet",
+        title: `Appeal from ${appeal.full_name || appeal.uid.slice(0, 8)}`,
+        detail: appeal.reason,
+        at: appeal.created_at,
+        href: "/admin/appeals",
+      });
+    }
   }
-  for (const feedback of overview.recent.feedback) {
-    items.push({
-      id: `f-${feedback.id}`,
-      icon: Inbox,
-      tone: feedback.status === "open" ? "warn" : "neutral",
-      title: feedback.subject || "Feedback sent",
-      detail: feedback.message.slice(0, 90),
-      at: feedback.created_at,
-      href: "/admin/feedback",
-    });
+  if (allowed.has("/admin/feedback")) {
+    for (const feedback of recent.feedback) {
+      items.push({
+        id: `feedback-${feedback.id}`,
+        icon: MessageSquare,
+        tone: "info",
+        title: feedback.subject || "Feedback received",
+        detail: feedback.message.slice(0, 90),
+        at: feedback.created_at,
+        href: "/admin/feedback",
+      });
+    }
   }
-  for (const verification of overview.recent.verifications) {
-    items.push({
-      id: `v-${verification.uid}`,
-      icon: ShieldCheck,
-      tone: "warn",
-      title: `${verification.fullName || "Member"} requested verification`,
-      detail: verification.email || undefined,
-      at: verification.updatedAt,
-      href: "/admin/verifications",
-    });
+  if (allowed.has("/admin/verifications")) {
+    for (const member of recent.verifications) {
+      items.push({
+        id: `verification-${member.uid}`,
+        icon: ShieldCheck,
+        tone: "warn",
+        title: `${member.fullName || "Member"} requested verification`,
+        detail: member.email || undefined,
+        at: member.updatedAt,
+        href: "/admin/verifications",
+      });
+    }
   }
   return items
-    .filter((item) => Number.isFinite(new Date(item.at).getTime()))
-    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+    .filter(({ at }) => Number.isFinite(Date.parse(at)))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .slice(0, 12);
+}
+
+const RANGE_OPTIONS = [
+  { id: "7", label: "7 days" },
+  { id: "30", label: "30 days" },
+] as const;
+type Range = (typeof RANGE_OPTIONS)[number]["id"];
+
+function ActivityChart() {
+  const format = useFormatter();
+  const fillId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [range, setRange] = useState<Range>("7");
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const id = ++request.current;
+    setUnavailable(false);
+    try {
+      const data = await getAdminAnalytics();
+      if (id === request.current) setAnalytics(data);
+    } catch {
+      if (id === request.current) setUnavailable(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useAdminRefreshSignal(load);
+
+  const periodStart = analytics ? Date.parse(analytics.generatedAt.slice(0, 10)) - (Number(range) - 1) * 86_400_000 : 0;
+  const points = (analytics?.traffic.daily ?? [])
+    .filter(({ day }) => Number.isFinite(Date.parse(day)) && Date.parse(day) >= periodStart)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const requests = points.reduce((total, point) => total + point.total, 0);
+  const errors = points.reduce((total, point) => total + point.errors, 0);
+  const dayLabel = (day: string) => format.dateTime(new Date(`${day}T00:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" });
+
+  return (
+    <Panel
+      title="Platform activity"
+      hint="API requests by day"
+      icon={Activity}
+      tone="violet"
+      action={<Segmented value={range} onChange={setRange} options={[...RANGE_OPTIONS]} />}
+      bodyClassName="space-y-4 p-4 sm:p-5"
+      className="h-full"
+    >
+      {!analytics && !unavailable && <LoadingBlock label="Loading activity…" />}
+      {unavailable && (
+        <Notice tone="warn" title="Activity data could not refresh" action={<Btn onClick={() => void load()}>Retry</Btn>}>
+          {analytics ? "Showing the last snapshot." : undefined}
+        </Notice>
+      )}
+      {analytics && points.length === 0 && <EmptyState icon={<Activity size={20} />} label="No requests recorded for this period" />}
+      {analytics && points.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="admin-stat-value text-[26px] font-semibold leading-none tracking-tight">{format.number(requests)}</span>
+              <span className="text-[12px] font-medium text-primary-muted">requests</span>
+            </div>
+            <span className="text-[12px] text-primary-muted">{format.number(errors)} errors in this period</span>
+          </div>
+          <div className="admin-chart-canvas" role="img" aria-label={`Daily API requests over the last ${range} days. ${format.number(requests)} requests`} dir="ltr">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <AreaChart data={points} margin={{ top: 10, right: 8, left: 0, bottom: 1 }}>
+                <defs>
+                  <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="var(--color-accent)" stopOpacity={0.21} />
+                    <stop offset="100%" stopColor="var(--color-accent)" stopOpacity={0.015} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#e6eaf2" strokeDasharray="4 4" vertical={false} />
+                <XAxis dataKey="day" tickFormatter={dayLabel} axisLine={false} tickLine={false} tickMargin={9} minTickGap={22} tick={{ fill: "#59667b", fontSize: 11 }} />
+                <YAxis width={40} axisLine={false} tickLine={false} tickCount={5} allowDecimals={false} tickFormatter={(value: number) => format.number(value, { notation: "compact" })} tick={{ fill: "#59667b", fontSize: 11 }} />
+                <Tooltip
+                  labelFormatter={(day: string) => dayLabel(day)}
+                  formatter={(value: number) => [format.number(value), "Requests"]}
+                  contentStyle={{ borderRadius: 10, border: "1px solid #e1e6ef", color: "#172033", fontSize: 12 }}
+                  cursor={{ stroke: "#8d86e8", strokeDasharray: "3 3" }}
+                />
+                <Area type="monotone" dataKey="total" stroke="var(--color-accent)" strokeWidth={2.5} fill={`url(#${fillId})`} activeDot={{ r: 4 }} dot={points.length === 1} isAnimationActive={false} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          <details className="border-t border-border pt-3 text-[12px]">
+            <summary className="w-fit cursor-pointer rounded-sm font-semibold text-accent">Daily figures</summary>
+            <div className="admin-table-scroll mt-2 max-h-56 overflow-y-auto">
+              <table className="w-full text-start">
+                <thead>
+                  <tr>
+                    <th scope="col" className="rounded-ss-md px-2 py-1.5">Date</th>
+                    <th scope="col" className="px-2 py-1.5 text-end">Requests</th>
+                    <th scope="col" className="rounded-se-md px-2 py-1.5 text-end">Errors</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...points].reverse().map((point) => (
+                    <tr key={point.day}>
+                      <td className="border-b border-border px-2 py-1.5"><time dateTime={point.day}>{dayLabel(point.day)}</time></td>
+                      <td className="border-b border-border px-2 py-1.5 text-end tabular-nums">{format.number(point.total)}</td>
+                      <td className="border-b border-border px-2 py-1.5 text-end tabular-nums">{format.number(point.errors)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+const QUEUE_ORDER = ["reports", "verifications", "appeals", "refund-requests", "feedback", "referrals"];
+
+function ReviewQueue({ overview }: { overview: AdminOverview }) {
+  const { can } = useAdmin();
+  const format = useFormatter();
+  const queues = QUEUE_ORDER.flatMap((id) => {
+    const item = ADMIN_NAV.find((entry) => entry.id === id);
+    if (!item?.countKey || !can(item.permission)) return [];
+    return [{ ...item, count: overview.queues[item.countKey] ?? 0 }];
+  });
+  const waiting = queues.reduce((total, item) => total + item.count, 0);
+
+  return (
+    <Panel title="Review queue" icon={Inbox} hint="Items awaiting an admin response" className="h-full"
+      action={<Chip tone={waiting > 0 ? "warn" : "ok"} dot>{waiting > 0 ? `${format.number(waiting)} waiting` : "All clear"}</Chip>}
+      bodyClassName="p-2.5 sm:p-3"
+    >
+      {queues.length > 0 ? (
+        <ul className="divide-y divide-border/70">
+          {queues.map((item) => (
+            <li key={item.id}>
+              <Link href={item.href} className="group flex min-h-12 items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-surface-muted">
+                <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${item.count ? "bg-[var(--admin-accent-soft)] text-accent" : "bg-surface-muted text-primary-muted"}`}>
+                  <item.icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight">{item.label}</span>
+                <span className={`min-w-7 shrink-0 rounded-md px-1.5 py-0.5 text-center text-[12px] font-semibold tabular-nums ${item.count ? "bg-[var(--admin-accent-soft)] text-accent" : "bg-surface-muted text-primary-muted"}`}>
+                  {format.number(item.count)}
+                </span>
+                <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-primary-muted group-hover:text-accent rtl:rotate-180" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState icon={<CheckCircle2 size={20} />} label="No queues for your role" />
+      )}
+    </Panel>
+  );
 }
 
 export default function AdminOverviewPage() {
   const router = useRouter();
-  const { overview, overviewLoading, overviewError, refreshOverview, can, role } = useAdmin();
-  useAdminRefreshSignal(refreshOverview);
+  const format = useFormatter();
+  const { overview, overviewError, refreshOverview, can } = useAdmin();
 
-  const feed = useMemo(() => (overview ? buildFeed(overview) : []), [overview]);
-
-  if (!overview && overviewLoading) return <SkeletonPage />;
+  if (!overview && !overviewError) return <SkeletonPage />;
   if (!overview) {
-    return (
-      <EmptyState
-        icon={<Activity size={20} />}
-        label="Overview unavailable"
-        hint={overviewError || "The API did not answer. Check the server status and retry."}
-        action={<Btn size="md" variant="primary" onClick={() => void refreshOverview()}>Retry</Btn>}
-      />
-    );
+    return <EmptyState icon={<Activity size={20} />} label="Overview unavailable" hint={overviewError ?? undefined}
+      action={<Btn size="md" variant="primary" onClick={() => void refreshOverview()}>Retry</Btn>}
+    />;
   }
 
-  const { stats, queues, channels, storage } = overview;
-  const openTotal = queues.verifications + queues.reports + queues.appeals + queues.feedback + queues.referrals;
-
-  const cards: Array<{ label: string; value: number | string; icon: LucideIcon; tone: Tone; hint?: string; href?: string }> = [
-    { label: "Members", value: fmtNum(stats.users), icon: Users, tone: "neutral", hint: `${stats.premium} premium · ${stats.verified} verified`, href: "/admin/users" },
-    { label: "New today", value: fmtNum(stats.newToday), icon: UserPlus, tone: "info", hint: `${fmtNum(stats.new7d)} in 7 days`, href: "/admin/users" },
-    { label: "Active 24h", value: fmtNum(stats.active24h), icon: Activity, tone: "violet", hint: `${fmtNum(stats.onlineNow)} online now` },
-    { label: "Matches", value: fmtNum(stats.matches), icon: Heart, tone: "gold", hint: `${fmtNum(stats.messages)} messages` },
-    { label: "Open reports", value: fmtNum(stats.openReports), icon: Flag, tone: stats.openReports > 0 ? "danger" : "ok", hint: `${fmtNum(stats.totalReports)} filed all-time`, href: "/admin/reports" },
-    { label: "Pending checks", value: fmtNum(stats.pendingVerifications), icon: ShieldCheck, tone: stats.pendingVerifications > 0 ? "warn" : "ok", hint: "photo verification queue", href: "/admin/verifications" },
-    { label: "Revenue today", value: fmtMoney(stats.revenueToday), icon: TrendingUp, tone: "ok", hint: `${fmtMoney(stats.revenueMonth)} this month`, href: "/admin/payments" },
-    { label: "Feedback", value: fmtNum(stats.openFeedback), icon: Inbox, tone: stats.openFeedback > 0 ? "warn" : "ok", hint: `${fmtNum(stats.totalFeedback)} all-time`, href: "/admin/feedback" },
-    { label: "Invites in review", value: fmtNum(stats.openReferrals), icon: Gift, tone: stats.openReferrals > 0 ? "violet" : "ok", hint: `${fmtNum(stats.totalReferrals)} invites all-time`, href: "/admin/referrals" },
-  ];
-
-  const queuesList: Array<{ label: string; count: number; icon: LucideIcon; tone: Tone; href: string }> = [
-    { label: "Verifications", count: queues.verifications, icon: ShieldCheck, tone: "warn", href: "/admin/verifications" },
-    { label: "Reports", count: queues.reports, icon: Flag, tone: "danger", href: "/admin/reports" },
-    { label: "Appeals", count: queues.appeals, icon: Gavel, tone: "violet", href: "/admin/appeals" },
-    { label: "Feedback", count: queues.feedback, icon: MessageSquare, tone: "ok", href: "/admin/feedback" },
-    { label: "Referrals", count: queues.referrals, icon: Gift, tone: "violet", href: "/admin/referrals" },
-  ];
-
-  // The annotation has to sit on the array literal, not on the filtered result:
-  // otherwise the permission strings widen to `string` before `can()` sees them.
-  const quickActions = ([
-    { label: "Review verifications", hint: "Approve or reject selfies", icon: ShieldCheck, href: "/admin/verifications", permission: "verifications.view" },
-    { label: "Triage reports", hint: "Resolve the safety queue", icon: Flag, href: "/admin/reports", permission: "reports.view" },
-    { label: "Send a broadcast", hint: "Email a selected audience", icon: Mail, href: "/admin/email", permission: "email.send" },
-    { label: "Console settings", hint: "Rules, branding and coupons", icon: LayoutDashboard, href: "/admin/settings", permission: "settings.view" },
-  ] as Array<{ label: string; hint: string; icon: LucideIcon; href: string; permission: Parameters<typeof can>[0] }>)
-    .filter((action) => can(action.permission));
+  const { stats, channels, storage } = overview;
+  const allowed = new Set(ADMIN_NAV.filter((item) => can(item.permission)).map((item) => item.href));
+  const feed = buildFeed(overview, allowed);
+  const compact = (value: number) => format.number(value, { notation: "compact", maximumFractionDigits: 1 });
+  const money = (paise: number) => format.number(paise / 100, { style: "currency", currency: "INR", currencyDisplay: "narrowSymbol", notation: "compact", maximumFractionDigits: 1 });
+  const latestMembers = overview.recent.users.slice(0, 5);
 
   return (
-    <div className="space-y-5 lg:space-y-6">
-      <section className="admin-spine-section border-t-[3px] border-black">
-        <div className="admin-spine-rail">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#4d4d4d]">Meetzo operations</p>
-          <p className="mt-2 text-[13px] text-black">Live platform snapshot</p>
-        </div>
-        <div className="admin-spine-content">
-          <h2 className="admin-display max-w-[11em] text-[clamp(34px,4.2vw,54px)] leading-[0.98] tracking-[-0.035em] text-black">Community overview</h2>
-          <div className="mt-6 grid gap-6 border-t border-[#cfcfcf] pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(250px,0.8fr)]">
-            <p className="max-w-[38em] text-[16px] leading-[1.55] text-[#4d4d4d]">A live view of member growth, platform activity and the decisions waiting for your team.</p>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#4d4d4d]">Active in 24h</p>
-                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-black">{fmtNum(stats.active24h)}</p>
-              </div>
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#4d4d4d]">Needs attention</p>
-                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-black">{fmtNum(openTotal)}</p>
-              </div>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-4 lg:space-y-5">
+      <section aria-label="Key metrics" className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
+        <StatTile label="Total members" value={compact(stats.users)} tone="violet" icon={Users} hint={`${compact(stats.verified)} verified members`} onClick={allowed.has("/admin/users") ? () => router.push("/admin/users") : undefined} />
+        <StatTile label="Active members" value={compact(stats.active24h)} tone="info" icon={Activity} hint={`Last 24 hours · ${compact(stats.onlineNow)} online`} onClick={allowed.has("/admin/analytics") ? () => router.push("/admin/analytics") : undefined} />
+        <StatTile label="New today" value={compact(stats.newToday)} tone="ok" icon={UserPlus} hint={`${compact(stats.new7d)} joined in 7 days`} onClick={allowed.has("/admin/users") ? () => router.push("/admin/users") : undefined} />
+        {allowed.has("/admin/payments") ? (
+          <StatTile label="Monthly revenue" value={money(stats.revenueMonth)} tone="gold" icon={Wallet} hint={`${money(stats.revenueToday)} captured today`} onClick={() => router.push("/admin/payments")} />
+        ) : (
+          <StatTile label="Matches" value={compact(stats.matches)} tone="gold" icon={Heart} hint={`${compact(stats.messages)} messages overall`} />
+        )}
       </section>
 
-      {openTotal > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 border-y border-amber-300 bg-amber-50 px-4 py-3.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-amber-300 bg-amber-100 text-amber-800">
-            <ShieldAlert size={15} strokeWidth={2.1} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-slate-900">{openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision</p>
-            <p className="mt-0.5 truncate text-[12px] text-slate-600">
-              {queuesList.filter((q) => q.count > 0).map((q) => `${q.count} ${q.label.toLowerCase()}`).join(" · ")}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {queuesList.filter((q) => q.count > 0).slice(0, 3).map((q) => (
-              <Btn key={q.href} size="xs" variant="secondary" icon={<q.icon size={11} />} onClick={() => router.push(q.href)}>
-                {q.label}
-              </Btn>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3 border-y border-emerald-300 bg-emerald-50 px-4 py-3.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-emerald-300 bg-emerald-100 text-emerald-800">
-            <CheckCircle2 size={15} strokeWidth={2.1} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-slate-900">Every queue is clear</p>
-            <p className="mt-0.5 text-[12px] text-slate-600">No verifications, reports, appeals or feedback need a decision.</p>
-          </div>
-          <span className="shrink-0 text-[12px] font-medium text-slate-500">{stats.newToday} {stats.newToday === 1 ? "signup" : "signups"} today</span>
-        </div>
+      {overviewError && (
+        <Notice tone="warn" title="Showing the last overview snapshot" action={<Btn size="sm" onClick={() => void refreshOverview()}>Retry</Btn>}>
+          {overviewError}
+        </Notice>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-        {cards.map((card) => (
-          <StatTile
-            key={card.label}
-            label={card.label}
-            value={card.value}
-            icon={card.icon}
-            tone={card.tone}
-            hint={card.hint}
-            onClick={card.href ? () => router.push(card.href as string) : undefined}
-          />
-        ))}
+      <div className={`grid gap-4 lg:gap-5 ${allowed.has("/admin/analytics") ? "xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]" : ""}`}>
+        {allowed.has("/admin/analytics") && <ActivityChart />}
+        <ReviewQueue overview={overview} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 lg:gap-5">
-        <div className="xl:col-span-2">
-          <Panel
-            title="Recent activity"
-            icon={Activity}
-            hint="Signups, reports, payments, appeals & feedback"
-            action={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">{feed.length}</span>}
+      <div className={`grid gap-4 lg:gap-5 ${allowed.has("/admin/users") ? "xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]" : ""}`}>
+        <Panel title="Recent activity" icon={TrendingUp} bodyClassName="p-0">
+          {feed.length === 0 ? (
+            <p className="p-6 text-center text-[13px] text-primary-muted">No recent activity to display.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {feed.map((item) => (
+                <li key={item.id}>
+                  <Link href={item.href} className="group flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-surface-muted focus-visible:-outline-offset-2 sm:px-5">
+                    <span className={`grid size-8 shrink-0 place-items-center rounded-lg border ${TONE_CLASS[item.tone]}`}>
+                      <item.icon size={15} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold">{item.title}</span>
+                      {item.detail && <span className="block truncate text-[12px] text-primary-muted">{item.detail}</span>}
+                    </span>
+                    <time className="shrink-0 text-[11px] text-primary-muted sm:text-[12px]" dateTime={item.at}>{relTime(item.at)}</time>
+                    <ChevronRight size={14} aria-hidden="true" className="hidden shrink-0 text-primary-muted group-hover:text-accent sm:block rtl:rotate-180" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        {allowed.has("/admin/users") && (
+          <Panel title="Newest members" icon={Users}
+            action={<Link href="/admin/users" className="inline-flex items-center gap-1 rounded-md text-[12px] font-semibold text-accent hover:underline">View members <ArrowUpRight size={13} aria-hidden="true" /></Link>}
             bodyClassName="p-0"
           >
-            {feed.length === 0 ? (
-              <p className="px-4 py-12 text-center text-[13px] text-primary-muted">Nothing has happened yet — the timeline fills up as members join.</p>
+            {latestMembers.length === 0 ? (
+              <p className="p-6 text-center text-[13px] text-primary-muted">No member sign-ups to display.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
-                {feed.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => router.push(item.href)}
-                      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-900 sm:px-5"
-                    >
-                      <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONE_CLASS[item.tone]}`}>
-                        <item.icon size={12.5} strokeWidth={2.2} />
-                      </span>
+              <ul className="divide-y divide-border">
+                {latestMembers.map((member) => (
+                  <li key={member.uid}>
+                    <Link className="flex min-w-0 items-center gap-2.5 px-4 py-3 hover:bg-surface-muted focus-visible:-outline-offset-2" href={`/admin/users?q=${encodeURIComponent(member.uid)}`}>
+                      <Avatar size="sm" src={member.photos?.[0]} name={member.fullName} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold text-slate-900">{item.title}</span>
-                        {item.detail && <span className="mt-0.5 block truncate text-[12px] text-slate-500">{item.detail}</span>}
+                        <span className="block truncate text-[13px] font-semibold">{member.fullName || "Unnamed member"}</span>
+                        <span className="block truncate text-[11px] text-primary-muted">{member.email || relTime(member.createdAt)}</span>
                       </span>
-                      <span className="shrink-0 pt-0.5 text-right">
-                        <span className="block text-[12px] font-medium tabular-nums text-slate-500">{relTime(item.at)}</span>
-                        <span className="mt-0.5 hidden text-[11px] uppercase tracking-[0.1em] text-slate-400 sm:block">{new Date(item.at).toLocaleDateString()}</span>
-                      </span>
-                    </button>
+                      <StatusChip status={(member.planTier || "free").replace(/_/g, " ")} />
+                    </Link>
                   </li>
                 ))}
               </ul>
             )}
           </Panel>
-        </div>
-
-        <div className="space-y-3 lg:space-y-4">
-          <Panel
-            title="Queues"
-            icon={ShieldCheck}
-            hint={openTotal > 0 ? `${openTotal} awaiting review` : "nothing awaiting review"}
-            tone={openTotal > 0 ? "warn" : "ok"}
-            bodyClassName="space-y-1.5 p-3"
-          >
-            {queuesList.map((queue) => (
-              <button
-                key={queue.href}
-                type="button"
-                onClick={() => router.push(queue.href)}
-                className="group relative flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-slate-50"
-              >
-                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONE_CLASS[queue.tone]}`}>
-                  <queue.icon size={14} strokeWidth={2.1} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold text-primary">{queue.label}</span>
-                  <span className="mt-0.5 block truncate text-[11px] text-primary-muted">{queue.count > 0 ? `${queue.count} waiting` : "All clear"}</span>
-                </span>
-                <span className={`text-[18px] font-semibold leading-none tabular-nums ${queue.count > 0 ? "text-primary" : "text-slate-300"}`}>{queue.count}</span>
-                <ChevronRight size={13} className="text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-600" />
-              </button>
-            ))}
-          </Panel>
-
-          <Panel title="Newest members" icon={UserCheck} hint="Latest signups" action={<Btn size="xs" variant="ghost" icon={<ArrowUpRight size={11} />} onClick={() => router.push("/admin/users")}>All</Btn>} bodyClassName="p-2">
-            {overview.recent.users.length === 0 ? (
-              <p className="px-2 py-8 text-center text-[13px] text-primary-muted">No member rows yet.</p>
-            ) : (
-              <div className="space-y-0.5">
-                {overview.recent.users.slice(0, 6).map((user) => (
-                  <button
-                    key={user.uid}
-                    type="button"
-                    onClick={() => router.push(`/admin/users?q=${encodeURIComponent(user.uid)}`)}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
-                  >
-                    <Avatar size="sm" src={user.photos?.[0]} name={user.fullName} ring />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold text-primary">{user.fullName || "Unnamed"}</span>
-                      <span className="block truncate text-[11px] text-primary-muted">{user.email || user.uid}</span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-1">
-                      <Chip tone={user.planTier !== "free" ? "gold" : "neutral"}>{user.planTier.replace(/_/g, " ")}</Chip>
-                      <span className="text-[11px] tabular-nums text-primary-muted">{relTime(user.createdAt)}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </Panel>
-        </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
-        <Panel title="Revenue" icon={Wallet} hint="Captured payments" bodyClassName="space-y-2 p-3.5">
-          <div className="flex items-end justify-between gap-3 border-b border-slate-100 pb-2.5">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary-muted">This month</p>
-              <p className="mt-1 text-[24px] font-semibold tabular-nums text-primary">{fmtMoney(stats.revenueMonth)}</p>
+      <Panel title="Platform details" icon={Database} bodyClassName="p-4 sm:p-5">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 xl:grid-cols-6">
+          {[
+            ["Matches", compact(stats.matches)],
+            ["Messages", compact(stats.messages)],
+            ["Premium members", compact(stats.premium)],
+            ["Telegram accounts", compact(channels.telegramLinked)],
+            ["Broadcasts sent", compact(channels.broadcasts)],
+            ["Database size", storage.d1Bytes == null ? "Unavailable" : fmtBytes(storage.d1Bytes)],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-[12px] font-medium text-primary-muted">{label}</dt>
+              <dd className="mt-1 text-[16px] font-semibold tabular-nums">{value}</dd>
             </div>
-            <Chip tone="ok" dot>live</Chip>
-          </div>
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="text-primary-muted">Today</span>
-            <strong className="tabular-nums text-primary">{fmtMoney(stats.revenueToday)}</strong>
-          </div>
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="text-primary-muted">Premium members</span>
-            <strong className="tabular-nums text-primary">{fmtNum(stats.premium)}</strong>
-          </div>
-          <Btn size="sm" variant="secondary" className="mt-1 w-full" icon={<ArrowUpRight size={12} />} onClick={() => router.push("/admin/payments")}>
-            Open payments
-          </Btn>
-        </Panel>
-
-        <Panel title="System health" icon={Database} hint="Storage, database and channels" bodyClassName="space-y-2 p-3.5">
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="flex items-center gap-1.5 text-primary-muted"><Database size={11} /> Database</span>
-            <strong className="tabular-nums text-primary">{fmtBytes(storage.d1Bytes)} · {storage.d1Tables ?? "—"} tables</strong>
-          </div>
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="flex items-center gap-1.5 text-primary-muted"><HardDrive size={11} /> Verification</span>
-            <strong className="tabular-nums text-primary">{fmtNum(stats.pendingVerifications)} pending checks</strong>
-          </div>
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="flex items-center gap-1.5 text-primary-muted"><Users size={11} /> Telegram</span>
-            <strong className="tabular-nums text-primary">{fmtNum(channels.telegramLinked)} linked · {fmtNum(channels.telegramGroups)} groups</strong>
-          </div>
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="flex items-center gap-1.5 text-primary-muted"><Mail size={11} /> Broadcasts</span>
-            <strong className="tabular-nums text-primary">{fmtNum(channels.broadcasts)} sent</strong>
-          </div>
-          <div className="flex items-center justify-between text-[13px]">
-            <span className="flex items-center gap-1.5 text-primary-muted"><Clock size={11} /> Snapshot</span>
-            <strong className="tabular-nums text-primary">{relTime(overview.generatedAt)}</strong>
-          </div>
-        </Panel>
-
-        <Panel title="Quick actions" icon={LayoutDashboard} hint={`Signed in as ${role}`} bodyClassName="space-y-1.5 p-3">
-          {quickActions.length === 0 ? (
-            <p className="px-2 py-6 text-center text-[12px] text-primary-muted">Your role has no quick actions.</p>
-          ) : quickActions.map((action) => (
-            <button
-              key={action.href}
-              type="button"
-              onClick={() => router.push(action.href)}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-slate-500">
-                <action.icon size={14} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold text-primary">{action.label}</span>
-                <span className="block truncate text-[11px] text-primary-muted">{action.hint}</span>
-              </span>
-              <ChevronRight size={12} className="shrink-0 text-slate-300" />
-            </button>
           ))}
-        </Panel>
-      </div>
-
-      {overviewError && (
-        <Notice tone="warn" title="Latest refresh failed">
-          {overviewError} Showing the last snapshot. <button type="button" className="font-semibold underline" onClick={() => void refreshOverview()}>Retry</button>
-        </Notice>
-      )}
+        </dl>
+      </Panel>
     </div>
   );
 }

@@ -5,11 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { AlertTriangle, ArrowRight, Check, ShieldQuestion, X } from "lucide-react";
+import { AdminDialog } from "./AdminDialog";
 
 export type ConfirmTone = "primary" | "danger" | "success" | "warn";
 
@@ -53,14 +55,14 @@ const TONE_ICON: Record<ConfirmTone, string> = {
 };
 
 const TONE_FINAL: Record<ConfirmTone, string> = {
-  primary: "bg-slate-900 text-white hover:bg-slate-800",
+  primary: "bg-accent text-white hover:bg-[var(--admin-accent-hover)]",
   danger: "bg-rose-600 text-white hover:bg-rose-700",
   success: "bg-emerald-600 text-white hover:bg-emerald-700",
   warn: "bg-amber-600 text-white hover:bg-amber-700",
 };
 
 const TONE_BAR: Record<ConfirmTone, string> = {
-  primary: "bg-slate-900",
+  primary: "bg-accent",
   danger: "bg-rose-500",
   success: "bg-emerald-500",
   warn: "bg-amber-500",
@@ -74,6 +76,7 @@ const TONE_BAR: Record<ConfirmTone, string> = {
  * backdrop click, so callers can `await` it and keep the handler unchanged.
  */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const titleId = useId();
   const [pending, setPending] = useState<Pending | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const pendingRef = useRef<Pending | null>(null);
@@ -101,20 +104,6 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!pending) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") settle(false);
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [pending, settle]);
-
-  useEffect(() => {
-    if (!pending) return;
     const target = step === 1 ? stepOneRef.current : stepTwoRef.current;
     target?.focus();
   }, [pending, step]);
@@ -126,20 +115,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      {request && (
-        <div
-          className="admin-ui fixed inset-0 z-[130] flex items-end justify-center bg-slate-900/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-6"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) settle(false);
-          }}
-          role="presentation"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="admin-confirm-title"
-            className="admin-pop w-full max-w-md rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl"
-          >
+      <AdminDialog open={Boolean(request)} onClose={() => settle(false)} labelledBy={titleId} className="admin-ui admin-centred-dialog w-[28rem]">
+        {request && (
+          <div>
             <div className="flex items-start gap-3 border-b border-slate-100 px-4 py-3.5">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${TONE_ICON[tone]}`}>
                 {tone === "danger" || tone === "warn" ? <AlertTriangle size={16} strokeWidth={2.1} /> : <ShieldQuestion size={16} strokeWidth={2.1} />}
@@ -148,9 +126,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
                   Step {step} of 2 · {step === 1 ? "Review" : "Confirm"}
                 </p>
-                <p id="admin-confirm-title" className="mt-0.5 font-sans text-[16px] font-semibold leading-tight text-slate-900">
+                <h2 id={titleId} className="mt-0.5 text-[17px] font-semibold leading-tight text-primary">
                   {step === 1 ? request.title : "Send this action?"}
-                </p>
+                </h2>
               </div>
               <button
                 type="button"
@@ -215,7 +193,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     ref={stepOneRef}
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--admin-accent-hover)]"
                   >
                     Continue <ArrowRight size={12} strokeWidth={2.4} />
                   </button>
@@ -241,8 +219,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               )}
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AdminDialog>
     </ConfirmContext.Provider>
   );
 }
