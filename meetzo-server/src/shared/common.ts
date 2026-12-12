@@ -189,11 +189,21 @@ const COUNTRY_SET = new Set([
 const COUNTRY_NAME_BY_KEY = new Map(
   Array.from(COUNTRY_SET, (country) => [country.normalize("NFKC").trim().toLocaleLowerCase("en-US"), country] as const),
 );
+const GEOCODER_COUNTRY_ALIASES = new Map([
+  ["czechia", "Czech Republic"],
+  ["côte d'ivoire", "Ivory Coast"],
+  ["côte d’ivoire", "Ivory Coast"],
+  ["republic of korea", "South Korea"],
+  ["timor-leste", "East Timor"],
+  ["türkiye", "Turkey"],
+  ["united states of america", "United States"],
+  ["holy see", "Vatican City"],
+]);
 
 function canonicalCountryName(value: unknown): string {
   if (typeof value !== "string") return "";
   const key = value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en-US");
-  return COUNTRY_NAME_BY_KEY.get(key) || "";
+  return COUNTRY_NAME_BY_KEY.get(key) || GEOCODER_COUNTRY_ALIASES.get(key) || "";
 }
 
 /** Return only a validated, canonical country label from a stored location. */

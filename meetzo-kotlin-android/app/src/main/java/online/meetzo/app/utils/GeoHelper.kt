@@ -51,7 +51,8 @@ data class GeoAddress(
     val city: String = "",
     val state: String = "",
     val country: String = "",
-    val displayName: String = ""
+    val displayName: String = "",
+    val countryCode: String = ""
 )
 
 /**
@@ -203,7 +204,7 @@ object GeoHelper {
         )
     }
 
-    suspend fun reverseGeocode(lat: Double, lng: Double): GeoAddress? = withContext(Dispatchers.IO) {
+    suspend fun reverseGeocode(lat: Double, lng: Double, requireCountry: Boolean = false): GeoAddress? = withContext(Dispatchers.IO) {
         // 1. BigDataCloud Client API
         runCatching {
             val req = Request.Builder()
@@ -217,13 +218,15 @@ object GeoHelper {
                         json.optString("locality").ifBlank { json.optString("principalSubdivision") }
                     }
                     val country = json.optString("countryName")
+                    val countryCode = json.optString("countryCode")
                     val state = json.optString("principalSubdivision")
-                    if (city.isNotBlank() || country.isNotBlank()) {
+                    if (country.isNotBlank() || countryCode.isNotBlank() || (!requireCountry && city.isNotBlank())) {
                         return@withContext GeoAddress(
                             city = city,
                             state = state,
                             country = country,
-                            displayName = listOf(city, state, country).filter { it.isNotBlank() }.joinToString(", ")
+                            displayName = listOf(city, state, country).filter { it.isNotBlank() }.joinToString(", "),
+                            countryCode = countryCode
                         )
                     }
                 }
@@ -252,7 +255,8 @@ object GeoHelper {
                         city = city,
                         state = state,
                         country = country,
-                        displayName = json.optString("display_name")
+                        displayName = json.optString("display_name"),
+                        countryCode = addr.optString("country_code")
                     )
                 }
             }

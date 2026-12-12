@@ -3,6 +3,7 @@ package online.meetzo.app.ui.screens
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -86,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import online.meetzo.app.networking.apis.ProfileUserData
 import online.meetzo.app.networking.apis.UpdateProfileRequest
 import online.meetzo.app.utils.GeoHelper
 import online.meetzo.app.utils.GpsErrorCode
@@ -114,7 +116,7 @@ import online.meetzo.app.viewmodel.UserViewModel
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(onComplete: () -> Unit) {
+fun OnboardingScreen(onComplete: (ProfileUserData) -> Unit) {
     val userViewModel: UserViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
 
@@ -130,9 +132,9 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     var longitude by remember { mutableStateOf<Double?>(null) }
     var locationCountry by remember { mutableStateOf("") }
     var city by remember { mutableStateOf("") }
-    var accuracyMeters by remember { mutableStateOf<Int?>(null) }
     var gpsStatus by remember { mutableStateOf<String?>(null) }
     var gpsErrorCode by remember { mutableStateOf<GpsErrorCode?>(null) }
+    var gpsResolution by remember { mutableStateOf<IntentSenderRequest?>(null) }
     var gpsLoading by remember { mutableStateOf(false) }
 
     var gender by remember { mutableStateOf("") }
@@ -170,26 +172,33 @@ fun OnboardingScreen(onComplete: () -> Unit) {
         scope.launch {
             gpsLoading = true
             gpsErrorCode = null
-            gpsStatus = "Locking high-precision GPS..."
-            val res = GeoHelper.getAccuratePosition(context)
-            res.onSuccess { fix ->
-                latitude = fix.latitude
-                longitude = fix.longitude
-                accuracyMeters = fix.accuracyMeters
-                gpsStatus = "GPS locked (±${GeoHelper.formatAccuracy(fix.accuracyMeters)})"
-                val geo = GeoHelper.reverseGeocode(fix.latitude, fix.longitude)
-                if (geo != null) {
-                    val matchedCountry = ProfileCatalog.countries.firstOrNull {
-                        it.equals(geo.country, ignoreCase = true)
-                    } ?: geo.country
-                    if (matchedCountry.isNotBlank()) locationCountry = matchedCountry
+            gpsResolution = null
+            errorMessage = null
+            gpsStatus = "Getting precise GPS location..."
+            try {
+                GeoHelper.getAccuratePosition(context).onSuccess { fix ->
+                    gpsStatus = "Finding your country..."
+                    val geo = GeoHelper.reverseGeocode(fix.latitude, fix.longitude, requireCountry = true)
+                    val country = geo?.let { ProfileCatalog.countryFromGeocode(it.country, it.countryCode) }
+                    if (geo == null || country == null) {
+                        gpsErrorCode = GpsErrorCode.UNAVAILABLE
+                        gpsStatus = "GPS is ready, but we couldn't identify your country. Check your internet connection and retry."
+                    } else {
+                        latitude = fix.latitude
+                        longitude = fix.longitude
+                        locationCountry = country
+                        if (city.isBlank()) city = geo.city
+                        gpsStatus = "Location confirmed (±${GeoHelper.formatAccuracy(fix.accuracyMeters)})"
+                    }
+                }.onFailure { err ->
+                    val gpsErr = err as? GpsException
+                    gpsErrorCode = gpsErr?.code ?: GpsErrorCode.UNAVAILABLE
+                    gpsResolution = gpsErr?.resolvable?.let { IntentSenderRequest.Builder(it.resolution).build() }
+                    gpsStatus = err.message ?: "Unable to capture GPS fix."
                 }
-            }.onFailure { err ->
-                val gpsErr = err as? GpsException
-                gpsErrorCode = gpsErr?.code
-                gpsStatus = err.message ?: "Unable to capture GPS fix."
+            } finally {
+                gpsLoading = false
             }
-            gpsLoading = false
         }
     }
 
@@ -209,7 +218,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
         if (granted) captureLocation()
         else {
             gpsErrorCode = GpsErrorCode.PERMISSION
-            gpsStatus = "Location permission is required to find nearby matches."
+            gpsStatus = "Allow location and choose Precise to find nearby matches."
         }
     }
 
@@ -244,7 +253,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     val canProceed = when (step) {
         0 -> fullName.trim().length >= 2
         1 -> parsedAge != null && parsedAge in 18..99
-        2 -> latitude != null && longitude != null && locationCountry.isNotBlank()
+        2 -> !gpsLoading && latitude != null && longitude != null && locationCountry.isNotBlank()
         3 -> gender.isNotBlank()
         4 -> photos.isNotEmpty() && !uploadingPhoto
         5 -> !includeHeight || parsedHeight != null && parsedHeight in 140..215
@@ -290,9 +299,17 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 locale = I18nManager.currentLocale
             )
             userViewModel.updateProfile(req)
-                .onSuccess {
-                    authViewModel.loadCurrentUser()
-                    onComplete()
+                .onSuccess { profile ->
+                    if (profile.hasCompletedOnboarding) {
+                        onComplete(profile)
+                        authViewModel.loadCurrentUser()
+                    } else if (profile.location.isBlank()) {
+                        step = 2
+                        locationCountry = ""
+                        errorMessage = "Your location didn't save. Confirm your country and try again."
+                    } else {
+                        errorMessage = "Your profile is incomplete. Check your name, age, gender and photo, then try again."
+                    }
                 }
                 .onFailure { errorMessage = it.message ?: "Failed to save profile" }
             saving = false
@@ -392,7 +409,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         } else {
                             Icon(Icons.Filled.MyLocation, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (latitude != null) "Refresh GPS location" else "Enable & lock GPS location")
+                            Text(if (gpsErrorCode != null) "Retry location" else if (latitude != null) "Refresh GPS location" else "Enable & lock GPS location")
                         }
                     }
 
@@ -410,8 +427,15 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                                 )
                                 if (gpsErrorCode == GpsErrorCode.GPS_OFF) {
                                     OutlinedButton(onClick = {
-                                        context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                        val request = gpsResolution
+                                        if (request != null) gpsResolutionLauncher.launch(request)
+                                        else context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                                     }) { Text("Open Location Settings") }
+                                } else if (gpsErrorCode == GpsErrorCode.PERMISSION || gpsErrorCode == GpsErrorCode.LOW_ACCURACY) {
+                                    OutlinedButton(onClick = {
+                                        val appUri = Uri.fromParts("package", context.packageName, null)
+                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri))
+                                    }) { Text("Open app permissions") }
                                 }
                             }
                         }

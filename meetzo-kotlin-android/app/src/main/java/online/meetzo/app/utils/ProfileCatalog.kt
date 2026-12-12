@@ -1,5 +1,7 @@
 package online.meetzo.app.utils
 
+import java.util.Locale
+
 /**
  * Shared profile, lifestyle, language, interest, and country catalogs
  * matching `meetzo-mobile/src/lib/countries.ts` & onboarding/profile options.
@@ -43,6 +45,21 @@ object ProfileCatalog {
         "United States", "Uruguay", "Uzbekistan", "Vanuatu", "Vatican City",
         "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe"
     )
+
+    private val countryCodeAliases = mapOf(
+        "CI" to "Ivory Coast",
+        "CZ" to "Czech Republic",
+        "TL" to "East Timor",
+        "TR" to "Turkey",
+        "VA" to "Vatican City"
+    )
+
+    fun countryFromGeocode(country: String, countryCode: String): String? {
+        val code = countryCode.trim().uppercase(Locale.ROOT)
+        val displayCountry = countryCodeAliases[code] ?: Locale("", code).getDisplayCountry(Locale.ENGLISH)
+        return countries.firstOrNull { it.equals(country.trim(), ignoreCase = true) }
+            ?: countries.firstOrNull { it.equals(displayCountry, ignoreCase = true) }
+    }
 
     val genders = listOf(
         "woman" to "Woman",

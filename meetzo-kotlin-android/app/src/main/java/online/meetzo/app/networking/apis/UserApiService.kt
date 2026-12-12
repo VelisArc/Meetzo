@@ -304,6 +304,11 @@ data class ProfileUserData(
     @SerialName("updatedAt") val updatedAt: String = ""
 ) {
     val isVerified: Boolean get() = verified == "verified" || verifiedPhoto
+    val hasCompletedOnboarding: Boolean
+        get() = fullName.isNotBlank() && !fullName.trim().equals("New User", ignoreCase = true) &&
+            age != null && age >= 18 && !gender.isNullOrBlank() && location.isNotBlank() &&
+            photos.any { it.isNotBlank() }
+
     val isPremiumActive: Boolean
         get() {
             if (planTier == "free" || premiumStatus != "active") return false

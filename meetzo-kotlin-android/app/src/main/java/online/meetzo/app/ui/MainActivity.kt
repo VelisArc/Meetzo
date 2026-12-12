@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                             return
                         }
 
-                        val gateProfile = if (hasCoreProfile(loadedProfile) && loadedProfile.languages.isEmpty()) {
+                        val gateProfile = if (loadedProfile.hasCompletedOnboarding && loadedProfile.languages.isEmpty()) {
                             coroutineScope.launch {
                                 userViewModel.updateProfile(UpdateProfileRequest(languages = listOf("english")))
                             }
@@ -349,13 +349,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("onboarding") {
-                            OnboardingScreen(onComplete = {
+                            OnboardingScreen(onComplete = { savedProfile ->
                                 val uid = authViewModel.userData.value?.uid
-                                if (!uid.isNullOrBlank()) {
-                                    coroutineScope.launch { checkCurrentProfile(uid) }
-                                }
-                                navController.navigate("main") {
-                                    popUpTo("onboarding") { inclusive = true }
+                                if (!uid.isNullOrBlank() && uid == savedProfile.uid && savedProfile.hasCompletedOnboarding) {
+                                    checkedProfile = uid to savedProfile
+                                    navController.navigate("main") {
+                                        popUpTo("onboarding") { inclusive = true }
+                                    }
                                 }
                             })
                         }
@@ -729,16 +729,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun hasCoreProfile(profile: ProfileUserData): Boolean {
-        return profile.fullName.isNotBlank() &&
-            profile.fullName != "New User" &&
-            profile.age != null &&
-            !profile.gender.isNullOrBlank() &&
-            profile.location.isNotBlank() &&
-            profile.photos.isNotEmpty()
-    }
-
     private fun needsOnboarding(profile: ProfileUserData?): Boolean {
-        return profile == null || !hasCoreProfile(profile)
+        return profile?.hasCompletedOnboarding != true
     }
 }

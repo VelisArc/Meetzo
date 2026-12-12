@@ -866,6 +866,7 @@ fun GamificationScreen(onBack: () -> Unit) {
     var challenges by remember { mutableStateOf<List<ChallengeDto>>(emptyList()) }
     var achievements by remember { mutableStateOf<List<AchievementDto>>(emptyList()) }
     var shopItems by remember { mutableStateOf<List<ShopItemDto>>(emptyList()) }
+    var pendingShopPurchase by remember { mutableStateOf<String?>(null) }
     var rewardsCatalog by remember { mutableStateOf<List<RewardDto>>(emptyList()) }
     var badgesCatalog by remember { mutableStateOf<List<BadgeDto>>(emptyList()) }
     var leaderboardPeriod by remember { mutableStateOf("weekly") }
@@ -873,6 +874,10 @@ fun GamificationScreen(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
+
+    suspend fun refreshShop() {
+        vm.getShop().onSuccess { shopItems = it }
+    }
 
     fun loadAll(period: String = leaderboardPeriod) {
         scope.launch {
@@ -893,7 +898,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                 }
             vm.getChallenges().onSuccess { challenges = it }
             vm.getAchievements().onSuccess { achievements = it }
-            vm.getShop().onSuccess { if (it.isNotEmpty()) shopItems = it }
+            refreshShop()
             vm.getRewards().onSuccess { rewardsCatalog = it }
             vm.getBadges().onSuccess { badgesCatalog = it }
             vm.getLeaderboards(period).onSuccess { res ->
@@ -1145,6 +1150,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                                     val useCoins = cPrice > 0
                                     val currency = if (useCoins) "coins" else "gems"
                                     val priceLabel = if (useCoins) "$cPrice coins" else "$gPrice gems"
+                                    val limitReached = item.maxPerUser?.let { item.resolvedPurchasedQuantity >= it } == true
                                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Box(
@@ -1160,17 +1166,40 @@ fun GamificationScreen(onBack: () -> Unit) {
                                                 }
                                             }
                                             Button(
+                                                enabled = !limitReached && pendingShopPurchase == null && (cPrice > 0 || gPrice > 0),
                                                 onClick = {
+                                                    pendingShopPurchase = item.id
                                                     scope.launch {
-                                                        vm.purchaseShopItem(item.id, currency)
-                                                            .onSuccess { isError = false; notice = "Purchased ${item.resolvedName}!"; loadAll() }
-                                                            .onFailure { isError = true; notice = it.message ?: "Purchase failed" }
+                                                        try {
+                                                            vm.purchaseShopItem(item.id, currency)
+                                                                .onSuccess {
+                                                                    isError = false
+                                                                    notice = "Purchased ${item.resolvedName}!"
+                                                                    shopItems = shopItems.map {
+                                                                        if (it.id == item.id) it.copy(
+                                                                            purchasedQuantity = it.resolvedPurchasedQuantity + 1,
+                                                                            purchaseObj = null
+                                                                        ) else it
+                                                                    }
+                                                                    vm.getGamificationDashboard().onSuccess { dashboard = it }
+                                                                }
+                                                                .onFailure { isError = true; notice = it.message ?: "Purchase failed" }
+                                                            refreshShop()
+                                                        } finally {
+                                                            pendingShopPurchase = null
+                                                        }
                                                     }
                                                 },
                                                 shape = RoundedCornerShape(999.dp),
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                                             ) {
-                                                Text(priceLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                                Text(
+                                                    if (limitReached) "Limit reached" else priceLabel,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
                                             }
                                         }
                                     }

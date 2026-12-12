@@ -18,6 +18,7 @@ process.env.OTP_SECRET = "test-otp-secret-must-be-set-0123456789";
 const { runMigrations } = await import("../src/migrate.js");
 const { getDB, closeDB } = await import("../src/server/env.js");
 const { registerEcosystemRoutes } = await import("../src/server/ecosystem.js");
+const { registerGamificationRoutes } = await import("../src/server/gamification.js");
 const {
   awardLoyaltyPoints,
   processDailyLogin,
@@ -156,6 +157,64 @@ assert.equal(callSession.participants.length, 2);
 // 7. Password strength policy sanity
 assert.equal(assessPasswordStrength("password123").label, "very_weak");
 assert.ok(["strong", "excellent"].includes(assessPasswordStrength("M3etzo!StrongPass#2026").label));
+
+const shop = new Hono<{ Variables: AppVariables }>();
+shop.use("/api/gamification/*", async (c, next) => {
+  c.set("user", { uid: c.req.header("X-Test-User") || "user-loyalty-1" });
+  await next();
+});
+shop.onError((error, c) => {
+  assert.match(error.message, /Test shop receipt failure/);
+  return c.json({ error: "Test shop receipt failure" }, 500);
+});
+registerGamificationRoutes(shop);
+const trialId = "shop_vip_pass_7d";
+const catalog = await (await shop.request("/api/gamification/shop")).json() as {
+  items: { id: string; coin_price: number; gem_price: number | null; maxPerUser: number | null; purchasedQuantity: number }[];
+};
+assert.deepEqual(
+  Object.fromEntries(catalog.items.map((item) => [item.id, item.coin_price])),
+  { shop_boost_2h: 500, shop_boost_6h: 1250, shop_super_likes_3: 900, shop_super_likes_10: 2500, shop_vip_pass_7d: 6000 },
+);
+assert.equal(catalog.items.find((item) => item.id === trialId)?.gem_price, 90);
+assert.equal(catalog.items.find((item) => item.id === trialId)?.maxPerUser, 1);
+const seedWallet = db.raw.prepare(`INSERT INTO user_wallets (uid, coins_balance, gems_balance, updated_at) VALUES (?, 12000, 200, CURRENT_TIMESTAMP)
+  ON CONFLICT(uid) DO UPDATE SET coins_balance = excluded.coins_balance, gems_balance = excluded.gems_balance`);
+seedWallet.run("user-loyalty-1");
+seedWallet.run("user-loyalty-2");
+const buyTrial = (currency: string, quantity = 1, uid = "user-loyalty-1") => shop.request("/api/gamification/shop/purchase", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-Test-User": uid },
+  body: JSON.stringify({ itemId: trialId, currency, quantity }),
+});
+assert.equal((await buyTrial("coins", 2)).status, 400);
+db.raw.exec(`CREATE TEMP TRIGGER fail_shop_purchase BEFORE INSERT ON user_purchases
+  BEGIN SELECT RAISE(ABORT, 'Test shop receipt failure'); END`);
+assert.equal((await buyTrial("coins")).status, 500);
+db.raw.exec("DROP TRIGGER fail_shop_purchase");
+assert.deepEqual(db.raw.prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").get("user-loyalty-1"),
+  { coins_balance: 12000, gems_balance: 200 });
+assert.equal(db.raw.prepare("SELECT premium_status FROM profiles WHERE uid = ?").pluck().get("user-loyalty-1"), "inactive");
+
+const attempts = await Promise.all([buyTrial("coins"), buyTrial("gems")]);
+assert.deepEqual(attempts.map((response) => response.status).sort(), [200, 400]);
+const winningCurrency = attempts[0].ok ? "coins" : "gems";
+const profile = db.raw.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").get("user-loyalty-1") as
+  { plan_tier: string; premium_status: string; premium_expires_at: string };
+assert.equal(profile.plan_tier, "premium_weekly");
+assert.equal(profile.premium_status, "active");
+assert.ok(Math.abs(Date.parse(profile.premium_expires_at) - Date.now() - 7 * 86400000) < 30_000);
+assert.deepEqual(db.raw.prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").get("user-loyalty-1"),
+  winningCurrency === "coins" ? { coins_balance: 6000, gems_balance: 200 } : { coins_balance: 12000, gems_balance: 110 });
+assert.equal(db.raw.prepare("SELECT COUNT(*) FROM wallet_transactions WHERE uid = ? AND reference_id = ?").pluck()
+  .get("user-loyalty-1", trialId), 1);
+
+db.raw.prepare("UPDATE user_purchases SET status = 'expired', expires_at = ? WHERE uid = ? AND shop_item_id = ?")
+  .run(yesterday, "user-loyalty-1", trialId);
+assert.equal((await buyTrial("coins")).status, 400);
+const history = await (await shop.request("/api/gamification/shop")).json() as typeof catalog;
+assert.equal(history.items.find((item) => item.id === trialId)?.purchasedQuantity, 1);
+assert.equal((await buyTrial("coins", 1, "user-loyalty-2")).status, 200);
 
 closeDB();
 fs.rmSync(tempDir, { recursive: true, force: true });

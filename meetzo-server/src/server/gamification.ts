@@ -3,10 +3,11 @@
 
 import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
-import { nowIso } from "../shared/common.js";
+import { isPremiumActive, nowIso, parseDbTimestamp, PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
+const SHOP_PURCHASE_HISTORY = "('completed', 'expired', 'refunded')";
 type ActivityAction = "like_sent" | "message_sent" | "match_made" | "event_checkin" | "gift_sent" | "post_created" | "story_created";
 const safeObject = (value: unknown): Record<string, unknown> => {
   try {
@@ -153,10 +154,10 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
       WHERE gi.uid = ? AND gi.quantity > 0 ORDER BY gi.updated_at DESC LIMIT 12`).bind(auth.uid).all<Record<string, unknown>>(),
     db.prepare("SELECT * FROM seasons WHERE is_active = 1 AND starts_at <= ? AND ends_at >= ? ORDER BY starts_at DESC LIMIT 1").bind(now, now).first<Record<string, unknown>>(),
     db.prepare("SELECT * FROM leaderboards WHERE is_active = 1 AND metric = 'xp' AND period = 'all_time' ORDER BY created_at LIMIT 1").all<Record<string, unknown>>(),
-    db.prepare(`SELECT si.id, si.key, si.category, si.icon, si.coin_price, si.gem_price, si.max_per_user,
-        COALESCE(SUM(CASE WHEN up.status = 'completed' THEN up.quantity ELSE 0 END), 0) AS purchased_quantity
+    db.prepare(`SELECT si.id, si.key, si.name, si.description, si.category, si.icon, si.coin_price, si.gem_price, si.max_per_user,
+        COALESCE(SUM(up.quantity), 0) AS purchased_quantity
       FROM shop_items si
-      LEFT JOIN user_purchases up ON up.shop_item_id = si.id AND up.uid = ?
+      LEFT JOIN user_purchases up ON up.shop_item_id = si.id AND up.uid = ? AND up.status IN ${SHOP_PURCHASE_HISTORY}
       WHERE si.is_active = 1
       GROUP BY si.id
       ORDER BY si.category, si.sort_order, si.coin_price`)
@@ -250,6 +251,8 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
     shopItems: (shopRows.results || []).map((row) => ({
       id: row.id,
       key: row.key,
+      name: row.name,
+      description: row.description,
       category: row.category,
       icon: row.icon,
       coinPrice: row.coin_price == null ? null : Number(row.coin_price),
@@ -654,9 +657,14 @@ export async function handleGetShopItems(c: Ctx): Promise<Response> {
 
   // Get user's purchase status for limited items
   const itemIds = (items.results || []).map(i => i.id);
-  let purchases = new Map();
+  let purchases = new Map<unknown, { shop_item_id: string; quantity: number; expires_at: string | null; status: string }>();
   if (itemIds.length > 0) {
-    const userPurchases = await getDB().prepare(`SELECT shop_item_id, quantity, status, expires_at FROM user_purchases WHERE uid = ? AND shop_item_id IN (${itemIds.map(() => '?').join(',')}) AND status = 'completed'`).bind(auth.uid, ...itemIds).all<Record<string, unknown>>();
+    const userPurchases = await getDB().prepare(`
+      SELECT shop_item_id, SUM(quantity) AS quantity, MAX(expires_at) AS expires_at, MAX(status) AS status
+      FROM user_purchases
+      WHERE uid = ? AND shop_item_id IN (${itemIds.map(() => '?').join(',')}) AND status IN ${SHOP_PURCHASE_HISTORY}
+      GROUP BY shop_item_id
+    `).bind(auth.uid, ...itemIds).all<{ shop_item_id: string; quantity: number; expires_at: string | null; status: string }>();
     purchases = new Map(userPurchases.results?.map(p => [p.shop_item_id, p]) || []);
   }
 
@@ -664,6 +672,8 @@ export async function handleGetShopItems(c: Ctx): Promise<Response> {
     items: (items.results || []).map(i => ({
       ...i,
       effect: JSON.parse(i.effect_json as string),
+      maxPerUser: i.max_per_user ?? null,
+      purchasedQuantity: purchases.get(i.id)?.quantity ?? 0,
       purchase: purchases.get(i.id) || null
     }))
   });
@@ -679,77 +689,91 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
   if (typeof itemId !== "string" || !itemId || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return err("Invalid item or quantity", 400);
   if (currency !== "coins" && currency !== "gems") return err("Invalid currency", 400);
 
-  await ensureUserWallet(auth.uid);
+  const { uid } = auth;
+  await ensureUserWallet(uid);
+  const db = getDB().raw;
+  const balanceColumn = currency === "coins" ? "coins_balance" : "gems_balance";
+  const spentColumn = currency === "coins" ? "total_coins_spent" : "total_gems_spent";
+  const priceColumn = currency === "coins" ? "coin_price" : "gem_price";
 
-  const item = await getDB().prepare("SELECT * FROM shop_items WHERE id = ? AND is_active = 1").bind(itemId).first<Record<string, unknown>>();
-  if (!item) return err("Item not found", 404);
+  // Lock purchase history and balance through the entitlement and receipt writes.
+  return db.transaction(() => {
+    const item = db.prepare(`SELECT *, ${priceColumn} AS price FROM shop_items WHERE id = ? AND is_active = 1`).get(itemId) as {
+      key: string;
+      name: string;
+      price: number | null;
+      max_per_user: number | null;
+      duration_days: number | null;
+      is_premium_only: number;
+      effect_json: string;
+    } | undefined;
+    if (!item) return err("Item not found", 404);
 
-  if (item.is_premium_only) {
-    const profile = await getDB().prepare("SELECT premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ premium_status: string }>();
-    if (!profile || profile.premium_status !== 'active') return err("Premium required", 403);
-  }
+    const profile = db.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").get(uid) as
+      { plan_tier: string; premium_status: string; premium_expires_at: string | null } | undefined;
+    if (!profile) return err("Profile not found", 404);
+    if (item.is_premium_only && !isPremiumActive(profile)) return err("Premium required", 403);
 
-  if (item.max_per_user) {
-    const existing = await getDB().prepare("SELECT SUM(quantity) as total FROM user_purchases WHERE uid = ? AND shop_item_id = ? AND status = 'completed'").bind(auth.uid, itemId).first<{ total: number }>();
-    if ((existing?.total || 0) + quantity > (item.max_per_user as number)) return err("Purchase limit reached", 400);
-  }
+    if (item.max_per_user !== null) {
+      const history = db.prepare(`SELECT COALESCE(SUM(quantity), 0) AS total FROM user_purchases
+        WHERE uid = ? AND shop_item_id = ? AND status IN ${SHOP_PURCHASE_HISTORY}`).get(uid, itemId) as { total: number };
+      if (history.total + quantity > item.max_per_user) {
+        return err(item.key === "vip_pass_7d" ? "The 7-day trial can only be purchased once per account" : "Purchase limit reached", 400);
+      }
+    }
 
-  const effect = JSON.parse(item.effect_json as string) as Record<string, unknown>;
-  if (typeof effect.type === "string" && !["profile_boost", "super_likes", "premium_time"].includes(effect.type)) {
-    return err("This shop item's effect is not configured", 503);
-  }
-  if (effect.type === "profile_boost") {
-    const hours = Number(effect.duration_hours ?? 24);
-    if (!Number.isSafeInteger(hours) || hours < 1 || hours * quantity > 168) return err("This shop item's boost duration is invalid", 503);
-  } else if (effect.type === "super_likes") {
-    const count = Number(effect.count ?? 1);
-    if (!Number.isSafeInteger(count) || count < 1 || count > 100) return err("This shop item's super-like amount is invalid", 503);
-  } else if (effect.type === "premium_time") {
-    const days = Number(effect.days ?? 30);
-    if (!Number.isSafeInteger(days) || days < 1 || days * quantity > 365) return err("This shop item's premium duration is invalid", 503);
-  }
+    const effect = JSON.parse(item.effect_json) as Record<string, unknown>;
+    if (effect.type === "profile_boost") {
+      const hours = Number(effect.duration_hours ?? 24);
+      if (!Number.isSafeInteger(hours) || hours < 1 || hours * quantity > 168) return err("This shop item's boost duration is invalid", 503);
+    } else if (effect.type === "super_likes") {
+      const count = Number(effect.count ?? 1);
+      if (!Number.isSafeInteger(count) || count < 1 || count > 100) return err("This shop item's super-like amount is invalid", 503);
+    } else if (effect.type === "premium_time") {
+      const days = Number(effect.days ?? 30);
+      if (!Number.isSafeInteger(days) || days < 1 || days * quantity > 365) return err("This shop item's premium duration is invalid", 503);
+    } else if (effect.type != null) {
+      return err("This shop item's effect is not configured", 503);
+    }
 
-  const price = currency === 'coins' ? (item.coin_price as number) : (item.gem_price as number);
-  if (!Number.isSafeInteger(price) || price <= 0) return err("Item not purchasable with this currency", 400);
-  const totalPrice = price * quantity;
+    if (item.price === null || !Number.isSafeInteger(item.price) || item.price <= 0) return err("Item not purchasable with this currency", 400);
+    const totalPrice = item.price * quantity;
+    if (!Number.isSafeInteger(totalPrice)) return err("This shop item's price is invalid", 503);
+    const wallet = db.prepare(`SELECT ${balanceColumn} AS balance FROM user_wallets WHERE uid = ?`).get(uid) as { balance: number } | undefined;
+    if (!wallet) return err("Wallet not found", 404);
+    if (wallet.balance < totalPrice) return err("Insufficient balance", 402);
 
-  const wallet = await getDB().prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ coins_balance: number; gems_balance: number }>();
-  if (!wallet) return err("Wallet not found", 404);
+    const purchaseId = crypto.randomUUID();
+    const stamp = nowIso();
+    const durationDays = item.duration_days ?? 0;
+    let expiresAt = durationDays > 0 ? new Date(Date.parse(stamp) + durationDays * 86400000).toISOString() : null;
+    if (effect.type === "premium_time") {
+      const active = isPremiumActive(profile);
+      const startsAt = active ? parseDbTimestamp(profile.premium_expires_at) : Date.parse(stamp);
+      const days = Number(effect.days ?? 30) * quantity;
+      expiresAt = new Date(startsAt + days * 86400000).toISOString();
+      db.prepare(`UPDATE profiles SET premium_status = 'active', premium_expires_at = ?, plan_tier = ?,
+          likes_remaining = 99999, super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?),
+          super_likes_reset = CASE WHEN ? = 1 THEN super_likes_reset ELSE ? END, updated_at = ? WHERE uid = ?`)
+        .run(expiresAt, active ? profile.plan_tier : "premium_weekly",
+          active ? 0 : PREMIUM_WEEKLY_SUPER_LIKES, active ? 1 : 0, stamp, stamp, uid);
+    } else if (effect.type) {
+      applyItemEffect(uid, effect, quantity);
+    }
 
-  const balance = currency === 'coins' ? wallet.coins_balance : wallet.gems_balance;
-  if (balance < totalPrice) return err("Insufficient balance", 402);
+    db.prepare(`UPDATE user_wallets SET ${balanceColumn} = ${balanceColumn} - ?,
+      ${spentColumn} = ${spentColumn} + ?, updated_at = ? WHERE uid = ?`).run(totalPrice, totalPrice, stamp, uid);
+    db.prepare(`
+      INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
+      VALUES (?, ?, 'spend', ?, ?, ?, ?, ?, 'purchase', ?)
+    `).run(crypto.randomUUID(), uid, currency, -totalPrice, wallet.balance - totalPrice, `Purchased ${item.name}`, itemId, stamp);
+    db.prepare(`
+      INSERT INTO user_purchases (id, uid, shop_item_id, quantity, currency, amount_paid, status, expires_at, activated_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)
+    `).run(purchaseId, uid, itemId, quantity, currency, totalPrice, expiresAt, stamp, stamp);
 
-  // Keep concurrent purchases from spending the same balance twice.
-  const balanceColumn = currency === 'coins' ? "coins_balance" : "gems_balance";
-  const spentColumn = currency === 'coins' ? "total_coins_spent" : "total_gems_spent";
-  const debit = await getDB().prepare(`UPDATE user_wallets SET ${balanceColumn} = ${balanceColumn} - ?, ${spentColumn} = ${spentColumn} + ? WHERE uid = ? AND ${balanceColumn} >= ?`)
-    .bind(totalPrice, totalPrice, auth.uid, totalPrice).run();
-  if (Number(debit.meta?.changes ?? 0) === 0) return err("Insufficient balance", 402);
-  const updatedWallet = await getDB().prepare(`SELECT ${balanceColumn} AS balance FROM user_wallets WHERE uid = ?`).bind(auth.uid).first<{ balance: number }>();
-  if (!updatedWallet) return err("Wallet not found", 404);
-
-  // Record transaction
-  await getDB().prepare(`
-    INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
-    VALUES (?, ?, 'spend', ?, ?, ?, ?, ?, 'purchase', ?)
-  `).bind(crypto.randomUUID(), auth.uid, currency, -totalPrice, updatedWallet.balance, `Purchased ${item.name}`, itemId, nowIso()).run();
-
-  // Create purchase record
-  const purchaseId = crypto.randomUUID();
-  const durationDays = Number(item.duration_days || 0);
-  const expiresAt = durationDays > 0 ? new Date(Date.now() + durationDays * 86400000).toISOString() : null;
-
-  await getDB().prepare(`
-    INSERT INTO user_purchases (id, uid, shop_item_id, quantity, currency, amount_paid, status, expires_at, activated_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)
-  `).bind(purchaseId, auth.uid, itemId, quantity, currency, totalPrice, expiresAt, nowIso(), nowIso()).run();
-
-  // Apply effect immediately for instant items
-  if (effect.type && !item.duration_days) {
-    await applyItemEffect(auth.uid, effect, quantity);
-  }
-
-  return json({ purchase: { id: purchaseId, itemId, quantity, currency, totalPrice, expiresAt } });
+    return json({ purchase: { id: purchaseId, itemId, quantity, currency, totalPrice, expiresAt } });
+  }).immediate();
 }
 
 // ---------------------------------------------------------------------------
@@ -1156,26 +1180,24 @@ async function ensureUserStreaks(uid: string): Promise<void> {
   await getDB().prepare("INSERT OR IGNORE INTO user_streaks (uid, updated_at) VALUES (?, ?)").bind(uid, nowIso()).run();
 }
 
-async function applyItemEffect(uid: string, effect: Record<string, unknown>, quantity: number): Promise<void> {
+function applyItemEffect(uid: string, effect: Record<string, unknown>, quantity: number): void {
+  const db = getDB().raw;
   switch (effect.type) {
-    case 'profile_boost':
-      const durationHours = ((effect.duration_hours as number) || 24) * quantity;
-      if (!Number.isSafeInteger(durationHours) || durationHours < 1 || durationHours > 168) throw new Error("Invalid profile boost duration");
-      await getDB().prepare(`UPDATE profiles SET boost_active = 1,
+    case "profile_boost": {
+      const hours = Number(effect.duration_hours ?? 24) * quantity;
+      if (!Number.isSafeInteger(hours) || hours < 1 || hours > 168) throw new Error("Invalid profile boost duration");
+      db.prepare(`UPDATE profiles SET boost_active = 1,
         boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')
-        WHERE uid = ?`).bind(durationHours * 3600, uid).run();
+        WHERE uid = ?`).run(hours * 3600, uid);
       break;
-    case 'super_likes':
-      const count = (effect.count as number) || 1;
+    }
+    case "super_likes": {
+      const count = Number(effect.count ?? 1);
       if (!Number.isSafeInteger(count) || count < 1 || count > 100) throw new Error("Invalid super-like amount");
-      await getDB().prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining + ? WHERE uid = ?").bind(count * quantity, uid).run();
+      db.prepare("UPDATE profiles SET super_likes_remaining = COALESCE(super_likes_remaining, 0) + ? WHERE uid = ?")
+        .run(count * quantity, uid);
       break;
-    case 'premium_time':
-      const days = ((effect.days as number) || 30) * quantity;
-      if (!Number.isSafeInteger(days) || days < 1 || days > 365) throw new Error("Invalid premium duration");
-      const expires = new Date(Date.now() + days * 86400000).toISOString();
-      await getDB().prepare("UPDATE profiles SET premium_status = 'active', premium_expires_at = ?, plan_tier = 'premium_monthly' WHERE uid = ?").bind(expires, uid).run();
-      break;
+    }
     default:
       throw new Error(`Shop effect ${String(effect.type)} is not configured`);
   }
@@ -1195,7 +1217,7 @@ async function grantReward(uid: string, type: string, data: Record<string, unkno
       await getDB().prepare("UPDATE profiles SET premium_status = 'active', premium_expires_at = ?, plan_tier = 'premium_weekly' WHERE uid = ?").bind(expires, uid).run();
       break;
     case 'boost':
-      await applyItemEffect(uid, { type: 'profile_boost', duration_hours: data.hours || 24 }, 1);
+      applyItemEffect(uid, { type: 'profile_boost', duration_hours: data.hours || 24 }, 1);
       break;
     case 'coins':
       await grantCoins(uid, data.amount as number, 'reward');
