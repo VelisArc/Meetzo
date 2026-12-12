@@ -88,7 +88,7 @@
     "privacyLead": "消息存储在 Meetzo 服务器上，并通过 HTTPS 发送。聊天内容未采用端到端加密。",
     "privacyOne": "新聊天以可读形式存储在 Meetzo 服务器上。只有原始密钥或旧备份仍可用时，才能恢复旧的加密消息；系统不再创建新的聊天密钥备份。",
     "privacyTwo": "新聊天消息存储在 Meetzo 服务器上；保留期限取决于账户和聊天设置。",
-    "privacyThree": "网页版无广告。免费 Android 账号可能会看到 AdMob 广告；有效 Premium 账号无广告。可在设置中导出数据或删除账号。",
+    "privacyThree": "部分公开页面可能展示 Google AdSense 广告。免费 Android 账号可能会看到 AdMob 广告；有效 Premium 账号无广告。可在设置中导出数据或删除账号。",
     "privacyFour": "拉黑、举报和解除配对都是一键完成，任何审核决定都可以申诉。",
     "plansTitle": "免费版是实打实的套餐",
     "plansLead": "免费方案包含每天 10 个赞、每月 1 次匹配、仅限本国的发现、聊天和验证。Premium 提供不限次数的匹配、全球发现和无广告 Android 应用。",
@@ -116,7 +116,7 @@
     "faqTwoQ": "为什么我能看到的资料这么少？",
     "faqTwoA": "卡片流只显示你筛选范围内的人，而且池子里都是真实账号，不是凑数的。放宽年龄范围或距离——卡片流见底，几乎总是筛选条件的问题，而不是应用的问题。",
     "faqThreeQ": "你们会卖我的数据吗？",
-    "faqThreeA": "网页版无广告。免费 Android 账号可能会看到 Google AdMob 广告；有效 Premium 账号不会看到。AdMob 可能会为投放广告处理有限的设备和应用数据。",
+    "faqThreeA": "部分公开页面可能展示 Google AdSense 广告。免费 Android 账号可能会看到 Google AdMob 广告；有效 Premium 账号不会看到。AdMob 可能会为投放广告处理有限的设备和应用数据。",
     "faqFourQ": "换手机后我的聊天会怎样？",
     "faqFourA": "新聊天以可读形式存储在 Meetzo 服务器上。只有原始密钥或旧备份仍可用时，才能恢复旧的加密消息；系统不再创建新的聊天密钥备份。",
     "faqFiveQ": "我该怎么获得认证，或者举报某人？",
@@ -136,6 +136,7 @@
     "footerAccount": "账号"
   },
   "nav": {
+    "capsules": "时光胶囊",
     "discover": "发现",
     "activity": "动态",
     "moments": "瞬间",
@@ -1372,6 +1373,8 @@
     "signOut": "退出登录"
   },
   "legal": {
+    "websiteAdvertisingTitle": "网站广告",
+    "websiteAdvertisingNotice": "Google 及其广告合作伙伴可能根据您对 Meetzo 和其他网站的访问使用 Cookie，以投放和衡量广告。您可以在 <settings>Google 广告设置</settings>中关闭个性化广告，并查看 <privacy>Google 如何使用合作伙伴网站的信息</privacy>。",
     "back": "返回",
     "termsTitle": "服务条款",
     "privacyTitle": "隐私政策",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• 部分公开页面可能展示 Google AdSense 广告。"
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "无法接受邀请。"
   },
   "gamification": {
+    "purchaseLimitReached": "已达购买上限",
     "title": "奖励",
     "subtitle": "你的进度和奖励",
     "level": "等级",

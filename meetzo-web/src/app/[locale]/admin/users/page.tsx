@@ -316,6 +316,9 @@ function UsersInner() {
       width: "180px",
       render: (row) => (
         <div className="flex flex-wrap gap-1">
+          {(!row.fullName?.trim() || row.fullName.trim().toLowerCase() === "new user" ||
+            row.age === null || !row.gender || !row.location || !row.photos?.length) &&
+            <Chip tone="warn" dot>Setup incomplete</Chip>}
           <Chip tone={row.verified === "verified" ? "info" : "neutral"} dot>{row.verified}</Chip>
           <Chip tone={row.moderationStatus === "banned" ? "danger" : row.moderationStatus === "warned" ? "warn" : "ok"} dot>{row.moderationStatus}</Chip>
         </div>

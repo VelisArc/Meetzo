@@ -88,7 +88,7 @@
     "privacyLead": "Pesan disimpan di server Meetzo dan dikirim melalui HTTPS. Chat tidak dienkripsi ujung ke ujung.",
     "privacyOne": "Chat baru disimpan dalam bentuk yang dapat dibaca di server Meetzo. Pesan lama yang terenkripsi hanya dapat dipulihkan jika kunci asli atau cadangan lama masih tersedia; cadangan kunci chat baru tidak dibuat.",
     "privacyTwo": "Pesan chat baru disimpan di server Meetzo; masa penyimpanan mengikuti pengaturan akun dan chat.",
-    "privacyThree": "Web bebas iklan. Akun Android gratis dapat melihat iklan AdMob; Premium aktif bebas iklan. Ekspor data atau hapus akun melalui Setelan.",
+    "privacyThree": "Halaman publik tertentu dapat menampilkan iklan Google AdSense. Akun Android gratis dapat melihat iklan AdMob; Premium aktif bebas iklan. Ekspor data atau hapus akun melalui Setelan.",
     "privacyFour": "Blokir, laporkan, dan hentikan kecocokan hanya satu ketukan, dan setiap keputusan moderasi bisa diajukan banding.",
     "plansTitle": "Gratis adalah paket sungguhan",
     "plansLead": "Paket gratis mencakup 10 suka per hari, 1 match per bulan, penemuan di negara sendiri, chat, dan verifikasi. Premium menambahkan match tanpa batas, penemuan global, dan aplikasi Android bebas iklan.",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Kenapa profil yang saya lihat sedikit?",
     "faqTwoA": "Tumpukan kartu hanya menampilkan orang di dalam filter Anda, dan kolamnya berisi akun nyata, bukan pengisi. Perlebar rentang usia atau jarak — tumpukan yang kosong hampir selalu karena filter, bukan aplikasinya.",
     "faqThreeQ": "Apakah data saya dijual?",
-    "faqThreeA": "Web bebas iklan. Akun Android gratis dapat melihat iklan Google AdMob; akun Premium aktif tidak. AdMob dapat memproses data perangkat dan aplikasi terbatas untuk penayangan iklan.",
+    "faqThreeA": "Halaman publik tertentu dapat menampilkan iklan Google AdSense. Akun Android gratis dapat melihat iklan Google AdMob; akun Premium aktif tidak. AdMob dapat memproses data perangkat dan aplikasi terbatas untuk penayangan iklan.",
     "faqFourQ": "Apa yang terjadi pada obrolan saya jika saya berganti ponsel?",
     "faqFourA": "Chat baru disimpan dalam bentuk yang dapat dibaca di server Meetzo. Pesan lama yang terenkripsi hanya dapat dipulihkan jika kunci asli atau cadangan lama masih tersedia; cadangan kunci chat baru tidak dibuat.",
     "faqFiveQ": "Bagaimana cara verifikasi atau melaporkan orang?",
@@ -136,6 +136,7 @@
     "footerAccount": "Akun"
   },
   "nav": {
+    "capsules": "Kapsul Waktu",
     "discover": "Temukan",
     "activity": "Aktivitas",
     "moments": "Momen",
@@ -1372,6 +1373,8 @@
     "signOut": "Keluar"
   },
   "legal": {
+    "websiteAdvertisingTitle": "Iklan di situs web",
+    "websiteAdvertisingNotice": "Google dan mitra iklannya dapat memakai cookie berdasarkan kunjungan ke Meetzo dan situs lain untuk menayangkan dan mengukur iklan. Nonaktifkan iklan yang dipersonalisasi di <settings>Setelan Iklan Google</settings> dan pelajari <privacy>cara Google menggunakan informasi dari situs mitra</privacy>.",
     "back": "Kembali",
     "termsTitle": "Ketentuan Layanan",
     "privacyTitle": "Kebijakan Privasi",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• Halaman publik tertentu dapat menampilkan iklan Google AdSense."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "Undangan tidak dapat diterima."
   },
   "gamification": {
+    "purchaseLimitReached": "Batas pembelian tercapai",
     "title": "Hadiah",
     "subtitle": "Progres dan hadiah Anda",
     "level": "Level",

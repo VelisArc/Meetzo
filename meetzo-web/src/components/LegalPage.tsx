@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import WebsiteAdvertisingNotice from "@/components/WebsiteAdvertisingNotice";
 import { useRouter, Link } from "@/i18n/navigation";
 import { ArrowLeft, Shield, FileText, Cookie, Users, Trash2, CreditCard, Globe, Clock, Mail, AlertTriangle, CheckCircle, Database, Ban } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -122,6 +123,7 @@ export default function LegalPage({
                 </section>
               );
             })}
+            {sectionsKey === "cookiesSections" && <WebsiteAdvertisingNotice />}
           </div>
         </div>
       </main>

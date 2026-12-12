@@ -29,9 +29,9 @@ const rel = (f) => f.replace(/\\/g, "/");
 
 // Files that legitimately bypass the i18n wrappers.
 const RAW_NAVIGATION_ALLOWED = new Map([
-  ["meetzo-web/src/app/page.tsx", "root redirect shim, rendered outside [locale] — it writes the explicit '/en/welcome'"],
-  ["meetzo-web/src/app/not-found.tsx", "global not-found lives outside the locale layout, so it links with a hard-coded locale"],
-  ["meetzo-web/src/app/[locale]/welcome/page.tsx", "language switcher must target ANOTHER locale, which the i18n Link would re-prefix"],
+  ["meetzo-web/src/app/(entry)/page.tsx", "root redirect shim, rendered outside [locale] — it writes the explicit '/en/welcome'"],
+  ["meetzo-web/src/components/SiteNotFound.tsx", "global not-found lives outside the locale layout, so it links with a hard-coded locale"],
+  ["meetzo-web/src/app/(public)/[locale]/welcome/page.tsx", "language switcher must target ANOTHER locale, which the i18n Link would re-prefix"],
 ]);
 
 const files = walk("meetzo-web/src");

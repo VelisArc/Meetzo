@@ -284,7 +284,9 @@ export default function GamificationHub() {
               <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-xl text-violet-700">✨</div>
               <div className="min-w-0 flex-1"><h3 className="font-semibold text-gray-900">{name}</h3><p className="mt-1 text-xs leading-relaxed text-gray-500">{description}</p></div>
               <button onClick={() => void buyShopItem(item)} disabled={!affordable || limitReached || Boolean(actionId)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">
-                {busy ? <Loader2 className="animate-spin" size={14} /> : useGems ? <span>💎</span> : <Coins size={14} />}{price?.toLocaleString()}
+                {limitReached ? t("purchaseLimitReached") : <>
+                  {busy ? <Loader2 className="animate-spin" size={14} /> : useGems ? <span>💎</span> : <Coins size={14} />}{price?.toLocaleString()}
+                </>}
               </button>
             </article>;
           })}

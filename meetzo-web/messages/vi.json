@@ -88,7 +88,7 @@
     "privacyLead": "Tin nhắn được lưu trên máy chủ Meetzo và gửi qua HTTPS. Trò chuyện không được mã hóa đầu cuối.",
     "privacyOne": "Tin nhắn mới được lưu ở dạng có thể đọc trên máy chủ Meetzo. Tin nhắn cũ đã mã hóa chỉ khôi phục được nếu còn khóa gốc hoặc bản sao lưu cũ; không tạo bản sao lưu khóa chat mới.",
     "privacyTwo": "Tin nhắn mới được lưu trên máy chủ Meetzo; thời hạn lưu theo cài đặt tài khoản và trò chuyện.",
-    "privacyThree": "Ứng dụng web không có quảng cáo. Tài khoản Android miễn phí có thể thấy quảng cáo AdMob; Premium đang hoạt động không có quảng cáo. Xuất dữ liệu hoặc xóa tài khoản trong Cài đặt.",
+    "privacyThree": "Một số trang công khai có thể hiển thị quảng cáo Google AdSense. Tài khoản Android miễn phí có thể thấy quảng cáo AdMob; Premium đang hoạt động không có quảng cáo. Xuất dữ liệu hoặc xóa tài khoản trong Cài đặt.",
     "privacyFour": "Chặn, báo cáo và bỏ ghép đôi chỉ cách một chạm, và mọi quyết định kiểm duyệt đều có thể kháng nghị.",
     "plansTitle": "Miễn phí là một gói thật",
     "plansLead": "Gói miễn phí có 10 lượt thích mỗi ngày, 1 lượt ghép đôi mỗi tháng, khám phá trong quốc gia của bạn, trò chuyện và xác minh. Premium có lượt ghép đôi không giới hạn, khám phá toàn cầu và ứng dụng Android không quảng cáo.",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Vì sao tôi thấy quá ít hồ sơ?",
     "faqTwoA": "Bộ thẻ chỉ hiện những người nằm trong bộ lọc của bạn, và nguồn hồ sơ là tài khoản thật chứ không phải dữ liệu cho có. Hãy nới khoảng tuổi hoặc khoảng cách — bộ thẻ trống gần như luôn do bộ lọc, không phải do ứng dụng.",
     "faqThreeQ": "Các bạn có bán dữ liệu của tôi không?",
-    "faqThreeA": "Ứng dụng web không có quảng cáo. Tài khoản Android miễn phí có thể thấy quảng cáo Google AdMob; tài khoản Premium đang hoạt động thì không. AdMob có thể xử lý một số dữ liệu thiết bị và ứng dụng để phân phối quảng cáo.",
+    "faqThreeA": "Một số trang công khai có thể hiển thị quảng cáo Google AdSense. Tài khoản Android miễn phí có thể thấy quảng cáo Google AdMob; tài khoản Premium đang hoạt động thì không. AdMob có thể xử lý một số dữ liệu thiết bị và ứng dụng để phân phối quảng cáo.",
     "faqFourQ": "Trò chuyện của tôi sẽ thế nào nếu tôi đổi điện thoại?",
     "faqFourA": "Tin nhắn mới được lưu ở dạng có thể đọc trên máy chủ Meetzo. Tin nhắn cũ đã mã hóa chỉ khôi phục được nếu còn khóa gốc hoặc bản sao lưu cũ; không tạo bản sao lưu khóa chat mới.",
     "faqFiveQ": "Làm sao để xác minh, hoặc báo cáo ai đó?",
@@ -136,6 +136,7 @@
     "footerAccount": "Tài khoản"
   },
   "nav": {
+    "capsules": "Hộp thời gian",
     "discover": "Khám phá",
     "activity": "Hoạt động",
     "moments": "Khoảnh khắc",
@@ -1372,6 +1373,8 @@
     "signOut": "Đăng xuất"
   },
   "legal": {
+    "websiteAdvertisingTitle": "Quảng cáo trên trang web",
+    "websiteAdvertisingNotice": "Google và các đối tác quảng cáo có thể sử dụng cookie dựa trên lượt truy cập Meetzo và các trang khác để phân phát và đo lường quảng cáo. Bạn có thể tắt quảng cáo cá nhân hóa trong <settings>Cài đặt quảng cáo Google</settings> và đọc <privacy>cách Google dùng thông tin từ các trang đối tác</privacy>.",
     "back": "Quay lại",
     "termsTitle": "Điều khoản dịch vụ",
     "privacyTitle": "Chính sách quyền riêng tư",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• Một số trang công khai có thể hiển thị quảng cáo Google AdSense."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "Không thể chấp nhận lời mời."
   },
   "gamification": {
+    "purchaseLimitReached": "Đã đạt giới hạn mua",
     "title": "Phần thưởng",
     "subtitle": "Tiến trình và phần thưởng của bạn",
     "level": "Cấp độ",

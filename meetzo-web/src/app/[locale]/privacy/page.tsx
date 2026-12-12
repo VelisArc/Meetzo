@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import WebsiteAdvertisingNotice from "@/components/WebsiteAdvertisingNotice";
 import { useRouter, Link } from "@/i18n/navigation";
 import { ArrowLeft, Shield, User, Lock, Mail, MapPin, Database, Globe, Bell, Users, Clock, Megaphone, Image as ImageIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -91,6 +92,7 @@ export default function PrivacyPage() {
                 </section>
               );
             })}
+            <WebsiteAdvertisingNotice />
           </div>
         </div>
       </main>

@@ -88,7 +88,7 @@
     "privacyLead": "メッセージはMeetzoのサーバーに保存され、HTTPSで送信されます。チャットはエンドツーエンド暗号化されません。",
     "privacyOne": "新しいチャットはMeetzoのサーバーに読み取り可能な形式で保存されます。以前の暗号化メッセージは元の鍵または以前のバックアップが残っている場合のみ復元できます。新しいチャット鍵のバックアップは作成されません。",
     "privacyTwo": "新しいチャットメッセージはMeetzoのサーバーに保存されます。保存期間はアカウントとチャットの設定に従います。",
-    "privacyThree": "ウェブアプリは広告なしです。無料の Android アカウントには AdMob 広告が表示される場合があります。Premium が有効なアカウントは広告なしです。設定からデータをエクスポートするか、アカウントを削除できます。",
+    "privacyThree": "一部の公開ページに Google AdSense の広告が表示される場合があります。無料の Android アカウントには AdMob 広告が表示される場合があります。Premium が有効なアカウントは広告なしです。設定からデータをエクスポートするか、アカウントを削除できます。",
     "privacyFour": "ブロック、報告、マッチ解除はワンタップ。モデレーションの判断には異議を申し立てできます。",
     "plansTitle": "無料プランは本物のプランです",
     "plansLead": "無料プランには、1日10件のいいね、月1件のマッチ、自国での検索、チャット、認証が含まれます。Premium ではマッチ無制限、世界中の検索、広告なしの Android アプリを利用できます。",
@@ -116,7 +116,7 @@
     "faqTwoQ": "表示されるプロフィールが少ないのはなぜですか？",
     "faqTwoA": "デッキにはあなたのフィルター内のユーザーだけが表示され、母数は水増しではなく実在のアカウントです。年齢幅や距離を広げてください — デッキが空になるのは、ほぼいつもフィルター側の問題です。",
     "faqThreeQ": "データは売却していますか？",
-    "faqThreeA": "ウェブアプリは広告なしです。無料の Android アカウントには Google AdMob 広告が表示される場合がありますが、Premium が有効なアカウントには表示されません。AdMob は広告配信のために端末とアプリの限られたデータを処理する場合があります。",
+    "faqThreeA": "一部の公開ページに Google AdSense の広告が表示される場合があります。無料の Android アカウントには Google AdMob 広告が表示される場合がありますが、Premium が有効なアカウントには表示されません。AdMob は広告配信のために端末とアプリの限られたデータを処理する場合があります。",
     "faqFourQ": "端末を替えた場合、チャットはどうなりますか？",
     "faqFourA": "新しいチャットはMeetzoのサーバーに読み取り可能な形式で保存されます。以前の暗号化メッセージは元の鍵または以前のバックアップが残っている場合のみ復元できます。新しいチャット鍵のバックアップは作成されません。",
     "faqFiveQ": "認証を取るには、誰かを報告するには？",
@@ -136,6 +136,7 @@
     "footerAccount": "アカウント"
   },
   "nav": {
+    "capsules": "タイムカプセル",
     "discover": "発見",
     "activity": "アクティビティ",
     "moments": "モーメント",
@@ -1372,6 +1373,8 @@
     "signOut": "ログアウト"
   },
   "legal": {
+    "websiteAdvertisingTitle": "ウェブサイトの広告",
+    "websiteAdvertisingNotice": "Google と広告パートナーは、Meetzo や他のサイトへの訪問に基づいて広告を配信・測定するために Cookie を使用することがあります。<settings>Google の広告設定</settings>でパーソナライズド広告を無効にできます。<privacy>Google によるパートナーサイトの情報の使用方法</privacy>もご覧ください。",
     "back": "戻る",
     "termsTitle": "利用規約",
     "privacyTitle": "プライバシーポリシー",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• 一部の公開ページに Google AdSense の広告が表示される場合があります。"
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "招待を承諾できませんでした。"
   },
   "gamification": {
+    "purchaseLimitReached": "購入上限に到達",
     "title": "報酬",
     "subtitle": "進捗と報酬",
     "level": "レベル",

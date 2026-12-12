@@ -88,7 +88,7 @@
     "privacyLead": "Nachrichten werden auf Meetzo-Servern gespeichert und über HTTPS übertragen. Chats sind nicht Ende-zu-Ende-verschlüsselt.",
     "privacyOne": "Neue Chats werden in lesbarer Form auf Meetzo-Servern gespeichert. Ältere verschlüsselte Nachrichten sind nur wiederherstellbar, wenn der ursprüngliche Schlüssel oder ein früheres Backup noch vorhanden ist; neue Schlüssel-Backups werden nicht erstellt.",
     "privacyTwo": "Neue Chatnachrichten werden auf Meetzo-Servern gespeichert. Die Aufbewahrung richtet sich nach Konto- und Chateinstellungen.",
-    "privacyThree": "Die Web-App ist werbefrei. Kostenlose Android-Konten können AdMob-Werbung sehen; aktives Premium ist werbefrei. Exportiere deine Daten oder lösche dein Konto in den Einstellungen.",
+    "privacyThree": "Ausgewählte öffentliche Seiten können Google-AdSense-Anzeigen zeigen. Kostenlose Android-Konten können AdMob-Werbung sehen; aktives Premium ist werbefrei. Exportiere deine Daten oder lösche dein Konto in den Einstellungen.",
     "privacyFour": "Blockieren, melden und unmatchen ist einen Tap entfernt, und jede Moderationsentscheidung kannst du anfechten.",
     "plansTitle": "Gratis ist ein echtes Angebot",
     "plansLead": "Kostenlos enthält 10 Likes pro Tag, 1 Match pro Monat, Entdecken im eigenen Land, Chat und Verifizierung. Premium bietet unbegrenzte Matches, weltweite Entdeckung und eine werbefreie Android-App.",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Warum sehe ich so wenige Profile?",
     "faqTwoA": "Der Stapel zeigt nur Menschen innerhalb deiner Filter, und der Pool sind echte Konten statt Füllmaterial. Weite den Altersbereich oder die Entfernung auf — ein leerer Stapel liegt fast immer an den Filtern, nicht an der App.",
     "faqThreeQ": "Verkauft ihr meine Daten?",
-    "faqThreeA": "Die Web-App ist werbefrei. Kostenlose Android-Konten können Google-AdMob-Werbung sehen; aktive Premium-Konten nicht. AdMob verarbeitet möglicherweise begrenzte Geräte- und App-Daten für Werbung.",
+    "faqThreeA": "Ausgewählte öffentliche Seiten können Google-AdSense-Anzeigen zeigen. Kostenlose Android-Konten können Google-AdMob-Werbung sehen; aktive Premium-Konten nicht. AdMob verarbeitet möglicherweise begrenzte Geräte- und App-Daten für Werbung.",
     "faqFourQ": "Was passiert mit meinen Chats, wenn ich das Handy wechsle?",
     "faqFourA": "Neue Chats werden in lesbarer Form auf Meetzo-Servern gespeichert. Ältere verschlüsselte Nachrichten sind nur wiederherstellbar, wenn der ursprüngliche Schlüssel oder ein früheres Backup noch vorhanden ist; neue Schlüssel-Backups werden nicht erstellt.",
     "faqFiveQ": "Wie werde ich verifiziert oder melde jemanden?",
@@ -136,6 +136,7 @@
     "footerAccount": "Konto"
   },
   "nav": {
+    "capsules": "Zeitkapseln",
     "discover": "Entdecken",
     "activity": "Aktivität",
     "moments": "Momente",
@@ -1372,6 +1373,8 @@
     "signOut": "Abmelden"
   },
   "legal": {
+    "websiteAdvertisingTitle": "Werbung auf der Website",
+    "websiteAdvertisingNotice": "Google und seine Werbepartner können Cookies anhand von Besuchen auf Meetzo und anderen Websites zur Auslieferung und Messung von Anzeigen verwenden. Personalisierte Werbung lässt sich in den <settings>Google-Werbeeinstellungen</settings> deaktivieren. Erfahre auch, <privacy>wie Google Daten von Partnerwebsites nutzt</privacy>.",
     "back": "Zurück",
     "termsTitle": "Nutzungsbedingungen",
     "privacyTitle": "Datenschutzerklärung",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "Arten der von uns verwendeten Cookies",
-        "content": "• Unbedingt erforderliche Cookies: Diese sind für das Funktionieren der App erforderlich, z. B. für Authentifizierungssitzungen. Diese können nicht deaktiviert werden.\n• Präferenz-Cookies: Speichern Ihre Einstellungen und Entscheidungen.\n• Analyse-Cookies: helfen uns, Nutzungsmuster zu messen (sofern möglich anonymisiert).\n• Wir verwenden keine Werbe- oder Tracking-Cookies von Drittanbietern."
+        "content": "• Unbedingt erforderliche Cookies: Diese sind für das Funktionieren der App erforderlich, z. B. für Authentifizierungssitzungen. Diese können nicht deaktiviert werden.\n• Präferenz-Cookies: Speichern Ihre Einstellungen und Entscheidungen.\n• Analyse-Cookies: helfen uns, Nutzungsmuster zu messen (sofern möglich anonymisiert).\n• Ausgewählte öffentliche Seiten können Google-AdSense-Anzeigen zeigen."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "Sie können Cookies über Ihre Browser- oder Geräteeinstellungen steuern. Die meisten Browser ermöglichen es Ihnen, Cookies zu blockieren oder zu löschen. Bitte beachten Sie, dass das Blockieren von essenziellen Cookies dazu führen kann, dass die App nicht mehr ordnungsgemäß funktioniert, und Sie sich möglicherweise erneut anmelden müssen."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "Durch die Nutzung von Meetzo erklären Sie sich mit unserer Verwendung von Cookies und dem lokalen Speicher, wie in dieser Richtlinie beschrieben, einverstanden. Wenn Sie damit nicht einverstanden sind, können Sie die Nutzung der App einstellen oder Ihre Browsereinstellungen anpassen."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "Die Einladung konnte nicht angenommen werden."
   },
   "gamification": {
+    "purchaseLimitReached": "Kauflimit erreicht",
     "title": "Belohnungen",
     "subtitle": "Dein Fortschritt und deine Belohnungen",
     "level": "Level",

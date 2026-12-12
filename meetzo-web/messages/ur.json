@@ -47,6 +47,7 @@
     "mono": "Monochrome"
   },
   "nav": {
+    "capsules": "ٹائم کیپسول",
     "discover": "دریافت کریں",
     "activity": "سرگرمی",
     "moments": "لمحات",
@@ -1283,6 +1284,8 @@
     "signOut": "سائن آؤٹ"
   },
   "legal": {
+    "websiteAdvertisingTitle": "ویب سائٹ پر اشتہارات",
+    "websiteAdvertisingNotice": "Google اور اس کے اشتہاری شراکت دار Meetzo اور دوسری ویب سائٹس کے وزٹس کی بنیاد پر اشتہارات دکھانے اور ان کی پیمائش کے لیے کوکیز استعمال کر سکتے ہیں۔ ذاتی نوعیت کے اشتہارات <settings>Google کی اشتہاری ترتیبات</settings> میں بند کریں اور پڑھیں کہ <privacy>Google شراکت دار سائٹس کی معلومات کیسے استعمال کرتا ہے</privacy>۔",
     "back": "پیچھے",
     "termsTitle": "خدمات کی شرائط",
     "privacyTitle": "رازداری کی پالیسی",
@@ -1494,17 +1497,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• کچھ عوامی صفحات پر Google AdSense اشتہارات دکھائے جا سکتے ہیں۔"
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -1988,7 +1986,7 @@
     "privacyLead": "پیغامات Meetzo کے سرورز پر محفوظ اور HTTPS کے ذریعے بھیجے جاتے ہیں۔ چیٹس اینڈ ٹو اینڈ انکرپٹڈ نہیں ہیں۔",
     "privacyOne": "نئی چیٹس Meetzo سرورز پر پڑھنے کے قابل شکل میں محفوظ ہوتی ہیں۔ پرانا خفیہ کردہ پیغام صرف تب بحال ہوسکتا ہے جب اصل کلید یا پرانا بیک اپ دستیاب ہو؛ نئی چیٹ کلید کا بیک اپ نہیں بنایا جاتا۔",
     "privacyTwo": "نئے چیٹ پیغامات Meetzo سرورز پر محفوظ ہوتے ہیں؛ مدت اکاؤنٹ اور چیٹ کی ترتیبات کے مطابق ہے۔",
-    "privacyThree": "ویب ایپ اشتہارات سے پاک ہے۔ مفت Android اکاؤنٹس کو AdMob اشتہارات دکھائے جا سکتے ہیں؛ فعال Premium اشتہارات سے پاک ہے۔ ترتیبات سے اپنا ڈیٹا برآمد کریں یا اکاؤنٹ حذف کریں۔",
+    "privacyThree": "کچھ عوامی صفحات پر Google AdSense اشتہارات دکھائے جا سکتے ہیں۔ مفت Android اکاؤنٹس کو AdMob اشتہارات دکھائے جا سکتے ہیں؛ فعال Premium اشتہارات سے پاک ہے۔ ترتیبات سے اپنا ڈیٹا برآمد کریں یا اکاؤنٹ حذف کریں۔",
     "privacyFour": "بلاک، رپورٹ اور ان میچ ایک ٹیپ پر ہیں، اور کسی بھی موڈریشن فیصلے کے خلاف اپیل کی جا سکتی ہے۔",
     "plansTitle": "مفت ایک حقیقی پلان ہے",
     "plansLead": "مفت پلان میں روزانہ 10 لائکس، ماہانہ 1 میچ، اپنے ملک میں دریافت، چیٹ اور تصدیق شامل ہیں۔ Premium میں لامحدود میچز، عالمی دریافت اور اشتہارات سے پاک Android ایپ شامل ہے۔",
@@ -2016,7 +2014,7 @@
     "faqTwoQ": "مجھے اتنی کم پروفائلیں کیوں دکھتی ہیں؟",
     "faqTwoA": "ڈیک صرف آپ کے فلٹر کے اندر کے لوگ دکھاتا ہے، اور مجموعہ بھرنے کے لیے نہیں اصل اکاؤنٹس کا ہے۔ عمر کی حد یا فاصلہ بڑھائیں — خالی ڈیک تقریباً ہمیشہ فلٹر کی وجہ سے ہوتا ہے، ایپ کی نہیں۔",
     "faqThreeQ": "کیا آپ میرا ڈیٹا بیچتے ہیں؟",
-    "faqThreeA": "ویب ایپ اشتہارات سے پاک ہے۔ مفت Android اکاؤنٹس کو Google AdMob اشتہارات دکھائے جا سکتے ہیں؛ فعال Premium اکاؤنٹس کو نہیں۔ اشتہارات کے لیے AdMob محدود ڈیوائس اور ایپ ڈیٹا پراسیس کر سکتا ہے۔",
+    "faqThreeA": "کچھ عوامی صفحات پر Google AdSense اشتہارات دکھائے جا سکتے ہیں۔ مفت Android اکاؤنٹس کو Google AdMob اشتہارات دکھائے جا سکتے ہیں؛ فعال Premium اکاؤنٹس کو نہیں۔ اشتہارات کے لیے AdMob محدود ڈیوائس اور ایپ ڈیٹا پراسیس کر سکتا ہے۔",
     "faqFourQ": "فون بدلنے پر میری چیٹس کا کیا ہوتا ہے؟",
     "faqFourA": "نئی چیٹس Meetzo سرورز پر پڑھنے کے قابل شکل میں محفوظ ہوتی ہیں۔ پرانا خفیہ کردہ پیغام صرف تب بحال ہوسکتا ہے جب اصل کلید یا پرانا بیک اپ دستیاب ہو؛ نئی چیٹ کلید کا بیک اپ نہیں بنایا جاتا۔",
     "faqFiveQ": "میں تصدیق کیسے کرواؤں، یا کسی کو رپورٹ کیسے کروں؟",
@@ -2568,6 +2566,7 @@
     "error": "دعوت قبول نہیں ہو سکی۔"
   },
   "gamification": {
+    "purchaseLimitReached": "خریداری کی حد پوری ہو گئی",
     "title": "انعامات",
     "subtitle": "آپ کی پیش رفت اور انعامات",
     "level": "لیول",

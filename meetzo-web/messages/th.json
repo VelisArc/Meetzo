@@ -88,7 +88,7 @@
     "privacyLead": "ข้อความจัดเก็บบนเซิร์ฟเวอร์ Meetzo และส่งผ่าน HTTPS แชทไม่ได้เข้ารหัสแบบต้นทางถึงปลายทาง",
     "privacyOne": "แชตใหม่จะจัดเก็บในรูปแบบที่อ่านได้บนเซิร์ฟเวอร์ Meetzo ข้อความเก่าที่เข้ารหัสจะกู้คืนได้เฉพาะเมื่อยังมีคีย์เดิมหรือข้อมูลสำรองเดิม และจะไม่มีการสร้างข้อมูลสำรองคีย์แชตใหม่",
     "privacyTwo": "ข้อความแชทใหม่จัดเก็บบนเซิร์ฟเวอร์ Meetzo ระยะเวลาจัดเก็บเป็นไปตามการตั้งค่าบัญชีและแชท",
-    "privacyThree": "เว็บแอปไม่มีโฆษณา บัญชี Android ฟรีอาจเห็นโฆษณา AdMob ส่วนบัญชี Premium ที่ใช้งานอยู่จะไม่มีโฆษณา ส่งออกข้อมูลหรือลบบัญชีได้ในการตั้งค่า",
+    "privacyThree": "หน้าสาธารณะบางหน้าอาจแสดงโฆษณา Google AdSense บัญชี Android ฟรีอาจเห็นโฆษณา AdMob ส่วนบัญชี Premium ที่ใช้งานอยู่จะไม่มีโฆษณา ส่งออกข้อมูลหรือลบบัญชีได้ในการตั้งค่า",
     "privacyFour": "บล็อก รายงาน และเลิกแมตช์อยู่ห่างเพียงแตะเดียว และคุณอุทธรณ์การตัดสินใจของผู้ดูแลได้เสมอ",
     "plansTitle": "ฟรีคือแพ็กที่แท้จริง",
     "plansLead": "แผนฟรีมี 10 ไลก์ต่อวัน 1 แมตช์ต่อเดือน ค้นหาในประเทศของคุณ แชต และการยืนยันตัวตน Premium เพิ่มแมตช์ไม่จำกัด การค้นหาทั่วโลก และแอป Android ที่ไม่มีโฆษณา",
@@ -116,7 +116,7 @@
     "faqTwoQ": "ทำไมฉันเห็นโปรไฟล์น้อยมาก",
     "faqTwoA": "ชุดการ์ดแสดงเฉพาะคนที่อยู่ในตัวกรองของคุณ และกลุ่มโปรไฟล์เป็นบัญชีจริงไม่ใช่ตัวเสริม ลองขยายช่วงอายุหรือระยะทาง — ชุดการ์ดที่ว่างแทบทุกครั้งมาจากตัวกรอง ไม่ใช่จากแอป",
     "faqThreeQ": "คุณขายข้อมูลของฉันไหม",
-    "faqThreeA": "เว็บแอปไม่มีโฆษณา บัญชี Android ฟรีอาจเห็นโฆษณา Google AdMob แต่บัญชี Premium ที่ใช้งานอยู่จะไม่เห็น AdMob อาจประมวลผลข้อมูลอุปกรณ์และแอปบางส่วนเพื่อแสดงโฆษณา",
+    "faqThreeA": "หน้าสาธารณะบางหน้าอาจแสดงโฆษณา Google AdSense บัญชี Android ฟรีอาจเห็นโฆษณา Google AdMob แต่บัญชี Premium ที่ใช้งานอยู่จะไม่เห็น AdMob อาจประมวลผลข้อมูลอุปกรณ์และแอปบางส่วนเพื่อแสดงโฆษณา",
     "faqFourQ": "แชทของฉันจะเป็นอย่างไรถ้าฉันเปลี่ยนเครื่อง",
     "faqFourA": "แชตใหม่จะจัดเก็บในรูปแบบที่อ่านได้บนเซิร์ฟเวอร์ Meetzo ข้อความเก่าที่เข้ารหัสจะกู้คืนได้เฉพาะเมื่อยังมีคีย์เดิมหรือข้อมูลสำรองเดิม และจะไม่มีการสร้างข้อมูลสำรองคีย์แชตใหม่",
     "faqFiveQ": "ฉันจะยืนยันตัวตน หรือรายงานใครบางคนได้อย่างไร",
@@ -136,6 +136,7 @@
     "footerAccount": "บัญชี"
   },
   "nav": {
+    "capsules": "แคปซูลเวลา",
     "discover": "ค้นพบ",
     "activity": "กิจกรรม",
     "moments": "ช่วงเวลา",
@@ -1372,6 +1373,8 @@
     "signOut": "ออกจากระบบ"
   },
   "legal": {
+    "websiteAdvertisingTitle": "โฆษณาบนเว็บไซต์",
+    "websiteAdvertisingNotice": "Google และพาร์ทเนอร์โฆษณาอาจใช้คุกกี้ตามการเข้าชม Meetzo และเว็บไซต์อื่นเพื่อแสดงและวัดผลโฆษณา คุณปิดโฆษณาที่ปรับให้เหมาะกับคุณได้ใน <settings>การตั้งค่าโฆษณา Google</settings> และอ่าน <privacy>วิธีที่ Google ใช้ข้อมูลจากเว็บไซต์พาร์ทเนอร์</privacy>",
     "back": "ย้อนกลับ",
     "termsTitle": "ข้อกำหนดในการให้บริการ",
     "privacyTitle": "นโยบายความเป็นส่วนตัว",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• หน้าสาธารณะบางหน้าอาจแสดงโฆษณา Google AdSense"
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "ไม่สามารถตอบรับคำเชิญได้"
   },
   "gamification": {
+    "purchaseLimitReached": "ถึงขีดจำกัดการซื้อแล้ว",
     "title": "รางวัล",
     "subtitle": "ความคืบหน้าและรางวัลของคุณ",
     "level": "เลเวล",

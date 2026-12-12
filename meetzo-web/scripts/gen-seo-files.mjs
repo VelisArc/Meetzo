@@ -116,20 +116,22 @@ const blocked = patterns.filter((p) => /^\*?\//.test(p) && p.includes("/*")).map
 const blockedFlat = patterns.filter((p) => !p.includes("/*"));
 
 // --- prove the matrix covers the app ---------------------------------------
-const localeApp = path.join(WEB_ROOT, "src/app/[locale]");
-if (!existsSync(localeApp)) die("src/app/[locale] does not exist");
 const pagesOnDisk = new Set();
-if (existsSync(path.join(localeApp, "page.tsx"))) pagesOnDisk.add("");
-for (const entry of readdirSync(localeApp, { withFileTypes: true })) {
-  if (entry.isDirectory() && existsSync(path.join(localeApp, entry.name, "page.tsx"))) {
-    pagesOnDisk.add(`/${entry.name}`);
+for (const root of ["src/app/[locale]", "src/app/(public)/[locale]"]) {
+  const localeApp = path.join(WEB_ROOT, root);
+  if (!existsSync(localeApp)) die(`${root} does not exist`);
+  if (existsSync(path.join(localeApp, "page.tsx"))) pagesOnDisk.add("");
+  for (const entry of readdirSync(localeApp, { withFileTypes: true })) {
+    if (entry.isDirectory() && existsSync(path.join(localeApp, entry.name, "page.tsx"))) {
+      pagesOnDisk.add(`/${entry.name}`);
+    }
   }
 }
 
 const publicPaths = new Set(routes.map((r) => r.path));
 for (const route of routes) {
   if (!pagesOnDisk.has(route.path)) {
-    die(`${route.path} is in src/app/sitemap.ts but src/app/[locale]${route.path}/page.tsx does not exist`);
+    die(`${route.path} is in src/app/sitemap.ts but has no localized page`);
   }
 }
 // localePrefix is "always", so "/admin" is reached as "/en/admin": a page is

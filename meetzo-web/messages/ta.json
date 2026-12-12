@@ -47,6 +47,7 @@
     "mono": "Monochrome"
   },
   "nav": {
+    "capsules": "காலப் பேழைகள்",
     "discover": "கண்டறி",
     "activity": "செயல்பாடு",
     "moments": "தருணங்கள்",
@@ -1283,6 +1284,8 @@
     "signOut": "வெளியேறு"
   },
   "legal": {
+    "websiteAdvertisingTitle": "இணையதள விளம்பரம்",
+    "websiteAdvertisingNotice": "Meetzo மற்றும் பிற தளங்களைப் பார்வையிட்டதன் அடிப்படையில் Google மற்றும் அதன் கூட்டாளர்கள் விளம்பரங்களைக் காட்டவும் அளவிடவும் குக்கீகளைப் பயன்படுத்தலாம். <settings>Google விளம்பர அமைப்புகளில்</settings> தனிப்பயன் விளம்பரங்களை முடக்கலாம். <privacy>கூட்டாளர் தளத் தரவை Google எவ்வாறு பயன்படுத்துகிறது</privacy> என்பதைப் படிக்கலாம்.",
     "back": "பின்செல்",
     "termsTitle": "சேவை விதிமுறைகள்",
     "privacyTitle": "தனியுரிமைக் கொள்கை",
@@ -1494,17 +1497,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• தேர்ந்தெடுக்கப்பட்ட பொதுப் பக்கங்களில் Google AdSense விளம்பரங்கள் காட்டப்படலாம்."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -1988,7 +1986,7 @@
     "privacyLead": "செய்திகள் Meetzo சேவையகங்களில் சேமிக்கப்பட்டு HTTPS மூலம் அனுப்பப்படுகின்றன. அரட்டைகள் முழுமையாக மறையாக்கப்படுவதில்லை.",
     "privacyOne": "புதிய அரட்டைகள் Meetzo சேவையகங்களில் படிக்கக்கூடிய வடிவில் சேமிக்கப்படும். பழைய குறியாக்கப்பட்ட செய்தியை அதன் அசல் விசை அல்லது பழைய காப்புப்பிரதி இருந்தால் மட்டுமே மீட்டெடுக்க முடியும்; புதிய அரட்டை விசைக் காப்புப்பிரதிகள் உருவாக்கப்படாது.",
     "privacyTwo": "புதிய அரட்டைச் செய்திகள் Meetzo சேவையகங்களில் சேமிக்கப்படும்; சேமிப்பு காலம் கணக்கு மற்றும் அரட்டை அமைப்புகளைப் பொறுத்தது.",
-    "privacyThree": "வலைச் செயலியில் விளம்பரங்கள் இல்லை. இலவச Android கணக்குகளில் AdMob விளம்பரங்கள் காட்டப்படலாம்; செயலில் உள்ள Premium விளம்பரமற்றது. அமைப்புகளில் உங்கள் தரவை ஏற்றுமதி செய்யவும் அல்லது கணக்கை நீக்கவும்.",
+    "privacyThree": "தேர்ந்தெடுக்கப்பட்ட பொதுப் பக்கங்களில் Google AdSense விளம்பரங்கள் காட்டப்படலாம். இலவச Android கணக்குகளில் AdMob விளம்பரங்கள் காட்டப்படலாம்; செயலில் உள்ள Premium விளம்பரமற்றது. அமைப்புகளில் உங்கள் தரவை ஏற்றுமதி செய்யவும் அல்லது கணக்கை நீக்கவும்.",
     "privacyFour": "தடை, புகார் மற்றும் பொருத்தத்தை நீக்குதல் ஒரு தட்டல் தூரத்தில், எந்த நடுவர் முடிவுக்கும் மேல்முறையீடு செய்யலாம்.",
     "plansTitle": "இலவசம் ஒரு உண்மையான திட்டம்",
     "plansLead": "இலவச திட்டத்தில் தினமும் 10 விருப்பங்கள், மாதத்திற்கு 1 பொருத்தம், உங்கள் நாட்டிற்குள் கண்டறிதல், அரட்டை மற்றும் சரிபார்ப்பு உள்ளன. Premium வரம்பற்ற பொருத்தங்கள், உலகளாவிய கண்டறிதல் மற்றும் விளம்பரமற்ற Android செயலியை வழங்குகிறது.",
@@ -2016,7 +2014,7 @@
     "faqTwoQ": "ஏன் இவ்வளவு குறைவான சுயவிவரங்களைப் பார்க்கிறேன்?",
     "faqTwoA": "டெக் உங்கள் வடிகட்டிகளுக்குள் உள்ளவர்களை மட்டுமே காட்டுகிறது, கூட்டம் நிரப்புதலல்ல உண்மையான கணக்குகள். வயது வரம்பையோ தூரத்தையோ விரிவாக்குங்கள் — காலி டெக் எப்போதும் வடிகட்டியால்தான், செயலியால் அல்ல.",
     "faqThreeQ": "என் தரவை விற்கிறீர்களா?",
-    "faqThreeA": "வலைச் செயலியில் விளம்பரங்கள் இல்லை. இலவச Android கணக்குகளில் Google AdMob விளம்பரங்கள் காட்டப்படலாம்; செயலில் உள்ள Premium கணக்குகளில் காட்டப்படாது. விளம்பரங்களுக்காக AdMob சாதனம் மற்றும் செயலி தொடர்பான வரையறுக்கப்பட்ட தரவைச் செயலாக்கலாம்.",
+    "faqThreeA": "தேர்ந்தெடுக்கப்பட்ட பொதுப் பக்கங்களில் Google AdSense விளம்பரங்கள் காட்டப்படலாம். இலவச Android கணக்குகளில் Google AdMob விளம்பரங்கள் காட்டப்படலாம்; செயலில் உள்ள Premium கணக்குகளில் காட்டப்படாது. விளம்பரங்களுக்காக AdMob சாதனம் மற்றும் செயலி தொடர்பான வரையறுக்கப்பட்ட தரவைச் செயலாக்கலாம்.",
     "faqFourQ": "போனை மாற்றினால் என் அரட்டைகளுக்கு என்ன ஆகும்?",
     "faqFourA": "புதிய அரட்டைகள் Meetzo சேவையகங்களில் படிக்கக்கூடிய வடிவில் சேமிக்கப்படும். பழைய குறியாக்கப்பட்ட செய்தியை அதன் அசல் விசை அல்லது பழைய காப்புப்பிரதி இருந்தால் மட்டுமே மீட்டெடுக்க முடியும்; புதிய அரட்டை விசைக் காப்புப்பிரதிகள் உருவாக்கப்படாது.",
     "faqFiveQ": "நான் எப்படி சரிபார்க்கப்படுவது, அல்லது ஒருவரைப் புகார் செய்வது?",
@@ -2568,6 +2566,7 @@
     "error": "அழைப்பை ஏற்க முடியவில்லை."
   },
   "gamification": {
+    "purchaseLimitReached": "வாங்கும் வரம்பு எட்டப்பட்டது",
     "title": "வெகுமதிகள்",
     "subtitle": "உங்கள் முன்னேற்றமும் வெகுமதிகளும்",
     "level": "நிலை",

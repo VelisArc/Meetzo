@@ -47,6 +47,7 @@
     "mono": "Monochrome"
   },
   "nav": {
+    "capsules": "టైమ్ క్యాప్సూల్స్",
     "discover": "అన్వేషించండి",
     "activity": "కార్యకలాపాలు",
     "moments": "క్షణాలు",
@@ -1283,6 +1284,8 @@
     "signOut": "సైన్ అవుట్"
   },
   "legal": {
+    "websiteAdvertisingTitle": "వెబ్‌సైట్ ప్రకటనలు",
+    "websiteAdvertisingNotice": "Meetzo మరియు ఇతర సైట్‌ల సందర్శనల ఆధారంగా ప్రకటనలను చూపడానికి, కొలవడానికి Google మరియు భాగస్వాములు కుకీలను ఉపయోగించవచ్చు. <settings>Google ప్రకటన సెట్టింగ్‌లలో</settings> వ్యక్తిగత ప్రకటనలను ఆపవచ్చు. <privacy>భాగస్వామి సైట్ సమాచారాన్ని Google ఎలా ఉపయోగిస్తుందో</privacy> చదవండి.",
     "back": "వెనక్కి",
     "termsTitle": "సేవా నిబంధనలు",
     "privacyTitle": "గోప్యతా విధానం",
@@ -1494,17 +1497,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• కొన్ని పబ్లిక్ పేజీలలో Google AdSense ప్రకటనలు కనిపించవచ్చు."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -1988,7 +1986,7 @@
     "privacyLead": "సందేశాలు Meetzo సర్వర్లలో నిల్వ చేయబడి HTTPS ద్వారా పంపబడతాయి. చాట్ ఎండ్-టు-ఎండ్ ఎన్‌క్రిప్ట్ చేయబడదు.",
     "privacyOne": "కొత్త చాట్‌లు Meetzo సర్వర్లలో చదవగలిగే రూపంలో నిల్వ చేయబడతాయి. పాత ఎన్‌క్రిప్ట్ చేసిన సందేశం అసలు కీ లేదా పాత బ్యాకప్ ఉంటేనే తిరిగి పొందవచ్చు; కొత్త చాట్ కీ బ్యాకప్‌లు సృష్టించబడవు.",
     "privacyTwo": "కొత్త చాట్ సందేశాలు Meetzo సర్వర్లలో నిల్వ ఉంటాయి; నిల్వ వ్యవధి ఖాతా మరియు చాట్ సెట్టింగ్‌లపై ఆధారపడి ఉంటుంది.",
-    "privacyThree": "వెబ్ యాప్‌లో ప్రకటనలు ఉండవు. ఉచిత Android ఖాతాల్లో AdMob ప్రకటనలు కనిపించవచ్చు; యాక్టివ్ Premium ప్రకటనలు లేనిది. Settingsలో మీ డేటాను ఎగుమతి చేయండి లేదా ఖాతాను తొలగించండి.",
+    "privacyThree": "కొన్ని పబ్లిక్ పేజీలలో Google AdSense ప్రకటనలు కనిపించవచ్చు. ఉచిత Android ఖాతాల్లో AdMob ప్రకటనలు కనిపించవచ్చు; యాక్టివ్ Premium ప్రకటనలు లేనిది. Settingsలో మీ డేటాను ఎగుమతి చేయండి లేదా ఖాతాను తొలగించండి.",
     "privacyFour": "బ్లాక్, రిపోర్ట్ మరియు అన్‌మ్యాచ్ ఒక ట్యాప్ దూరంలో, ఏ మాడరేషన్ నిర్ణయానికైనా అప్పీల్ చేయవచ్చు.",
     "plansTitle": "ఉచితం ఒక నిజమైన ప్లాన్",
     "plansLead": "ఉచిత ప్లాన్‌లో రోజుకు 10 లైక్‌లు, నెలకు 1 మ్యాచ్, మీ దేశంలోనే కనుగొనడం, చాట్, ధృవీకరణ ఉంటాయి. Premiumలో అపరిమిత మ్యాచ్‌లు, ప్రపంచవ్యాప్తంగా కనుగొనడం, ప్రకటనలు లేని Android యాప్ ఉంటాయి.",
@@ -2016,7 +2014,7 @@
     "faqTwoQ": "నాకు ఇంత తక్కువ ప్రొఫైల్‌లు ఎందుకు కనిపిస్తాయి?",
     "faqTwoA": "డెక్ మీ ఫిల్టర్లలో ఉన్నవారిని మాత్రమే చూపిస్తుంది, మరియు సమూహం నింపడం కాదు నిజమైన ఖాతాలు. వయస్సు పరిధి లేదా దూరాన్ని పెంచండి — ఖాళీ డెక్ దాదాపు ఎప్పుడూ ఫిల్టర్ వల్లే, యాప్ వల్ల కాదు.",
     "faqThreeQ": "మీరు నా డేటాను అమ్ముతారా?",
-    "faqThreeA": "వెబ్ యాప్‌లో ప్రకటనలు ఉండవు. ఉచిత Android ఖాతాల్లో Google AdMob ప్రకటనలు కనిపించవచ్చు; యాక్టివ్ Premium ఖాతాల్లో కనిపించవు. ప్రకటనల కోసం AdMob పరిమిత పరికర మరియు యాప్ డేటాను ప్రాసెస్ చేయవచ్చు.",
+    "faqThreeA": "కొన్ని పబ్లిక్ పేజీలలో Google AdSense ప్రకటనలు కనిపించవచ్చు. ఉచిత Android ఖాతాల్లో Google AdMob ప్రకటనలు కనిపించవచ్చు; యాక్టివ్ Premium ఖాతాల్లో కనిపించవు. ప్రకటనల కోసం AdMob పరిమిత పరికర మరియు యాప్ డేటాను ప్రాసెస్ చేయవచ్చు.",
     "faqFourQ": "ఫోన్ మార్చితే నా చాట్‌లకు ఏమవుతుంది?",
     "faqFourA": "కొత్త చాట్‌లు Meetzo సర్వర్లలో చదవగలిగే రూపంలో నిల్వ చేయబడతాయి. పాత ఎన్‌క్రిప్ట్ చేసిన సందేశం అసలు కీ లేదా పాత బ్యాకప్ ఉంటేనే తిరిగి పొందవచ్చు; కొత్త చాట్ కీ బ్యాకప్‌లు సృష్టించబడవు.",
     "faqFiveQ": "నేను ఎలా ధృవీకరించబడతాను, లేదా ఎవరినైనా ఎలా రిపోర్ట్ చేయాలి?",
@@ -2568,6 +2566,7 @@
     "error": "ఆహ్వానాన్ని అంగీకరించలేకపోయాం."
   },
   "gamification": {
+    "purchaseLimitReached": "కొనుగోలు పరిమితి చేరుకుంది",
     "title": "బహుమతులు",
     "subtitle": "మీ పురోగతి మరియు బహుమతులు",
     "level": "స్థాయి",

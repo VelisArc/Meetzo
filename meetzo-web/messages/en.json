@@ -88,7 +88,7 @@
     "privacyLead": "Messages are stored on Meetzo servers and sent over HTTPS. Chats are not end-to-end encrypted.",
     "privacyOne": "New chats are stored in readable form on Meetzo servers. An older encrypted message can be recovered only if its original key or an older saved backup is still available; no new chat-key backups are made.",
     "privacyTwo": "New chat messages are stored on Meetzo servers; retention follows the account and chat settings.",
-    "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
+    "privacyThree": "Selected public pages may show Google AdSense ads. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "Block, report and unmatch are one tap away, and any moderation decision can be appealed.",
     "plansTitle": "Free is a real plan",
     "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Why do I see so few profiles?",
     "faqTwoA": "The deck only shows people inside your filters, and the pool is real accounts rather than filler. Widen the age range or the distance — an empty deck is almost always the filter, not the app.",
     "faqThreeQ": "Do you sell my data?",
-    "faqThreeA": "The web app is ad-free. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
+    "faqThreeA": "Selected public pages may show Google AdSense ads. Free Android accounts may see Google AdMob ads; active Premium accounts do not. AdMob may process limited device and app data for advertising.",
     "faqFourQ": "What happens to my chats if I change phones?",
     "faqFourA": "New chats are stored in readable form on Meetzo servers. An older encrypted message can be recovered only if its original key or an older saved backup is still available; no new chat-key backups are made.",
     "faqFiveQ": "How do I get verified, or report someone?",
@@ -136,6 +136,7 @@
     "footerAccount": "Account"
   },
   "nav": {
+    "capsules": "Time Capsules",
     "discover": "Discover",
     "activity": "Activity",
     "moments": "Moments",
@@ -1452,6 +1453,8 @@
     "signOut": "Sign out"
   },
   "legal": {
+    "websiteAdvertisingTitle": "Website advertising",
+    "websiteAdvertisingNotice": "Google and its advertising partners may use cookies based on visits to Meetzo and other websites to show and measure ads. You can opt out of personalised ads in <settings>Google Ads Settings</settings> and read <privacy>how Google uses information from partner sites</privacy>.",
     "back": "Back",
     "termsTitle": "Terms of Service",
     "privacyTitle": "Privacy Policy",
@@ -1663,17 +1666,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• Selected public pages may show Google AdSense ads."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2643,6 +2641,7 @@
     "error": "Invitation could not be accepted."
   },
   "gamification": {
+    "purchaseLimitReached": "Limit reached",
     "title": "Rewards",
     "subtitle": "Your progress and rewards",
     "level": "Level",

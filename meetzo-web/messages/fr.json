@@ -88,7 +88,7 @@
     "privacyLead": "Les messages sont stockés sur les serveurs de Meetzo et envoyés via HTTPS. Les chats ne sont pas chiffrés de bout en bout.",
     "privacyOne": "Les nouvelles discussions sont stockées sous forme lisible sur les serveurs Meetzo. Un ancien message chiffré ne peut être récupéré que si sa clé d’origine ou une ancienne sauvegarde existe encore ; aucune nouvelle sauvegarde de clé n’est créée.",
     "privacyTwo": "Les nouveaux messages sont stockés sur les serveurs de Meetzo ; leur conservation dépend du compte et des réglages du chat.",
-    "privacyThree": "L’application web est sans publicité. Les comptes Android gratuits peuvent voir des annonces AdMob ; Premium actif est sans publicité. Exportez vos données ou supprimez votre compte dans Paramètres.",
+    "privacyThree": "Certaines pages publiques peuvent afficher des annonces Google AdSense. Les comptes Android gratuits peuvent voir des annonces AdMob ; Premium actif est sans publicité. Exportez vos données ou supprimez votre compte dans Paramètres.",
     "privacyFour": "Bloquer, signaler et ne plus matcher sont à un tap, et toute décision de modération peut être contestée.",
     "plansTitle": "Gratuit est une vraie offre",
     "plansLead": "L’offre gratuite comprend 10 likes par jour, 1 match par mois, la découverte dans votre pays, le chat et la vérification. Premium ajoute les matchs illimités, la découverte mondiale et une application Android sans publicité.",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Pourquoi je vois si peu de profils ?",
     "faqTwoA": "Le fil n'affiche que des personnes dans tes filtres, et le vivier est fait de vrais comptes, pas de remplissage. Élargis la tranche d'âge ou la distance : un fil vide vient presque toujours des filtres, pas de l'app.",
     "faqThreeQ": "Vous vendez mes données ?",
-    "faqThreeA": "L’application web est sans publicité. Les comptes Android gratuits peuvent voir des annonces Google AdMob ; les comptes Premium actifs n’en voient pas. AdMob peut traiter certaines données de l’appareil et de l’application pour la publicité.",
+    "faqThreeA": "Certaines pages publiques peuvent afficher des annonces Google AdSense. Les comptes Android gratuits peuvent voir des annonces Google AdMob ; les comptes Premium actifs n’en voient pas. AdMob peut traiter certaines données de l’appareil et de l’application pour la publicité.",
     "faqFourQ": "Que deviennent mes chats si je change de téléphone ?",
     "faqFourA": "Les nouvelles discussions sont stockées sous forme lisible sur les serveurs Meetzo. Un ancien message chiffré ne peut être récupéré que si sa clé d’origine ou une ancienne sauvegarde existe encore ; aucune nouvelle sauvegarde de clé n’est créée.",
     "faqFiveQ": "Comment me vérifier ou signaler quelqu'un ?",
@@ -136,6 +136,7 @@
     "footerAccount": "Compte"
   },
   "nav": {
+    "capsules": "Capsules temporelles",
     "discover": "Découvrir",
     "activity": "Activité",
     "moments": "Moments",
@@ -1372,6 +1373,8 @@
     "signOut": "Se déconnecter"
   },
   "legal": {
+    "websiteAdvertisingTitle": "Publicité sur le site",
+    "websiteAdvertisingNotice": "Google et ses partenaires peuvent utiliser des cookies liés aux visites sur Meetzo et d’autres sites pour diffuser et mesurer les annonces. Vous pouvez désactiver la personnalisation dans les <settings>paramètres publicitaires Google</settings> et consulter <privacy>l’utilisation des données des sites partenaires par Google</privacy>.",
     "back": "Retour",
     "termsTitle": "Conditions d'utilisation",
     "privacyTitle": "Politique de confidentialité",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• Certaines pages publiques peuvent afficher des annonces Google AdSense."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "Impossible d’accepter l’invitation."
   },
   "gamification": {
+    "purchaseLimitReached": "Limite atteinte",
     "title": "Récompenses",
     "subtitle": "Votre progression et vos récompenses",
     "level": "Niveau",

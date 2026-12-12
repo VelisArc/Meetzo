@@ -88,7 +88,7 @@
     "privacyLead": "Mesajlar Meetzo sunucularında saklanır ve HTTPS üzerinden gönderilir. Sohbetler uçtan uca şifrelenmez.",
     "privacyOne": "Yeni sohbetler Meetzo sunucularında okunabilir biçimde saklanır. Eski şifreli mesajlar yalnızca özgün anahtar veya önceki yedek mevcutsa kurtarılabilir; yeni sohbet anahtarı yedeği oluşturulmaz.",
     "privacyTwo": "Yeni sohbet mesajları Meetzo sunucularında saklanır; saklama süresi hesap ve sohbet ayarlarına bağlıdır.",
-    "privacyThree": "Web uygulamasında reklam yoktur. Ücretsiz Android hesapları AdMob reklamları görebilir; etkin Premium reklamsızdır. Ayarlar’dan verilerinizi dışa aktarabilir veya hesabınızı silebilirsiniz.",
+    "privacyThree": "Bazı herkese açık sayfalarda Google AdSense reklamları gösterilebilir. Ücretsiz Android hesapları AdMob reklamları görebilir; etkin Premium reklamsızdır. Ayarlar’dan verilerinizi dışa aktarabilir veya hesabınızı silebilirsiniz.",
     "privacyFour": "Engelle, şikayet et ve eşleşmeyi bitir tek dokunuş uzakta; her moderasyon kararına itiraz edebilirsin.",
     "plansTitle": "Ücretsiz gerçek bir plandır",
     "plansLead": "Ücretsiz planda günde 10 beğeni, ayda 1 eşleşme, kendi ülkenizde keşif, sohbet ve doğrulama bulunur. Premium sınırsız eşleşme, dünya çapında keşif ve reklamsız Android uygulaması sunar.",
@@ -116,7 +116,7 @@
     "faqTwoQ": "Neden bu kadar az profil görüyorum?",
     "faqTwoA": "Kart yığını yalnızca filtrelerinin içindeki insanları gösterir ve havuz dolgu değil gerçek hesaplardan oluşur. Yaş aralığını ya da mesafeyi genişlet — boş bir yığın neredeyse her zaman filtreden kaynaklanır, uygulamadan değil.",
     "faqThreeQ": "Verilerimi satıyor musunuz?",
-    "faqThreeA": "Web uygulamasında reklam yoktur. Ücretsiz Android hesapları Google AdMob reklamları görebilir; etkin Premium hesapları göremez. AdMob reklamlar için sınırlı cihaz ve uygulama verilerini işleyebilir.",
+    "faqThreeA": "Bazı herkese açık sayfalarda Google AdSense reklamları gösterilebilir. Ücretsiz Android hesapları Google AdMob reklamları görebilir; etkin Premium hesapları göremez. AdMob reklamlar için sınırlı cihaz ve uygulama verilerini işleyebilir.",
     "faqFourQ": "Telefon değiştirirsem sohbetlerime ne olur?",
     "faqFourA": "Yeni sohbetler Meetzo sunucularında okunabilir biçimde saklanır. Eski şifreli mesajlar yalnızca özgün anahtar veya önceki yedek mevcutsa kurtarılabilir; yeni sohbet anahtarı yedeği oluşturulmaz.",
     "faqFiveQ": "Nasıl doğrulanırım ya da birini nasıl şikayet ederim?",
@@ -136,6 +136,7 @@
     "footerAccount": "Hesap"
   },
   "nav": {
+    "capsules": "Zaman Kapsülleri",
     "discover": "Keşfet",
     "activity": "Aktivite",
     "moments": "Anlar",
@@ -1372,6 +1373,8 @@
     "signOut": "Çıkış yap"
   },
   "legal": {
+    "websiteAdvertisingTitle": "Web sitesi reklamları",
+    "websiteAdvertisingNotice": "Google ve reklam iş ortakları, Meetzo ve diğer sitelere yapılan ziyaretlere göre reklam sunmak ve ölçmek için çerez kullanabilir. <settings>Google Reklam Ayarları</settings> üzerinden kişiselleştirilmiş reklamları kapatabilir, <privacy>Google’ın iş ortağı sitelerinden gelen bilgileri nasıl kullandığını</privacy> okuyabilirsiniz.",
     "back": "Geri",
     "termsTitle": "Kullanım Şartları",
     "privacyTitle": "Gizlilik Politikası",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• Bazı herkese açık sayfalarda Google AdSense reklamları gösterilebilir."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "Davet kabul edilemedi."
   },
   "gamification": {
+    "purchaseLimitReached": "Satın alma sınırına ulaşıldı",
     "title": "Ödüller",
     "subtitle": "İlerlemen ve ödüllerin",
     "level": "Seviye",

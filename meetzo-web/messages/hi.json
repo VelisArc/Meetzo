@@ -47,6 +47,7 @@
     "mono": "Monochrome"
   },
   "nav": {
+    "capsules": "टाइम कैप्सूल",
     "discover": "डिस्कवर",
     "activity": "गतिविधि",
     "moments": "पल",
@@ -1283,6 +1284,8 @@
     "signOut": "साइन आउट"
   },
   "legal": {
+    "websiteAdvertisingTitle": "वेबसाइट पर विज्ञापन",
+    "websiteAdvertisingNotice": "Google और उसके विज्ञापन पार्टनर, Meetzo और दूसरी वेबसाइटों पर आपके विज़िट के आधार पर विज्ञापन दिखाने और उनकी परफ़ॉर्मेंस मापने के लिए कुकी इस्तेमाल कर सकते हैं। <settings>Google की विज्ञापन सेटिंग</settings> में मनमुताबिक विज्ञापन बंद करें और पढ़ें कि <privacy>Google पार्टनर साइटों की जानकारी कैसे इस्तेमाल करता है</privacy>।",
     "back": "पीछे",
     "termsTitle": "सेवा की शर्तें",
     "privacyTitle": "गोपनीयता नीति",
@@ -1494,17 +1497,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• कुछ सार्वजनिक पेजों पर Google AdSense के विज्ञापन दिख सकते हैं।"
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -1988,7 +1986,7 @@
     "privacyLead": "संदेश Meetzo सर्वर पर संग्रहीत होते हैं और HTTPS से भेजे जाते हैं। चैट एंड-टू-एंड एन्क्रिप्टेड नहीं है।",
     "privacyOne": "नई चैट Meetzo सर्वर पर पढ़े जा सकने वाले रूप में संग्रहीत होती हैं। पुराना एन्क्रिप्टेड संदेश तभी मिल सकता है जब उसकी मूल कुंजी या पहले से सेव बैकअप उपलब्ध हो; अब नई चैट-कुंजी का बैकअप नहीं बनता।",
     "privacyTwo": "नए चैट संदेश Meetzo सर्वर पर रखे जाते हैं; उन्हें कितने समय तक रखा जाएगा, यह खाते और चैट सेटिंग पर निर्भर करता है।",
-    "privacyThree": "वेब ऐप विज्ञापन-मुक्त है। मुफ़्त Android खातों को AdMob विज्ञापन दिख सकते हैं; सक्रिय Premium विज्ञापन-मुक्त है। Settings से अपना डेटा डाउनलोड करें या खाता हटाएँ।",
+    "privacyThree": "कुछ सार्वजनिक पेजों पर Google AdSense के विज्ञापन दिख सकते हैं। मुफ़्त Android खातों को AdMob विज्ञापन दिख सकते हैं; सक्रिय Premium विज्ञापन-मुक्त है। Settings से अपना डेटा डाउनलोड करें या खाता हटाएँ।",
     "privacyFour": "ब्लॉक, रिपोर्ट और अनमैच एक टैप पर हैं, और किसी भी मॉडरेशन निर्णय के खिलाफ़ अपील की जा सकती है।",
     "plansTitle": "मुफ़्त एक असली प्लान है",
     "plansLead": "मुफ़्त योजना में रोज़ 10 लाइक, महीने में 1 मैच, अपने देश में खोज, चैट और सत्यापन शामिल हैं। Premium में असीमित मैच, वैश्विक खोज और विज्ञापन-मुक्त Android ऐप मिलता है।",
@@ -2016,7 +2014,7 @@
     "faqTwoQ": "मुझे इतनी कम प्रोफ़ाइलें क्यों दिखती हैं?",
     "faqTwoA": "डेक केवल आपके फ़िल्टर के अंदर के लोगों को दिखाता है, और पूल असली खातों का है, भरने के लिए बनाए गए नहीं। आयु सीमा या दूरी बढ़ाएँ — खाली डेक लगभग हमेशा फ़िल्टर की वजह से होता है, ऐप की नहीं।",
     "faqThreeQ": "क्या आप मेरा डेटा बेचते हैं?",
-    "faqThreeA": "वेब ऐप विज्ञापन-मुक्त है। मुफ़्त Android खातों को Google AdMob विज्ञापन दिख सकते हैं; सक्रिय Premium खातों को नहीं। विज्ञापन के लिए AdMob सीमित डिवाइस और ऐप डेटा संसाधित कर सकता है।",
+    "faqThreeA": "कुछ सार्वजनिक पेजों पर Google AdSense के विज्ञापन दिख सकते हैं। मुफ़्त Android खातों को Google AdMob विज्ञापन दिख सकते हैं; सक्रिय Premium खातों को नहीं। विज्ञापन के लिए AdMob सीमित डिवाइस और ऐप डेटा संसाधित कर सकता है।",
     "faqFourQ": "फ़ोन बदलने पर मेरी चैट का क्या होता है?",
     "faqFourA": "नई चैट Meetzo सर्वर पर पढ़े जा सकने वाले रूप में संग्रहीत होती हैं। पुराना एन्क्रिप्टेड संदेश तभी मिल सकता है जब उसकी मूल कुंजी या पहले से सेव बैकअप उपलब्ध हो; अब नई चैट-कुंजी का बैकअप नहीं बनता।",
     "faqFiveQ": "मैं सत्यापित कैसे होऊँ, या किसी को रिपोर्ट कैसे करूँ?",
@@ -2568,6 +2566,7 @@
     "error": "आमंत्रण स्वीकार नहीं हो सका।"
   },
   "gamification": {
+    "purchaseLimitReached": "खरीद सीमा पूरी हुई",
     "title": "पुरस्कार",
     "subtitle": "आपकी प्रगति और पुरस्कार",
     "level": "स्तर",

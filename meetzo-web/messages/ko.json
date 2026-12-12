@@ -88,7 +88,7 @@
     "privacyLead": "메시지는 Meetzo 서버에 저장되고 HTTPS로 전송됩니다. 채팅은 종단 간 암호화되지 않습니다.",
     "privacyOne": "새 채팅은 Meetzo 서버에 읽을 수 있는 형식으로 저장됩니다. 이전 암호화 메시지는 원래 키나 기존 백업이 남아 있는 경우에만 복구할 수 있으며, 새 채팅 키 백업은 생성되지 않습니다.",
     "privacyTwo": "새 채팅 메시지는 Meetzo 서버에 저장되며 보관 기간은 계정 및 채팅 설정을 따릅니다.",
-    "privacyThree": "웹 앱은 광고가 없습니다. 무료 Android 계정에는 AdMob 광고가 표시될 수 있으며, Premium 활성 계정은 광고가 없습니다. 설정에서 데이터를 내보내거나 계정을 삭제하세요.",
+    "privacyThree": "일부 공개 페이지에 Google AdSense 광고가 표시될 수 있습니다. 무료 Android 계정에는 AdMob 광고가 표시될 수 있으며, Premium 활성 계정은 광고가 없습니다. 설정에서 데이터를 내보내거나 계정을 삭제하세요.",
     "privacyFour": "차단, 신고, 매치 해제는 탭 한 번이며, 모든 모더레이션 결정에 이의를 제기할 수 있습니다.",
     "plansTitle": "무료는 진짜 무료 플랜입니다",
     "plansLead": "무료 플랜에는 하루 좋아요 10회, 월 매치 1회, 자국 내 검색, 채팅, 인증이 포함됩니다. Premium은 무제한 매치, 전 세계 검색, 광고 없는 Android 앱을 제공합니다.",
@@ -116,7 +116,7 @@
     "faqTwoQ": "보이는 프로필이 너무 적은 이유는 무엇인가요?",
     "faqTwoA": "덱은 당신의 필터 안에 있는 사람만 표시하고, 목록은 채우기가 아닌 실제 계정으로 구성됩니다. 연령대나 거리를 넓혀 보세요 — 덱이 비는 이유는 거의 항상 필터이지 앱이 아닙니다.",
     "faqThreeQ": "제 데이터를 판매하나요?",
-    "faqThreeA": "웹 앱은 광고가 없습니다. 무료 Android 계정에는 Google AdMob 광고가 표시될 수 있지만 Premium 활성 계정에는 표시되지 않습니다. AdMob은 광고를 위해 제한된 기기 및 앱 데이터를 처리할 수 있습니다.",
+    "faqThreeA": "일부 공개 페이지에 Google AdSense 광고가 표시될 수 있습니다. 무료 Android 계정에는 Google AdMob 광고가 표시될 수 있지만 Premium 활성 계정에는 표시되지 않습니다. AdMob은 광고를 위해 제한된 기기 및 앱 데이터를 처리할 수 있습니다.",
     "faqFourQ": "기기를 바꾸면 채팅은 어떻게 되나요?",
     "faqFourA": "새 채팅은 Meetzo 서버에 읽을 수 있는 형식으로 저장됩니다. 이전 암호화 메시지는 원래 키나 기존 백업이 남아 있는 경우에만 복구할 수 있으며, 새 채팅 키 백업은 생성되지 않습니다.",
     "faqFiveQ": "인증은 어떻게 받고, 누군가는 어떻게 신고하나요?",
@@ -136,6 +136,7 @@
     "footerAccount": "계정"
   },
   "nav": {
+    "capsules": "타임캡슐",
     "discover": "탐색",
     "activity": "활동",
     "moments": "모먼트",
@@ -1372,6 +1373,8 @@
     "signOut": "로그아웃"
   },
   "legal": {
+    "websiteAdvertisingTitle": "웹사이트 광고",
+    "websiteAdvertisingNotice": "Google과 광고 파트너는 Meetzo 및 다른 웹사이트의 방문 기록을 바탕으로 쿠키를 사용해 광고를 게재하고 측정할 수 있습니다. <settings>Google 광고 설정</settings>에서 맞춤 광고를 끄고 <privacy>Google이 파트너 사이트의 정보를 사용하는 방식</privacy>을 확인하세요.",
     "back": "뒤로",
     "termsTitle": "서비스 약관",
     "privacyTitle": "개인정보 처리방침",
@@ -1583,17 +1586,12 @@
       {
         "id": "types",
         "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• 일부 공개 페이지에 Google AdSense 광고가 표시될 수 있습니다."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
         "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
-      },
-      {
-        "id": "consent",
-        "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
       },
       {
         "id": "changes",
@@ -2568,6 +2566,7 @@
     "error": "초대를 수락할 수 없습니다."
   },
   "gamification": {
+    "purchaseLimitReached": "구매 한도 도달",
     "title": "보상",
     "subtitle": "진행 상황 및 보상",
     "level": "레벨",
