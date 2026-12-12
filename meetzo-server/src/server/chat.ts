@@ -4,6 +4,7 @@ import { getDB } from "./env.js";
 import { config } from "../config.js";
 import { verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { verifyAccessToken } from "./jwt.js";
+import { accountAllowsSession, accountRestricted, readSessionAccount } from "./accountAccess.js";
 import { nowIso } from "../shared/common.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { emitWebhookEvent } from "./webhookDeliveries.js";
@@ -109,13 +110,14 @@ const MAX_AUTH_LIFETIME = 5;
 const notifyLog = new Map<string, number>();
 const notifyDaily = new Map<string, { day: string; count: number }>();
 const matchAccessCache = new Map<string, { users: string[]; at: number }>();
-const banCache = new Map<string, { banned: boolean; at: number }>();
 
 interface SocketAttachment {
   socketId: string;
   uid: string | null;
   lastSeen: number;
   authDeadline: number;
+  version?: number;
+  sid?: string;
 }
 
 interface ChatMessage {
@@ -177,23 +179,18 @@ function checkLimit(uid: string, bucket: string, max: number, windowMs: number):
 // Authorization oracles
 // ---------------------------------------------------------------------------
 
-async function isBannedUid(uid: string): Promise<boolean> {
-  if (!uid) return false;
-  const cached = banCache.get(uid);
-  if (cached && Date.now() - cached.at < 60_000) return cached.banned;
-  const db = getDB();
+function socketSessionIsActive(ws: ChatSocket): boolean {
+  const attachment = ws.attachment;
+  if (!attachment?.uid) return true;
   try {
-    const res = await db.prepare("SELECT moderation_status FROM profiles WHERE uid = ?").bind(uid).first<{ moderation_status: string | null }>();
-    const banned = res?.moderation_status === "banned";
-    if (banCache.size > 5000) banCache.clear();
-    banCache.set(uid, { banned, at: Date.now() });
-    return banned;
-  } catch (err) {
-    // Safety-critical: answering "not banned" on a DB error silently un-bans
-    // everyone on the WS path. Fail closed at the (rare) handshake instead.
-    console.error("ban check failed; refusing WS auth until the database recovers:", err);
-    return true;
+    const account = readSessionAccount(attachment.uid, attachment.sid);
+    if (accountAllowsSession(account, attachment.version ?? 0, attachment.sid)) return true;
+    const restricted = accountRestricted(account);
+    closeWs(ws, restricted ? 4003 : 4001, restricted ? "account_suspended" : "session_revoked");
+  } catch {
+    closeWs(ws, 1011, "account_check_failed");
   }
+  return false;
 }
 
 async function hasMatchAccess(matchId: string, uid: string, targetUid = "", scope: "chat" | "call" = "chat"): Promise<boolean> {
@@ -669,7 +666,7 @@ async function deleteMessages(matchId: string, ids: string[]): Promise<void> {
 
 function send(socketId: string, event: string, payload: unknown): boolean {
   const ws = getWs(socketId);
-  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  if (!ws || ws.readyState !== WebSocket.OPEN || !socketSessionIsActive(ws)) return false;
   if (ws.bufferedAmount > 1024 * 1024) {
     closeWs(ws, 1013, "slow consumer");
     return false;
@@ -759,36 +756,17 @@ function liveSockets(): ChatSocket[] {
   return Array.from(sockets.values());
 }
 
-async function verifyChatToken(idToken: string): Promise<string | null> {
-  if (!idToken) return null;
-  // The custom HS256 access token issued by /api/auth/token is what both the
-  // web and the mobile app send, and verifying it is local and free — so it is
-  // tried first. Firebase ID tokens (a legacy mobile path) then get checked
-  // against every configured project; doing it the other way round made every
-  // socket handshake pay a network certificate fetch for a token that was
-  // never a Firebase one.
-  try {
-    const payload = await verifyAccessToken(idToken);
-    if (payload?.uid) {
-      // Same revocation rule as requireUser: a token minted before the last
-      // password change/reset must not open a fresh socket either, and a
-      // deleted account holds no valid credentials at all.
-      const row = await getDB()
-        .prepare("SELECT token_version FROM profiles WHERE uid = ?")
-        .bind(payload.uid)
-        .first<{ token_version: number | null }>();
-      if (!row) return null;
-      if (Number(row.token_version ?? 0) !== Number(payload.ver ?? 0)) return null;
-      return payload.uid;
-    }
-  } catch {
-    // Not a Meetzo access token — fall through to Firebase.
-  }
+async function verifyChatToken(idToken: unknown): Promise<{ uid: string; ver: number; sid?: string } | null> {
+  if (typeof idToken !== "string" || !idToken || idToken.length > 8192) return null;
+  const payload = await verifyAccessToken(idToken);
+  if (payload) return { uid: payload.uid, ver: payload.ver, sid: payload.sid };
+  // Older app builds used Firebase credentials for chat. Those credentials
+  // carry no Meetzo token version, so they are valid only at version zero.
   try {
     const decoded = await verifyGoogleIdToken(idToken, "chat-ws");
-    if (decoded?.uid) return decoded.uid;
+    if (decoded?.uid) return { uid: decoded.uid, ver: 0 };
   } catch {
-    // Firebase not configured or token is not a Firebase ID token.
+    // An invalid credential or an unconfigured legacy provider cannot sign in.
   }
   return null;
 }
@@ -859,7 +837,7 @@ function getOnlineUids(): Set<string> {
 let heartbeatTimer: NodeJS.Timeout | null = null;
 
 /**
- * Hard ceilings for the in-memory stores. `banCache`, `sendLimits` and
+ * Hard ceilings for the in-memory stores. `sendLimits` and
  * `notifyLog` were written with a cap; `planCache`, `matchAccessCache`,
  * `partnerCache` and `conversations` grew with every distinct uid/match for the
  * lifetime of the process — a long-running VM with real traffic leaks RAM.
@@ -936,6 +914,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
   if (!event) return;
 
   if (event !== "authenticate" && !attachment?.uid) return;
+  if (attachment?.uid && !socketSessionIsActive(ws)) return;
 
   try {
     if (event === "authenticate") {
@@ -965,14 +944,20 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         closeWs(ws, 4003, "Too many authentication attempts");
         return;
       }
-      const uid = await verifyChatToken(idToken);
-      if (!uid) {
+      const identity = await verifyChatToken(idToken);
+      if (!identity) {
         send(socketId, "auth_error", { message: "invalid_token" });
         return;
       }
-      if (await isBannedUid(uid)) {
+      const { uid, ver, sid } = identity;
+      const account = readSessionAccount(uid, sid);
+      if (accountRestricted(account)) {
         send(socketId, "auth_error", { message: "account_suspended" });
-        try { ws.close(4003, "Account suspended"); } catch {}
+        closeWs(ws, 4003, "account_suspended");
+        return;
+      }
+      if (!accountAllowsSession(account, ver, sid)) {
+        send(socketId, "auth_error", { message: "invalid_token" });
         return;
       }
       if (countSocketsForUid(uid) >= MAX_SOCKETS_PER_UID) {
@@ -980,7 +965,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         closeWs(ws, 4008, "connection limit reached");
         return;
       }
-      const attach = { ...attachment!, uid, authDeadline: 0 };
+      const attach = { ...attachment!, uid, version: ver, sid, authDeadline: 0 };
       ws.attachment = attach;
       authAttempts.delete(socketId);
       send(socketId, "authenticated", { uid });
@@ -1438,7 +1423,7 @@ export function revokeLiveSessions(uids: Array<string | null | undefined>, reaso
   for (const ws of liveSockets()) {
     const uid = ws.attachment?.uid;
     if (uid && targets.has(uid)) {
-      closeWs(ws, 4001, reason);
+      closeWs(ws, reason === "account_suspended" ? 4003 : 4001, reason);
       closed++;
     }
   }

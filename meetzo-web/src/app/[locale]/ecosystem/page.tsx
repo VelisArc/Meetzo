@@ -5,9 +5,8 @@ import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter } from "@/i18n/navigation";
 import { APP_VERSION } from "@/lib/version";
-import { LayoutDashboard as _LayoutDashboard, Zap, Brain, Users, ShoppingBag, BarChart2, Shield, Star, Settings as _Settings, ChevronRight as _ChevronRight } from "lucide-react";
+import { LayoutDashboard as _LayoutDashboard, Zap, Brain, Users, BarChart2, Shield, Star, Settings as _Settings, ChevronRight as _ChevronRight } from "lucide-react";
 import { AIRecommendations } from "@/components/AIRecommendations";
-import { Marketplace } from "@/components/Marketplace";
 import { FeatureFlags } from "@/components/FeatureFlags";
 import { SocialGraph } from "@/components/SocialGraph";
 import { AnalyticsDashboard } from "@/components/AnalyticsDashboard";
@@ -20,14 +19,6 @@ const ECOSYSTEM_MODULES = [
     icon: Brain,
     color: "purple",
     component: "AIRecommendations",
-  },
-  {
-    id: "marketplace",
-    title: "Marketplace & Creator Economy",
-    description: "Digital goods marketplace with virtual currency, subscriptions, revenue sharing, and creator tools",
-    icon: ShoppingBag,
-    color: "amber",
-    component: "Marketplace",
   },
   {
     id: "feature-flags",
@@ -105,8 +96,6 @@ export default function EcosystemPage() {
     switch (activeModule) {
       case "ai-recommendations":
         return <AIRecommendations surface="explore" limit={15} />;
-      case "marketplace":
-        return <Marketplace />;
       case "feature-flags":
         return <FeatureFlags />;
       case "social-graph":

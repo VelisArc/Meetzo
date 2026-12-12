@@ -23,7 +23,7 @@ import IcebreakerSheet from "@/components/IcebreakerSheet";
 import type { Match, ChatMessage, UserProfile, MessageDeliveryStatus } from "@/types";
 
 const EMOJI_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
-type SuggestedOpener = { id: string; text: string };
+type SuggestedOpener = { id: string; text: string; library?: boolean };
 
 interface ChatWindowProps {
   match: Match;
@@ -328,44 +328,52 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     setOpenersLoading(true);
     setOpenersError(false);
     try {
+      const parsePrompts = (value: unknown, library = false): SuggestedOpener[] => {
+        if (!Array.isArray(value)) return [];
+        return value.map((starter: { id?: unknown; text?: unknown; needsContext?: boolean }) => ({
+          id: typeof starter?.id === "string" ? starter.id : "",
+          text: library && starter?.needsContext ? "" : typeof starter?.text === "string" ? starter.text.trim() : "",
+          library,
+        })).filter((starter) => starter.text.length > 0 && starter.text.length <= 500)
+          .filter((starter, index, items) => items.findIndex((item) => item.text === starter.text) === index);
+      };
       const response = await apiFetch("/api/ai/conversation-starters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ matchId: match.id, locale, count: 4, types: ["shared_interest", "question", "playful", "situational"], excludeStarterIds }),
-      });
-      const data = await response.json().catch(() => ({})) as { starters?: Array<{ id?: unknown; text?: unknown }> };
-      if (!response.ok || !Array.isArray(data.starters)) throw new Error("openers_unavailable");
-      const prompts = data.starters
-        .map((starter) => ({
-          id: typeof starter?.id === "string" ? starter.id : "",
-          text: typeof starter?.text === "string" ? starter.text.trim() : "",
-        }))
-        .filter((starter) => starter.text.length > 0 && starter.text.length <= 500)
-        .filter((starter, index, items) => items.findIndex((item) => item.text === starter.text) === index)
-        .slice(0, 4);
+      }).catch(() => null);
+      const data = await response?.json().catch(() => ({})) as { starters?: unknown } | undefined;
+      let prompts = response?.ok ? parsePrompts(data?.starters) : [];
+      if (!prompts.length && (!response || response.ok || response.status >= 500 || response.status === 429)) {
+        const fallback = await apiFetch(`/api/icebreakers?targetUid=${encodeURIComponent(partner.uid)}&limit=12`, {}, 0, 7000);
+        if (fallback.ok) {
+          const payload = await fallback.json() as { icebreakers?: unknown };
+          const library = parsePrompts(payload.icebreakers, true);
+          prompts = [...library.filter((starter) => !excludeStarterIds.includes(starter.id)),
+            ...library.filter((starter) => excludeStarterIds.includes(starter.id))];
+        }
+      }
       if (!prompts.length) throw new Error("openers_empty");
       if (requestId !== openerRequestId.current) return;
       lastOpenerMessageIdRef.current = latestMessageId;
-      setSuggestedOpeners(prompts);
+      setSuggestedOpeners(prompts.slice(0, 4));
     } catch {
       if (requestId !== openerRequestId.current) return;
       setOpenersError(true);
     } finally {
       if (requestId === openerRequestId.current) setOpenersLoading(false);
     }
-  }, [match.id, locale]);
+  }, [match.id, locale, partner.uid]);
 
   const chooseSuggestedOpener = useCallback((starter: SuggestedOpener) => {
     setInput(starter.text);
     setOpenersOpen(false);
     if (starter.id) {
-      void apiFetch("/api/ai/conversation-starters/use", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ matchId: match.id, starterId: starter.id }),
-      }).catch(() => {});
+      const route = starter.library ? "/api/icebreakers/use" : "/api/ai/conversation-starters/use";
+      const body = starter.library ? { icebreakerId: starter.id, targetUid: partner.uid } : { matchId: match.id, starterId: starter.id };
+      void apiFetch(route, { method: "POST", body: JSON.stringify(body) }).catch(() => {});
     }
-  }, [match.id]);
+  }, [match.id, partner.uid]);
 
   const toggleOpeners = useCallback(() => {
     const opening = !openersOpen;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Trophy, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -105,7 +105,7 @@ export default function CoupleRanking() {
                   return <li key={entry.alias} className={`grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-3.5 ${entry.own ? "bg-violet-50/70 rounded-xl" : ""}`}>
                   <span className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-black ${medalCls}`}>#{entry.rank}</span>
                   <div className="min-w-0">
-                    {entry.profiles?.length ? <div className="flex flex-wrap gap-x-3 gap-y-1">{entry.profiles.map((profile) => <Link key={profile.uid} href={"/?profile=" + encodeURIComponent(profile.uid)} className="break-words text-sm font-bold text-violet-900 underline underline-offset-2">{profile.name || t("profile")}</Link>)}</div> : <p className="text-sm font-bold text-slate-900">{entry.own ? `${t("you")} · ${entry.alias}` : t("alias", { code: entry.alias })}</p>}
+                    {entry.profiles?.length ? <div className="flex flex-wrap gap-1.5">{entry.profiles.map((profile) => <Link key={profile.uid} href={{ pathname: "/", query: { profile: profile.uid } }} className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-violet-50 px-2.5 text-sm font-bold text-violet-900 hover:bg-violet-100"><UserRound size={14} className="shrink-0" aria-hidden="true" /><span className="break-all">{profile.name || t("profile")}</span></Link>)}</div> : <p className="text-sm font-bold text-slate-900">{entry.own ? `${t("you")} · ${entry.alias}` : t("alias", { code: entry.alias })}</p>}
                     {entry.countries?.length > 0 && <p className="mt-1 text-xs text-slate-700">{entry.countries.join(" - ")}</p>}
                   </div>
                   <strong className="rounded-xl bg-gradient-to-r from-violet-100 to-fuchsia-100 px-3 py-1 text-sm tabular-nums text-violet-950">{entry.score} pts</strong>

@@ -112,6 +112,7 @@ fun StoryStudioDialog(
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isUploading by remember { mutableStateOf(false) }
+    var uploadPhase by remember { mutableStateOf("") }
     var stageSize by remember { mutableStateOf(IntSize(1, 1)) }
 
     fun loadPickedMedia(uri: Uri, videoHint: Boolean?) {
@@ -244,6 +245,7 @@ fun StoryStudioDialog(
                                     return@Button
                                 }
                                 isUploading = true
+                                uploadPhase = "Preparing…"
                                 errorMessage = null
                                 scope.launch {
                                     val uploadFile = withContext(Dispatchers.IO) {
@@ -276,6 +278,14 @@ fun StoryStudioDialog(
                                         return@launch
                                     }
 
+                                    val sizeLimit = if (currentMedia.isVideo) 45_000_000L else 15_000_000L
+                                    if (uploadFile.length() > sizeLimit) {
+                                        runCatching { uploadFile.delete() }
+                                        errorMessage = if (currentMedia.isVideo) "Choose a video under 45 MB." else "Choose an image under 15 MB."
+                                        isUploading = false
+                                        return@launch
+                                    }
+                                    uploadPhase = "Uploading…"
                                     val uploadMime = if (currentMedia.isVideo) currentMedia.mimeType else "image/jpeg"
                                     val videoEdits = if (currentMedia.isVideo) {
                                         buildVideoEditQueryParams(
@@ -297,6 +307,7 @@ fun StoryStudioDialog(
                                             errorMessage = err.message ?: "Could not upload story media."
                                         }
                                         .onSuccess { uploadedUrl ->
+                                            uploadPhase = "Publishing…"
                                             val payload = CreateStoryRequest(
                                                 mediaUrl = uploadedUrl,
                                                 mediaType = if (currentMedia.isVideo) "video" else "image",
@@ -329,7 +340,7 @@ fun StoryStudioDialog(
                                             viewModel.createStory(payload)
                                                 .onSuccess {
                                                     isUploading = false
-                                                    onPosted("Your story is live for 24 hours.")
+                                                    onPosted("Your story is live for 48 hours.")
                                                 }
                                                 .onFailure { err ->
                                                     isUploading = false
@@ -351,7 +362,7 @@ fun StoryStudioDialog(
                             if (isUploading) {
                                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = StudioInk)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Posting...", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text(uploadPhase, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                             } else {
                                 Text("Share Story", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                             }
@@ -779,7 +790,7 @@ fun StoryStudioDialog(
 
                                     "frame" -> {
                                         if (currentMedia.isVideo) {
-                                            val maxCap = minOf(currentMedia.durationSec.coerceAtLeast(1.5), 62.0)
+                                            val maxCap = currentMedia.durationSec.coerceAtLeast(1.5)
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -797,14 +808,20 @@ fun StoryStudioDialog(
                                                 valueText = formatClockSeconds(trimStartSec),
                                                 value = trimStartSec.toFloat(),
                                                 range = 0f..maxOf(0.01f, (maxCap - 1.5).toFloat()),
-                                                onChange = { trimStartSec = it.toDouble().coerceAtMost((trimEndSec - 1.5).coerceAtLeast(0.0)) }
+                                                onChange = {
+                                                    trimStartSec = it.toDouble().coerceAtMost(maxCap - 1.5)
+                                                    trimEndSec = trimEndSec.coerceIn(trimStartSec + 1.5, minOf(maxCap, trimStartSec + 62.0))
+                                                }
                                             )
                                             TrimRow(
                                                 label = "End",
                                                 valueText = formatClockSeconds(trimEndSec),
                                                 value = trimEndSec.toFloat(),
                                                 range = minOf(maxCap.toFloat(), 1.5f)..maxCap.toFloat(),
-                                                onChange = { trimEndSec = it.toDouble().coerceAtLeast(trimStartSec + 1.5) }
+                                                onChange = {
+                                                    trimEndSec = it.toDouble().coerceAtLeast(1.5)
+                                                    trimStartSec = trimStartSec.coerceIn(maxOf(0.0, trimEndSec - 62.0), trimEndSec - 1.5)
+                                                }
                                             )
                                             HorizontalDivider(color = StudioBorder)
                                         }

@@ -697,7 +697,9 @@ private fun MomentStoryGridCard(
     onDelete: () -> Unit = {}
 ) {
     val thumbUrl = remember(story.id, story.thumbnailUrl, story.mediaUrl) {
-        resolveStoryUrl(story.thumbnailUrl?.takeIf { it.isNotBlank() } ?: story.mediaUrl)
+        val preview = story.thumbnailUrl?.takeIf { it.isNotBlank() }
+            ?: if (story.mediaType == "video") story.authorAvatar else story.mediaUrl
+        resolveStoryUrl(preview)
     }
 
     Card(

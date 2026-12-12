@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "承認",
     "activeBadge": "有効",
     "addGoal": "目標を追加",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "モーメント",
-    "subtitle": "つながりのある人と小さな瞬間を共有しましょう。ストーリーは24時間後に消えます。",
+    "subtitle": "つながりのある人と小さな瞬間を共有しましょう。ストーリーは48時間後に消えます。",
     "yourStory": "あなたのストーリー",
     "addStory": "ストーリーを追加",
     "addPhoto": "写真を追加",
@@ -3201,7 +3202,7 @@
     "composeTitle": "ストーリーを作成",
     "selectedPhoto": "選択した写真",
     "choosePhoto": "写真を選ぶ",
-    "imageOnly": "写真のストーリーは24時間表示されます。",
+    "imageOnly": "写真のストーリーは48時間表示されます。",
     "changePhoto": "写真を変更",
     "captionLabel": "キャプション",
     "captionPlaceholder": "少し説明を加えましょう…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "このストーリーはすべてのMeetzoメンバーに表示されます。",
     "posting": "ストーリーを投稿中…",
     "postStory": "ストーリーを投稿",
-    "posted": "ストーリーを投稿しました。24時間後に消えます。",
+    "posted": "ストーリーを投稿しました。48時間後に消えます。",
     "postFailed": "ストーリーを投稿できませんでした。もう一度お試しください。",
     "replySent": "返信を送信しました。",
     "replyFailed": "返信を送信できませんでした。",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "実験を読み込み中...",
     "assign": "割り当て",
     "defaultKeyName": "新しいAPIキー"
+  },
+  "giftsHub": {
+    "title": "バーチャルギフト",
+    "catalog": "ステッカー",
+    "inventory": "コレクション",
+    "balance": "ギフトクレジット {amount}",
+    "credits": "{amount} クレジット",
+    "connections": "つながり",
+    "choose": "相手を選択",
+    "recipientUid": "受取人の UID",
+    "note": "メッセージ（任意）",
+    "empty": "まだ何もありません。",
+    "sent": "送信済み",
+    "received": "受信済み"
   },
   "wallet": {
     "title": "マイウォレット",

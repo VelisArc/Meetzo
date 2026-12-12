@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -55,7 +56,7 @@ import online.meetzo.app.ui.components.FullScreenOverlay
 import online.meetzo.app.ui.components.rememberSafeBottomBarInsets
 import online.meetzo.app.ui.components.rememberSafeTopBarInsets
 import online.meetzo.app.ui.theme.MeetzoGold
-import online.meetzo.app.utils.SecureStorage
+import online.meetzo.app.networking.ApiClient
 import online.meetzo.app.viewmodel.MomentsViewModel
 import kotlin.math.roundToInt
 
@@ -107,6 +108,20 @@ fun StoryViewerDialog(
     val isVideo = story.mediaType == "video"
     val paused = isHolding || showInsightsSheet
     val mediaUrl = resolveStoryUrl(story.mediaUrl).orEmpty()
+    val apiClient = remember(context) { ApiClient.getInstance(context) }
+    val authenticatedVideo = isVideo && apiClient.isApiMediaUrl(mediaUrl)
+    var attempt by remember(story.id) { mutableIntStateOf(0) }
+    var mediaReady by remember(story.id, attempt) { mutableStateOf(false) }
+    var buffering by remember(story.id, attempt) { mutableStateOf(isVideo) }
+    var mediaFailed by remember(story.id, attempt) { mutableStateOf(mediaUrl.isBlank()) }
+    var videoToken by remember(story.id, attempt) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(story.id, attempt, authenticatedVideo) {
+        if (authenticatedVideo) {
+            val token = apiClient.getValidAccessToken()
+            if (token.isBlank()) mediaFailed = true else videoToken = token
+        }
+    }
 
     fun goNext() {
         if (storyIdx + 1 < activeGroup.stories.size) {
@@ -162,36 +177,48 @@ fun StoryViewerDialog(
         }
     }
 
-    // Record view when visiting another user's story
-    LaunchedEffect(story.id) {
-        progress = 0f
-        if (!isOwnStory) {
-            viewModel.viewStory(story.id)
-        }
+    LaunchedEffect(story.id) { progress = 0f }
+    LaunchedEffect(story.id, mediaReady) {
+        if (mediaReady && !isOwnStory) viewModel.viewStory(story.id)
     }
 
-    // Video player for video stories
-    val exoPlayer = remember(story.id, isVideo, mediaUrl) {
-        if (isVideo && mediaUrl.isNotBlank()) {
-            val token = SecureStorage.getInstanceOrNull()?.getAccessToken()
-            val headers = buildMap {
-                if (!token.isNullOrBlank()) put("Authorization", "Bearer $token")
-                put("Origin", "https://localhost")
-                put("x-meetzo-platform", "android")
+    val exoPlayer = remember(story.id, isVideo, mediaUrl, videoToken, attempt) {
+        if (!isVideo || mediaUrl.isBlank() || (authenticatedVideo && videoToken == null)) null
+        else {
+            val dataSource = DefaultHttpDataSource.Factory()
+            if (authenticatedVideo) {
+                dataSource.setDefaultRequestProperties(mapOf(
+                    "Authorization" to "Bearer $videoToken",
+                    "Origin" to "https://localhost",
+                    "x-meetzo-platform" to "android"
+                ))
             }
-            val dsFactory = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers)
-            val mediaSource = ProgressiveMediaSource.Factory(dsFactory).createMediaSource(MediaItem.fromUri(mediaUrl))
+            val mediaSource = ProgressiveMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(mediaUrl))
             ExoPlayer.Builder(context).build().apply {
                 setMediaSource(mediaSource)
                 repeatMode = Player.REPEAT_MODE_OFF
-                prepare()
-                playWhenReady = true
             }
-        } else null
+        }
     }
 
     DisposableEffect(exoPlayer) {
-        onDispose { exoPlayer?.release() }
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                buffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY) mediaReady = true
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                buffering = false
+                mediaFailed = true
+            }
+        }
+        exoPlayer?.addListener(listener)
+        exoPlayer?.prepare()
+        onDispose {
+            exoPlayer?.removeListener(listener)
+            exoPlayer?.release()
+        }
     }
 
     LaunchedEffect(exoPlayer, paused, isMuted) {
@@ -200,7 +227,8 @@ fun StoryViewerDialog(
     }
 
     // Progress driver (7s image timer or ExoPlayer timeline sync)
-    LaunchedEffect(story.id, paused, exoPlayer) {
+    LaunchedEffect(story.id, paused, exoPlayer, mediaReady, mediaFailed) {
+        if (!mediaReady || mediaFailed || paused) return@LaunchedEffect
         if (isVideo && exoPlayer != null) {
             while (true) {
                 delay(60)
@@ -264,13 +292,17 @@ fun StoryViewerDialog(
                         update = { it.player = exoPlayer },
                         modifier = Modifier.fillMaxSize()
                     )
-                } else {
-                    AsyncImage(
-                        model = mediaUrl,
-                        contentDescription = story.caption.ifBlank { "Story" },
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                } else if (!isVideo && !mediaFailed) {
+                    key(story.id, attempt) {
+                        AsyncImage(
+                            model = mediaUrl,
+                            contentDescription = story.caption.ifBlank { "Story" },
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                            onSuccess = { mediaReady = true },
+                            onError = { mediaFailed = true }
+                        )
+                    }
                 }
 
                 // Touch navigation & Hold-to-pause layer
@@ -290,6 +322,15 @@ fun StoryViewerDialog(
                             )
                         }
                 )
+
+                if (mediaFailed) {
+                    Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Could not load this story", color = Color.White)
+                        Button(onClick = { attempt++ }) { Text("Retry") }
+                    }
+                } else if (!mediaReady || buffering) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White)
+                }
 
                 // Top & bottom atmospheric scrims
                 Box(

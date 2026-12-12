@@ -92,7 +92,6 @@ import online.meetzo.app.ui.screens.features.QuestionMatchScreen
 import online.meetzo.app.ui.screens.features.VirtualEventsScreen
 import online.meetzo.app.ui.screens.features.SocialProofScreen
 import online.meetzo.app.ui.screens.features.MarketplaceScreen
-import online.meetzo.app.ui.screens.features.VirtualShopScreen
 import online.meetzo.app.ui.screens.profile.ProfileCoachScreen
 import online.meetzo.app.ui.screens.profile.ProfileEditScreen
 import online.meetzo.app.ui.screens.profile.PublicProfileScreen
@@ -432,7 +431,11 @@ class MainActivity : ComponentActivity() {
                             PublicProfileScreen(
                                 uid = entry.arguments?.getString("uid").orEmpty(),
                                 onBack = { navController.popBackStack() },
-                                onOpenChat = { matchId -> navController.navigate("chat/${Uri.encode(matchId)}") }
+                                onOpenChat = { matchId -> navController.navigate("chat/${Uri.encode(matchId)}") },
+                                onOpenGifts = { uid, matchId ->
+                                    val match = matchId?.let { "&matchId=${Uri.encode(it)}" }.orEmpty()
+                                    navController.navigate("gifts?toUid=${Uri.encode(uid)}$match")
+                                }
                             )
                         }
                         composable("profile/optimizer") {
@@ -462,7 +465,10 @@ class MainActivity : ComponentActivity() {
                         composable("capsules") { TimeCapsulesScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("group-chats") { GroupChatsScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("debrief") { DebriefScreen(navController = navController, onBack = { navController.popBackStack() }) }
-                        composable("couple/rankings") { CoupleRankingsScreen(onBack = { navController.popBackStack() }) }
+                        composable("couple/rankings") {
+                            CoupleRankingsScreen(onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") })
+                        }
                         composable("dates") { MeetupConciergeScreen(onBack = { navController.popBackStack() }) }
                         composable("events") { EventsScreen(onBack = { navController.popBackStack() }) }
                         composable(
@@ -510,7 +516,6 @@ class MainActivity : ComponentActivity() {
                         composable("virtual-events") { VirtualEventsScreen(navController = navController) }
                         composable("social-proof") { SocialProofScreen(navController = navController) }
                         composable("marketplace") { MarketplaceScreen(navController = navController) }
-                        composable("virtual-shop") { VirtualShopScreen(navController = navController) }
                         composable("ai-coach") { AiCoachScreen(navController = navController) }
                         composable("loyalty") { LoyaltyScreen(onBack = { navController.popBackStack() }) }
                         composable("privacy/controls") { PrivacyControlCenterScreen(onBack = { navController.popBackStack() }) }
@@ -714,7 +719,6 @@ class MainActivity : ComponentActivity() {
             DeepLinkTarget.AiCoach -> navController.navigate("ai-coach")
             DeepLinkTarget.SocialProof -> navController.navigate("social-proof")
             DeepLinkTarget.VirtualEvents -> navController.navigate("virtual-events")
-            DeepLinkTarget.VirtualShop -> navController.navigate("virtual-shop")
             DeepLinkTarget.Marketplace -> navController.navigate("marketplace")
             DeepLinkTarget.GroupChats -> navController.navigate("group-chats")
             DeepLinkTarget.Debrief -> navController.navigate("debrief")

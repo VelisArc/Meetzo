@@ -975,8 +975,11 @@ async function handleAdminTrust(c: Ctx): Promise<Response> {
       .bind(appealStatus, decision, reply, nowIso(), nowIso(), id).run();
     if (appeal.uid && decision === "unban") await db.prepare("UPDATE profiles SET moderation_status='clear',updated_at=? WHERE uid=?")
       .bind(nowIso(), appeal.uid).run();
-    if (appeal.uid && decision === "ban") await db.prepare("UPDATE profiles SET moderation_status='banned',updated_at=? WHERE uid=?")
-      .bind(nowIso(), appeal.uid).run();
+    if (appeal.uid && decision === "ban") {
+      await db.prepare("UPDATE profiles SET moderation_status='banned',updated_at=? WHERE uid=?")
+        .bind(nowIso(), appeal.uid).run();
+      revokeLiveSessions([appeal.uid], "account_suspended");
+    }
     await audit(auth.uid, auth.role, "appeal_review", "appeal", id, JSON.stringify({ status: appealStatus, decision, reply: Boolean(reply) }));
     return json(c, { ok: true, status: appealStatus, decision });
   }

@@ -7,7 +7,7 @@
 //   • Pages → Network First with offline fallback
 // ---------------------------------------------------------------------------
 
-const CACHE_VERSION = "meetzo-v12";
+const CACHE_VERSION = "meetzo-v13";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -62,11 +62,14 @@ self.addEventListener("fetch", (event) => {
   // Skip WebSocket upgrade requests
   if (request.headers.get("upgrade") === "websocket") return;
 
-  // Skip Chrome extension and browser internal requests
-  if (!url.protocol.startsWith("http")) return;
+  // Leave external API, media and script requests to the browser. Blocked or
+  // cancelled external requests should not turn into our offline responses.
+  if (url.origin !== self.location.origin) return;
 
-  // Skip third-party scripts/APIs that shouldn't be handled by the Service Worker
-  if (url.hostname.includes("razorpay.com") || url.hostname.includes("apis.google.com")) return;
+  if (url.pathname.startsWith("/api/")) {
+    event.respondWith(networkOnly(request));
+    return;
+  }
 
   // ---- Static Assets ----
   // Only content-hashed build output is safe to serve cache-first forever:
@@ -79,15 +82,6 @@ self.addEventListener("fetch", (event) => {
   }
   if (isStaticAsset(url)) {
     event.respondWith(staleWhileRevalidate(request));
-    return;
-  }
-
-  // ---- API Calls: Network Only ----
-  // Authenticated API responses (profile, export, billing, chat history)
-  // must never be written to CacheStorage: on a shared device the next
-  // person could read another account's data from the cache.
-  if (url.pathname.startsWith("/api/") || url.hostname.includes("workers.dev")) {
-    event.respondWith(networkOnly(request));
     return;
   }
 
@@ -118,8 +112,12 @@ const PRIVATE_PAGE_PREFIXES = [
   "/profile",
   "/activity",
   "/admin",
+  "/couple",
+  "/gamification",
+  "/gifts",
   "/purchases",
   "/referral",
+  "/wallet",
 ];
 
 function isCacheablePage(pathname) {

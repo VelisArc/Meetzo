@@ -10,6 +10,7 @@ Disallow: /*/matches
 Disallow: /*/profile
 Disallow: /*/activity
 Disallow: /*/gamification
+Disallow: /*/gifts
 Disallow: /*/accessibility
 Disallow: /*/dates
 Disallow: /*/meetups
@@ -28,4 +29,4 @@ Disallow: /*/safety/plan
 Disallow: /*/safety/trusted-contact
 Disallow: /*/support
 
-Sitemap: https://www.meetzo.online/sitemap.xml
+Sitemap: https://meetzo.online/sitemap.xml

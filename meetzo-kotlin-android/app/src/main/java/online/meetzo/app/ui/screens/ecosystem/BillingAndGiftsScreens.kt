@@ -3,6 +3,8 @@ package online.meetzo.app.ui.screens.ecosystem
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -442,89 +444,118 @@ fun GiftsScreen(
     onBack: () -> Unit
 ) {
     val vm: BillingGiftsViewModel = hiltViewModel()
-    val userVm: UserViewModel = hiltViewModel()
-    val matchVm: online.meetzo.app.viewmodel.MatchViewModel = hiltViewModel()
-    val myProfile by userVm.myProfile.observeAsState()
-    val matches by matchVm.matches.observeAsState(emptyList())
     val scope = rememberCoroutineScope()
-
-    var tab by remember { mutableIntStateOf(0) } // 0: Catalog, 1: Inventory, 2: History
+    var tab by remember { mutableIntStateOf(0) }
     var catalog by remember { mutableStateOf<List<GiftDto>>(emptyList()) }
-    var credits by remember { mutableIntStateOf(0) }
+    var credits by remember { mutableStateOf<Int?>(null) }
     var inventory by remember { mutableStateOf<List<InventoryItemDto>>(emptyList()) }
     var history by remember { mutableStateOf<List<GiftTransactionDto>>(emptyList()) }
+    var recipients by remember { mutableStateOf<List<GiftRecipientDto>>(emptyList()) }
+    var catalogError by remember { mutableStateOf<String?>(null) }
+    var recipientsError by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
     var selectedGift by remember { mutableStateOf<GiftDto?>(null) }
-    var recipientUid by remember { mutableStateOf(initialToUid.orEmpty()) }
+    var recipientUid by remember(initialToUid) { mutableStateOf(initialToUid.orEmpty()) }
     var giftMessage by remember { mutableStateOf("") }
-    var notice by remember { mutableStateOf<String?>(null) }
+    var recipientSearch by remember { mutableStateOf("") }
+    var sendError by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
 
     fun reload() {
         scope.launch {
-            vm.getGiftsCatalog().onSuccess { catalog = it.gifts; credits = it.credits }
+            vm.getGiftsCatalog()
+                .onSuccess { catalog = it.gifts; catalogError = null }
+                .onFailure { catalogError = it.message ?: "Could not load gifts" }
             vm.getGiftBalance().onSuccess { credits = it }
             vm.getGiftInventory().onSuccess { inventory = it.inventory }
             vm.getGiftHistory().onSuccess { history = it }
+            loading = false
+        }
+    }
+
+    fun loadRecipients() {
+        scope.launch {
+            vm.getGiftRecipients()
+                .onSuccess { recipients = it; recipientsError = null }
+                .onFailure { recipientsError = it.message ?: "Could not load connections" }
         }
     }
 
     LaunchedEffect(Unit) {
-        userVm.loadMyProfile()
-        matchVm.loadMatches()
         reload()
+        loadRecipients()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Virtual Gifts ($credits coins)") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
-            )
-        }
-    ) { padding ->
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text("Virtual Gifts") },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            actions = { IconButton(onClick = { reload(); loadRecipients() }) { Icon(Icons.Filled.Refresh, "Refresh") } }
+        )
+    }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            credits?.let {
+                Text("$it gift credits", fontWeight = FontWeight.SemiBold, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
             TabRow(selectedTabIndex = tab) {
-                listOf("Catalog", "Inventory", "History").forEachIndexed { i, title ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+                listOf("Stickers", "Inventory", "History").forEachIndexed { index, title ->
+                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
                 }
             }
-            notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(12.dp)) }
+            if (sent) PremiumNoticeBanner(message = "Gift sent", isError = false, onDismiss = { sent = false })
 
-            when (tab) {
-                0 -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(catalog, key = { it.id }) { gift ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(gift.icon.ifBlank { "🎁" }, fontSize = 28.sp)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(gift.name, fontWeight = FontWeight.Bold)
-                                    Text("${gift.rarity} · ${gift.price} ${gift.currency}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (gift.description.isNotBlank()) Text(gift.description, fontSize = 12.sp)
+            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (tab) {
+                    0 -> {
+                        if (loading) item { CircularProgressIndicator() }
+                        catalogError?.let { error ->
+                            item {
+                                PremiumNoticeBanner(message = error, isError = true)
+                                TextButton(onClick = { reload() }) { Text("Retry") }
+                            }
+                        }
+                        if (!loading && catalogError == null && catalog.isEmpty()) item { Text("No stickers available.") }
+                        items(catalog, key = { it.id }) { gift ->
+                            ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(gift.icon.ifBlank { "🎁" }, fontSize = 28.sp)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(gift.name, fontWeight = FontWeight.Bold)
+                                        Text("${gift.price} credits", fontSize = 12.sp, color = MeetzoGoldDark)
+                                        if (gift.description.isNotBlank()) Text(gift.description, fontSize = 12.sp)
+                                    }
+                                    Button(onClick = {
+                                        sent = false
+                                        sendError = null
+                                        selectedGift = gift
+                                    }) { Text("Send") }
                                 }
-                                Button(onClick = { selectedGift = gift }) { Text("Send") }
                             }
                         }
                     }
-                }
-                1 -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (inventory.isEmpty()) item { Text("Your gift inventory is empty.") }
-                    items(inventory, key = { it.giftId }) { item ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(item.gift.name.ifBlank { item.giftId }, fontWeight = FontWeight.SemiBold)
-                                Text("x${item.quantity}", fontWeight = FontWeight.Bold)
+                    1 -> {
+                        if (inventory.isEmpty()) item { Text("Your gift inventory is empty.") }
+                        items(inventory, key = { it.giftId }) { item ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(item.gift.name.ifBlank { item.giftId }, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                    Text("×${item.quantity}", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
-                }
-                else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (history.isEmpty()) item { Text("No gift transactions yet.") }
-                    items(history, key = { it.id }) { tx ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(tx.giftName.ifBlank { tx.giftId }, fontWeight = FontWeight.SemiBold)
-                                tx.message?.let { Text("“$it”", fontSize = 13.sp) }
-                                Text(tx.createdAt, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> {
+                        if (history.isEmpty()) item { Text("No gift transactions yet.") }
+                        items(history, key = { it.id }) { transaction ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(transaction.giftName.ifBlank { transaction.giftId }, fontWeight = FontWeight.SemiBold)
+                                    val direction = if (transaction.direction == "received") "Received" else "Sent"
+                                    Text(listOfNotNull(direction, transaction.partnerName).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    transaction.message?.let { Text(it, fontSize = 13.sp) }
+                                    Text(transaction.createdAt.take(10), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -534,45 +565,71 @@ fun GiftsScreen(
     }
 
     selectedGift?.let { gift ->
+        val target = recipientUid.trim()
+        val connection = recipients.firstOrNull { it.uid == target }
+        val matchId = connection?.matchId ?: initialMatchId?.takeIf { target == initialToUid }
+        val requestId = remember(gift.id, target, giftMessage.trim()) { java.util.UUID.randomUUID().toString() }
+        val visible = recipients.filter { it.name.orEmpty().contains(recipientSearch.trim(), ignoreCase = true) }
         AlertDialog(
-            onDismissRequest = { selectedGift = null },
+            onDismissRequest = { if (!sending) selectedGift = null },
             title = { Text("Send ${gift.name}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (recipientUid.isBlank() && matches.isNotEmpty()) {
-                        Text("Pick a match:", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        matches.take(4).forEach { m ->
-                            val myUid = myProfile?.uid
-                            val pUid = m.resolvePartnerUid(myUid)
-                            val partnerLabel = m.partner.takeIf { name -> name.isNotBlank() && name != pUid } ?: pUid.take(12)
-                            FilterChip(
-                                selected = recipientUid == pUid,
-                                onClick = { recipientUid = pUid },
-                                label = { Text(partnerLabel) }
-                            )
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (recipients.isNotEmpty()) {
+                        Text("Connections", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        if (recipients.size > 5) OutlinedTextField(
+                            value = recipientSearch, onValueChange = { recipientSearch = it },
+                            label = { Text("Find a connection") }, singleLine = true, enabled = !sending
+                        )
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 160.dp)) {
+                            items(visible, key = { it.uid }) { member ->
+                                FilterChip(
+                                    selected = target == member.uid,
+                                    onClick = { recipientUid = member.uid; sendError = null },
+                                    label = { Text(member.name?.takeIf { it.isNotBlank() } ?: member.uid) },
+                                    enabled = !sending,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
-                    OutlinedTextField(value = recipientUid, onValueChange = { recipientUid = it }, label = { Text("Recipient UID") }, singleLine = true)
-                    OutlinedTextField(value = giftMessage, onValueChange = { giftMessage = it }, label = { Text("Message (optional)") })
+                    if (recipientsError != null) TextButton(onClick = { loadRecipients() }) { Text("Retry connections") }
+                    OutlinedTextField(value = recipientUid, onValueChange = {
+                        recipientUid = it.take(128)
+                        sendError = null
+                    }, label = { Text("Recipient UID") }, singleLine = true, enabled = !sending)
+                    OutlinedTextField(value = giftMessage, onValueChange = { giftMessage = it.take(280) },
+                        label = { Text("Message (optional)") }, maxLines = 2, enabled = !sending)
+                    sendError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        sending = true
+                        sendError = null
                         scope.launch {
-                            vm.sendGift(recipientUid.trim(), gift.id, initialMatchId, giftMessage.trim().ifBlank { null })
-                                .onSuccess {
-                                    notice = "Gift sent!"
-                                    selectedGift = null
-                                    reload()
-                                }
-                                .onFailure { notice = it.message ?: "Failed to send gift" }
+                            try {
+                                vm.sendGift(SendGiftRequest(target, gift.id, matchId, giftMessage.trim().ifBlank { null }, requestId, gift.price))
+                                    .onSuccess {
+                                        sent = true
+                                        selectedGift = null
+                                        giftMessage = ""
+                                        reload()
+                                    }
+                                    .onFailure { sendError = it.message ?: "Gift could not be sent." }
+                            } finally {
+                                sending = false
+                            }
                         }
                     },
-                    enabled = recipientUid.isNotBlank()
-                ) { Text("Send (${gift.price} ${gift.currency})") }
+                    enabled = target.isNotBlank() && !sending
+                ) { Text(if (sending) "Sending…" else "Send (${gift.price} credits)") }
             },
-            dismissButton = { TextButton(onClick = { selectedGift = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { selectedGift = null }, enabled = !sending) { Text("Cancel") } }
         )
     }
 }

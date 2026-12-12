@@ -18,6 +18,7 @@ import { labelKey } from "@/lib/labelKeys";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import { formatProfileLocation } from "@/lib/profileLocation";
 import ProfileImage from "@/components/ProfileImage";
+import ProfileUid from "@/components/ProfileUid";
 
 const REPORT_REASON_KEYS = [
   "fakeProfile", "inappropriatePhotos", "harassment", "scam", "underage", "other",
@@ -424,6 +425,7 @@ export default function ProfileDetailSheet({
 
               {/* Profile Details */}
               <div className="px-5 py-5 space-y-5">
+                {memberUid && !blocked && <ProfileUid uid={profile.uid} canSendGift={memberUid !== profile.uid} />}
                 {/* Mutual Interests Banner */}
                 {mutualInterests.length > 0 && (
                   <div className="p-3.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent rounded-2xl flex items-center gap-3">

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Loading } from "@/components/Loading";
 import PublicProfileView from "@/components/PublicProfileView";
+import ProfileUid from "@/components/ProfileUid";
 import {
   type UserProfile,
 } from "@/types/profile";
@@ -848,6 +849,7 @@ function ProfileContent() {
                     {profile.gender === "woman" && <span className="mb-1 text-[18px] text-primary/35" title={tl("woman")}>♀</span>}
                     {profile.gender === "non_binary" && <span className="mb-1 text-[18px] text-primary/35" title={tl("nonBinary")}>⚧</span>}
                   </div>
+                  <div className="my-2"><ProfileUid uid={profile.uid} /></div>
                   {formatProfileLocation(profile) && (
                     <p className="mt-1 flex items-center gap-1.5 text-[13px] text-primary-muted">
                       <MapPin size={18} className="text-primary/40" /> {formatProfileLocation(profile)}

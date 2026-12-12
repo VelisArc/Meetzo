@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Aceptar",
     "activeBadge": "Activo",
     "addGoal": "Añadir una meta",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "Momentos",
-    "subtitle": "Comparte pequeños momentos con tus contactos. Las historias desaparecen después de 24 horas.",
+    "subtitle": "Comparte pequeños momentos con tus contactos. Las historias desaparecen después de 48 horas.",
     "yourStory": "Tu historia",
     "addStory": "Añadir historia",
     "addPhoto": "Añadir foto",
@@ -3201,7 +3202,7 @@
     "composeTitle": "Crear una historia",
     "selectedPhoto": "Foto seleccionada",
     "choosePhoto": "Elegir una foto",
-    "imageOnly": "Las historias con foto duran 24 horas.",
+    "imageOnly": "Las historias con foto duran 48 horas.",
     "changePhoto": "Cambiar foto",
     "captionLabel": "Leyenda",
     "captionPlaceholder": "Añade un poco de contexto…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "Esta historia es visible para todos los miembros de Meetzo.",
     "posting": "Publicando historia…",
     "postStory": "Publicar historia",
-    "posted": "Historia publicada. Desaparecerá después de 24 horas.",
+    "posted": "Historia publicada. Desaparecerá después de 48 horas.",
     "postFailed": "No se pudo publicar la historia. Inténtalo de nuevo.",
     "replySent": "Respuesta enviada.",
     "replyFailed": "No se pudo enviar tu respuesta.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "Cargando experimentos...",
     "assign": "Asignar",
     "defaultKeyName": "Nueva clave de API"
+  },
+  "giftsHub": {
+    "title": "Regalos virtuales",
+    "catalog": "Pegatinas",
+    "inventory": "Inventario",
+    "balance": "{amount} créditos para regalos",
+    "credits": "{amount} créditos",
+    "connections": "Conexiones",
+    "choose": "Elige una conexión",
+    "recipientUid": "UID del destinatario",
+    "note": "Mensaje (opcional)",
+    "empty": "Aún no hay nada.",
+    "sent": "Enviado",
+    "received": "Recibido"
   },
   "wallet": {
     "title": "Mi billetera",

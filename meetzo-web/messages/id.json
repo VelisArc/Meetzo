@@ -2914,6 +2914,7 @@
     "ratingReceived": "Nilai dari perjodohan"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Terima",
     "activeBadge": "Aktif",
     "addGoal": "Tambah tujuan",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "Momen",
-    "subtitle": "Bagikan momen kecil dengan koneksi Anda. Cerita menghilang setelah 24 jam.",
+    "subtitle": "Bagikan momen kecil dengan koneksi Anda. Cerita menghilang setelah 48 jam.",
     "yourStory": "Cerita Anda",
     "addStory": "Tambah cerita",
     "addPhoto": "Tambah foto",
@@ -3201,7 +3202,7 @@
     "composeTitle": "Buat cerita",
     "selectedPhoto": "Foto terpilih",
     "choosePhoto": "Pilih foto",
-    "imageOnly": "Cerita foto bertahan 24 jam.",
+    "imageOnly": "Cerita foto bertahan 48 jam.",
     "changePhoto": "Ganti foto",
     "captionLabel": "Keterangan",
     "captionPlaceholder": "Tambahkan sedikit konteks…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "Cerita ini terlihat oleh semua anggota Meetzo.",
     "posting": "Memposting cerita…",
     "postStory": "Posting cerita",
-    "posted": "Cerita diposting. Cerita akan hilang setelah 24 jam.",
+    "posted": "Cerita diposting. Cerita akan hilang setelah 48 jam.",
     "postFailed": "Cerita tidak dapat diposting. Coba lagi.",
     "replySent": "Balasan terkirim.",
     "replyFailed": "Balasan Anda tidak dapat dikirim.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "Memuat eksperimen...",
     "assign": "Tugaskan",
     "defaultKeyName": "Kunci API Baru"
+  },
+  "giftsHub": {
+    "title": "Hadiah virtual",
+    "catalog": "Stiker",
+    "inventory": "Koleksi",
+    "balance": "{amount} kredit hadiah",
+    "credits": "{amount} kredit",
+    "connections": "Koneksi",
+    "choose": "Pilih koneksi",
+    "recipientUid": "UID penerima",
+    "note": "Pesan (opsional)",
+    "empty": "Belum ada apa pun.",
+    "sent": "Terkirim",
+    "received": "Diterima"
   },
   "wallet": {
     "title": "Dompet Saya",

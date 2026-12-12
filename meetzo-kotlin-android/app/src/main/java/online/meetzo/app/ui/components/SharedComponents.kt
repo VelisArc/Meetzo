@@ -245,6 +245,8 @@ fun ProfileDetailSheet(
                     }
                 }
 
+                ProfileUidRow(profile.uid)
+
                 // Voice Intro
                 if (!profile.voiceIntroUrl.isNullOrBlank()) {
                     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -1002,7 +1004,6 @@ fun AppFeaturesDrawer(
                 DrawerMenuItem("Referral Program", "referral", Icons.Filled.CardGiftcard),
                 DrawerMenuItem("Virtual Gifts", "gifts", Icons.Filled.Redeem),
                 DrawerMenuItem("Marketplace", "marketplace", Icons.Filled.Storefront),
-                DrawerMenuItem("Virtual Items Shop", "virtual-shop", Icons.Filled.ShoppingBag),
                 DrawerMenuItem("Gamification & Shop", "gamification", Icons.Filled.EmojiEvents),
                 DrawerMenuItem("Loyalty & Points", "loyalty", Icons.Filled.Loyalty)
             ).forEach { item ->
@@ -1224,4 +1225,30 @@ private fun DrawerNavRow(item: DrawerMenuItem, selected: Boolean = false, onClic
         onClick = onClick,
         icon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
     )
+}
+
+@Composable
+fun ProfileUidRow(uid: String, modifier: Modifier = Modifier) {
+    if (uid.isBlank()) return
+    val context = LocalContext.current
+    var copied by remember(uid) { mutableStateOf(false) }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("UID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(uid, style = MaterialTheme.typography.bodySmall)
+        }
+        TextButton(onClick = {
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Meetzo UID", uid))
+            copied = clipboard != null
+        }) {
+            Icon(Icons.Filled.ContentCopy, null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(if (copied) "Copied" else "Copy")
+        }
+    }
 }

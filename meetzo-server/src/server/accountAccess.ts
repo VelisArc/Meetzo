@@ -1,0 +1,38 @@
+import { getDB } from "./env.js";
+import { parseDbTimestamp } from "../shared/common.js";
+
+export type SessionAccount = {
+  uid: string;
+  email: string;
+  token_version: number | null;
+  moderation_status: string | null;
+  suspended_until: string | null;
+  session_id: string | null;
+  revoked_at: string | null;
+  expires_at: string | null;
+};
+
+export function readSessionAccount(uid: string, sid?: string): SessionAccount | undefined {
+  return getDB().raw.prepare(`
+    SELECT p.uid, p.email, p.token_version, p.moderation_status, p.suspended_until,
+      s.id AS session_id, s.revoked_at, s.expires_at
+    FROM profiles p LEFT JOIN user_sessions s ON s.uid = p.uid AND s.id = ?
+    WHERE p.uid = ?
+  `).get(sid ?? null, uid) as SessionAccount | undefined;
+}
+
+export function accountRestricted(account: SessionAccount | undefined): boolean {
+  if (account?.moderation_status === "banned") return true;
+  if (account?.moderation_status !== "suspended") return false;
+  const until = parseDbTimestamp(account.suspended_until);
+  return !Number.isFinite(until) || until <= 0 || until > Date.now();
+}
+
+export function accountAllowsSession(account: SessionAccount | undefined, version: number, sid?: string): account is SessionAccount {
+  if (!account || accountRestricted(account) || Number(account.token_version ?? 0) !== version) return false;
+  return !sid || (
+    account.session_id === sid &&
+    !account.revoked_at &&
+    (!account.expires_at || parseDbTimestamp(account.expires_at) > Date.now())
+  );
+}

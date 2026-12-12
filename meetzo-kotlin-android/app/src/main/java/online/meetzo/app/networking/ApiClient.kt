@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
 import okhttp3.Interceptor
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -37,7 +40,6 @@ import online.meetzo.app.networking.apis.MarketplaceApiService
 import online.meetzo.app.networking.apis.MeetupConciergeApiService
 import online.meetzo.app.networking.apis.MentorshipApiService
 import online.meetzo.app.networking.apis.MomentsApiService
-import online.meetzo.app.networking.apis.VirtualEconomyApiService
 import online.meetzo.app.networking.apis.NotificationsApiService
 import online.meetzo.app.networking.apis.RefreshTokenRequest
 import online.meetzo.app.networking.apis.DebriefApiService
@@ -96,7 +98,13 @@ class ApiClient(
     }
 
     private val apiUrl: String = BuildConfig.API_URL.ifBlank { DEFAULT_API_URL }.trimEnd('/')
+    private val apiOrigin = apiUrl.toHttpUrl()
     private val refreshLock = Any()
+
+    private fun isApiOrigin(url: HttpUrl): Boolean =
+        apiOrigin.scheme == url.scheme && apiOrigin.host == url.host && apiOrigin.port == url.port
+
+    internal fun isApiMediaUrl(url: String): Boolean = url.toHttpUrlOrNull()?.let { isApiOrigin(it) } == true
 
     val okHttpClient: OkHttpClient = createOkHttpClient()
 
@@ -134,6 +142,7 @@ class ApiClient(
 
         val headerInterceptor = Interceptor { chain ->
             val original = chain.request()
+            if (!isApiOrigin(original.url)) return@Interceptor chain.proceed(original)
             val builder = original.newBuilder()
                 .header("Origin", "https://localhost")
                 .header("x-meetzo-platform", DeviceInfo.getClientPlatform())
@@ -154,11 +163,16 @@ class ApiClient(
                 }
             }
 
-            chain.proceed(builder.build())
+            val request = builder.build()
+            if (request.url.encodedPath == "/api/story-media") {
+                chain.withReadTimeout(120, TimeUnit.SECONDS).proceed(request)
+            } else {
+                chain.proceed(request)
+            }
         }
 
         val tokenAuthenticator = Authenticator { _: Route?, response: Response ->
-            if (responseCount(response) >= 2) {
+            if (!isApiOrigin(response.request.url) || responseCount(response) >= 2) {
                 return@Authenticator null
             }
             val path = response.request.url.encodedPath
@@ -185,9 +199,7 @@ class ApiClient(
                     }
                     is RefreshOutcome.InvalidSession -> {
                         Log.w(TAG, "401 and refresh token rejected, clearing session")
-                        storage.clearTokens()
-                        _authExpired.tryEmit(Unit)
-                        context.sendBroadcast(Intent("meetzo:auth-expired"))
+                        invalidateSession()
                         return@synchronized null
                     }
                     is RefreshOutcome.TransientError -> {
@@ -259,7 +271,6 @@ class ApiClient(
     fun aiCoachApi(): AiCoachApiService = retrofit.create(AiCoachApiService::class.java)
     fun virtualEventsApi(): VirtualEventsApiService = retrofit.create(VirtualEventsApiService::class.java)
     fun socialProofApi(): SocialProofApiService = retrofit.create(SocialProofApiService::class.java)
-    fun virtualEconomyApi(): VirtualEconomyApiService = retrofit.create(VirtualEconomyApiService::class.java)
     fun mobileApi(): MobileApiService = retrofit.create(MobileApiService::class.java)
 
     sealed class RefreshOutcome {
@@ -299,6 +310,14 @@ class ApiClient(
             synchronized(refreshLock) {
                 refreshAccessTokenBlockingWithOutcome()
             }
+        }
+    }
+
+    fun invalidateSession() {
+        synchronized(refreshLock) {
+            SecureStorage.getInstanceOrNull()?.clearTokens()
+            _authExpired.tryEmit(Unit)
+            context.sendBroadcast(Intent("meetzo:auth-expired"))
         }
     }
 

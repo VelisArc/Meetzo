@@ -1,6 +1,7 @@
 "use client";
 
 import { Link } from "@/i18n/navigation";
+import Image from "next/image";
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import CouplePulse from "@/components/CouplePulse";
 import ProfileImage from "@/components/ProfileImage";
-import { apiFetch } from "@/lib/database";
+import { apiFetch, compressImage } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
 
 type Stats = {
@@ -68,6 +69,51 @@ type Milestone = { id: string; title: string; description: string; category: str
 type Goal = { id: string; title: string; description: string; category: string; status: string; targetOn: string | null; completedAt: string | null; createdByUid: string; createdAt: string };
 type EligibleMatch = { matchId: string; createdAt: string; partner: Partner };
 
+function MemoryPhoto({ path, alt }: { path: string; alt: string }) {
+  const common = useTranslations("common");
+  const anchor = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [src, setSrc] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const protectedPhoto = path.startsWith("/api/couple/memories/");
+
+  useEffect(() => {
+    const node = anchor.current;
+    if (!node || visible || !protectedPhoto) return;
+    if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: "200px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible, protectedPhoto]);
+
+  useEffect(() => {
+    if (!visible || !protectedPhoto) return;
+    const controller = new AbortController();
+    let objectUrl = "";
+    void apiFetch(path, { signal: controller.signal }, 0).then(async (response) => {
+      if (!response.ok) throw new Error("photo_unavailable");
+      const photo = await response.blob();
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(photo);
+      setSrc(objectUrl);
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [path, protectedPhoto, retry, visible]);
+
+  const image = protectedPhoto ? src : path;
+  return <div ref={anchor} className="relative mt-3 aspect-[4/3] overflow-hidden rounded-2xl bg-violet-50">
+    {failed ? <button type="button" onClick={() => { setSrc(""); setFailed(false); setRetry((value) => value + 1); }} className="grid size-full place-items-center text-sm font-semibold text-primary">
+      {common("retry")}
+    </button> : image ? <Image src={image} alt={alt} fill unoptimized sizes="(min-width: 640px) 50vw, 100vw" onError={() => setFailed(true)} className="object-cover" /> : null}
+  </div>;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiFetch(getApiUrl(path), init);
   const body = await response.json().catch(() => ({})) as T & { error?: string };
@@ -77,7 +123,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 async function optionalRequest<T>(path: string, fallback: T): Promise<T> {
   try { return await request<T>(path); } catch { return fallback; }
 }
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => {
+  const now = new Date();
+  const localDay = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  return localDay.toISOString().slice(0, 10);
+};
 const themeGradient: Record<string, string> = {
   rose: "from-[#652348] via-[#66336f] to-[#3b3277]",
   sunset: "from-[#853c24] via-[#813333] to-[#78244c]",
@@ -93,6 +143,7 @@ export default function CoupleSpace() {
   const ranking = useTranslations("coupleRanking");
   const chat = useTranslations("chat");
   const pulse = useTranslations("couple.pulse");
+  const moments = useTranslations("moments");
   const [confirmation, setConfirmation] = useState<{
     title: string;
     label: string;
@@ -117,6 +168,7 @@ export default function CoupleSpace() {
   const [eligible, setEligible] = useState<EligibleMatch[]>([]);
   const [eligibleLoading, setEligibleLoading] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memoryPhoto, setMemoryPhoto] = useState<File | null>(null);
   const [milestoneOpen, setMilestoneOpen] = useState(false);
   const [goalOpen, setGoalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -132,6 +184,7 @@ export default function CoupleSpace() {
   const [checkinNote, setCheckinNote] = useState("");
   const [spaceTitle, setSpaceTitle] = useState("");
   const [spaceTheme, setSpaceTheme] = useState("rose");
+  const [spaceTimezone, setSpaceTimezone] = useState("UTC");
   const [anniversaryOn, setAnniversaryOn] = useState("");
 
   const selectedSpace = useMemo(
@@ -182,6 +235,7 @@ export default function CoupleSpace() {
       setCheckinNote(result.checkin.mine?.note || "");
       setSpaceTitle(result.space.title || "");
       setSpaceTheme(result.space.theme || "rose");
+      setSpaceTimezone(result.space.timezone || "UTC");
       setAnniversaryOn(result.space.anniversaryOn || "");
     } catch {
       if (requestId === detailRequestId.current) {
@@ -233,8 +287,8 @@ export default function CoupleSpace() {
     try {
       await run();
       flash(success);
-    } catch {
-      flash(tc("error"));
+    } catch (error) {
+      flash(error instanceof Error && error.message !== "request_failed" ? error.message : tc("error"));
     } finally {
       setBusy("");
     }
@@ -266,11 +320,17 @@ export default function CoupleSpace() {
   const addMemory = async () => {
     if (!selectedId || !memoryForm.title.trim()) return;
     await action("memory", async () => {
-      await request(`/api/couple/spaces/${selectedId}/memories`, {
-        method: "POST",
-        body: JSON.stringify(memoryForm),
-      });
+      let body: FormData | string = JSON.stringify(memoryForm);
+      if (memoryPhoto) {
+        const resized = await compressImage(memoryPhoto, 1440, 0.82);
+        const form = new FormData();
+        Object.entries(memoryForm).forEach(([key, value]) => form.set(key, value));
+        form.set("file", resized, resized.name);
+        body = form;
+      }
+      await request(`/api/couple/spaces/${selectedId}/memories`, { method: "POST", body });
       setMemoryForm({ title: "", body: "", memoryOn: today(), place: "" });
+      setMemoryPhoto(null);
       setMemoryOpen(false);
       await loadDetail(selectedId);
     });
@@ -364,7 +424,7 @@ export default function CoupleSpace() {
     await action("settings", async () => {
       await request(`/api/couple/spaces/${selectedId}`, {
         method: "PATCH",
-        body: JSON.stringify({ title: spaceTitle, theme: spaceTheme, anniversaryOn: anniversaryOn || null }),
+        body: JSON.stringify({ title: spaceTitle, theme: spaceTheme, timezone: spaceTimezone, anniversaryOn: anniversaryOn || null }),
       });
       setSettingsOpen(false);
       await refresh();
@@ -617,6 +677,8 @@ export default function CoupleSpace() {
                   <div className="relative mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/25 pt-4 text-xs">
                     <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} /> {selectedSpace.stats.daysTogether} {t("daysTogether")}</span>
                     <span className="inline-flex items-center gap-1.5"><Sparkles size={14} /> {selectedSpace.stats.weeklyStreak} {t("weeklyStreak")}</span>
+                    {selectedSpace.partner?.uid && <Link href={{ pathname: "/", query: { profile: selectedSpace.partner.uid } }}
+                      className="inline-flex min-h-8 items-center rounded-xl border border-white/40 px-3 text-xs font-bold text-white">{ranking("profile")}</Link>}
                     {selectedSpace.status === "active" && <Link href={"/chat?match=" + encodeURIComponent(selectedSpace.matchId)} className="inline-flex min-h-8 items-center rounded-xl bg-white px-3 text-xs font-bold text-violet-950"><ArrowRight size={14} className="mr-1.5" />{chat("title")}</Link>}
                   </div>
                 </div>
@@ -668,7 +730,7 @@ export default function CoupleSpace() {
 
                 {tab === "home" && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-violet-100 bg-white p-2">
                   {selectedSpace.status === "active" && (
-                    <button onClick={() => void changeStatus("pause")} disabled={Boolean(busy)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 text-xs font-semibold text-violet-950 disabled:opacity-50">
+                    <button onClick={() => setConfirmation({ title: t("pause") + "?", label: t("pause"), run: () => changeStatus("pause") })} disabled={Boolean(busy)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-violet-100 bg-violet-50 px-3 text-xs font-semibold text-violet-950 disabled:opacity-50">
                       <Pause size={12} /> {t("pause")}
                     </button>
                   )}
@@ -709,7 +771,13 @@ export default function CoupleSpace() {
                           {["rose", "sunset", "ocean", "forest", "midnight", "lavender"].map((theme) => <option key={theme} value={theme}>{themeLabel(theme)}</option>)}
                         </select>
                       </label>
-                      <label className="block text-xs font-medium text-slate-700 sm:col-span-2">
+                      <label className="block text-xs font-medium text-slate-700">
+                        {t("timeZone")}
+                        <select value={spaceTimezone} onChange={(event) => setSpaceTimezone(event.target.value)} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary">
+                          {[...new Set(["UTC", spaceTimezone, ...(typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [Intl.DateTimeFormat().resolvedOptions().timeZone])])].map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                        </select>
+                      </label>
+                      <label className="block text-xs font-medium text-slate-700">
                         {t("anniversary")}
                         <input type="date" value={anniversaryOn} onChange={(event) => setAnniversaryOn(event.target.value)} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                       </label>
@@ -856,6 +924,11 @@ export default function CoupleSpace() {
                           <input type="date" value={memoryForm.memoryOn} onChange={(event) => setMemoryForm({ ...memoryForm, memoryOn: event.target.value })} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                           <input value={memoryForm.place} onChange={(event) => setMemoryForm({ ...memoryForm, place: event.target.value })} maxLength={160} placeholder={t("memoryPlace")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
                           <textarea value={memoryForm.body} onChange={(event) => setMemoryForm({ ...memoryForm, body: event.target.value })} maxLength={4000} rows={3} placeholder={t("memoryStory")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
+                          <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-primary sm:col-span-2">
+                            {moments("addPhoto")}
+                            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={Boolean(busy)}
+                              onChange={(event) => setMemoryPhoto(event.target.files?.[0] ?? null)} className="max-w-full text-sm font-normal" />
+                          </label>
                         </div>
                         <button onClick={() => void addMemory()} disabled={Boolean(busy) || !memoryForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                           {busy === "memory" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tc("save")}
@@ -869,8 +942,9 @@ export default function CoupleSpace() {
                             <h3 className="text-sm font-semibold text-primary">{memory.title}</h3>
                             <p className="mt-0.5 text-[11px] text-slate-700">{dateLabel(memory.memoryOn)}{memory.place ? ` · ${memory.place}` : ""}</p>
                           </div>
-                          <button onClick={() => void removeEntity("memories", memory.id)} className="rounded-lg p-1.5 text-slate-700 hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
+                          <button disabled={selectedSpace.status !== "active" || Boolean(busy)} onClick={() => void removeEntity("memories", memory.id)} className="rounded-lg p-1.5 text-slate-700 hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
                         </div>
+                        {memory.photoUrl && <MemoryPhoto path={memory.photoUrl} alt={memory.title} />}
                         {memory.body && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-primary">{memory.body}</p>}
                         {memory.tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{memory.tags.map((tag) => <span key={tag} className="rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-semibold text-rose-600">{tag}</span>)}</div>}
                       </div>

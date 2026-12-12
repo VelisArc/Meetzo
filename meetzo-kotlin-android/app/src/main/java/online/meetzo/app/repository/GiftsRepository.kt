@@ -21,10 +21,11 @@ class GiftsRepository @Inject constructor() : BaseRepository() {
     suspend fun getInventory(): Result<GiftInventoryResponse> =
         safeApiCall("Failed to load gift inventory") { api.getGiftInventory() }
 
-    suspend fun sendGift(toUid: String, giftId: String, matchId: String? = null, message: String? = null): Result<SendGiftResponse> =
-        safeApiCall("Failed to send gift") {
-            api.sendGift(SendGiftRequest(toUid = toUid, giftId = giftId, matchId = matchId, message = message))
-        }
+    suspend fun getRecipients(): Result<List<GiftRecipientDto>> =
+        safeApiCall("Failed to load connections") { api.getRecipients() }.map { it.recipients }
+
+    suspend fun sendGift(request: SendGiftRequest): Result<SendGiftResponse> =
+        safeApiCall("Failed to send gift") { api.sendGift(request) }
 
     suspend fun getHistory(): Result<List<GiftTransactionDto>> =
         safeApiCall("Failed to load gift history") { api.getGiftHistory() }.map { it.transactions }

@@ -153,7 +153,11 @@ class ChatSocket {
         .catch(() => this.scheduleReconnect());
     };
     this.ws.onmessage = (evt) => this.handleMessage(evt);
-    this.ws.onclose = () => {
+    this.ws.onclose = (event) => {
+      if (event.code === 4003 && event.reason === "account_suspended") {
+        this.onAccountSuspended();
+        return;
+      }
       this.authenticated = false;
       this.emitLocal("disconnect");
       if (this.shouldReconnect) this.scheduleReconnect();
@@ -185,6 +189,12 @@ class ChatSocket {
     this.authenticated = false;
   }
 
+  private onAccountSuspended() {
+    this.closeSocket(true);
+    this.emitLocal("disconnect");
+    window.dispatchEvent(new CustomEvent("meetzo:auth-expired"));
+  }
+
   private scheduleReconnect() {
     if (!this.shouldReconnect || this.reconnectTimer) return;
     this.reconnectAttempt += 1;
@@ -213,6 +223,10 @@ class ChatSocket {
     }
 
     if (event === "auth_error") {
+      if ((payload as { message?: string } | null)?.message === "account_suspended") {
+        this.onAccountSuspended();
+        return;
+      }
       this.authenticated = false;
       this.emitLocal("disconnect", payload);
       // Usually an expired token — the reconnect cycle fetches a fresh one.

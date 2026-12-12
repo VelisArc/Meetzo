@@ -2,6 +2,7 @@ import { Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, json, err, corsHeaders, requireInternal, checkRateLimit } from "./env.js";
 import { deleteAccountMedia } from "./accountMedia.js";
+import { accountRestricted, readSessionAccount } from "./accountAccess.js";
 import { nowIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import { dispatchOrQueuePushNotification } from "./pushDispatch.js";
 
@@ -270,9 +271,8 @@ export async function handleAccountStatus(c: Context): Promise<Response> {
   const uid = url.searchParams.get("uid");
   if (!uid) return c.json({ error: "uid required" }, 400);
 
-  const db = getDB();
-  const row = await db.prepare("SELECT moderation_status FROM profiles WHERE uid = ?").bind(uid).first<{ moderation_status: string | null }>();
-  return c.json({ banned: row?.moderation_status === "banned" });
+  const row = readSessionAccount(uid);
+  return c.json({ banned: Boolean(row && accountRestricted(row)) });
 }
 
 // ---------------------------------------------------------------------------

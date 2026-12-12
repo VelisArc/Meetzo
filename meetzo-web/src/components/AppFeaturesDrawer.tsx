@@ -13,7 +13,7 @@ import { notifyNotificationsChanged } from "@/lib/notificationEvents";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Accessibility, ArrowRight, Bell, Brain, CalendarDays, CheckCheck, CheckCircle2, ChevronRight, Cookie,
-  CreditCard, Crown, Download, FileText, Flag, Globe, Heart, HeartHandshake, HelpCircle,
+  CreditCard, Crown, Download, FileText, Flag, Gift, Globe, Heart, HeartHandshake, HelpCircle,
   Loader2, LogOut, Mail, MessageCircle, NotebookPen, Receipt, RefreshCw, RotateCcw, Settings, ShieldCheck,
   Search, Sparkles, Trophy, UserRound, X, Send, Webhook, Zap as _Zap, ShoppingBag as _ShoppingBag, Sparkle as _Sparkle, UserPlus as _UserPlus, Users,
   type LucideIcon,
@@ -26,6 +26,7 @@ type FeaturePath =
   | "/referral"
   | "/profile"
   | "/gamification"
+  | "/gifts"
   | "/couple"
   | "/capsules"
   | "/group-chats"
@@ -51,7 +52,6 @@ type FeaturePath =
   | "/settings"
   | "/social-proof"
   | "/wellness"
-  | "/marketplace"
   | "/virtual-events"
   | "/communities"
   | "/communities/groups"
@@ -120,6 +120,7 @@ export default function AppFeaturesDrawer({
   const t = useTranslations("settings");
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
+  const tg = useTranslations("giftsHub");
   const ta = useTranslations("accessibilityCenter");
   const tnc = useTranslations("notificationsCenter");
   const tm = useTranslations("meetupConcierge");
@@ -285,6 +286,7 @@ export default function AppFeaturesDrawer({
     { href: "/profile", icon: UserRound, label: t("editProfile") },
     { href: "/profile", icon: CheckCircle2, label: t("verification"), active: false },
     { href: "/gamification", icon: Trophy, label: t("rewardsHub") },
+    { href: "/gifts", icon: Gift, label: tg("title") },
     { href: "/referral", icon: _UserPlus, label: "Invite Friends & Earn", description: "Invite friends with your code and share the Meetzo Android app." },
     { href: "/couple", icon: Heart, label: t("coupleSpace"), description: t("coupleSpaceDesc") },
     { href: "/capsules", icon: Mail, label: "Time Capsules", description: "Seal a letter or photo for a match, or your future self, and let it open later." },

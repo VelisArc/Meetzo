@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Chấp nhận",
     "activeBadge": "Đang hoạt động",
     "addGoal": "Thêm mục tiêu",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "Khoảnh khắc",
-    "subtitle": "Chia sẻ những khoảnh khắc nhỏ với các kết nối của bạn. Tin sẽ biến mất sau 24 giờ.",
+    "subtitle": "Chia sẻ những khoảnh khắc nhỏ với các kết nối của bạn. Tin sẽ biến mất sau 48 giờ.",
     "yourStory": "Tin của bạn",
     "addStory": "Thêm tin",
     "addPhoto": "Thêm ảnh",
@@ -3201,7 +3202,7 @@
     "composeTitle": "Tạo tin",
     "selectedPhoto": "Ảnh đã chọn",
     "choosePhoto": "Chọn ảnh",
-    "imageOnly": "Tin ảnh hiển thị trong 24 giờ.",
+    "imageOnly": "Tin ảnh hiển thị trong 48 giờ.",
     "changePhoto": "Đổi ảnh",
     "captionLabel": "Chú thích",
     "captionPlaceholder": "Thêm một chút ngữ cảnh…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "Tin này hiển thị với tất cả thành viên Meetzo.",
     "posting": "Đang đăng tin…",
     "postStory": "Đăng tin",
-    "posted": "Đã đăng tin. Tin sẽ biến mất sau 24 giờ.",
+    "posted": "Đã đăng tin. Tin sẽ biến mất sau 48 giờ.",
     "postFailed": "Không thể đăng tin. Vui lòng thử lại.",
     "replySent": "Đã gửi trả lời.",
     "replyFailed": "Không thể gửi trả lời của bạn.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "Đang tải thí nghiệm...",
     "assign": "Gán",
     "defaultKeyName": "Khóa API Mới"
+  },
+  "giftsHub": {
+    "title": "Quà tặng ảo",
+    "catalog": "Nhãn dán",
+    "inventory": "Bộ sưu tập",
+    "balance": "{amount} điểm quà tặng",
+    "credits": "{amount} điểm",
+    "connections": "Kết nối",
+    "choose": "Chọn người đã kết nối",
+    "recipientUid": "UID người nhận",
+    "note": "Tin nhắn (không bắt buộc)",
+    "empty": "Chưa có nội dung.",
+    "sent": "Đã gửi",
+    "received": "Đã nhận"
   },
   "wallet": {
     "title": "Ví của tôi",

@@ -50,7 +50,6 @@ sealed interface DeepLinkTarget {
     data object AiCoach : DeepLinkTarget
     data object SocialProof : DeepLinkTarget
     data object VirtualEvents : DeepLinkTarget
-    data object VirtualShop : DeepLinkTarget
     data object Marketplace : DeepLinkTarget
     data object GroupChats : DeepLinkTarget
     data object Debrief : DeepLinkTarget
@@ -195,7 +194,7 @@ object DeepLinkParser {
             "ai-coach", "coach" -> DeepLinkTarget.AiCoach
             "social-proof" -> DeepLinkTarget.SocialProof
             "virtual-events" -> DeepLinkTarget.VirtualEvents
-            "virtual-shop" -> DeepLinkTarget.VirtualShop
+            "virtual-shop" -> DeepLinkTarget.Gamification
             "marketplace" -> DeepLinkTarget.Marketplace
             "group-chats" -> DeepLinkTarget.GroupChats
             "debrief" -> DeepLinkTarget.Debrief

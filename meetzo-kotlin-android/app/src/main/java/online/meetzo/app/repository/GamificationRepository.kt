@@ -40,8 +40,8 @@ class GamificationRepository @Inject constructor() : BaseRepository() {
     suspend fun getShop(): Result<List<ShopItemDto>> =
         safeApiCall("Failed to load shop") { api.getShop() }.map { it.items }
 
-    suspend fun purchaseShopItem(itemId: String, currency: String = "coins"): Result<Unit> =
-        safeUnitCall("Purchase failed") { api.purchaseShopItem(ShopPurchaseRequest(itemId, 1, currency)) }
+    suspend fun purchaseShopItem(itemId: String, price: Int): Result<Unit> =
+        safeUnitCall("Purchase failed") { api.purchaseShopItem(ShopPurchaseRequest(itemId, expectedPrice = price)) }
 
     suspend fun getLeaderboards(period: String = "weekly"): Result<LeaderboardsResponse> =
         safeApiCall("Failed to load leaderboards") { api.getLeaderboards(period) }
@@ -49,8 +49,8 @@ class GamificationRepository @Inject constructor() : BaseRepository() {
     suspend fun getRewards(): Result<List<RewardDto>> =
         safeApiCall("Failed to load rewards") { api.getRewards() }.map { it.rewards }
 
-    suspend fun claimReward(rewardId: String): Result<ClaimRewardResponse> =
-        safeApiCall("Failed to claim reward") { api.claimReward(rewardId) }
+    suspend fun claimReward(reward: RewardDto): Result<ClaimRewardResponse> =
+        safeApiCall("Failed to claim reward") { api.claimReward(reward.id, CatalogClaimRequest(reward.costXp, reward.costCoins)) }
 
     // Loyalty
     suspend fun getLoyaltyStatus(): Result<LoyaltyStatusResponse> =

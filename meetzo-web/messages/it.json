@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Accetta",
     "activeBadge": "Attivo",
     "addGoal": "Aggiungi un obiettivo",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "Momenti",
-    "subtitle": "Condividi piccoli momenti con i tuoi contatti. Le storie spariscono dopo 24 ore.",
+    "subtitle": "Condividi piccoli momenti con i tuoi contatti. Le storie spariscono dopo 48 ore.",
     "yourStory": "La tua storia",
     "addStory": "Aggiungi storia",
     "addPhoto": "Aggiungi foto",
@@ -3201,7 +3202,7 @@
     "composeTitle": "Crea una storia",
     "selectedPhoto": "Foto selezionata",
     "choosePhoto": "Scegli una foto",
-    "imageOnly": "Le storie con foto restano per 24 ore.",
+    "imageOnly": "Le storie con foto restano per 48 ore.",
     "changePhoto": "Cambia foto",
     "captionLabel": "Didascalia",
     "captionPlaceholder": "Aggiungi un po' di contesto…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "Questa storia è visibile a tutti i membri di Meetzo.",
     "posting": "Pubblicazione della storia…",
     "postStory": "Pubblica storia",
-    "posted": "Storia pubblicata. Sparirà dopo 24 ore.",
+    "posted": "Storia pubblicata. Sparirà dopo 48 ore.",
     "postFailed": "Impossibile pubblicare la storia. Riprova.",
     "replySent": "Risposta inviata.",
     "replyFailed": "Impossibile inviare la risposta.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "Caricamento esperimenti...",
     "assign": "Assegna",
     "defaultKeyName": "Nuova chiave API"
+  },
+  "giftsHub": {
+    "title": "Regali virtuali",
+    "catalog": "Adesivi",
+    "inventory": "Inventario",
+    "balance": "{amount} crediti per regali",
+    "credits": "{amount} crediti",
+    "connections": "Contatti",
+    "choose": "Scegli un contatto",
+    "recipientUid": "UID del destinatario",
+    "note": "Messaggio (facoltativo)",
+    "empty": "Non c’è ancora nulla.",
+    "sent": "Inviato",
+    "received": "Ricevuto"
   },
   "wallet": {
     "title": "Il mio portafoglio",

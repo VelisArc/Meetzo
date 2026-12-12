@@ -49,6 +49,5 @@ object NetworkModule {
     @Provides @Singleton fun provideAiCoachApiService(apiClient: ApiClient): AiCoachApiService = apiClient.aiCoachApi()
     @Provides @Singleton fun provideVirtualEventsApiService(apiClient: ApiClient): VirtualEventsApiService = apiClient.virtualEventsApi()
     @Provides @Singleton fun provideSocialProofApiService(apiClient: ApiClient): SocialProofApiService = apiClient.socialProofApi()
-    @Provides @Singleton fun provideVirtualEconomyApiService(apiClient: ApiClient): VirtualEconomyApiService = apiClient.virtualEconomyApi()
     @Provides @Singleton fun provideMobileApiService(apiClient: ApiClient): MobileApiService = apiClient.mobileApi()
 }

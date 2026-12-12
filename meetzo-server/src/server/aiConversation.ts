@@ -280,11 +280,12 @@ async function generateStarterTexts(
   starterTypes: string[],
   count: number,
   previousStarters: string[],
+  visibleStarters: string[],
   history: ConversationHistoryTurn[],
   detectedLang: DetectedLanguage,
-): Promise<{ texts: string[]; usedModel: boolean }> {
+): Promise<Array<{ text: string; usedModel: boolean }>> {
   const hasHistory = history.length > 0;
-  const generated = await requestNvidiaChat([
+  const generated = await generateAIText([
     {
       role: "system",
       content: hasHistory
@@ -303,23 +304,29 @@ async function generateStarterTexts(
         avoidRepeating: previousStarters.slice(0, 12),
       }),
     },
-  ], Math.min(640, Math.max(256, count * 100)));
+  ], Math.min(640, Math.max(256, count * 100)), 6_000);
   const modelTexts = parseStarterList(generated);
-  const fallbackTexts = starterFallbacks(sharedInterests, recipientInterests, history, detectedLang);
-  const excluded = new Set(previousStarters.map((text) => text.toLowerCase().trim()));
+  const fallbackTexts = [
+    ...starterFallbacks(sharedInterests, recipientInterests, history, detectedLang),
+    ...starterFallbacks(sharedInterests, recipientInterests, [], detectedLang),
+  ];
+  const normalise = (text: string) => text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+  const recent = new Set(previousStarters.map((text) => normalise(text).toLowerCase()));
+  const visible = new Set(visibleStarters.map((text) => normalise(text).toLowerCase()));
+  const candidates = [
+    ...modelTexts.map((text) => ({ text, usedModel: true })),
+    ...fallbackTexts.map((text) => ({ text, usedModel: false })),
+  ];
   const seen = new Set<string>();
-  const texts: string[] = [];
-
-  for (const value of [...modelTexts, ...fallbackTexts]) {
-    const text = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+  const ranked = candidates.flatMap((candidate) => {
+    const text = normalise(candidate.text);
     const key = text.toLowerCase();
-    if (text.length < 6 || seen.has(key) || excluded.has(key)) continue;
+    if (text.length < 6 || seen.has(key)) return [];
     seen.add(key);
-    texts.push(text);
-    if (texts.length >= count) break;
-  }
-
-  return { texts, usedModel: Boolean(generated && modelTexts.length > 0) };
+    return [{ text, usedModel: candidate.usedModel, priority: visible.has(key) ? 2 : recent.has(key) ? 1 : 0 }];
+  });
+  // A model outage or a full suggestion history still leaves usable templates.
+  return ranked.sort((a, b) => a.priority - b.priority).slice(0, count);
 }
 
 // Conversation templates organized by category
@@ -507,25 +514,29 @@ export function registerAIConversationRoutes(app: Hono<{ Variables: AppVariables
       ? requestedTypes
       : ["shared_interest", "question", "playful", "situational"];
     const count = Math.min(6, Math.max(1, Math.floor(Number(body.count) || 4)));
-    const previous = await db.prepare("SELECT starter_text FROM ai_conversation_starters WHERE match_id = ? AND sender_uid = ? ORDER BY created_at DESC LIMIT 20")
+    const previous = await db.prepare("SELECT id, starter_text FROM ai_conversation_starters WHERE match_id = ? AND sender_uid = ? ORDER BY created_at DESC, id DESC LIMIT 24")
       .bind(matchId, auth.uid)
-      .all<{ starter_text: string }>();
+      .all<{ id: string; starter_text: string }>();
+    const visibleIds = new Set(Array.isArray(body.excludeStarterIds) ? body.excludeStarterIds.slice(0, 12) : []);
     const previousTexts = (previous.results || []).map((row) => row.starter_text).filter(Boolean);
+    const visibleTexts = (previous.results || []).filter((row) => visibleIds.has(row.id)).map((row) => row.starter_text);
     const result = await generateStarterTexts(
       sharedInterests,
       recipientInterests,
       starterTypes,
       count,
       previousTexts,
+      visibleTexts,
       historyTurns.slice(-12),
       detectedLang,
     );
     const createdAt = nowIso();
-    const starters = result.texts.map((text, index) => ({
+    const starters = result.map(({ text, usedModel }, index) => ({
       id: crypto.randomUUID(),
       text,
+      usedModel,
       type: starterTypes[index % starterTypes.length] as StarterType,
-      confidence: result.usedModel ? 0.86 : 0.68,
+      confidence: usedModel ? 0.86 : 0.68,
     }));
 
     if (starters.length > 0) {
@@ -538,7 +549,7 @@ export function registerAIConversationRoutes(app: Hono<{ Variables: AppVariables
         starter.text,
         starter.type,
         JSON.stringify({ sharedInterests, recipientInterests, language: detectedLang.code, historyCount: historyTurns.length }),
-        result.usedModel ? getConfiguredAIModel() : "meetzo-template-fallback",
+        starter.usedModel ? getConfiguredAIModel() : "meetzo-template-fallback",
         starter.confidence,
         createdAt,
       )));

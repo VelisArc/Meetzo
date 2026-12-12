@@ -143,22 +143,22 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
 
   const [wallet, streaks, challengeRows, achievementRows, transactionRows, giftRows, seasonRow, leaderboardRows, shopRows] = await Promise.all([
     db.prepare("SELECT * FROM user_wallets WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>(),
-    db.prepare("SELECT * FROM user_streaks WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM user_streaks WHERE uid = ?").bind(auth.uid).first<ExperienceState & Record<string, unknown>>(),
     db.prepare("SELECT * FROM challenges WHERE is_active = 1 AND starts_at <= ? AND ends_at >= ? ORDER BY type, starts_at").bind(now, now).all<Record<string, unknown>>(),
     db.prepare(`SELECT a.*, ua.earned_at, ua.progress_json AS earned_progress
       FROM achievements a LEFT JOIN user_achievements ua ON ua.achievement_id = a.id AND ua.uid = ?
       WHERE a.is_hidden = 0 ORDER BY a.category, a.tier, a.name`).bind(auth.uid).all<Record<string, unknown>>(),
-    db.prepare("SELECT id, type, currency, amount, balance_after, description, created_at FROM wallet_transactions WHERE uid = ? ORDER BY created_at DESC LIMIT 8").bind(auth.uid).all<Record<string, unknown>>(),
+    db.prepare("SELECT id, type, currency, amount, balance_after, description, created_at FROM wallet_transactions WHERE uid = ? AND currency = 'coins' ORDER BY created_at DESC LIMIT 8").bind(auth.uid).all<Record<string, unknown>>(),
     db.prepare(`SELECT gi.gift_id, gi.quantity, vg.name, vg.emoji, vg.rarity
       FROM user_virtual_gift_inventory gi LEFT JOIN virtual_gifts vg ON vg.id = gi.gift_id
       WHERE gi.uid = ? AND gi.quantity > 0 ORDER BY gi.updated_at DESC LIMIT 12`).bind(auth.uid).all<Record<string, unknown>>(),
     db.prepare("SELECT * FROM seasons WHERE is_active = 1 AND starts_at <= ? AND ends_at >= ? ORDER BY starts_at DESC LIMIT 1").bind(now, now).first<Record<string, unknown>>(),
     db.prepare("SELECT * FROM leaderboards WHERE is_active = 1 AND metric = 'xp' AND period = 'all_time' ORDER BY created_at LIMIT 1").all<Record<string, unknown>>(),
-    db.prepare(`SELECT si.id, si.key, si.name, si.description, si.category, si.icon, si.coin_price, si.gem_price, si.max_per_user,
+    db.prepare(`SELECT si.id, si.key, si.name, si.description, si.category, si.icon, si.coin_price, si.max_per_user,
         COALESCE(SUM(up.quantity), 0) AS purchased_quantity
       FROM shop_items si
       LEFT JOIN user_purchases up ON up.shop_item_id = si.id AND up.uid = ? AND up.status IN ${SHOP_PURCHASE_HISTORY}
-      WHERE si.is_active = 1
+      WHERE si.is_active = 1 AND si.coin_price > 0
       GROUP BY si.id
       ORDER BY si.category, si.sort_order, si.coin_price`)
       .bind(auth.uid).all<Record<string, unknown>>(),
@@ -237,12 +237,11 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
   return json({
     wallet: {
       coins: Number(wallet?.coins_balance || 0),
-      gems: Number(wallet?.gems_balance || 0),
       dailyBonusStreak: Number(wallet?.daily_bonus_streak || 0),
       dailyBonusClaimed: String(wallet?.last_daily_bonus_at || "").slice(0, 10) === today,
       transactions: transactionRows.results || [],
     },
-    streaks: streaks || {},
+    streaks: { ...streaks, spendable_xp: availableExperience(streaks) },
     challenges,
     achievements,
     leaderboard,
@@ -256,7 +255,6 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
       category: row.category,
       icon: row.icon,
       coinPrice: row.coin_price == null ? null : Number(row.coin_price),
-      gemPrice: row.gem_price == null ? null : Number(row.gem_price),
       maxPerUser: row.max_per_user == null ? null : Number(row.max_per_user),
       purchasedQuantity: Number(row.purchased_quantity || 0),
     })),
@@ -590,13 +588,17 @@ export async function handleGetWallet(c: Ctx): Promise<Response> {
   // Don't show detailed transaction history to other users
   let transactions: Record<string, unknown>[] = [];
   if (isOwn) {
-    transactions = (await getDB().prepare("SELECT * FROM wallet_transactions WHERE uid = ? ORDER BY created_at DESC LIMIT 50").bind(targetUid).all<Record<string, unknown>>()).results || [];
+    transactions = (await getDB().prepare("SELECT * FROM wallet_transactions WHERE uid = ? AND currency = 'coins' ORDER BY created_at DESC LIMIT 50").bind(targetUid).all<Record<string, unknown>>()).results || [];
   }
 
   return json({
     wallet: {
-      ...wallet,
-      transactions: isOwn ? transactions : undefined
+      coins_balance: Number(wallet.coins_balance ?? 0),
+      total_coins_earned: Number(wallet.total_coins_earned ?? 0),
+      total_coins_spent: Number(wallet.total_coins_spent ?? 0),
+      last_daily_bonus_at: wallet.last_daily_bonus_at ?? null,
+      daily_bonus_streak: Number(wallet.daily_bonus_streak ?? 0),
+      transactions,
     }
   });
 }
@@ -646,7 +648,7 @@ export async function handleGetShopItems(c: Ctx): Promise<Response> {
 
   const category = c.req.query("category");
 
-  let sql = "SELECT * FROM shop_items WHERE is_active = 1";
+  let sql = "SELECT * FROM shop_items WHERE is_active = 1 AND coin_price > 0";
   const params: unknown[] = [];
 
   if (category) { sql += " AND category = ?"; params.push(category); }
@@ -671,7 +673,8 @@ export async function handleGetShopItems(c: Ctx): Promise<Response> {
   return json({
     items: (items.results || []).map(i => ({
       ...i,
-      effect: JSON.parse(i.effect_json as string),
+      gem_price: null,
+      effect: safeObject(i.effect_json),
       maxPerUser: i.max_per_user ?? null,
       purchasedQuantity: purchases.get(i.id)?.quantity ?? 0,
       purchase: purchases.get(i.id) || null
@@ -683,22 +686,19 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
 
-  const body = await c.req.json().catch(() => ({})) as { itemId: string; quantity?: number; currency: 'coins' | 'gems' };
+  const body = await c.req.json().catch(() => ({})) as { itemId: string; quantity?: number; currency: string; expectedPrice?: number };
   const { itemId, quantity = 1, currency } = body;
 
   if (typeof itemId !== "string" || !itemId || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return err("Invalid item or quantity", 400);
-  if (currency !== "coins" && currency !== "gems") return err("Invalid currency", 400);
+  if (currency !== "coins") return err("Purchases use coins", 400);
 
   const { uid } = auth;
   await ensureUserWallet(uid);
   const db = getDB().raw;
-  const balanceColumn = currency === "coins" ? "coins_balance" : "gems_balance";
-  const spentColumn = currency === "coins" ? "total_coins_spent" : "total_gems_spent";
-  const priceColumn = currency === "coins" ? "coin_price" : "gem_price";
 
   // Lock purchase history and balance through the entitlement and receipt writes.
   return db.transaction(() => {
-    const item = db.prepare(`SELECT *, ${priceColumn} AS price FROM shop_items WHERE id = ? AND is_active = 1`).get(itemId) as {
+    const item = db.prepare(`SELECT *, coin_price AS price FROM shop_items WHERE id = ? AND is_active = 1 AND coin_price > 0`).get(itemId) as {
       key: string;
       name: string;
       price: number | null;
@@ -722,7 +722,8 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
       }
     }
 
-    const effect = JSON.parse(item.effect_json) as Record<string, unknown>;
+    const effect = parseRewardData(item.effect_json);
+    if (!effect) return err("This shop item is unavailable", 503);
     if (effect.type === "profile_boost") {
       const hours = Number(effect.duration_hours ?? 24);
       if (!Number.isSafeInteger(hours) || hours < 1 || hours * quantity > 168) return err("This shop item's boost duration is invalid", 503);
@@ -739,30 +740,23 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
     if (item.price === null || !Number.isSafeInteger(item.price) || item.price <= 0) return err("Item not purchasable with this currency", 400);
     const totalPrice = item.price * quantity;
     if (!Number.isSafeInteger(totalPrice)) return err("This shop item's price is invalid", 503);
-    const wallet = db.prepare(`SELECT ${balanceColumn} AS balance FROM user_wallets WHERE uid = ?`).get(uid) as { balance: number } | undefined;
+    if (body.expectedPrice !== undefined && body.expectedPrice !== totalPrice) return err("The price has changed. Refresh the store and try again.", 409);
+    const wallet = db.prepare("SELECT coins_balance AS balance FROM user_wallets WHERE uid = ?").get(uid) as { balance: number } | undefined;
     if (!wallet) return err("Wallet not found", 404);
-    if (wallet.balance < totalPrice) return err("Insufficient balance", 402);
+    if (wallet.balance < totalPrice) return insufficientRewardBalance(c, currency, totalPrice, wallet.balance);
 
     const purchaseId = crypto.randomUUID();
     const stamp = nowIso();
     const durationDays = item.duration_days ?? 0;
     let expiresAt = durationDays > 0 ? new Date(Date.parse(stamp) + durationDays * 86400000).toISOString() : null;
     if (effect.type === "premium_time") {
-      const active = isPremiumActive(profile);
-      const startsAt = active ? parseDbTimestamp(profile.premium_expires_at) : Date.parse(stamp);
-      const days = Number(effect.days ?? 30) * quantity;
-      expiresAt = new Date(startsAt + days * 86400000).toISOString();
-      db.prepare(`UPDATE profiles SET premium_status = 'active', premium_expires_at = ?, plan_tier = ?,
-          likes_remaining = 99999, super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?),
-          super_likes_reset = CASE WHEN ? = 1 THEN super_likes_reset ELSE ? END, updated_at = ? WHERE uid = ?`)
-        .run(expiresAt, active ? profile.plan_tier : "premium_weekly",
-          active ? 0 : PREMIUM_WEEKLY_SUPER_LIKES, active ? 1 : 0, stamp, stamp, uid);
+      expiresAt = extendPremium(uid, Number(effect.days ?? 30) * quantity, stamp);
     } else if (effect.type) {
       applyItemEffect(uid, effect, quantity);
     }
 
-    db.prepare(`UPDATE user_wallets SET ${balanceColumn} = ${balanceColumn} - ?,
-      ${spentColumn} = ${spentColumn} + ?, updated_at = ? WHERE uid = ?`).run(totalPrice, totalPrice, stamp, uid);
+    db.prepare(`UPDATE user_wallets SET coins_balance = coins_balance - ?,
+      total_coins_spent = total_coins_spent + ?, updated_at = ? WHERE uid = ?`).run(totalPrice, totalPrice, stamp, uid);
     db.prepare(`
       INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
       VALUES (?, ?, 'spend', ?, ?, ?, ?, ?, 'purchase', ?)
@@ -869,101 +863,137 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
 // Rewards Catalog
 // ---------------------------------------------------------------------------
 
+type RewardRow = {
+  id: string;
+  type: string;
+  name: string;
+  reward_data_json: string;
+  cost_xp: number;
+  cost_coins: number;
+  stock: number | null;
+  per_user_limit: number | null;
+  claimed_count: number;
+  total_claims: number;
+};
+
+function parseRewardData(value: unknown): Record<string, unknown> | null {
+  try {
+    const data: unknown = JSON.parse(String(value));
+    return data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
+
+function insufficientRewardBalance(c: Ctx, currency: "coins" | "xp", required: number, balance: number): Response {
+  const label = currency === "xp" ? "XP" : "coins";
+  return json(c, {
+    error: `You need ${required} ${label}. Your balance is ${balance}.`,
+    code: "INSUFFICIENT_BALANCE",
+    currency,
+    required,
+    balance,
+  }, 402);
+}
+
+const REWARD_COUNTS = `
+  COALESCE((SELECT claim_count FROM user_claimed_rewards WHERE uid = ? AND reward_id = r.id), 0) AS claimed_count,
+  COALESCE((SELECT SUM(claim_count) FROM user_claimed_rewards WHERE reward_id = r.id), 0) AS total_claims
+`;
+
 export async function handleGetRewards(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  const rows = getDB().raw.prepare(`
+    SELECT r.*, ${REWARD_COUNTS} FROM rewards_catalog r
+    WHERE r.is_active = 1 AND COALESCE(r.cost_gems, 0) = 0
+    ORDER BY r.type, r.cost_xp, r.cost_coins
+  `).all(auth.uid) as RewardRow[];
 
-  const rewards = await getDB().prepare("SELECT * FROM rewards_catalog WHERE is_active = 1 ORDER BY type, cost_xp, cost_coins").all<Record<string, unknown>>();
-
-  // Get claimed status
-  const rewardIds = (rewards.results || []).map(r => r.id);
-  let claimed = new Set();
-  if (rewardIds.length > 0) {
-    const claimedRewards = await getDB().prepare(`SELECT reward_id FROM user_claimed_rewards WHERE uid = ? AND reward_id IN (${rewardIds.map(() => '?').join(',')})`).bind(auth.uid, ...rewardIds).all<{ reward_id: string }>();
-    claimed = new Set(claimedRewards.results?.map(r => r.reward_id) || []);
-  }
-
-  return json({
-    rewards: (rewards.results || []).map(r => ({
-      ...r,
-      rewardData: JSON.parse(r.reward_data_json as string),
-      claimed: claimed.has(r.id)
-    }))
+  return json(c, {
+    rewards: rows.flatMap((row) => {
+      const rewardData = parseRewardData(row.reward_data_json);
+      if (!rewardData || validateRewardConfiguration(row.type, rewardData)) return [];
+      return [{
+        ...row,
+        rewardData,
+        claimed: row.per_user_limit !== null && row.claimed_count >= row.per_user_limit,
+        claimedCount: row.claimed_count,
+        maxPerUser: row.per_user_limit,
+        remainingStock: row.stock === null ? null : Math.max(0, row.stock - row.total_claims),
+      }];
+    }),
   });
 }
 
 export async function handleClaimReward(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
-
+  const { uid } = auth;
   const rewardId = c.req.param("rewardId");
+  const expected = await c.req.json<{ costXp?: number; costCoins?: number }>().catch(() => undefined);
+  const db = getDB().raw;
 
-  const reward = await getDB().prepare("SELECT * FROM rewards_catalog WHERE id = ? AND is_active = 1").bind(rewardId).first<Record<string, unknown>>();
-  if (!reward) return err("Reward not found", 404);
+  return db.transaction(() => {
+    const reward = db.prepare(`
+      SELECT r.*, ${REWARD_COUNTS} FROM rewards_catalog r
+      WHERE r.id = ? AND r.is_active = 1 AND COALESCE(r.cost_gems, 0) = 0
+    `).get(uid, rewardId) as RewardRow | undefined;
+    if (!reward) return err("Reward not found", 404);
+    if (!db.prepare("SELECT 1 FROM profiles WHERE uid = ?").get(uid)) return err("Profile not found", 404);
+    const data = parseRewardData(reward.reward_data_json);
+    if (!data) return err("This reward is unavailable", 503);
+    const configError = validateRewardConfiguration(reward.type, data);
+    if (configError) return err(configError.message, configError.status);
+    if (reward.per_user_limit !== null && reward.claimed_count >= reward.per_user_limit) return err("Claim limit reached", 409);
+    if (reward.stock !== null && reward.total_claims >= reward.stock) return err("Out of stock", 409);
 
-  const rewardType = String(reward.type || "");
-  if (!isSupportedRewardType(rewardType)) return err("This reward type is not configured", 503);
-  let rewardData: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(String(reward.reward_data_json || "{}"));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return err("Reward configuration is invalid", 500);
-    rewardData = parsed as Record<string, unknown>;
-  } catch {
-    return err("Reward configuration is invalid", 500);
-  }
-  const rewardConfigError = await validateRewardConfiguration(rewardType, rewardData);
-  if (rewardConfigError) return err(rewardConfigError.message, rewardConfigError.status);
+    const costXp = reward.cost_xp ?? 0;
+    const costCoins = reward.cost_coins ?? 0;
+    if ([costXp, costCoins].some((cost) => !Number.isSafeInteger(cost) || cost < 0)) return err("Reward price is invalid", 503);
+    if ((expected?.costXp !== undefined && expected.costXp !== costXp) ||
+        (expected?.costCoins !== undefined && expected.costCoins !== costCoins)) {
+      return err("The price has changed. Refresh the catalog and try again.", 409);
+    }
 
-  // Check if already claimed
-  const existing = await getDB().prepare("SELECT * FROM user_claimed_rewards WHERE uid = ? AND reward_id = ?").bind(auth.uid, rewardId).first<Record<string, unknown>>();
-  if (existing) return err("Already claimed", 409);
+    const streaks = readExperience(uid);
+    const xp = availableExperience(streaks);
+    const wallet = db.prepare("SELECT coins_balance FROM user_wallets WHERE uid = ?").get(uid) as { coins_balance: number } | undefined;
+    const coins = wallet?.coins_balance ?? 0;
+    if (costXp > xp) return insufficientRewardBalance(c, "xp", costXp, xp);
+    if (costCoins > coins) return insufficientRewardBalance(c, "coins", costCoins, coins);
 
-  // Check per-user limit
-  if (reward.per_user_limit) {
-    const count = await getDB().prepare("SELECT COUNT(*) as cnt FROM user_claimed_rewards WHERE uid = ? AND reward_id = ?").bind(auth.uid, rewardId).first<{ cnt: number }>();
-    if ((count?.cnt || 0) >= (reward.per_user_limit as number)) return err("Claim limit reached", 400);
-  }
+    const stamp = nowIso();
+    if (costXp > 0 && streaks) {
+      let remaining = costXp;
+      let xp = streaks.total_xp;
+      let level = streaks.level;
+      let target = streaks.xp_to_next_level;
+      while (level > 1 && remaining > xp) {
+        remaining -= xp;
+        level--;
+        target = Math.max(1, Math.ceil(target / 1.5));
+        xp = target;
+      }
+      writeExperience(uid, { total_xp: Math.max(0, xp - remaining), level, xp_to_next_level: target }, stamp);
+    }
+    if (costCoins > 0) {
+      db.prepare(`UPDATE user_wallets SET coins_balance = coins_balance - ?,
+        total_coins_spent = total_coins_spent + ?, updated_at = ? WHERE uid = ?`).run(costCoins, costCoins, stamp, uid);
+      db.prepare(`
+        INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
+        VALUES (?, ?, 'spend', 'coins', ?, ?, ?, ?, 'reward', ?)
+      `).run(crypto.randomUUID(), uid, -costCoins, coins - costCoins, `Redeemed ${reward.name}`, rewardId, stamp);
+    }
 
-  // Check stock
-  if (reward.stock) {
-    const claimed = await getDB().prepare("SELECT COUNT(*) as cnt FROM user_claimed_rewards WHERE reward_id = ?").bind(rewardId).first<{ cnt: number }>();
-    if ((claimed?.cnt || 0) >= (reward.stock as number)) return err("Out of stock", 400);
-  }
-
-  // Check costs
-  const costXp = reward.cost_xp as number;
-  const costCoins = reward.cost_coins as number;
-  const costGems = reward.cost_gems as number;
-  if ([costXp, costCoins, costGems].some((cost) => !Number.isSafeInteger(cost) || cost < 0)) return err("Reward cost configuration is invalid", 500);
-
-  if (costXp > 0) {
-    const streaks = await getDB().prepare("SELECT total_xp FROM user_streaks WHERE uid = ?").bind(auth.uid).first<{ total_xp: number }>();
-    if (!streaks || (streaks.total_xp || 0) < costXp) return err("Insufficient XP", 402);
-  }
-  if (costCoins > 0) {
-    const wallet = await getDB().prepare("SELECT coins_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ coins_balance: number }>();
-    if (!wallet || (wallet.coins_balance || 0) < costCoins) return err("Insufficient coins", 402);
-  }
-  if (costGems > 0) {
-    const wallet = await getDB().prepare("SELECT gems_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ gems_balance: number }>();
-    if (!wallet || (wallet.gems_balance || 0) < costGems) return err("Insufficient gems", 402);
-  }
-
-  // Deduct costs
-  if (costXp > 0) await deductXP(auth.uid, costXp);
-  if (costCoins > 0) await getDB().prepare("UPDATE user_wallets SET coins_balance = coins_balance - ?, total_coins_spent = total_coins_spent + ? WHERE uid = ?").bind(costCoins, costCoins, auth.uid).run();
-  if (costGems > 0) await getDB().prepare("UPDATE user_wallets SET gems_balance = gems_balance - ?, total_gems_spent = total_gems_spent + ? WHERE uid = ?").bind(costGems, costGems, auth.uid).run();
-
-  // Record claim
-  await getDB().prepare(`
-    INSERT INTO user_claimed_rewards (uid, reward_id, claimed_at, cost_paid_json)
-    VALUES (?, ?, ?, ?)
-  `).bind(auth.uid, rewardId, nowIso(), JSON.stringify({ xp: costXp, coins: costCoins, gems: costGems })).run();
-
-  // Grant reward
-  await grantReward(auth.uid, rewardType, rewardData);
-
-  return json({ ok: true, reward: rewardData });
+    db.prepare(`
+      INSERT INTO user_claimed_rewards (uid, reward_id, claimed_at, cost_paid_json, claim_count) VALUES (?, ?, ?, ?, 1)
+      ON CONFLICT(uid, reward_id) DO UPDATE SET
+        claimed_at = excluded.claimed_at, cost_paid_json = excluded.cost_paid_json, claim_count = claim_count + 1
+    `).run(uid, rewardId, stamp, JSON.stringify({ xp: costXp, coins: costCoins }));
+    grantReward(uid, reward.type, data);
+    return json(c, { ok: true, reward: data, claimedCount: reward.claimed_count + 1 });
+  }).immediate();
 }
 
 // ---------------------------------------------------------------------------
@@ -991,172 +1021,119 @@ export async function handleGetCurrentSeason(c: Ctx): Promise<Response> {
 }
 
 export async function handlePurchaseSeasonPass(c: Ctx): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
-
-  const seasonId = c.req.param("seasonId");
-
-  const season = await getDB().prepare("SELECT * FROM seasons WHERE id = ? AND is_active = 1").bind(seasonId).first<Record<string, unknown>>();
-  if (!season) return err("Season not found", 404);
-
-  const progress = await getDB().prepare("SELECT * FROM user_season_progress WHERE uid = ? AND season_id = ?").bind(auth.uid, seasonId).first<Record<string, unknown>>();
-  if (progress && progress.has_premium_pass) return err("Already have premium pass", 409);
-
-  let tiers: Array<{ premium_reward?: Record<string, unknown> }>;
-  try {
-    const parsed: unknown = JSON.parse(String(season.battle_pass_tiers_json || "[]"));
-    if (!Array.isArray(parsed)) return err("Season reward configuration is invalid", 500);
-    tiers = parsed as Array<{ premium_reward?: Record<string, unknown> }>;
-  } catch {
-    return err("Season reward configuration is invalid", 500);
-  }
-  const currentTier = Math.max(0, Math.floor(Number(progress?.tier || 0)));
-  const premiumRewards: Array<{ type: string; data: Record<string, unknown> }> = [];
-  for (const tier of tiers.slice(0, currentTier + 1)) {
-    if (!tier?.premium_reward) continue;
-    const type = typeof tier.premium_reward.type === "string" ? tier.premium_reward.type : "";
-    const rawData = tier.premium_reward.data;
-    const data = rawData && typeof rawData === "object" && !Array.isArray(rawData)
-      ? rawData as Record<string, unknown>
-      : tier.premium_reward;
-    if (!isSupportedRewardType(type)) return err("This season contains a reward type that is not configured", 503);
-    const rewardConfigError = await validateRewardConfiguration(type, data);
-    if (rewardConfigError) return err(rewardConfigError.message, rewardConfigError.status);
-    premiumRewards.push({ type, data });
-  }
-
-  const wallet = await getDB().prepare("SELECT gems_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ gems_balance: number }>();
-  if (!wallet || (wallet.gems_balance || 0) < (season.premium_price_gems as number)) return err("Insufficient gems", 402);
-
-  // Deduct gems
-  const price = Number(season.premium_price_gems);
-  if (!Number.isSafeInteger(price) || price < 0) return err("Season price is invalid", 500);
-  const debit = await getDB().prepare("UPDATE user_wallets SET gems_balance = gems_balance - ?, total_gems_spent = total_gems_spent + ? WHERE uid = ? AND gems_balance >= ?").bind(price, price, auth.uid, price).run();
-  if (Number(debit.meta?.changes ?? 0) === 0) return err("Insufficient gems", 402);
-  const updatedWallet = await getDB().prepare("SELECT gems_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ gems_balance: number }>();
-  if (!updatedWallet) return err("Wallet not found", 404);
-
-  // Record transaction
-  await getDB().prepare(`
-    INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
-    VALUES (?, ?, 'spend', 'gems', ?, ?, ?, ?, 'season_pass', ?)
-  `).bind(crypto.randomUUID(), auth.uid, -price, updatedWallet.gems_balance, `Season pass: ${season.name}`, seasonId, nowIso()).run();
-
-  // Grant premium pass
-  if (progress) {
-    await getDB().prepare("UPDATE user_season_progress SET has_premium_pass = 1, updated_at = ? WHERE uid = ? AND season_id = ?").bind(nowIso(), auth.uid, seasonId).run();
-  } else {
-    await getDB().prepare("INSERT INTO user_season_progress (uid, season_id, tier, xp, has_premium_pass, claimed_tiers_json, weekly_challenges_completed, updated_at) VALUES (?, ?, 0, 0, 1, '[]', 0, ?)").bind(auth.uid, seasonId, nowIso()).run();
-  }
-
-  // Grant immediate premium rewards for current tier
-  for (const reward of premiumRewards) await grantReward(auth.uid, reward.type, reward.data);
-
-  return json({ ok: true });
+  if (!user(c)) return err("Unauthorized", 401);
+  return err("New season pass purchases have ended", 410);
 }
 
 // ---------------------------------------------------------------------------
 // Helper Functions
 // ---------------------------------------------------------------------------
 
-async function grantXP(uid: string, amount: number): Promise<void> {
-  if (!Number.isSafeInteger(amount) || amount <= 0) return;
-  await ensureUserStreaks(uid);
-  const db = getDB();
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const streaks = await db.prepare("SELECT total_xp, level, xp_to_next_level FROM user_streaks WHERE uid = ?").bind(uid).first<{ total_xp: number; level: number; xp_to_next_level: number }>();
-    if (!streaks) return;
-    let newXp = (streaks.total_xp || 0) + amount;
-    let newLevel = streaks.level || 1;
-    let xpToNext = streaks.xp_to_next_level || 1000;
-    while (newXp >= xpToNext) {
-      newXp -= xpToNext;
-      newLevel++;
-      xpToNext = Math.floor(xpToNext * 1.5);
-    }
-    const updated = await db.prepare(`UPDATE user_streaks SET total_xp = ?, level = ?, xp_to_next_level = ?, updated_at = ?
-      WHERE uid = ? AND total_xp = ? AND level = ? AND xp_to_next_level = ?`)
-      .bind(newXp, newLevel, xpToNext, nowIso(), uid, streaks.total_xp, streaks.level, streaks.xp_to_next_level).run();
-    if (Number(updated.meta?.changes ?? 0) === 1) return;
+type ExperienceState = { total_xp: number; level: number; xp_to_next_level: number };
+
+function readExperience(uid: string): ExperienceState | undefined {
+  return getDB().raw.prepare("SELECT total_xp, level, xp_to_next_level FROM user_streaks WHERE uid = ?").get(uid) as ExperienceState | undefined;
+}
+
+function availableExperience(streaks: ExperienceState | null | undefined): number {
+  if (!streaks) return 0;
+  let available = streaks.total_xp;
+  let target = streaks.xp_to_next_level;
+  for (let level = streaks.level; level > 1; level--) {
+    target = Math.max(1, Math.ceil(target / 1.5));
+    if (target === 1) return available + level - 1;
+    available += target;
   }
-  throw new Error("Could not safely add experience after concurrent updates");
+  return available;
 }
 
-async function deductXP(uid: string, amount: number): Promise<void> {
+function writeExperience(uid: string, streaks: ExperienceState, stamp: string): void {
+  getDB().raw.prepare("UPDATE user_streaks SET total_xp = ?, level = ?, xp_to_next_level = ?, updated_at = ? WHERE uid = ?")
+    .run(streaks.total_xp, streaks.level, streaks.xp_to_next_level, stamp, uid);
+}
+
+function grantXP(uid: string, amount: number): void {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
-  await ensureUserStreaks(uid);
-  const db = getDB();
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const streaks = await db.prepare("SELECT total_xp, level, xp_to_next_level FROM user_streaks WHERE uid = ?").bind(uid).first<{ total_xp: number; level: number; xp_to_next_level: number }>();
+  const db = getDB().raw;
+  const stamp = nowIso();
+  db.transaction(() => {
+    db.prepare("INSERT OR IGNORE INTO user_streaks (uid, updated_at) VALUES (?, ?)").run(uid, stamp);
+    const streaks = readExperience(uid);
     if (!streaks) return;
-    let remaining = amount;
-    let newXp = Math.max(0, Math.floor(streaks.total_xp || 0));
-    let newLevel = Math.max(1, Math.floor(streaks.level || 1));
-    let xpToNext = Math.max(1, Math.floor(streaks.xp_to_next_level || 1000));
-    while (newLevel > 1 && remaining > newXp) {
-      remaining -= newXp;
-      newLevel--;
-      xpToNext = Math.max(1, Math.floor(xpToNext / 1.5));
-      newXp = xpToNext;
+    let xp = streaks.total_xp + amount;
+    let level = streaks.level;
+    let target = Math.max(2, streaks.xp_to_next_level);
+    while (xp >= target) {
+      xp -= target;
+      level++;
+      target = Math.floor(target * 1.5);
     }
-    newXp = Math.max(0, newXp - remaining);
-    const updated = await db.prepare(`UPDATE user_streaks SET total_xp = ?, level = ?, xp_to_next_level = ?, updated_at = ?
-      WHERE uid = ? AND total_xp = ? AND level = ? AND xp_to_next_level = ?`)
-      .bind(newXp, newLevel, xpToNext, nowIso(), uid, streaks.total_xp, streaks.level, streaks.xp_to_next_level).run();
-    if (Number(updated.meta?.changes ?? 0) === 1) return;
-  }
-  throw new Error("Could not safely deduct experience after concurrent updates");
+    writeExperience(uid, { total_xp: xp, level, xp_to_next_level: target }, stamp);
+  }).immediate();
 }
 
-async function grantCoins(uid: string, amount: number, reference: string): Promise<void> {
+function grantCoins(uid: string, amount: number, reference: string): void {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
-  await ensureUserWallet(uid);
-  const db = getDB();
-  const update = await db.prepare(`UPDATE user_wallets SET coins_balance = coins_balance + ?,
-      total_coins_earned = total_coins_earned + ?, updated_at = ? WHERE uid = ?`)
-    .bind(amount, amount, nowIso(), uid).run();
-  if (Number(update.meta?.changes ?? 0) === 0) return;
-  const wallet = await db.prepare("SELECT coins_balance FROM user_wallets WHERE uid = ?").bind(uid).first<{ coins_balance: number }>();
-  if (!wallet) return;
-
-  await getDB().prepare(`
-    INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
-    VALUES (?, ?, 'earn', 'coins', ?, ?, ?, ?, 'grant', ?)
-  `).bind(crypto.randomUUID(), uid, amount, wallet.coins_balance, `Earned ${amount} coins`, reference, nowIso()).run();
+  const db = getDB().raw;
+  const stamp = nowIso();
+  db.transaction(() => {
+    db.prepare("INSERT OR IGNORE INTO user_wallets (uid, updated_at) VALUES (?, ?)").run(uid, stamp);
+    db.prepare(`UPDATE user_wallets SET coins_balance = coins_balance + ?,
+      total_coins_earned = total_coins_earned + ?, updated_at = ? WHERE uid = ?`).run(amount, amount, stamp, uid);
+    db.prepare(`
+      INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
+      SELECT ?, uid, 'earn', 'coins', ?, coins_balance, ?, ?, 'grant', ? FROM user_wallets WHERE uid = ?
+    `).run(crypto.randomUUID(), amount, `Earned ${amount} coins`, reference, stamp, uid);
+  }).immediate();
 }
 
-async function grantVirtualGift(uid: string, giftId: string): Promise<void> {
-  if (typeof giftId !== "string" || !giftId) throw new Error("Invalid virtual gift ID");
-  const gift = await getDB().prepare("SELECT id FROM virtual_gifts WHERE id = ? AND is_active = 1").bind(giftId).first<{ id: string }>();
-  if (!gift) throw new Error("Virtual gift is unavailable");
-  await getDB().prepare(`
+function grantVirtualGift(uid: string, giftId: string): void {
+  const db = getDB().raw;
+  if (!giftId || !db.prepare("SELECT 1 FROM virtual_gifts WHERE id = ? AND is_active = 1").get(giftId)) {
+    throw new Error("Virtual gift is unavailable");
+  }
+  db.prepare(`
     INSERT INTO user_virtual_gift_inventory (uid, gift_id, quantity, updated_at)
     VALUES (?, ?, 1, ?)
     ON CONFLICT(uid, gift_id) DO UPDATE SET quantity = user_virtual_gift_inventory.quantity + 1, updated_at = excluded.updated_at
-  `).bind(uid, giftId, nowIso()).run();
+  `).run(uid, giftId, nowIso());
+}
+
+function extendPremium(uid: string, days: number, stamp: string): string {
+  const db = getDB().raw;
+  const profile = db.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").get(uid) as
+    { plan_tier: string; premium_status: string; premium_expires_at: string | null } | undefined;
+  if (!profile) throw new Error("Profile not found");
+  const active = isPremiumActive(profile);
+  const expires = new Date((active ? parseDbTimestamp(profile.premium_expires_at) : Date.parse(stamp)) + days * 86400000).toISOString();
+  db.prepare(`UPDATE profiles SET premium_status = 'active', premium_expires_at = ?, plan_tier = ?,
+    likes_remaining = 99999, super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?),
+    super_likes_reset = CASE WHEN ? = 1 THEN super_likes_reset ELSE ? END, updated_at = ? WHERE uid = ?`)
+    .run(expires, active ? profile.plan_tier : "premium_weekly", active ? 0 : PREMIUM_WEEKLY_SUPER_LIKES, active ? 1 : 0, stamp, stamp, uid);
+  return expires;
 }
 
 const SUPPORTED_REWARD_TYPES = new Set([
-  "virtual_gift", "profile_badge", "premium_trial", "boost", "coins", "gems", "super_likes", "experience",
+  "virtual_gift", "profile_badge", "premium_trial", "boost", "coins", "super_likes", "experience",
 ]);
 
 function isSupportedRewardType(type: string): boolean {
   return SUPPORTED_REWARD_TYPES.has(type);
 }
 
-async function validateRewardConfiguration(type: string, data: Record<string, unknown>): Promise<{ message: string; status: number } | null> {
+function validateRewardConfiguration(type: string, data: Record<string, unknown>): { message: string; status: number } | null {
   if (!isSupportedRewardType(type)) return { message: "This reward type is not configured", status: 503 };
   if (type === "virtual_gift") {
     const gift = typeof data.giftId === "string"
-      ? await getDB().prepare("SELECT id FROM virtual_gifts WHERE id = ? AND is_active = 1").bind(data.giftId).first<{ id: string }>()
+      ? getDB().raw.prepare("SELECT id FROM virtual_gifts WHERE id = ? AND is_active = 1").get(data.giftId)
       : null;
     if (!gift) return { message: "The configured reward gift is unavailable", status: 503 };
   } else if (type === "profile_badge") {
     const badge = typeof data.badgeId === "string"
-      ? await getDB().prepare("SELECT id FROM badges WHERE id = ?").bind(data.badgeId).first<{ id: string }>()
+      ? getDB().raw.prepare("SELECT id FROM badges WHERE id = ?").get(data.badgeId)
       : null;
     if (!badge) return { message: "The configured reward badge is unavailable", status: 503 };
-  } else if (["coins", "gems", "experience"].includes(type)) {
+  } else if (["coins", "experience"].includes(type)) {
     const amount = Number(data.amount);
     if (!Number.isSafeInteger(amount) || amount <= 0) return { message: "Reward amount is invalid", status: 500 };
   } else if (type === "super_likes") {
@@ -1167,7 +1144,7 @@ async function validateRewardConfiguration(type: string, data: Record<string, un
     if (!Number.isSafeInteger(days) || days <= 0 || days > 365) return { message: "Premium trial duration is invalid", status: 500 };
   } else if (type === "boost") {
     const hours = Number(data.hours ?? 24);
-    if (!Number.isSafeInteger(hours) || hours <= 0 || hours > 720) return { message: "Boost duration is invalid", status: 500 };
+    if (!Number.isSafeInteger(hours) || hours <= 0 || hours > 168) return { message: "Boost duration is invalid", status: 500 };
   }
   return null;
 }
@@ -1203,46 +1180,35 @@ function applyItemEffect(uid: string, effect: Record<string, unknown>, quantity:
   }
 }
 
-async function grantReward(uid: string, type: string, data: Record<string, unknown>): Promise<void> {
+function grantReward(uid: string, type: string, data: Record<string, unknown>): void {
+  const db = getDB().raw;
+  const stamp = nowIso();
   switch (type) {
     case 'virtual_gift':
-      await grantVirtualGift(uid, data.giftId as string);
+      grantVirtualGift(uid, data.giftId as string);
       break;
     case 'profile_badge':
-      await getDB().prepare("INSERT OR IGNORE INTO user_badges (uid, badge_id, earned_at, earned_reason, is_displayed, display_order) VALUES (?, ?, ?, ?, 1, 0)").bind(uid, data.badgeId, nowIso(), 'Reward claim').run();
+      db.prepare("INSERT OR IGNORE INTO user_badges (uid, badge_id, earned_at, earned_reason, is_displayed, display_order) VALUES (?, ?, ?, ?, 1, 0)").run(uid, data.badgeId, stamp, "Reward claim");
       break;
     case 'premium_trial':
-      const days = (data.days as number) || 7;
-      const expires = new Date(Date.now() + days * 86400000).toISOString();
-      await getDB().prepare("UPDATE profiles SET premium_status = 'active', premium_expires_at = ?, plan_tier = 'premium_weekly' WHERE uid = ?").bind(expires, uid).run();
+      extendPremium(uid, Number(data.days ?? 7), stamp);
       break;
     case 'boost':
-      applyItemEffect(uid, { type: 'profile_boost', duration_hours: data.hours || 24 }, 1);
+      applyItemEffect(uid, { type: 'profile_boost', duration_hours: data.hours ?? 24 }, 1);
       break;
     case 'coins':
-      await grantCoins(uid, data.amount as number, 'reward');
-      break;
-    case 'gems':
-      const gemAmount = Number(data.amount);
-      if (!Number.isSafeInteger(gemAmount) || gemAmount <= 0) throw new Error("Invalid gem reward amount");
-      await ensureUserWallet(uid);
-      await getDB().prepare("UPDATE user_wallets SET gems_balance = gems_balance + ?, total_gems_earned = total_gems_earned + ?, updated_at = ? WHERE uid = ?").bind(gemAmount, gemAmount, nowIso(), uid).run();
-      const gemWallet = await getDB().prepare("SELECT gems_balance FROM user_wallets WHERE uid = ?").bind(uid).first<{ gems_balance: number }>();
-      await getDB().prepare(`
-        INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_type, created_at)
-        VALUES (?, ?, 'earn', 'gems', ?, ?, 'Reward gems', 'reward', ?)
-      `).bind(crypto.randomUUID(), uid, gemAmount, gemWallet?.gems_balance ?? gemAmount, nowIso()).run();
+      grantCoins(uid, Number(data.amount), "reward");
       break;
     case 'super_likes': {
       const count = Number(data.count ?? 1);
       if (!Number.isSafeInteger(count) || count <= 0) throw new Error("Invalid super-like reward amount");
-      await getDB().prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining + ? WHERE uid = ?").bind(count, uid).run();
+      applyItemEffect(uid, { type: "super_likes", count: 1 }, count);
       break;
     }
     case 'experience': {
       const amount = Number(data.amount);
       if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("Invalid experience reward amount");
-      await grantXP(uid, amount);
+      grantXP(uid, amount);
       break;
     }
     default:

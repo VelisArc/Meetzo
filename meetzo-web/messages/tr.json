@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Kabul et",
     "activeBadge": "Etkin",
     "addGoal": "Hedef ekle",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "Anlar",
-    "subtitle": "Bağlantılarınızla küçük anlar paylaşın. Hikâyeler 24 saat sonra kaybolur.",
+    "subtitle": "Bağlantılarınızla küçük anlar paylaşın. Hikâyeler 48 saat sonra kaybolur.",
     "yourStory": "Hikâyeniz",
     "addStory": "Hikâye ekle",
     "addPhoto": "Fotoğraf ekle",
@@ -3201,7 +3202,7 @@
     "composeTitle": "Hikâye oluştur",
     "selectedPhoto": "Seçilen fotoğraf",
     "choosePhoto": "Fotoğraf seç",
-    "imageOnly": "Fotoğraflı hikâyeler 24 saat görünür kalır.",
+    "imageOnly": "Fotoğraflı hikâyeler 48 saat görünür kalır.",
     "changePhoto": "Fotoğrafı değiştir",
     "captionLabel": "Açıklama",
     "captionPlaceholder": "Biraz bağlam ekleyin…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "Bu hikâye tüm Meetzo üyeleri tarafından görülebilir.",
     "posting": "Hikâye paylaşılıyor…",
     "postStory": "Hikâyeyi paylaş",
-    "posted": "Hikâye paylaşıldı. 24 saat sonra kaybolacak.",
+    "posted": "Hikâye paylaşıldı. 48 saat sonra kaybolacak.",
     "postFailed": "Hikâye paylaşılamadı. Lütfen tekrar deneyin.",
     "replySent": "Yanıt gönderildi.",
     "replyFailed": "Yanıtınız gönderilemedi.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "Deneyler yükleniyor...",
     "assign": "Ata",
     "defaultKeyName": "Yeni API Anahtarı"
+  },
+  "giftsHub": {
+    "title": "Sanal hediyeler",
+    "catalog": "Çıkartmalar",
+    "inventory": "Koleksiyon",
+    "balance": "{amount} hediye kredisi",
+    "credits": "{amount} kredi",
+    "connections": "Bağlantılar",
+    "choose": "Bir bağlantı seç",
+    "recipientUid": "Alıcı UID’si",
+    "note": "Mesaj (isteğe bağlı)",
+    "empty": "Burada henüz bir şey yok.",
+    "sent": "Gönderildi",
+    "received": "Alındı"
   },
   "wallet": {
     "title": "Cüzdanım",

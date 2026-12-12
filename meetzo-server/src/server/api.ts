@@ -1,4 +1,5 @@
-import { renderStoryVideo, parseStoryVideoEdits } from "./storyVideo.js";
+import { parseStoryVideoEdits, renderStoryVideo, StoryRendererBusy } from "./storyVideo.js";
+import { bodyLimit } from "hono/body-limit";
 import { Context } from "hono";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -995,7 +996,7 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
     if (!key) return err("key required", 400, origin);
 
     const object = await photos.get(key);
-    if (!object || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
+    if (!object || object.customMetadata?.private === "true" || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
       return err("Photo not found", 404, origin);
     }
 
@@ -1041,29 +1042,32 @@ export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
   if (!isVideo && !isPrivateImage) {
     return err("Upload an MP4, MOV, or WebM video, or a JPEG, PNG, WebP, or GIF story image.", 415, origin);
   }
+  const sizeLimit = isVideo ? 45_000_000 : 15_000_000;
+  if (Number(c.req.header("content-length") ?? 0) > sizeLimit) return err("Story media is too large", 413, origin);
   let bytes: Buffer = Buffer.from(await c.req.arrayBuffer());
   if (bytes.length < 12) return err(isVideo ? "The video file is empty or incomplete." : "The image file is empty or incomplete.", 400, origin);
-  if (bytes.length > (isVideo ? 45_000_000 : 15_000_000)) return err(isVideo ? "Story videos must be 45 MB or smaller." : "Story images must be 15 MB or smaller.", 413, origin);
+  if (bytes.length > sizeLimit) return err(isVideo ? "Story videos must be 45 MB or smaller." : "Story images must be 15 MB or smaller.", 413, origin);
 
   let extension: string;
   let contentType: string;
+  let poster: Buffer | null = null;
   if (isVideo) {
     const isIsoBmff = bytes.toString("ascii", 4, 8) === "ftyp";
     const isWebm = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
     if (!isIsoBmff && !isWebm) return err("The video file format is not supported.", 415, origin);
-    extension = isWebm ? "webm" : mime === "video/quicktime" ? "mov" : "mp4";
-    contentType = isWebm ? "video/webm" : mime;
     const edits = parseStoryVideoEdits(c.req.query());
     if (edits === false) return err("Invalid video edits.", 400, origin);
-    if (edits || isWebm) {
-      try {
-        const effectiveEdits = edits || { start: 0, end: 60, muted: false, look: "original" as const };
-        bytes = await renderStoryVideo(bytes, effectiveEdits);
-        extension = "mp4";
-        contentType = "video/mp4";
-      } catch {
-        return err("Video could not be processed. Try a shorter clip or retry in a moment.", 422, origin);
+    try {
+      const rendered = await renderStoryVideo(bytes, edits || { start: 0, end: 62, muted: false, look: "original" });
+      bytes = rendered.video;
+      poster = rendered.poster;
+      extension = "mp4";
+      contentType = "video/mp4";
+    } catch (error) {
+      if (error instanceof StoryRendererBusy) {
+        return c.json({ error: "The video renderer is busy. Try again shortly." }, 503, { ...corsHeaders(origin), "Retry-After": "10" });
       }
+      return err("Video could not be processed. Try a shorter clip or retry in a moment.", 422, origin);
     }
   } else if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     extension = "jpg";
@@ -1081,11 +1085,23 @@ export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
     return err("The image file format is not supported.", 415, origin);
   }
   const key = `${auth.uid}/stories/${Date.now()}_${crypto.randomBytes(16).toString("hex")}.${extension}`;
-  await getPhotos().put(key, bytes, {
-    httpMetadata: { contentType },
-    customMetadata: { uid: auth.uid, mediaKind: isVideo ? "story-video" : "story-private-image", uploadedAt: nowIso() },
-  });
-  return json({ ok: true, url: photoUrlFor(key), key, mimeType: contentType }, 201, origin);
+  const thumbnailKey = poster ? key.replace(/\.mp4$/, ".poster.jpg") : "";
+  const storage = getPhotos();
+  try {
+    if (poster) await storage.put(thumbnailKey, poster, {
+      httpMetadata: { contentType: "image/jpeg" },
+      customMetadata: { uid: auth.uid, mediaKind: "story-private-image", uploadedAt: nowIso() },
+    });
+    await storage.put(key, bytes, {
+      httpMetadata: { contentType },
+      customMetadata: { uid: auth.uid, mediaKind: isVideo ? "story-video" : "story-private-image", uploadedAt: nowIso(),
+        ...(thumbnailKey ? { thumbnailKey } : {}) },
+    });
+  } catch (error) {
+    await storage.delete(thumbnailKey ? [key, thumbnailKey] : key).catch(() => {});
+    throw error;
+  }
+  return json({ ok: true, url: photoUrlFor(key), thumbnailUrl: thumbnailKey ? photoUrlFor(thumbnailKey) : null, key, mimeType: contentType }, 201, origin);
 }
 
 /** Public voice/video introductions are opt-in profile media, stored apart
@@ -1149,7 +1165,7 @@ export async function handlePhotoServe(c: AppContext): Promise<Response> {
   } catch {
     return err("Invalid photo key", 400, origin);
   }
-  if (!key) return err("Photo not found", 404, origin);
+  if (!key || key.startsWith("couple-memories/") || key.startsWith("time-capsules/")) return err("Photo not found", 404, origin);
 
   let object: {
     body: ReadableStream;
@@ -1163,7 +1179,7 @@ export async function handlePhotoServe(c: AppContext): Promise<Response> {
   } catch {
     return err("Photo not found", 404, origin);
   }
-  if (!object || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
+  if (!object || object.customMetadata?.private === "true" || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
     return err("Photo not found", 404, origin);
   }
 
@@ -5334,7 +5350,9 @@ export async function handleAdminUserUpdate(c: AppContext): Promise<Response> {
   updates.push("updated_at = ?");
   params.push(nowIso(), uid);
 
-  await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+  const updated = await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+  if (!Number(updated.meta?.changes)) return c.json({ error: "Account not found" }, 404, corsHeaders(origin));
+  if (body.moderationStatus === "banned") revokeLiveSessions([uid], "account_suspended");
   await recordAudit(db, {
     actorUid: result.uid,
     actorRole: result.role,
@@ -5443,6 +5461,7 @@ export async function handleAdminAppealUpdate(c: AppContext): Promise<Response> 
   if (appeal.uid && (body.action === "unban" || body.action === "ban")) {
     await db.prepare("UPDATE profiles SET moderation_status = ?, updated_at = ? WHERE uid = ?")
       .bind(body.action === "unban" ? "clear" : "banned", nowIso(), appeal.uid).run();
+    if (body.action === "ban") revokeLiveSessions([appeal.uid], "account_suspended");
   }
 
   await recordAudit(db, {
@@ -6583,7 +6602,9 @@ export function registerApiRoutes(app: any): void {
   // key generation or backup-upload path.
   app.get("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
   app.post("/api/photo", handlePhoto);
-  app.post("/api/story-media", handleStoryVideoUpload);
+  app.post("/api/story-media", bodyLimit({
+    maxSize: 45_000_000, onError: (c) => c.json({ error: "Story media must be 45 MB or smaller." }, 413),
+  }), handleStoryVideoUpload);
   app.get("/api/photo", handlePhoto);
   app.delete("/api/photo", handlePhoto);
   app.get("/api/discover", handleDiscover);

@@ -85,7 +85,7 @@ interface GamificationApiService {
 
     @POST("api/gamification/rewards/{rewardId}/claim")
     @Headers("Content-Type: application/json")
-    suspend fun claimReward(@Path("rewardId") rewardId: String): Response<ClaimRewardResponse>
+    suspend fun claimReward(@Path("rewardId") rewardId: String, @Body request: CatalogClaimRequest): Response<ClaimRewardResponse>
 
     @GET("api/gamification/season")
     @Headers("Content-Type: application/json")
@@ -116,7 +116,6 @@ interface GamificationApiService {
 @Serializable
 data class DashboardWalletDto(
     @SerialName("coins") val coins: Int = 0,
-    @SerialName("gems") val gems: Int = 0,
     @SerialName("dailyBonusStreak") val dailyBonusStreak: Int = 0,
     @SerialName("dailyBonusClaimed") val dailyBonusClaimed: Boolean = false
 )
@@ -134,7 +133,6 @@ data class GamificationDashboardResponse(
     @SerialName("xp") val xp: Int = 0,
     @SerialName("nextLevelXp") val nextLevelXp: Int = 1000,
     @SerialName("coins") val coins: Int = 0,
-    @SerialName("gems") val gems: Int = 0,
     @SerialName("streak") val streak: Int = 0,
     @SerialName("rank") val rank: Int? = null,
     @SerialName("wallet") val wallet: DashboardWalletDto? = null,
@@ -154,7 +152,7 @@ data class GamificationDashboardResponse(
     val effectiveXp: Int get() = streakInt("total_xp", xp).coerceAtLeast(0)
     val effectiveNextLevelXp: Int get() = streakInt("xp_to_next_level", nextLevelXp).coerceAtLeast(100)
     val effectiveCoins: Int get() = wallet?.coins ?: coins
-    val effectiveGems: Int get() = wallet?.gems ?: gems
+    val effectiveSpendableXp: Int get() = streakInt("spendable_xp", effectiveXp).coerceAtLeast(0)
     val effectiveStreak: Int get() = wallet?.dailyBonusStreak ?: streak
     val effectiveDailyClaimed: Boolean get() = wallet?.dailyBonusClaimed ?: false
 }
@@ -292,19 +290,16 @@ data class DisplayBadgesRequest(
 
 @Serializable
 data class WalletPayloadDto(
-    @SerialName("coins_balance") val coinsBalance: Int = 0,
-    @SerialName("gems_balance") val gemsBalance: Int = 0
+    @SerialName("coins_balance") val coinsBalance: Int = 0
 )
 
 @Serializable
 data class WalletResponse(
     @SerialName("coins") val coinsDirect: Int = 0,
-    @SerialName("gems") val gemsDirect: Int = 0,
     @SerialName("dailyBonusClaimed") val dailyBonusClaimed: Boolean = false,
     @SerialName("wallet") val wallet: WalletPayloadDto? = null
 ) {
     val coins: Int get() = wallet?.coinsBalance ?: coinsDirect
-    val gems: Int get() = wallet?.gemsBalance ?: gemsDirect
 }
 
 @Serializable
@@ -325,9 +320,6 @@ data class ShopItemDto(
     @SerialName("priceCoins") val priceCoins: Int = 0,
     @SerialName("coinPrice") val coinPrice: Int? = null,
     @SerialName("coin_price") val coinPriceSnake: Int? = null,
-    @SerialName("priceGems") val priceGems: Int = 0,
-    @SerialName("gemPrice") val gemPrice: Int? = null,
-    @SerialName("gem_price") val gemPriceSnake: Int? = null,
     @SerialName("category") val category: String = "",
     @SerialName("maxPerUser") val maxPerUser: Int? = null,
     @SerialName("purchasedQuantity") val purchasedQuantity: Int = 0,
@@ -338,7 +330,6 @@ data class ShopItemDto(
             key.replace('_', ' ').replaceFirstChar { it.uppercase() }
         }
     val resolvedPriceCoins: Int get() = coinPrice ?: coinPriceSnake ?: priceCoins
-    val resolvedPriceGems: Int get() = gemPrice ?: gemPriceSnake ?: priceGems
     val resolvedPurchasedQuantity: Int
         get() = ((purchaseObj as? JsonObject)?.get("quantity") as? JsonPrimitive)?.intOrNull ?: purchasedQuantity
 }
@@ -352,9 +343,12 @@ data class ShopResponse(
 data class ShopPurchaseRequest(
     @SerialName("itemId") val itemId: String,
     @SerialName("quantity") val quantity: Int = 1,
-    @SerialName("currency") val currency: String = "coins"
+    @SerialName("currency") val currency: String = "coins",
+    @SerialName("expectedPrice") val expectedPrice: Int
 )
 
+@Serializable
+data class CatalogClaimRequest(val costXp: Int, val costCoins: Int)
 
 @Serializable
 data class LeaderboardEntryDto(
@@ -381,8 +375,10 @@ data class RewardDto(
     @SerialName("description") val description: String = "",
     @SerialName("cost_xp") val costXp: Int = 0,
     @SerialName("cost_coins") val costCoins: Int = 0,
-    @SerialName("cost_gems") val costGems: Int = 0,
-    @SerialName("claimed") val claimed: Boolean = false
+    @SerialName("claimed") val claimed: Boolean = false,
+    @SerialName("claimedCount") val claimedCount: Int = 0,
+    @SerialName("maxPerUser") val maxPerUser: Int? = null,
+    @SerialName("remainingStock") val remainingStock: Int? = null
 ) {
     val resolvedName: String get() = name.ifBlank { title }
 }

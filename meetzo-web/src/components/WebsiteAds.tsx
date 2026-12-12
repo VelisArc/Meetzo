@@ -21,14 +21,20 @@ export default function WebsiteAds() {
       if (existing) window.location.reload();
       return;
     }
-    if (existing) return;
+    function loadScript() {
+      if (!navigator.onLine || document.getElementById(SCRIPT_ID)) return;
+      const script = document.createElement("script");
+      script.id = SCRIPT_ID;
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + PUBLISHER;
+      script.addEventListener("error", () => script.remove(), { once: true });
+      document.head.append(script);
+    }
 
-    const script = document.createElement("script");
-    script.id = SCRIPT_ID;
-    script.async = true;
-    script.crossOrigin = "anonymous";
-    script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + PUBLISHER;
-    document.head.append(script);
+    loadScript();
+    window.addEventListener("online", loadScript);
+    return () => window.removeEventListener("online", loadScript);
   }, [eligible, loading]);
 
   return null;

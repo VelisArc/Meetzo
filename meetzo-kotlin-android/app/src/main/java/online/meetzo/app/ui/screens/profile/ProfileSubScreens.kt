@@ -266,7 +266,8 @@ fun SavedProfilesScreen(
 fun PublicProfileScreen(
     uid: String,
     onBack: () -> Unit,
-    onOpenChat: (String) -> Unit = {}
+    onOpenChat: (String) -> Unit = {},
+    onOpenGifts: (String, String?) -> Unit = { _, _ -> }
 ) {
     val userViewModel: UserViewModel = hiltViewModel()
     val matchViewModel: MatchViewModel = hiltViewModel()
@@ -310,7 +311,8 @@ fun PublicProfileScreen(
                         dismissOnAction = false,
                         onLike = { scope.launch { userViewModel.swipe(uid, "like"); onBack() } },
                         onPass = { scope.launch { userViewModel.swipe(uid, "pass"); onBack() } },
-                        onMessage = resolvedMatchId?.let { id -> { onOpenChat(id) } }
+                        onMessage = resolvedMatchId?.let { id -> { onOpenChat(id) } },
+                        onSendGift = if (uid != myAuthUser?.uid) { { onOpenGifts(uid, resolvedMatchId) } } else null
                     )
                 }
             }

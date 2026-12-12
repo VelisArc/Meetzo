@@ -875,7 +875,7 @@ export async function ensureSuperLikesReset(uid: string): Promise<void> {
 // are 3-8MB; on slow links that means multi-minute uploads and connection
 // resets. Compression keeps high visual quality (1920px, JPEG 0.85) while
 // cutting the payload to a fraction of the original.
-async function compressImage(file: File, maxDim = 1080, quality = 0.75): Promise<File> {
+export async function compressImage(file: File, maxDim = 1080, quality = 0.75): Promise<File> {
   try {
     if (!file.type.startsWith("image/")) return file;
 

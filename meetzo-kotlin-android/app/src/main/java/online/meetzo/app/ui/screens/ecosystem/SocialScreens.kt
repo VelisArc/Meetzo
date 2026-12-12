@@ -1,6 +1,13 @@
 package online.meetzo.app.ui.screens.ecosystem
 
+import android.app.DatePickerDialog
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,12 +22,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import online.meetzo.app.BuildConfig
+import online.meetzo.app.utils.ImageCompressor
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.roundToInt
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.*
@@ -34,7 +51,7 @@ import online.meetzo.app.ui.theme.MeetzoRoyalDark
 import online.meetzo.app.viewmodel.MatchViewModel
 import online.meetzo.app.viewmodel.SocialViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CoupleSpaceScreen(
     navController: NavController,
@@ -65,6 +82,10 @@ fun CoupleSpaceScreen(
     var showAddMilestone by remember { mutableStateOf(false) }
     var showAddGoal by remember { mutableStateOf(false) }
     var showEndSpaceConfirm by remember { mutableStateOf(false) }
+    var statusConfirm by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var showSpaceSettings by remember { mutableStateOf(false) }
+    var savingSpace by remember { mutableStateOf(false) }
+    var detailJob by remember { mutableStateOf<Job?>(null) }
     var promptDraft by remember { mutableStateOf("") }
 
     fun loadPulse(id: String) {
@@ -82,16 +103,23 @@ fun CoupleSpaceScreen(
     }
 
     fun loadDetail(id: String) {
-        if (pulseLoadedFor != null && pulseLoadedFor != id) {
+        detailJob?.cancel()
+        if (detail?.space?.id != id) {
+            detail = null
+            memories = emptyList()
+            milestones = emptyList()
+            goals = emptyList()
             pulse = null
             pulseLoadedFor = null
             pulseError = null
         }
-        scope.launch {
-            vm.getSpaceDetail(id).onSuccess { detail = it }
-            vm.getMemories(id).onSuccess { memories = it }
-            vm.getMilestones(id).onSuccess { milestones = it }
-            vm.getGoals(id).onSuccess { goals = it }
+        detailJob = scope.launch {
+            vm.getSpaceDetail(id)
+                .onSuccess { detail = it }
+                .onFailure { notice = it.message ?: "Could not load this space." }
+            vm.getMemories(id).onSuccess { memories = it }.onFailure { notice = it.message }
+            vm.getMilestones(id).onSuccess { milestones = it }.onFailure { notice = it.message }
+            vm.getGoals(id).onSuccess { goals = it }.onFailure { notice = it.message }
         }
     }
 
@@ -103,7 +131,7 @@ fun CoupleSpaceScreen(
                 val target = selectedId?.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id
                 selectedId = target
                 if (target != null) loadDetail(target)
-            }
+            }.onFailure { notice = it.message ?: "Could not load Couple Space." }
             vm.getEligibleMatches().onSuccess { eligible = it }
             loading = false
         }
@@ -193,7 +221,27 @@ fun CoupleSpaceScreen(
                     }
                 }
             } else {
-                val space = detail?.space ?: spaces.first()
+                val space = detail?.space?.takeIf { it.id == selectedId } ?: spaces.firstOrNull { it.id == selectedId } ?: spaces.first()
+                val writable = space.status == "active" && detail?.readOnly != true
+                if (spaces.size > 1) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        spaces.forEach { option ->
+                            FilterChip(
+                                selected = option.id == space.id,
+                                onClick = {
+                                    selectedId = option.id
+                                    tab = 0
+                                    promptDraft = ""
+                                    loadDetail(option.id)
+                                },
+                                label = { Text(option.title.ifBlank { option.partner?.name ?: "Couple Space" }) }
+                            )
+                        }
+                    }
+                }
                 ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
                     listOf("Home", "Memories", "Milestones", "Goals", "Pulse").forEachIndexed { idx, label ->
                         Tab(
@@ -215,14 +263,14 @@ fun CoupleSpaceScreen(
                             item {
                                 PremiumHeroBanner(
                                     title = space.title.ifBlank { "Our Couple Space" },
-                                    subtitle = "Connected with ${space.partner?.name ?: "Partner"} · Status: ${space.status.uppercase()}",
+                                    subtitle = space.partner?.name ?: "Shared space",
                                     badgeText = if (space.status == "active") "${space.stats.weeklyStreak} wk streak" else space.status.uppercase(),
                                     icon = Icons.Filled.Favorite,
-                                    gradientColors = listOf(MeetzoInk, MeetzoPlum, MeetzoRoyalDark),
+                                    gradientColors = coupleThemeColors(space.theme),
                                     stats = listOf(
                                         HeroStat("Days Together", "${space.stats.daysTogether}"),
                                         HeroStat("Memories", "${memories.size}"),
-                                        HeroStat("Goals Done", "${goals.count { it.status == "completed" }}/${goals.size}")
+                                        HeroStat("Goals Done", "${goals.count { it.status == "done" || it.status == "completed" }}/${goals.size}")
                                     ),
                                     actionContent = {
                                         if (space.status == "pending" && space.myConsent == "pending") {
@@ -237,16 +285,28 @@ fun CoupleSpaceScreen(
                                                     modifier = Modifier.weight(1f)
                                                 ) { Text("Decline") }
                                             }
-                                        } else if (space.status == "active") {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                                OutlinedButton(
-                                                    onClick = { scope.launch { vm.pauseSpace(space.id); loadAll() } },
-                                                    modifier = Modifier.weight(1f)
-                                                ) { Text("Pause Space", color = Color.White) }
-                                                OutlinedButton(
-                                                    onClick = { showEndSpaceConfirm = true },
-                                                    modifier = Modifier.weight(1f)
-                                                ) { Text("End Space", color = Color(0xFFFCA5A5)) }
+                                        } else {
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                space.partner?.takeIf { it.uid.isNotBlank() }?.let { partner ->
+                                                    OutlinedButton(onClick = { navController.navigate("profile/view/${Uri.encode(partner.uid)}") }) {
+                                                        Text("View profile", color = Color.White)
+                                                    }
+                                                }
+                                                if (space.status == "active" || space.status == "paused") {
+                                                    OutlinedButton(onClick = { showSpaceSettings = true }) {
+                                                        Text("Customise", color = Color.White)
+                                                    }
+                                                    if (space.status == "active") {
+                                                        OutlinedButton(onClick = { statusConfirm = space.id to true }) {
+                                                            Text("Pause", color = Color.White)
+                                                        }
+                                                    } else {
+                                                        Button(onClick = { statusConfirm = space.id to false }) { Text("Resume") }
+                                                    }
+                                                    OutlinedButton(onClick = { showEndSpaceConfirm = true }) {
+                                                        Text("End space", color = Color(0xFFFCA5A5))
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -287,7 +347,7 @@ fun CoupleSpaceScreen(
                         }
                         1 -> {
                             item {
-                                Button(onClick = { showAddMemory = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                Button(onClick = { showAddMemory = true }, enabled = writable, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Filled.AddAPhoto, null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text("Capture Shared Memory", fontWeight = FontWeight.Bold)
@@ -305,6 +365,17 @@ fun CoupleSpaceScreen(
                                 items(memories, key = { it.id }) { m ->
                                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            m.photoUrl?.takeIf { it.isNotBlank() }?.let { photo ->
+                                                val url = if (photo.startsWith("/api/couple/memories/")) {
+                                                    BuildConfig.API_URL.trimEnd('/') + photo
+                                                } else photo
+                                                AsyncImage(
+                                                    model = url,
+                                                    contentDescription = m.title,
+                                                    modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(13.dp)),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            }
                                             Text(m.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                             if (m.body.isNotBlank()) Text(m.body, fontSize = 13.sp)
                                             Text("${m.memoryOn}${if (m.place.isNotBlank()) " · 📍 ${m.place}" else ""}", fontSize = 12.sp, color = MeetzoGoldDark, fontWeight = FontWeight.Medium)
@@ -315,7 +386,7 @@ fun CoupleSpaceScreen(
                         }
                         2 -> {
                             item {
-                                Button(onClick = { showAddMilestone = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                Button(onClick = { showAddMilestone = true }, enabled = writable, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Filled.EmojiEvents, null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text("Record Milestone", fontWeight = FontWeight.Bold)
@@ -342,6 +413,8 @@ fun CoupleSpaceScreen(
                                             Column(Modifier.weight(1f)) {
                                                 Text(ms.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                 Text(ms.happenedOn, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                if (ms.description.isNotBlank()) Text(ms.description, fontSize = 13.sp)
+                                                if (ms.recurrence != "none") Text(ms.recurrence.replaceFirstChar(Char::uppercase), fontSize = 12.sp, color = MeetzoGoldDark)
                                             }
                                         }
                                     }
@@ -350,7 +423,7 @@ fun CoupleSpaceScreen(
                         }
                         3 -> {
                             if (goals.isNotEmpty()) {
-                                val completedCount = goals.count { it.status == "completed" }
+                                val completedCount = goals.count { it.status == "done" || it.status == "completed" }
                                 item {
                                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                                         Column(Modifier.padding(14.dp)) {
@@ -367,7 +440,7 @@ fun CoupleSpaceScreen(
                                 }
                             }
                             item {
-                                Button(onClick = { showAddGoal = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                                Button(onClick = { showAddGoal = true }, enabled = writable, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Filled.Flag, null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text("Add Shared Goal", fontWeight = FontWeight.Bold)
@@ -517,59 +590,156 @@ fun CoupleSpaceScreen(
         )
     }
 
-    if (showAddMemory && selectedId != null) {
-        var title by remember { mutableStateOf("") }
-        var body by remember { mutableStateOf("") }
-        var place by remember { mutableStateOf("") }
+    statusConfirm?.let { (spaceId, pause) ->
         AlertDialog(
-            onDismissRequest = { showAddMemory = false },
-            title = { Text("Add Memory") },
+            onDismissRequest = { if (!savingSpace) statusConfirm = null },
+            title = { Text(if (pause) "Pause Couple Space?" else "Resume Couple Space?") },
+            text = { Text(if (pause) "Both of you can view the history. New memories and changes are paused until you resume." else "Both of you can add memories, milestones and goals again.") },
+            confirmButton = {
+                Button(onClick = {
+                    savingSpace = true
+                    scope.launch {
+                        try {
+                            val change = if (pause) vm.pauseSpace(spaceId) else vm.resumeSpace(spaceId)
+                            change.onSuccess { statusConfirm = null; loadAll() }
+                                .onFailure { notice = it.message }
+                        } finally { savingSpace = false }
+                    }
+                }, enabled = !savingSpace) { Text(if (pause) "Pause space" else "Resume space") }
+            },
+            dismissButton = { TextButton(onClick = { statusConfirm = null }, enabled = !savingSpace) { Text("Cancel") } }
+        )
+    }
+
+    val editableSpace = detail?.space?.takeIf { it.id == selectedId } ?: spaces.firstOrNull { it.id == selectedId }
+    if (showSpaceSettings && editableSpace != null) {
+        val space = editableSpace
+        var title by remember(space.id) { mutableStateOf(space.title) }
+        var theme by remember(space.id) { mutableStateOf(space.theme) }
+        var anniversary by remember(space.id) { mutableStateOf(space.anniversaryOn.orEmpty()) }
+        var zone by remember(space.id) { mutableStateOf(space.timezone) }
+        var error by remember(space.id) { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { if (!savingSpace) showSpaceSettings = false },
+            title = { Text("Customise Couple Space") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") })
-                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Story") })
-                    OutlinedTextField(value = place, onValueChange = { place = it }, label = { Text("Place") })
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it.take(120) }, label = { Text("Space name") }, singleLine = true)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("rose", "sunset", "ocean", "forest", "midnight", "lavender").forEach { option ->
+                            FilterChip(selected = theme == option, onClick = { theme = option }, label = { Text(option.replaceFirstChar(Char::uppercase)) })
+                        }
+                    }
+                    CoupleDateField("Anniversary", anniversary) { anniversary = it }
+                    if (anniversary.isNotBlank()) TextButton(onClick = { anniversary = "" }) { Text("Clear date") }
+                    OutlinedTextField(zone, { zone = it }, label = { Text("Time zone") }, singleLine = true)
+                    TextButton(onClick = { zone = ZoneId.systemDefault().id }) { Text("Use device time zone") }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val today = java.time.LocalDate.now().toString()
+                Button(onClick = {
+                    savingSpace = true
                     scope.launch {
-                        val sid = selectedId ?: return@launch
-                        vm.createMemory(sid, title.trim(), body.trim(), today, place.trim())
-                            .onSuccess {
-                                showAddMemory = false
-                                loadDetail(sid)
-                            }
-                            .onFailure { notice = it.message ?: "Could not save memory" }
+                        try {
+                            vm.updateSpace(space.id, UpdateCoupleSpaceRequest(title.trim(), theme, anniversary, zone.trim()))
+                                .onSuccess { showSpaceSettings = false; loadAll() }
+                                .onFailure { error = it.message ?: "Could not save changes." }
+                        } finally { savingSpace = false }
                     }
-                }, enabled = title.isNotBlank()) { Text("Save") }
+                }, enabled = !savingSpace && zone.isNotBlank()) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showAddMemory = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showSpaceSettings = false }, enabled = !savingSpace) { Text("Cancel") } }
+        )
+    }
+
+    if (showAddMemory && selectedId != null) {
+        val context = LocalContext.current
+        var title by remember(selectedId) { mutableStateOf("") }
+        var story by remember(selectedId) { mutableStateOf("") }
+        var place by remember(selectedId) { mutableStateOf("") }
+        var date by remember(selectedId) { mutableStateOf(LocalDate.now().toString()) }
+        var photo by remember(selectedId) { mutableStateOf<Uri?>(null) }
+        var error by remember(selectedId) { mutableStateOf<String?>(null) }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) photo = uri
+        }
+        AlertDialog(
+            onDismissRequest = { if (!savingSpace) showAddMemory = false },
+            title = { Text("Capture a memory") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it.take(120) }, label = { Text("Title") }, singleLine = true)
+                    OutlinedTextField(story, { story = it.take(4000) }, label = { Text("Story") }, maxLines = 3)
+                    OutlinedTextField(place, { place = it.take(160) }, label = { Text("Place") }, singleLine = true)
+                    CoupleDateField("Memory date", date) { date = it }
+                    photo?.let { AsyncImage(it, contentDescription = "Selected photo", modifier = Modifier.fillMaxWidth().height(120.dp), contentScale = ContentScale.Crop) }
+                    TextButton(onClick = { picker.launch("image/*") }, enabled = !savingSpace) { Text(if (photo == null) "Add photo" else "Change photo") }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val spaceId = selectedId ?: return@Button
+                    savingSpace = true
+                    error = null
+                    scope.launch {
+                        try {
+                            val chosen = photo
+                            val bytes = chosen?.let { uri ->
+                                withContext(Dispatchers.IO) { ImageCompressor.compressUriToJpegBytes(context, uri, 1440, 1_800_000) }
+                            }
+                            if (chosen != null && (bytes == null || bytes.size > 1_800_000)) {
+                                error = "Could not prepare this photo. Choose another photo."
+                                return@launch
+                            }
+                            vm.createMemory(spaceId, title.trim(), story.trim(), date, place.trim(), bytes)
+                                .onSuccess { showAddMemory = false; loadDetail(spaceId) }
+                                .onFailure { error = it.message ?: "Could not save memory." }
+                        } finally { savingSpace = false }
+                    }
+                }, enabled = !savingSpace && title.isNotBlank()) { Text(if (savingSpace) "Saving…" else "Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAddMemory = false }, enabled = !savingSpace) { Text("Cancel") } }
         )
     }
 
     if (showAddMilestone && selectedId != null) {
-        var title by remember { mutableStateOf("") }
+        var title by remember(selectedId) { mutableStateOf("") }
+        var description by remember(selectedId) { mutableStateOf("") }
+        var date by remember(selectedId) { mutableStateOf(LocalDate.now().toString()) }
+        var recurrence by remember(selectedId) { mutableStateOf("none") }
+        var error by remember(selectedId) { mutableStateOf<String?>(null) }
         AlertDialog(
-            onDismissRequest = { showAddMilestone = false },
-            title = { Text("Add Milestone") },
-            text = { OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Milestone title") }) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val today = java.time.LocalDate.now().toString()
-                    scope.launch {
-                        val sid = selectedId ?: return@launch
-                        vm.createMilestone(sid, title.trim(), today)
-                            .onSuccess {
-                                showAddMilestone = false
-                                loadDetail(sid)
-                            }
-                            .onFailure { notice = it.message ?: "Could not save milestone" }
+            onDismissRequest = { if (!savingSpace) showAddMilestone = false },
+            title = { Text("Add milestone") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it.take(120) }, label = { Text("Milestone title") }, singleLine = true)
+                    OutlinedTextField(description, { description = it.take(2000) }, label = { Text("Description") }, maxLines = 3)
+                    CoupleDateField("Milestone date", date) { date = it }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("none" to "Once", "monthly" to "Monthly", "yearly" to "Yearly").forEach { (key, label) ->
+                            FilterChip(selected = recurrence == key, onClick = { recurrence = key }, label = { Text(label) })
+                        }
                     }
-                }, enabled = title.isNotBlank()) { Text("Save") }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
             },
-            dismissButton = { TextButton(onClick = { showAddMilestone = false }) { Text("Cancel") } }
+            confirmButton = {
+                Button(onClick = {
+                    val spaceId = selectedId ?: return@Button
+                    savingSpace = true
+                    scope.launch {
+                        try {
+                            vm.createMilestone(spaceId, title.trim(), date, description.trim(), recurrence)
+                                .onSuccess { showAddMilestone = false; loadDetail(spaceId) }
+                                .onFailure { error = it.message ?: "Could not save milestone." }
+                        } finally { savingSpace = false }
+                    }
+                }, enabled = !savingSpace && title.isNotBlank()) { Text(if (savingSpace) "Saving…" else "Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAddMilestone = false }, enabled = !savingSpace) { Text("Cancel") } }
         )
     }
 
@@ -1085,24 +1255,52 @@ private fun pulseActionOwner(assignedTo: String?): String = when (assignedTo?.lo
     else -> assignedTo.orEmpty()
 }
 
+@Composable
+private fun CoupleDateField(label: String, value: String, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    OutlinedButton(onClick = {
+        val date = runCatching { LocalDate.parse(value) }.getOrElse { LocalDate.now() }
+        DatePickerDialog(context, { _, year, month, day ->
+            onPick(LocalDate.of(year, month + 1, day).toString())
+        }, date.year, date.monthValue - 1, date.dayOfMonth).show()
+    }) {
+        Icon(Icons.Filled.CalendarMonth, null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(if (value.isBlank()) label else "$label · $value")
+    }
+}
+
+private fun coupleThemeColors(theme: String): List<Color> = when (theme) {
+    "sunset" -> listOf(Color(0xFF733629), Color(0xFF893B4E), Color(0xFF9A4F4F))
+    "ocean" -> listOf(Color(0xFF0B405F), Color(0xFF185B77), Color(0xFF444884))
+    "forest" -> listOf(Color(0xFF103F3C), Color(0xFF296252), Color(0xFF245468))
+    "midnight" -> listOf(Color(0xFF202444), Color(0xFF393160), Color(0xFF38284D))
+    "lavender" -> listOf(Color(0xFF483479), Color(0xFF644689), Color(0xFF785184))
+    else -> listOf(MeetzoInk, MeetzoPlum, MeetzoRoyalDark)
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun CoupleRankingsScreen(onBack: () -> Unit) {
+fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
     val vm: SocialViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     var ranking by remember { mutableStateOf<CoupleRankingResponse?>(null) }
     var spaces by remember { mutableStateOf<List<CoupleSpaceDto>>(emptyList()) }
     var period by remember { mutableStateOf("week") }
     var selectedCountry by remember { mutableStateOf("") }
+    var page by remember { mutableIntStateOf(1) }
+    var loadingJob by remember { mutableStateOf<Job?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun load(p: String = period, c: String = selectedCountry) {
-        scope.launch {
+    fun load(p: String = period, c: String = selectedCountry, nextPage: Int = page) {
+        loadingJob?.cancel()
+        page = nextPage
+        loadingJob = scope.launch {
             loading = ranking == null
             error = null
             vm.getSpaces().onSuccess { res -> spaces = res.filter { it.status == "active" } }
-            vm.getCoupleRanking(p, c, 1)
+            vm.getCoupleRanking(p, c, page)
                 .onSuccess { ranking = it }
                 .onFailure { error = it.message ?: "Failed to load couple rankings" }
             loading = false
@@ -1192,7 +1390,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
                     listOf("week" to "This Week", "month" to "This Month", "year" to "This Year").forEach { (key, label) ->
                         FilterChip(
                             selected = period == key,
-                            onClick = { period = key; load(key, selectedCountry) },
+                            onClick = { period = key; load(key, selectedCountry, 1) },
                             label = { Text(label) }
                         )
                     }
@@ -1202,7 +1400,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
                             onClick = {
                                 val next = if (selectedCountry == country) "" else country
                                 selectedCountry = next
-                                load(period, next)
+                                load(period, next, 1)
                             },
                             label = { Text(country) }
                         )
@@ -1221,7 +1419,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
                     )
                 }
             } else {
-                item {
+                if (page == 1) item {
                     MetallicLeaderboardPodium(
                         entries = entries.take(3).map { e ->
                             PodiumEntry(
@@ -1234,7 +1432,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
                         }
                     )
                 }
-                items(entries.drop(3), key = { "${it.rank}_${it.alias}_${it.title}" }) { entry ->
+                items(entries, key = { "${it.rank}_${it.alias}_${it.title}" }) { entry ->
                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             MetallicRankBadge(entry.rank)
@@ -1246,12 +1444,27 @@ fun CoupleRankingsScreen(onBack: () -> Unit) {
                                     if (entry.daysTogether > 0) add("${entry.daysTogether}d together")
                                 }.joinToString(" · ")
                                 if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                entry.profiles.filter { it.uid.isNotBlank() }.forEach { member ->
+                                    TextButton(onClick = { onOpenProfile(member.uid) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                                        Icon(Icons.Filled.PersonOutline, null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(member.name.ifBlank { "View profile" })
+                                    }
+                                }
                             }
                             Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
                                 Text("${entry.score} pts", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                             }
                         }
                     }
+                }
+            }
+            val totalPages = ((ranking?.total ?: 0) + 24) / 25
+            if (totalPages > 1) item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { load(nextPage = page - 1) }, enabled = page > 1) { Text("Previous") }
+                    Text("$page / $totalPages")
+                    TextButton(onClick = { load(nextPage = page + 1) }, enabled = page < totalPages) { Text("Next") }
                 }
             }
         }

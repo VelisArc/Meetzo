@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Annehmen",
     "activeBadge": "Aktiv",
     "addGoal": "Ziel hinzufügen",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "Momente",
-    "subtitle": "Teile kleine Momente mit deinen Kontakten. Stories verschwinden nach 24 Stunden.",
+    "subtitle": "Teile kleine Momente mit deinen Kontakten. Stories verschwinden nach 48 Stunden.",
     "yourStory": "Deine Story",
     "addStory": "Story hinzufügen",
     "addPhoto": "Foto hinzufügen",
@@ -3201,7 +3202,7 @@
     "composeTitle": "Story erstellen",
     "selectedPhoto": "Ausgewähltes Foto",
     "choosePhoto": "Foto auswählen",
-    "imageOnly": "Foto-Stories bleiben 24 Stunden sichtbar.",
+    "imageOnly": "Foto-Stories bleiben 48 Stunden sichtbar.",
     "changePhoto": "Foto ändern",
     "captionLabel": "Bildunterschrift",
     "captionPlaceholder": "Füge etwas Kontext hinzu…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "Diese Story ist für alle Meetzo-Mitglieder sichtbar.",
     "posting": "Story wird gepostet…",
     "postStory": "Story posten",
-    "posted": "Story gepostet. Sie verschwindet nach 24 Stunden.",
+    "posted": "Story gepostet. Sie verschwindet nach 48 Stunden.",
     "postFailed": "Die Story konnte nicht gepostet werden. Bitte versuche es erneut.",
     "replySent": "Antwort gesendet.",
     "replyFailed": "Deine Antwort konnte nicht gesendet werden.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "Experimente werden geladen...",
     "assign": "Zuweisen",
     "defaultKeyName": "Neuer API-Schlüssel"
+  },
+  "giftsHub": {
+    "title": "Virtuelle Geschenke",
+    "catalog": "Sticker",
+    "inventory": "Sammlung",
+    "balance": "{amount} Geschenk-Credits",
+    "credits": "{amount} Credits",
+    "connections": "Kontakte",
+    "choose": "Kontakt auswählen",
+    "recipientUid": "UID des Empfängers",
+    "note": "Nachricht (optional)",
+    "empty": "Hier ist noch nichts.",
+    "sent": "Gesendet",
+    "received": "Erhalten"
   },
   "wallet": {
     "title": "Meine Wallet",

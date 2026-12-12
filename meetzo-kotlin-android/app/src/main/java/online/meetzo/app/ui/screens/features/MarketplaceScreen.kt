@@ -31,7 +31,7 @@ import online.meetzo.app.ui.theme.MeetzoGoldLight
 import online.meetzo.app.viewmodel.MarketplaceViewModel
 import java.util.Locale
 
-private val marketplaceTypes = listOf("All", "digital", "service", "experience", "virtual_item")
+private val marketplaceTypes = listOf("All", "digital", "service", "experience")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,7 +70,7 @@ fun MarketplaceScreen(
             item {
                 PremiumHeroBanner(
                     title = "Creator Marketplace",
-                    subtitle = "Curated digital gifts, coaching experiences, and collectibles.",
+                    subtitle = "Browse digital products, services and experiences.",
                     badgeText = "Marketplace",
                     icon = Icons.Filled.Storefront
                 )
@@ -119,7 +119,7 @@ fun MarketplaceScreen(
                         subtitle = "Try another search keyword or switch category filter."
                     )
                 }
-                else -> items(state.products, key = Product::id) { product ->
+                else -> items(state.products.filter { it.type != "virtual_item" }, key = Product::id) { product ->
                     MarketplaceProductCard(product, onClick = { selectedProduct = product })
                 }
             }
@@ -139,12 +139,6 @@ fun MarketplaceScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    selectedProduct = null
-                    navController.navigate("virtual-shop")
-                }) { Text("Open Virtual Shop") }
-            },
-            dismissButton = {
                 TextButton(onClick = { selectedProduct = null }) { Text("Close") }
             }
         )

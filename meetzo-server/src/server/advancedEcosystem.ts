@@ -392,7 +392,7 @@ export async function handleSendVirtualGift(c: Ctx): Promise<Response> {
   try {
     // Debit, ledger, gift history, inventory, and notification must commit
     // together. The guarded update also prevents concurrent sends from
-    // spending the same gems twice.
+    // spending the same coins twice.
     const transaction = db.raw.transaction(() => {
       const match = db.raw.prepare(`
         SELECT m.id FROM matches m
@@ -404,26 +404,29 @@ export async function handleSendVirtualGift(c: Ctx): Promise<Response> {
           WHERE member.value=?
         ) LIMIT 1
       `).get(auth.uid, recipientUid) as { id: string } | undefined;
-      if (!match) throw new Error("gift_match_not_found");
+      if (!match || db.raw.prepare(`
+        SELECT 1 FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?)
+          OR (blocker_uid = ? AND blocked_uid = ?)
+      `).get(auth.uid, recipientUid, recipientUid, auth.uid)) throw new Error("gift_match_not_found");
 
-      const gift = db.raw.prepare("SELECT id,name,gem_price,coin_price FROM virtual_gifts WHERE id=? AND is_active=1")
-        .get(giftId) as { id: string; name: string; gem_price: number; coin_price: number } | undefined;
+      const gift = db.raw.prepare("SELECT id,name,coin_price FROM virtual_gifts WHERE id=? AND is_active=1")
+        .get(giftId) as { id: string; name: string; coin_price: number } | undefined;
       if (!gift) throw new Error("gift_not_found");
-      const gemPrice = Number(gift.gem_price);
-      if (!Number.isSafeInteger(gemPrice) || gemPrice < 0) throw new Error("gift_price_invalid");
+      const price = Number(gift.coin_price);
+      if (!Number.isSafeInteger(price) || price <= 0) throw new Error("gift_price_invalid");
 
       const debit = db.raw.prepare(`
-        UPDATE user_wallets SET gems_balance=gems_balance-?,total_gems_spent=total_gems_spent+?,updated_at=?
-        WHERE uid=? AND gems_balance>=?
-      `).run(gemPrice, gemPrice, stamp, auth.uid, gemPrice);
-      if (Number(debit.changes || 0) !== 1) throw new Error("gift_insufficient_gems");
-      const wallet = db.raw.prepare("SELECT gems_balance FROM user_wallets WHERE uid=?")
-        .get(auth.uid) as { gems_balance: number };
+        UPDATE user_wallets SET coins_balance=coins_balance-?,total_coins_spent=total_coins_spent+?,updated_at=?
+        WHERE uid=? AND coins_balance>=?
+      `).run(price, price, stamp, auth.uid, price);
+      if (Number(debit.changes || 0) !== 1) throw new Error("gift_insufficient_coins");
+      const wallet = db.raw.prepare("SELECT coins_balance FROM user_wallets WHERE uid=?")
+        .get(auth.uid) as { coins_balance: number };
 
       db.raw.prepare(`
         INSERT INTO wallet_transactions (id,uid,type,currency,amount,balance_after,description,reference_id,reference_type,created_at)
-        VALUES (?,?,'gift_sent','gems',?,?,?,?,'gift',?)
-      `).run(giftSendId, auth.uid, -gemPrice, wallet.gems_balance, `Sent ${gift.name}`, giftSendId, stamp);
+        VALUES (?,?,'gift_sent','coins',?,?,?,?,'gift',?)
+      `).run(giftSendId, auth.uid, -price, wallet.coins_balance, `Sent ${gift.name}`, giftSendId, stamp);
       db.raw.prepare(`
         INSERT INTO user_virtual_gift_inventory (uid,gift_id,quantity,created_at,updated_at)
         VALUES (?, ?, 1, ?, ?)
@@ -438,7 +441,7 @@ export async function handleSendVirtualGift(c: Ctx): Promise<Response> {
         VALUES (?,?,'social','gift_received',?,?,?,?)
       `).run(crypto.randomUUID(), recipientUid, "You received a gift", `${gift.name} from a match`, "/gifts", stamp);
 
-      return { giftId, balance: Number(wallet.gems_balance) };
+      return { giftId, balance: Number(wallet.coins_balance) };
     });
     const result = (transaction as unknown as { immediate: () => { giftId: string; balance: number } }).immediate();
     return json({ ok: true, ...result }, 201);
@@ -446,7 +449,7 @@ export async function handleSendVirtualGift(c: Ctx): Promise<Response> {
     if (error instanceof Error) {
       if (error.message === "gift_match_not_found") return err("Cannot send gifts to non-matches", 403);
       if (error.message === "gift_not_found") return err("Gift not found", 404);
-      if (error.message === "gift_insufficient_gems") return err("Insufficient gems", 402);
+      if (error.message === "gift_insufficient_coins") return err("Insufficient coins", 402);
       if (error.message === "gift_price_invalid") return err("This gift is not available for purchase", 409);
     }
     console.error("[virtual_gift_send]", error instanceof Error ? error.name : "unknown");
@@ -898,60 +901,16 @@ export async function handleGetAdvancedCurrencies(c: Ctx): Promise<Response> {
   const db = getDB();
   await ensureUserWallet(auth.uid);
 
-  const [currenciesRes, wallet] = await Promise.all([
-    db.prepare("SELECT id, code, name, symbol FROM virtual_currencies").all<Record<string, unknown>>().catch(() => ({ results: [] })),
-    db.prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ coins_balance: number; gems_balance: number }>().catch(() => null),
+  const wallet = await db.prepare("SELECT coins_balance FROM user_wallets WHERE uid = ?")
+    .bind(auth.uid).first<{ coins_balance: number }>();
+  return json([
+    { id: "meetzo_coins", code: "COINS", name: "Meetzo Coins", symbol: "MC", type: "coins", source: "wallet", balance: Number(wallet?.coins_balance ?? 0) },
   ]);
-
-  const list = currenciesRes.results || [];
-  if (list.length === 0) {
-    return json([
-      { id: "meetzo_coins", code: "COINS", name: "Meetzo Coins", symbol: "MC", type: "coins", source: "wallet", balance: Number(wallet?.coins_balance ?? 50) },
-      { id: "gift_tokens", code: "GEMS", name: "Gift Tokens", symbol: "GT", type: "gems", source: "wallet", balance: Number(wallet?.gems_balance ?? 0) },
-    ]);
-  }
-
-  return json(list.map((cur) => {
-    const code = String(cur.code || "").toLowerCase();
-    const balance = code.includes("gem") ? Number(wallet?.gems_balance ?? 0) : Number(wallet?.coins_balance ?? 50);
-    return {
-      id: String(cur.id),
-      code: String(cur.code),
-      name: String(cur.name),
-      symbol: String(cur.symbol || cur.code),
-      type: code.includes("gem") ? "gems" : "coins",
-      source: "wallet",
-      balance,
-    };
-  }));
 }
 
 export async function handlePostAdvancedTransaction(c: Ctx): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
-  const body = await c.req.json().catch(() => ({})) as {
-    currencyId?: string;
-    amount?: number;
-    type?: string;
-    referenceId?: string;
-    description?: string;
-  };
-  const amount = Number(body.amount);
-  const type = String(body.type || "");
-  if (!Number.isFinite(amount) || amount <= 0 || !["earn", "spend", "transfer"].includes(type)) {
-    return err("Valid positive amount and transaction type are required", 400);
-  }
-  await ensureUserWallet(auth.uid);
-  const db = getDB();
-  const isGems = String(body.currencyId || "").toLowerCase().includes("gem");
-  const col = isGems ? "gems_balance" : "coins_balance";
-  if (type === "earn") {
-    await db.prepare(`UPDATE user_wallets SET ${col} = ${col} + ?, updated_at = ? WHERE uid = ?`).bind(Math.trunc(amount), nowIso(), auth.uid).run();
-  } else {
-    const res = await db.prepare(`UPDATE user_wallets SET ${col} = ${col} - ?, updated_at = ? WHERE uid = ? AND ${col} >= ?`).bind(Math.trunc(amount), nowIso(), auth.uid, Math.trunc(amount)).run();
-    if (Number(res.meta?.changes ?? 0) === 0) return err("Insufficient balance", 400);
-  }
-  return json({ ok: true });
+  if (!user(c)) return err("Unauthorized", 401);
+  return err("Balance changes are recorded by completed activities and purchases", 410);
 }
 
 export async function handleGetCompatibilityPair(c: Ctx): Promise<Response> {

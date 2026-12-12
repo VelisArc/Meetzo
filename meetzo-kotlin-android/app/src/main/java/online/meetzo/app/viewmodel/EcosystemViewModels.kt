@@ -49,8 +49,8 @@ class BillingGiftsViewModel @Inject constructor(
     suspend fun getGiftsCatalog(category: String? = null) = giftsRepo.getCatalog(category)
     suspend fun getGiftBalance() = giftsRepo.getBalance()
     suspend fun getGiftInventory() = giftsRepo.getInventory()
-    suspend fun sendGift(toUid: String, giftId: String, matchId: String? = null, message: String? = null) =
-        giftsRepo.sendGift(toUid, giftId, matchId, message)
+    suspend fun getGiftRecipients() = giftsRepo.getRecipients()
+    suspend fun sendGift(request: SendGiftRequest) = giftsRepo.sendGift(request)
     suspend fun getGiftHistory() = giftsRepo.getHistory()
     suspend fun getGiftCollection() = giftsRepo.getCollection()
 }
@@ -73,13 +73,14 @@ class SocialViewModel @Inject constructor(
     suspend fun pauseSpace(id: String) = coupleRepo.pauseSpace(id)
     suspend fun resumeSpace(id: String) = coupleRepo.resumeSpace(id)
     suspend fun endSpace(id: String) = coupleRepo.endSpace(id)
+    suspend fun updateSpace(id: String, request: UpdateCoupleSpaceRequest) = coupleRepo.updateSpace(id, request)
     suspend fun getMemories(id: String) = coupleRepo.getMemories(id)
-    suspend fun createMemory(id: String, title: String, body: String, memoryOn: String, place: String = "") =
-        coupleRepo.createMemory(id, title, body, memoryOn, place)
+    suspend fun createMemory(id: String, title: String, body: String, memoryOn: String, place: String, photo: ByteArray? = null) =
+        coupleRepo.createMemory(id, title, body, memoryOn, place, photo)
     suspend fun deleteMemory(memoryId: String) = coupleRepo.deleteMemory(memoryId)
     suspend fun getMilestones(id: String) = coupleRepo.getMilestones(id)
-    suspend fun createMilestone(id: String, title: String, happenedOn: String, description: String = "", recurrence: String = "once") =
-        coupleRepo.createMilestone(id, title, happenedOn, description, recurrence)
+    suspend fun createMilestone(id: String, title: String, happenedOn: String, description: String = "", recurrence: String = "none", category: String = "other") =
+        coupleRepo.createMilestone(id, title, happenedOn, description, recurrence, category)
     suspend fun deleteMilestone(milestoneId: String) = coupleRepo.deleteMilestone(milestoneId)
     suspend fun getGoals(id: String) = coupleRepo.getGoals(id)
     suspend fun createGoal(id: String, title: String, targetOn: String? = null) = coupleRepo.createGoal(id, title, targetOn)
@@ -211,10 +212,10 @@ class WellnessSafetyViewModel @Inject constructor(
     suspend fun getWallet() = gamificationRepo.getWallet()
     suspend fun claimDailyBonus() = gamificationRepo.claimDailyBonus()
     suspend fun getShop() = gamificationRepo.getShop()
-    suspend fun purchaseShopItem(id: String, currency: String = "coins") = gamificationRepo.purchaseShopItem(id, currency)
+    suspend fun purchaseShopItem(id: String, price: Int) = gamificationRepo.purchaseShopItem(id, price)
     suspend fun getLeaderboards(period: String = "weekly") = gamificationRepo.getLeaderboards(period)
     suspend fun getRewards() = gamificationRepo.getRewards()
-    suspend fun claimReward(rewardId: String) = gamificationRepo.claimReward(rewardId)
+    suspend fun claimReward(reward: RewardDto) = gamificationRepo.claimReward(reward)
     suspend fun getLoyaltyStatus() = gamificationRepo.getLoyaltyStatus()
     suspend fun getLoyaltyTransactions() = gamificationRepo.getLoyaltyTransactions()
     suspend fun claimLoyaltyDailyLogin() = gamificationRepo.claimLoyaltyDailyLogin()

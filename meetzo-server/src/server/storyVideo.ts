@@ -22,6 +22,7 @@ function parseFrame(raw: string): Frame | null {
   }
 }
 let rendering = false;
+export class StoryRendererBusy extends Error {}
 
 export function parseStoryVideoEdits(query: Record<string, string>): VideoEdits | false | null {
   const { start, end, muted, look, crop } = query;
@@ -29,15 +30,15 @@ export function parseStoryVideoEdits(query: Record<string, string>): VideoEdits 
   const first = Number(start);
   const last = Number(end);
   if (!start?.trim() || !end?.trim() || !Number.isFinite(first) || !Number.isFinite(last) ||
-      first < 0 || last > 62 || last - first < 1.5 || !Object.hasOwn(filters, look) ||
+      first < 0 || last - first > 62 || last - first < 1.5 || !Object.hasOwn(filters, look) ||
       (muted !== "true" && muted !== "false")) return false;
   const frame = crop === undefined ? undefined : parseFrame(crop);
   if (frame === null) return false;
   return { start: first, end: last, muted: muted === "true", look: look as keyof typeof filters, frame };
 }
 
-export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promise<Buffer> {
-  if (rendering) throw new Error("Video renderer is busy");
+export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promise<{ video: Buffer; poster: Buffer | null }> {
+  if (rendering) throw new StoryRendererBusy("Video renderer is busy");
   rendering = true;
   let work: string | undefined;
   try {
@@ -72,7 +73,14 @@ export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promis
       { timeout: 5000, maxBuffer: 8192, windowsHide: true });
     const duration = Number(probe.stdout.trim());
     if (!Number.isFinite(duration) || duration < 1.0 || duration > 62) throw new Error("Invalid rendered video duration");
-    return await readFile(output);
+    const posterPath = join(work, "poster.jpg");
+    const poster = await run("ffmpeg", [
+      "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
+      "-threads", "1", "-i", output, "-frames:v", "1", "-filter_threads", "1",
+      "-vf", "scale=w='min(480,iw)':h=-2", "-q:v", "4", posterPath,
+    ], { timeout: 7000, maxBuffer: 32_000, windowsHide: true })
+      .then(() => readFile(posterPath)).catch(() => null);
+    return { video: await readFile(output), poster };
   } finally {
     rendering = false;
     if (work) await rm(work, { recursive: true, force: true }).catch(() => {});

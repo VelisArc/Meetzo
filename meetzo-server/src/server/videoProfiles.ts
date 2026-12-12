@@ -6,6 +6,7 @@ import { config } from "../config.js";
 import { getDB, getPhotos, checkRateLimit, json, err, corsHeaders, type AppVariables } from "./env.js";
 import { countryFromLocation, isPremiumActive, nowIso } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
+import { accountRestricted, readSessionAccount } from "./accountAccess.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
@@ -38,7 +39,7 @@ async function ownedStoryPhotoKey(
     if (!isAllowedStoryMediaOrigin(url, requestUrl)) return null;
     const key = decodeURIComponent(url.pathname.slice("/photos/".length));
     if (!key.startsWith(`${uid}/`) || key.includes("..") || key.includes("\\")) return null;
-    const object = await getPhotos().get(key);
+    const object = await getPhotos().head(key);
     return object?.customMetadata?.uid === uid
       && (!expectedKind || object.customMetadata.mediaKind === expectedKind)
       ? key
@@ -46,6 +47,15 @@ async function ownedStoryPhotoKey(
   } catch {
     return null;
   }
+}
+
+async function uploadedVideoPoster(uid: string, media: unknown, requestUrl: string): Promise<string | null> {
+  const key = await ownedStoryPhotoKey(uid, media, requestUrl, "story-video");
+  if (!key) return null;
+  const video = await getPhotos().head(key);
+  const thumbnailKey = video?.customMetadata?.thumbnailKey;
+  if (typeof thumbnailKey !== "string" || !thumbnailKey.startsWith(`${uid}/stories/`)) return null;
+  return "/photos/" + thumbnailKey.split("/").map(encodeURIComponent).join("/");
 }
 
 function isStoryBucketMedia(uid: string, reference: unknown, requestUrl: string): boolean {
@@ -87,6 +97,8 @@ async function activeStoryCloseFriendCount(ownerUid: string): Promise<number> {
 
 async function canViewStory(uid: string, story: StoryAccessRecord): Promise<boolean> {
   if (story.uid === uid) return true;
+  const owner = readSessionAccount(story.uid);
+  if (!owner || accountRestricted(owner)) return false;
   const blocked = await getDB().prepare(`
     SELECT 1 AS blocked
     FROM blocks AS b
@@ -469,7 +481,8 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
     INSERT INTO stories (id, uid, media_url, media_type, thumbnail_url, duration_seconds, caption, background_color, text_overlays_json, stickers_json, music_json, location_text, location_lat, location_lon, visibility, custom_viewers_json, status, created_at, expires_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
   `).bind(
-    id, auth.uid, mediaUrl, mediaType, thumbnailUrl || null, durationSeconds || null, caption, backgroundColor || null,
+    id, auth.uid, mediaUrl, mediaType, thumbnailUrl || (mediaType === "video" ? await uploadedVideoPoster(auth.uid, mediaUrl, c.req.url) : null),
+    durationSeconds || null, caption, backgroundColor || null,
     JSON.stringify(textOverlays), JSON.stringify(stickers), music ? JSON.stringify(music) : null,
     locationText || null, locationLat || null, locationLon || null,
     visibility, JSON.stringify(customViewers), createdAt, expiresAt
@@ -526,9 +539,14 @@ export async function handleUpdateStory(c: Ctx): Promise<Response> {
     const mediaType = body.mediaType === undefined ? "image" : body.mediaType;
     if (mediaType !== "image" && mediaType !== "video") return err("Story media type is invalid", 400);
     const durationSeconds = body.durationSeconds;
-    if (mediaType === "video" && (typeof durationSeconds !== "number" || !Number.isFinite(durationSeconds) || durationSeconds < 3 || durationSeconds > 60)) return err("Video duration must be between 3 and 60 seconds", 400);
+    if (mediaType === "video" && (typeof durationSeconds !== "number" || !Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > 65)) {
+      return err("Video duration must be between 1 and 65 seconds", 400);
+    }
     updates.push("media_url = ?", "media_type = ?", "thumbnail_url = ?", "duration_seconds = ?");
-    values.push(body.mediaUrl.trim(), mediaType, typeof body.thumbnailUrl === "string" && body.thumbnailUrl.trim() ? body.thumbnailUrl.trim().slice(0, 2048) : null, mediaType === "video" ? durationSeconds : null);
+    const thumbnail = typeof body.thumbnailUrl === "string" && body.thumbnailUrl.trim()
+      ? body.thumbnailUrl.trim().slice(0, 2048)
+      : mediaType === "video" ? await uploadedVideoPoster(auth.uid, body.mediaUrl, c.req.url) : null;
+    values.push(body.mediaUrl.trim(), mediaType, thumbnail, mediaType === "video" ? durationSeconds : null);
   }
   if (Object.prototype.hasOwnProperty.call(body, "caption")) {
     if (typeof body.caption !== "string" || body.caption.length > 2000) return err("Story caption must be 2000 characters or fewer", 400);
@@ -572,6 +590,11 @@ export async function handleUpdateStory(c: Ctx): Promise<Response> {
   return json({ ok: true, storyId });
 }
 
+function readStoryJson(value: unknown): unknown {
+  try { return typeof value === "string" ? JSON.parse(value) as unknown : null; }
+  catch { return null; }
+}
+
 export async function handleGetStories(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
@@ -599,10 +622,14 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
   }
   sql += ` AND (
     s.uid = ?
-    OR NOT EXISTS (
-      SELECT 1 FROM blocks AS b
-      WHERE (b.blocker_uid = s.uid AND b.blocked_uid = ?)
-         OR (b.blocker_uid = ? AND b.blocked_uid = s.uid)
+    OR (
+      COALESCE(p.moderation_status, 'clear') != 'banned'
+      AND (p.moderation_status IS NOT 'suspended' OR julianday(p.suspended_until) <= julianday('now'))
+      AND NOT EXISTS (
+        SELECT 1 FROM blocks AS b
+        WHERE (b.blocker_uid = s.uid AND b.blocked_uid = ?)
+           OR (b.blocker_uid = ? AND b.blocked_uid = s.uid)
+      )
     )
   )`;
   params.push(auth.uid, auth.uid, auth.uid);
@@ -674,15 +701,15 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
     ...(s.visibility === "close_friends" || s.media_type === "video" || isStoryBucketMedia(String(s.uid), s.media_url, c.req.url) ? {
       media_url: `/api/stories/${encodeURIComponent(String(s.id))}/media`,
     } : {}),
-    ...(s.visibility === "close_friends" ? {
+    ...(s.visibility === "close_friends" || isStoryBucketMedia(String(s.uid), s.thumbnail_url, c.req.url) ? {
       thumbnail_url: s.thumbnail_url ? `/api/stories/${encodeURIComponent(String(s.id))}/media?variant=thumbnail` : null,
     } : {}),
     visibility: s.visibility === "public"
       ? (isPremiumActive({ plan_tier: String(ownerPlanTier || ""), premium_status: String(ownerPremiumStatus || ""), premium_expires_at: typeof ownerPremiumExpiresAt === "string" ? ownerPremiumExpiresAt : null }) ? "global" : "country")
       : s.visibility,
-    textOverlays: JSON.parse(s.text_overlays_json as string || '[]'),
-    stickers: JSON.parse(s.stickers_json as string || '[]'),
-    music: s.music_json ? JSON.parse(s.music_json as string) : null,
+    textOverlays: readStoryJson(s.text_overlays_json) || [],
+    stickers: readStoryJson(s.stickers_json) || [],
+    music: readStoryJson(s.music_json),
     viewed: views.has(s.id as string)
   }));
 
@@ -707,7 +734,7 @@ export async function handleStoryMedia(c: Ctx): Promise<Response> {
   const expectedKind = variant === "thumbnail_url" || story.media_type !== "video" ? "story-private-image" : "story-video";
   const key = await ownedStoryPhotoKey(story.uid, story.media_ref, c.req.url, expectedKind);
   if (!key) return err("Story media not found", 404);
-  const object = await getPhotos().get(key);
+  const object = await getPhotos().get(key, { range: c.req.header("range") });
   if (!object) return err("Story media not found", 404);
   const headers: Record<string, string> = {
     ...corsHeaders(c.req.header("origin")),
@@ -715,7 +742,18 @@ export async function handleStoryMedia(c: Ctx): Promise<Response> {
     "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
     "Cross-Origin-Resource-Policy": "same-site",
     "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "bytes",
   };
+  if (object.rangeNotSatisfiable) {
+    headers["Content-Range"] = `bytes */${object.size}`;
+    return new Response(null, { status: 416, headers });
+  }
+  if (object.range) {
+    const { start, end } = object.range;
+    headers["Content-Range"] = `bytes ${start}-${end}/${object.size}`;
+    headers["Content-Length"] = String(end - start + 1);
+    return new Response(object.body, { status: 206, headers });
+  }
   if (typeof object.size === "number") headers["Content-Length"] = String(object.size);
   return new Response(object.body, { status: 200, headers });
 }

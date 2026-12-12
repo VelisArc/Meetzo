@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "수락",
     "activeBadge": "활성",
     "addGoal": "목표 추가",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "모먼트",
-    "subtitle": "연결된 사람들과 작은 순간을 공유하세요. 스토리는 24시간 후 사라집니다.",
+    "subtitle": "연결된 사람들과 작은 순간을 공유하세요. 스토리는 48시간 후 사라집니다.",
     "yourStory": "내 스토리",
     "addStory": "스토리 추가",
     "addPhoto": "사진 추가",
@@ -3201,7 +3202,7 @@
     "composeTitle": "스토리 만들기",
     "selectedPhoto": "선택한 사진",
     "choosePhoto": "사진 선택",
-    "imageOnly": "사진 스토리는 24시간 동안 표시됩니다.",
+    "imageOnly": "사진 스토리는 48시간 동안 표시됩니다.",
     "changePhoto": "사진 변경",
     "captionLabel": "캡션",
     "captionPlaceholder": "간단한 설명을 추가하세요…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "이 스토리는 모든 Meetzo 멤버에게 표시됩니다.",
     "posting": "스토리 게시 중…",
     "postStory": "스토리 게시",
-    "posted": "스토리가 게시되었습니다. 24시간 후 사라집니다.",
+    "posted": "스토리가 게시되었습니다. 48시간 후 사라집니다.",
     "postFailed": "스토리를 게시하지 못했습니다. 다시 시도하세요.",
     "replySent": "답장을 보냈습니다.",
     "replyFailed": "답장을 보내지 못했습니다.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "실험을 불러오는 중...",
     "assign": "할당",
     "defaultKeyName": "새 API 키"
+  },
+  "giftsHub": {
+    "title": "가상 선물",
+    "catalog": "스티커",
+    "inventory": "보관함",
+    "balance": "선물 크레딧 {amount}개",
+    "credits": "크레딧 {amount}개",
+    "connections": "연결된 사람",
+    "choose": "받을 사람 선택",
+    "recipientUid": "받는 사람 UID",
+    "note": "메시지(선택 사항)",
+    "empty": "아직 아무것도 없습니다.",
+    "sent": "보냄",
+    "received": "받음"
   },
   "wallet": {
     "title": "내 지갑",

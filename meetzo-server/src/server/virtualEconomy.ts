@@ -2046,49 +2046,17 @@ export function registerVirtualEconomyRoutes(app: {
     return json({ success: true, outTransaction: result.outTransaction, inTransaction: result.inTransaction }, 200, c.req.header("origin"));
   });
 
-  // Shop
+  // Compatibility for installed clients that still link to the retired shop.
   app.get("/api/economy/shop", async (c) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
-    
-    const category = c.req.query("category") as VirtualItem["category"] | undefined;
-    const currencyId = c.req.query("currencyId");
-    const maxPrice = c.req.query("maxPrice") ? parseInt(c.req.query("maxPrice")!) : undefined;
-    const limit = parseInt(c.req.query("limit") || "50");
-    const offset = parseInt(c.req.query("offset") || "0");
-
-    const items = await getShopItems({ category, currencyId, maxPrice, limit, offset });
-    return json(items, 200, c.req.header("origin"));
+    if (!c.get("user")) return err("Unauthorized", 401, c.req.header("origin"));
+    return json([], 200, c.req.header("origin"));
   });
-
-  app.get("/api/economy/shop/:itemId", async (c) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
-    
-    const itemId = c.req.param("itemId");
-    const items = await getShopItems({ category: undefined }); // Would filter by ID
-    const item = items.find(i => i.id === itemId);
-    if (!item) return err("Item not found", 404, c.req.header("origin"));
-    
-    return json(item, 200, c.req.header("origin"));
-  });
-
-  app.post("/api/economy/purchase", async (c) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
-    
-    const body = await c.req.json().catch(() => ({}));
-    const { itemId, quantity, currencyId, metadata } = body;
-    
-    if (!itemId || !quantity || quantity <= 0) {
-      return err("itemId and positive quantity required", 400, c.req.header("origin"));
-    }
-
-    const result = await purchaseItem(auth.uid, itemId, quantity, { currencyId, metadata });
-    if (!result.success) return err(result.error || "Purchase failed", 400, c.req.header("origin"));
-    
-    return json({ success: true, transaction: result.transaction, inventoryItems: result.inventoryItems }, 201, c.req.header("origin"));
-  });
+  const shopClosed = async (c: AppContext) => {
+    if (!c.get("user")) return err("Unauthorized", 401, c.req.header("origin"));
+    return err("The Virtual Items Shop has closed", 410, c.req.header("origin"));
+  };
+  app.get("/api/economy/shop/:itemId", shopClosed);
+  app.post("/api/economy/purchase", shopClosed);
 
   // Inventory
   app.get("/api/economy/inventory", async (c) => {
@@ -2101,22 +2069,7 @@ export function registerVirtualEconomyRoutes(app: {
   });
 
   // Gifts
-  app.post("/api/economy/gift", async (c) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
-    
-    const body = await c.req.json().catch(() => ({}));
-    const { toUid, itemId, quantity, message, isAnonymous, inventoryId } = body;
-    
-    if (!toUid || !itemId || !quantity || quantity <= 0) {
-      return err("toUid, itemId, and positive quantity required", 400, c.req.header("origin"));
-    }
-
-    const result = await sendGift(auth.uid, toUid, itemId, quantity, { message, isAnonymous, inventoryId });
-    if (!result.success) return err(result.error || "Gift failed", 400, c.req.header("origin"));
-    
-    return json({ success: true, gift: result.gift }, 201, c.req.header("origin"));
-  });
+  app.post("/api/economy/gift", shopClosed);
 
   app.get("/api/economy/gifts/received", async (c) => {
     const auth = c.get("user");

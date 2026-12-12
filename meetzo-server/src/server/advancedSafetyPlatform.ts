@@ -644,12 +644,12 @@ async function applyModerationAction(action: ModerationAction): Promise<void> {
         const until = new Date(Date.now() + action.duration * 60 * 60 * 1000).toISOString();
         await db.prepare("UPDATE profiles SET moderation_status = 'suspended', suspended_until = ? WHERE uid = ?")
           .bind(until, action.targetUid).run();
-        await revokeLiveSessions([action.targetUid]);
+        await revokeLiveSessions([action.targetUid], "account_suspended");
       }
       break;
     case "perm_ban":
       await db.prepare("UPDATE profiles SET moderation_status = 'banned' WHERE uid = ?").bind(action.targetUid).run();
-      await revokeLiveSessions([action.targetUid]);
+      await revokeLiveSessions([action.targetUid], "account_suspended");
       break;
     case "shadow_ban":
       await db.prepare("UPDATE profiles SET shadow_banned = 1 WHERE uid = ?").bind(action.targetUid).run();
@@ -851,11 +851,11 @@ export async function handleMitigateThreat(c: Ctx): Promise<Response> {
       case "suspend":
         await db.prepare("UPDATE profiles SET moderation_status = 'suspended', suspended_until = ? WHERE uid = ?")
           .bind(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), uid).run();
-        await revokeLiveSessions([uid]);
+        await revokeLiveSessions([uid], "account_suspended");
         break;
       case "ban":
         await db.prepare("UPDATE profiles SET moderation_status = 'banned' WHERE uid = ?").bind(uid).run();
-        await revokeLiveSessions([uid]);
+        await revokeLiveSessions([uid], "account_suspended");
         break;
       case "require_verification":
         await db.prepare("UPDATE profiles SET verification_required = 1 WHERE uid = ?").bind(uid).run();

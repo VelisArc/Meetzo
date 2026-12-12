@@ -45,6 +45,17 @@ function safeKey(key: string): string {
   return normalized;
 }
 
+function singleByteRange(header: string, size: number): { start: number; end: number } | null {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  if (!match || (!match[1] && !match[2]) || size <= 0) return null;
+  const first = match[1] ? Number(match[1]) : null;
+  const last = match[2] ? Number(match[2]) : null;
+  if ((first !== null && !Number.isSafeInteger(first)) || (last !== null && !Number.isSafeInteger(last))) return null;
+  if (first === null) return last && last > 0 ? { start: Math.max(0, size - last), end: size - 1 } : null;
+  const end = Math.min(last ?? size - 1, size - 1);
+  return first <= end ? { start: first, end } : null;
+}
+
 function mimeForKey(key: string): string {
   return MIME_BY_EXT[path.extname(key).toLowerCase()] || "application/octet-stream";
 }
@@ -151,7 +162,7 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
     return this.objectMeta(normalized, stat);
   }
 
-  async get(key: string): Promise<any | null> {
+  async get(key: string, options?: { range?: string }): Promise<any | null> {
     const normalized = safeKey(key);
     const file = this.filePath(normalized);
     let stat: fs.Stats;
@@ -163,9 +174,12 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
     }
     const meta = await this.objectMeta(normalized, stat);
     const contentType = String((meta.httpMetadata as { contentType?: string })?.contentType || mimeForKey(normalized));
+    const range = options?.range ? singleByteRange(options.range, stat.size) : undefined;
+    if (range === null) return { ...meta, body: null, rangeNotSatisfiable: true };
     return {
       ...meta,
-      body: Readable.toWeb(fs.createReadStream(file)),
+      range,
+      body: Readable.toWeb(fs.createReadStream(file, range)),
       arrayBuffer: async () => {
         const buf = await fsp.readFile(file);
         return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);

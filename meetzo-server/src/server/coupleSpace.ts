@@ -12,7 +12,8 @@
 import { handleCoupleRanking, handleCoupleRankingConsent } from "./coupleRanking.js";
 import crypto from "node:crypto";
 import type { Context } from "hono";
-import { getDB, checkRateLimit, type AppVariables } from "./env.js";
+import { bodyLimit } from "hono/body-limit";
+import { getDB, getPhotos, corsHeaders, checkRateLimit, type AppVariables } from "./env.js";
 import { createNotification } from "./notifications.js";
 import { requireAdminAccess } from "./adminAccess.js";
 import { grantAchievementByKey } from "./gamification.js";
@@ -39,6 +40,9 @@ const GOAL_CATEGORIES = ["bucket_list", "travel", "date_idea", "home", "growth",
 const GOAL_STATUSES = ["idea", "planned", "in_progress", "done", "dropped"] as const;
 const CHECKIN_MOODS = ["great", "good", "okay", "low", "hard"] as const;
 const WEEK_MS = 7 * 86_400_000;
+const MEMORY_PHOTO_LIMIT = 1_800_000;
+const MEMORY_PHOTO_PREFIX = "couple-memories/";
+const MEMORY_PHOTO_MIME: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 const safeJson = <T>(value: unknown, fallback: T): T => {
   try {
@@ -658,7 +662,7 @@ function serializeMemory(row: Record<string, unknown>) {
     memoryOn: String(row.memory_on),
     mood: String(row.mood),
     place: String(row.place || ""),
-    photoUrl: row.photo_url ? String(row.photo_url) : null,
+    photoUrl: memoryPhotoKey(row.photo_url) ? `/api/couple/memories/${encodeURIComponent(String(row.id))}/photo` : row.photo_url || null,
     tags: safeJson<string[]>(row.tags_json, []),
     createdByUid: String(row.created_by_uid),
     createdAt: String(row.created_at),
@@ -1191,14 +1195,17 @@ async function handlePause(c: Ctx, action: "pause" | "resume"): Promise<Response
   const access = await spaceAccess(auth.uid, spaceId);
   if (!access) return fail(c, "Couple space not found", 404);
   if (!(await rate(auth.uid, `space-${action}`, 10, 3_600_000))) return fail(c, "Too many attempts. Try again later.", 429);
+  if (access.member.consent !== "accepted") return fail(c, "Both members must accept this space", 403);
   const from = action === "pause" ? "active" : "paused";
   const to = action === "pause" ? "paused" : "active";
-  if (access.space.status !== from) return fail(c, `This space cannot be ${action}d from its current state`, 409);
+  if (access.space.status === to) return json(c, { ok: true, status: to });
+  if (access.space.status !== from) return fail(c, "This space cannot change status right now", 409);
   const stamp = nowIso();
-  await getDB()
+  const changed = await getDB()
     .prepare("UPDATE couple_spaces SET status = ?, updated_at = ? WHERE id = ? AND status = ?")
     .bind(to, stamp, spaceId, from)
     .run();
+  if (Number(changed.meta?.changes ?? 0) !== 1) return fail(c, "This space has changed. Refresh it and try again.", 409);
   await recordActivity(spaceId, auth.uid, action === "pause" ? "space_paused" : "space_resumed", "space", spaceId, action === "pause" ? "Couple space paused" : "Couple space resumed");
   const partner = await partnerUid(spaceId, auth.uid);
   if (partner) {
@@ -1387,6 +1394,16 @@ async function handleMilestone(c: Ctx): Promise<Response> {
 // Memories
 // ---------------------------------------------------------------------------
 
+function memoryPhotoKey(value: unknown): string | null {
+  return typeof value === "string" && value.startsWith(MEMORY_PHOTO_PREFIX) ? value : null;
+}
+
+function validMemoryImage(mime: string, bytes: Buffer): boolean {
+  if (mime === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mime === "image/png") return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  return mime === "image/webp" && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
+}
+
 async function handleMemories(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
@@ -1406,34 +1423,49 @@ async function handleMemories(c: Ctx): Promise<Response> {
   if (c.req.method !== "POST") return fail(c, "Method not allowed", 405);
   if (access.space.status !== "active") return fail(c, "This couple space is read-only", 409);
   if (!(await rate(auth.uid, "memory-create", 30, 60_000))) return fail(c, "Too many updates. Slow down.", 429);
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const multipart = c.req.header("content-type")?.startsWith("multipart/form-data") === true;
+  const parsed = multipart ? await c.req.parseBody().catch(() => null) : await c.req.json().catch(() => null);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fail(c, "Invalid memory", 400);
+  const body = parsed as Record<string, unknown>;
   const title = cleanText(body.title, 120);
   if (!title) return fail(c, "A title is required", 400);
-  const memoryOn = normalizeDate(body.memoryOn) || todayIso();
+  const memoryOn = body.memoryOn ? normalizeDate(body.memoryOn) : todayIso();
+  if (!memoryOn) return fail(c, "A valid date is required", 400);
   const mood = isOneOf(MEMORY_MOODS, body.mood) ? body.mood : "happy";
   const tags = Array.isArray(body.tags)
     ? body.tags.filter((tag): tag is string => typeof tag === "string").map((tag) => cleanText(tag, 30)).filter(Boolean).slice(0, 8)
     : [];
   const id = crypto.randomUUID();
   const stamp = nowIso();
-  await db.prepare(
-    `INSERT INTO couple_memories
-      (id, space_id, title, body, memory_on, mood, place, photo_url, tags_json, created_by_uid, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).bind(
-    id,
-    spaceId,
-    title,
-    cleanText(body.body, 4000),
-    memoryOn,
-    mood,
-    cleanText(body.place, 160),
-    safeHttpsUrl(body.photoUrl, 1000),
-    JSON.stringify(tags),
-    auth.uid,
-    stamp,
-    stamp,
-  ).run();
+  let key: string | null = null;
+  if (body.file !== undefined) {
+    const photo = body.file;
+    if (!(photo instanceof File) || !MEMORY_PHOTO_MIME[photo.type] || photo.size < 32 || photo.size > MEMORY_PHOTO_LIMIT) {
+      return fail(c, "Choose a JPEG, PNG or WebP photo up to 1.8 MB.", 400);
+    }
+    const bytes = Buffer.from(await photo.arrayBuffer());
+    if (!validMemoryImage(photo.type, bytes)) return fail(c, "The photo does not match its file type.", 400);
+    key = `${MEMORY_PHOTO_PREFIX}${spaceId}/${id}.${MEMORY_PHOTO_MIME[photo.type]}`;
+    await getPhotos().put(key, bytes, { httpMetadata: { contentType: photo.type }, customMetadata: { private: "true" } });
+  }
+  try {
+    const created = await db.prepare(
+      `INSERT INTO couple_memories
+        (id, space_id, title, body, memory_on, mood, place, photo_url, tags_json, created_by_uid, created_at, updated_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM couple_spaces WHERE id = ? AND status = 'active')`,
+    ).bind(
+      id, spaceId, title, cleanText(body.body, 4000), memoryOn, mood, cleanText(body.place, 160),
+      key ?? safeHttpsUrl(body.photoUrl, 1000), JSON.stringify(tags), auth.uid, stamp, stamp, spaceId,
+    ).run();
+    if (Number(created.meta?.changes) !== 1) {
+      if (key) await getPhotos().delete(key);
+      return fail(c, "This couple space is read-only", 409);
+    }
+  } catch (error) {
+    if (key) await getPhotos().delete(key).catch(() => {});
+    throw error;
+  }
   const total = await db.prepare("SELECT COUNT(*) AS total FROM couple_memories WHERE space_id = ?").bind(spaceId).first<{ total: number }>();
   const members = await membersOf(spaceId);
   const accepted = members.filter((member) => member.consent === "accepted").map((member) => member.uid);
@@ -1463,6 +1495,25 @@ async function memoryAccess(uid: string, memoryId: string): Promise<{ spaceId: s
   const access = await spaceAccess(uid, String(row.space_id));
   if (!access) return null;
   return { spaceId: String(row.space_id), row, access };
+}
+
+async function handleMemoryPhoto(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  const found = await memoryAccess(auth.uid, c.req.param("id") || "");
+  const key = memoryPhotoKey(found?.row.photo_url);
+  if (!found || found.access.member.consent !== "accepted" || !key) return fail(c, "Photo unavailable", 404);
+  const photo = await getPhotos().get(key);
+  if (!photo) return fail(c, "Photo unavailable", 404);
+  return new Response(photo.body, {
+    headers: {
+      ...corsHeaders(c.req.header("origin")),
+      "Content-Type": photo.httpMetadata?.contentType || "application/octet-stream",
+      "Content-Length": String(photo.size),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 async function handleMemory(c: Ctx): Promise<Response> {
@@ -1521,12 +1572,16 @@ async function handleMemory(c: Ctx): Promise<Response> {
     updates.push("updated_at = ?");
     params.push(stamp);
     await db.prepare(`UPDATE couple_memories SET ${updates.join(", ")} WHERE id = ?`).bind(...params, id).run();
+    const replaced = "photoUrl" in body ? memoryPhotoKey(found.row.photo_url) : null;
+    if (replaced) await getPhotos().delete(replaced).catch(() => {});
     await recordActivity(found.spaceId, auth.uid, "memory_updated", "memory", id, `Memory updated: ${title}`);
     const fresh = await db.prepare("SELECT * FROM couple_memories WHERE id = ?").bind(id).first<Record<string, unknown>>();
     return json(c, { memory: fresh ? serializeMemory(fresh) : null });
   }
   if (c.req.method === "DELETE") {
     await db.prepare("DELETE FROM couple_memories WHERE id = ?").bind(id).run();
+    const key = memoryPhotoKey(found.row.photo_url);
+    if (key) await getPhotos().delete(key).catch(() => {});
     await recordActivity(found.spaceId, auth.uid, "memory_deleted", "memory", id, "Memory removed");
     return json(c, { ok: true });
   }
@@ -2188,7 +2243,10 @@ export function registerCoupleSpaceRoutes(app: any): void {
   app.delete("/api/couple/milestones/:id", handleMilestone);
 
   app.get("/api/couple/spaces/:id/memories", handleMemories);
-  app.post("/api/couple/spaces/:id/memories", handleMemories);
+  app.post("/api/couple/spaces/:id/memories", bodyLimit({
+    maxSize: MEMORY_PHOTO_LIMIT + 50_000, onError: (c) => c.json({ error: "Memory upload is too large" }, 413),
+  }), handleMemories);
+  app.get("/api/couple/memories/:id/photo", handleMemoryPhoto);
   app.patch("/api/couple/memories/:id", handleMemory);
   app.delete("/api/couple/memories/:id", handleMemory);
 

@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,33 +39,37 @@ fun FreeUserBannerAd(modifier: Modifier = Modifier) {
     val adSize = remember(activity, screenWidthDp) {
         AdSize.getLargeAnchoredAdaptiveBannerAdSize(activity, screenWidthDp)
     }
-    val adView = remember(activity, adUnitId) { AdView(activity) }
+    val adView = remember(activity, adUnitId, adSize) { AdView(activity) }
+    var loaded by remember(adView) { mutableStateOf(false) }
 
-    Box(
-        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        AndroidView(
-            modifier = Modifier.wrapContentSize(),
-            factory = { adView }
-        )
-    }
-
-    LaunchedEffect(adView, adUnitId, adSize) {
+    DisposableEffect(adView) {
+        var active = true
         adView.loadAd(
             BannerAdRequest.Builder(adUnitId, adSize).build(),
             object : AdLoadCallback<BannerAd> {
-                override fun onAdLoaded(ad: BannerAd) = Unit
+                override fun onAdLoaded(ad: BannerAd) {
+                    if (active) loaded = true
+                }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
+                    if (active) loaded = false
                     if (BuildConfig.DEBUG) Log.d("MeetzoAds", "Banner not available: ${adError.message}")
                 }
             }
         )
+        onDispose {
+            active = false
+            adView.destroy()
+        }
     }
 
-    DisposableEffect(adView) {
-        onDispose { adView.destroy() }
+    if (loaded) {
+        Box(
+            modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AndroidView(modifier = Modifier.wrapContentSize(), factory = { adView })
+        }
     }
 }
 

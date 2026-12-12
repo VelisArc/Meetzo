@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "接受",
     "activeBadge": "进行中",
     "addGoal": "添加目标",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "动态",
-    "subtitle": "与你的联系人分享小时刻。故事将在 24 小时后消失。",
+    "subtitle": "与你的联系人分享小时刻。故事将在 48 小时后消失。",
     "yourStory": "我的故事",
     "addStory": "添加故事",
     "addPhoto": "添加照片",
@@ -3201,7 +3202,7 @@
     "composeTitle": "创建故事",
     "selectedPhoto": "已选照片",
     "choosePhoto": "选择照片",
-    "imageOnly": "照片故事会保留 24 小时。",
+    "imageOnly": "照片故事会保留 48 小时。",
     "changePhoto": "更换照片",
     "captionLabel": "说明文字",
     "captionPlaceholder": "添加一些背景信息…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "所有 Meetzo 成员都可以看到这个故事。",
     "posting": "正在发布故事…",
     "postStory": "发布故事",
-    "posted": "故事已发布。将在 24 小时后消失。",
+    "posted": "故事已发布。将在 48 小时后消失。",
     "postFailed": "无法发布故事。请重试。",
     "replySent": "回复已发送。",
     "replyFailed": "无法发送你的回复。",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "正在加载实验...",
     "assign": "分配",
     "defaultKeyName": "新建 API 密钥"
+  },
+  "giftsHub": {
+    "title": "虚拟礼物",
+    "catalog": "贴纸",
+    "inventory": "收藏",
+    "balance": "{amount} 礼物点数",
+    "credits": "{amount} 点数",
+    "connections": "联系人",
+    "choose": "选择联系人",
+    "recipientUid": "收件人 UID",
+    "note": "留言（可选）",
+    "empty": "暂时没有内容。",
+    "sent": "已发送",
+    "received": "已接收"
   },
   "wallet": {
     "title": "我的钱包",

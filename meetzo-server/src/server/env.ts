@@ -102,7 +102,7 @@ export interface D1Result<T = unknown> {
 
 export interface R2BucketAdapter {
   put(key: string, value: unknown, options?: unknown): Promise<unknown>;
-  get(key: string): Promise<any | null>;
+  get(key: string, options?: { range?: string }): Promise<any | null>;
   head(key: string): Promise<any | null>;
   delete(keys: string | string[]): Promise<void>;
   list(options?: unknown): Promise<{ objects: any[]; truncated: boolean; cursor?: string }>;

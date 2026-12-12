@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Accepter",
     "activeBadge": "Actif",
     "addGoal": "Ajouter un objectif",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "Moments",
-    "subtitle": "Partagez de petits moments avec vos contacts. Les stories disparaissent après 24 heures.",
+    "subtitle": "Partagez de petits moments avec vos contacts. Les stories disparaissent après 48 heures.",
     "yourStory": "Votre story",
     "addStory": "Ajouter une story",
     "addPhoto": "Ajouter une photo",
@@ -3201,7 +3202,7 @@
     "composeTitle": "Créer une story",
     "selectedPhoto": "Photo sélectionnée",
     "choosePhoto": "Choisir une photo",
-    "imageOnly": "Les stories photo restent 24 heures.",
+    "imageOnly": "Les stories photo restent 48 heures.",
     "changePhoto": "Changer la photo",
     "captionLabel": "Légende",
     "captionPlaceholder": "Ajoutez un peu de contexte…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "Cette story est visible par tous les membres de Meetzo.",
     "posting": "Publication de la story…",
     "postStory": "Publier la story",
-    "posted": "Story publiée. Elle disparaîtra après 24 heures.",
+    "posted": "Story publiée. Elle disparaîtra après 48 heures.",
     "postFailed": "Impossible de publier la story. Réessayez.",
     "replySent": "Réponse envoyée.",
     "replyFailed": "Impossible d’envoyer votre réponse.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "Chargement des expériences...",
     "assign": "Attribuer",
     "defaultKeyName": "Nouvelle clé API"
+  },
+  "giftsHub": {
+    "title": "Cadeaux virtuels",
+    "catalog": "Autocollants",
+    "inventory": "Inventaire",
+    "balance": "{amount} crédits cadeaux",
+    "credits": "{amount} crédits",
+    "connections": "Relations",
+    "choose": "Choisir une relation",
+    "recipientUid": "UID du destinataire",
+    "note": "Message (facultatif)",
+    "empty": "Il n’y a encore rien ici.",
+    "sent": "Envoyé",
+    "received": "Reçu"
   },
   "wallet": {
     "title": "Mon portefeuille",

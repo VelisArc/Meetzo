@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { once } from "node:events";
 import { Hono } from "hono";
+import { WebSocket, WebSocketServer } from "ws";
 import type { AppVariables } from "../src/server/env.js";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "meetzo-fixes-"));
@@ -14,11 +16,20 @@ process.env.JWT_SECRET = "test-jwt-secret-must-be-set-0123456789";
 process.env.REFRESH_SECRET = "test-refresh-secret-must-be-set-012345";
 process.env.INTERNAL_SECRET = "test-internal-secret-must-be-set-01234";
 process.env.OTP_SECRET = "test-otp-secret-must-be-set-0123456789";
+process.env.AI_PROVIDER = "disabled-for-test";
 
 const { runMigrations } = await import("../src/migrate.js");
-const { getDB, closeDB } = await import("../src/server/env.js");
+const { getDB, closeDB, getPhotos } = await import("../src/server/env.js");
 const { registerEcosystemRoutes } = await import("../src/server/ecosystem.js");
 const { registerGamificationRoutes } = await import("../src/server/gamification.js");
+const { registerVirtualGiftsRoutes } = await import("../src/server/virtualGifts.js");
+const { registerAIConversationRoutes } = await import("../src/server/aiConversation.js");
+const { registerCoupleSpaceRoutes } = await import("../src/server/coupleSpace.js");
+const { registerVideoProfilesRoutes } = await import("../src/server/videoProfiles.js");
+const { handleAdminUserUpdate, handlePhotoServe } = await import("../src/server/api.js");
+const { optionalUser, requireUser, handleAuthMe, handleAuthToken, handlePasswordLogin } = await import("../src/server/auth.js");
+const { hashPassword } = await import("../src/server/passwords.js");
+const { createChatServer } = await import("../src/server/chat.js");
 const {
   awardLoyaltyPoints,
   processDailyLogin,
@@ -176,7 +187,7 @@ assert.deepEqual(
   Object.fromEntries(catalog.items.map((item) => [item.id, item.coin_price])),
   { shop_boost_2h: 500, shop_boost_6h: 1250, shop_super_likes_3: 900, shop_super_likes_10: 2500, shop_vip_pass_7d: 6000 },
 );
-assert.equal(catalog.items.find((item) => item.id === trialId)?.gem_price, 90);
+assert.equal(catalog.items.find((item) => item.id === trialId)?.gem_price, null);
 assert.equal(catalog.items.find((item) => item.id === trialId)?.maxPerUser, 1);
 const seedWallet = db.raw.prepare(`INSERT INTO user_wallets (uid, coins_balance, gems_balance, updated_at) VALUES (?, 12000, 200, CURRENT_TIMESTAMP)
   ON CONFLICT(uid) DO UPDATE SET coins_balance = excluded.coins_balance, gems_balance = excluded.gems_balance`);
@@ -196,16 +207,16 @@ assert.deepEqual(db.raw.prepare("SELECT coins_balance, gems_balance FROM user_wa
   { coins_balance: 12000, gems_balance: 200 });
 assert.equal(db.raw.prepare("SELECT premium_status FROM profiles WHERE uid = ?").pluck().get("user-loyalty-1"), "inactive");
 
-const attempts = await Promise.all([buyTrial("coins"), buyTrial("gems")]);
+assert.equal((await buyTrial("gems")).status, 400);
+const attempts = await Promise.all([buyTrial("coins"), buyTrial("coins")]);
 assert.deepEqual(attempts.map((response) => response.status).sort(), [200, 400]);
-const winningCurrency = attempts[0].ok ? "coins" : "gems";
 const profile = db.raw.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").get("user-loyalty-1") as
   { plan_tier: string; premium_status: string; premium_expires_at: string };
 assert.equal(profile.plan_tier, "premium_weekly");
 assert.equal(profile.premium_status, "active");
 assert.ok(Math.abs(Date.parse(profile.premium_expires_at) - Date.now() - 7 * 86400000) < 30_000);
 assert.deepEqual(db.raw.prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").get("user-loyalty-1"),
-  winningCurrency === "coins" ? { coins_balance: 6000, gems_balance: 200 } : { coins_balance: 12000, gems_balance: 110 });
+  { coins_balance: 6000, gems_balance: 200 });
 assert.equal(db.raw.prepare("SELECT COUNT(*) FROM wallet_transactions WHERE uid = ? AND reference_id = ?").pluck()
   .get("user-loyalty-1", trialId), 1);
 
@@ -215,6 +226,195 @@ assert.equal((await buyTrial("coins")).status, 400);
 const history = await (await shop.request("/api/gamification/shop")).json() as typeof catalog;
 assert.equal(history.items.find((item) => item.id === trialId)?.purchasedQuantity, 1);
 assert.equal((await buyTrial("coins", 1, "user-loyalty-2")).status, 200);
+
+const rewardCatalog = await (await shop.request("/api/gamification/rewards")).json() as {
+  rewards: Array<{ id: string; cost_xp: number; cost_coins: number }>;
+};
+assert.equal(rewardCatalog.rewards.find((item: { id: string }) => item.id === "reward_starter_coins").cost_xp, 1000);
+assert.equal(rewardCatalog.rewards.find((item: { id: string }) => item.id === "reward_super_like_pair").cost_coins, 6000);
+const lowXp = await shop.request("/api/gamification/rewards/reward_starter_coins/claim", { method: "POST" });
+assert.equal(lowXp.status, 402);
+assert.equal((await lowXp.json() as { currency: string }).currency, "xp");
+assert.equal((await shop.request("/api/gamification/rewards/reward_starter_coins/claim", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ costXp: 100, costCoins: 0 }),
+})).status, 409, "a stale price cannot debit the account");
+
+db.raw.prepare("INSERT INTO user_streaks (uid, total_xp, level, xp_to_next_level, updated_at) VALUES (?, 0, 2, 1500, ?) ON CONFLICT(uid) DO UPDATE SET total_xp=0, level=2, xp_to_next_level=1500")
+  .run("user-loyalty-1", now);
+assert.equal((await shop.request("/api/gamification/rewards/reward_starter_coins/claim", { method: "POST" })).status, 200);
+assert.equal(db.raw.prepare("SELECT claim_count FROM user_claimed_rewards WHERE uid=? AND reward_id='reward_starter_coins'").pluck().get("user-loyalty-1"), 1);
+assert.equal(db.raw.prepare("SELECT coins_balance FROM user_wallets WHERE uid=?").pluck().get("user-loyalty-1"), 6200);
+
+db.raw.exec("UPDATE rewards_catalog SET stock = 1 WHERE id = 'reward_super_like_pair'");
+const claims = await Promise.all(["user-loyalty-1", "user-loyalty-2"].map((uid) =>
+  shop.request("/api/gamification/rewards/reward_super_like_pair/claim", { method: "POST", headers: { "X-Test-User": uid } })));
+assert.deepEqual(claims.map((response) => response.status).sort(), [200, 409]);
+assert.equal(db.raw.prepare("SELECT SUM(claim_count) FROM user_claimed_rewards WHERE reward_id='reward_super_like_pair'").pluck().get(), 1);
+
+const gifts = new Hono<{ Variables: AppVariables }>();
+gifts.use("*", async (c, next) => { c.set("user", { uid: "user-loyalty-1" }); await next(); });
+registerVirtualGiftsRoutes(gifts);
+db.raw.prepare("INSERT INTO friend_connections (id, requester_uid, addressee_uid, status, initiated_at) VALUES (?, ?, ?, 'accepted', ?)")
+  .run("gift-test-connection", "user-loyalty-1", "user-loyalty-2", now);
+const recipients = await (await gifts.request("/api/gifts/recipients")).json() as { recipients: Array<{ uid: string }> };
+assert.ok(recipients.recipients.some((recipient: { uid: string }) => recipient.uid === "user-loyalty-2"));
+const giftCatalog = await (await gifts.request("/api/gifts/catalog")).json() as { gifts: Array<{ id: string; price: number }> };
+assert.equal(giftCatalog.gifts.find((item: { id: string }) => item.id === "gift_heart").price, 25);
+const sendGift = () => gifts.request("/api/gifts/send", {
+  method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ toUid: "user-loyalty-2", giftId: "gift_heart", message: "Thank you", expectedPrice: 25, requestId: "test-gift-receipt-01" }),
+});
+const firstGift = await sendGift();
+const repeatedGift = await sendGift();
+assert.equal(firstGift.status, 200);
+assert.equal(repeatedGift.status, 200);
+assert.equal((await firstGift.json() as { transactionId: string }).transactionId,
+  (await repeatedGift.json() as { transactionId: string }).transactionId);
+assert.equal(db.raw.prepare("SELECT COUNT(*) FROM gift_transactions WHERE request_id = ?").pluck().get("test-gift-receipt-01"), 1);
+const giftHistory = await (await gifts.request("/api/gifts/history")).json() as {
+  transactions: { message: string; giftName: string }[];
+};
+assert.equal(giftHistory.transactions[0].message, "Thank you");
+assert.equal(giftHistory.transactions[0].giftName, "Red Heart");
+
+const password = "M3etzo!LocalRegression#2026";
+db.raw.prepare("UPDATE profiles SET password_hash = ? WHERE uid = ?")
+  .run(await hashPassword(password), "user-loyalty-2");
+const authApp = new Hono<{ Variables: AppVariables }>();
+authApp.post("/login", handlePasswordLogin);
+authApp.get("/me", optionalUser, handleAuthMe);
+authApp.post("/token", handleAuthToken);
+authApp.get("/private", requireUser, (c) => c.json({ ok: true }));
+const credentials = () => authApp.request("/login", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "loyalty2@example.com", password }),
+});
+const loggedIn = await credentials();
+assert.equal(loggedIn.status, 200);
+const session = await loggedIn.json() as { accessToken: string; refreshToken: string };
+const headers = { Authorization: "Bearer " + session.accessToken };
+assert.equal((await authApp.request("/private", { headers })).status, 200);
+db.raw.exec("UPDATE profiles SET moderation_status='banned' WHERE uid='user-loyalty-2'");
+const denied = await authApp.request("/private", { headers });
+assert.equal(denied.status, 401);
+assert.equal((await denied.json() as { reason: string }).reason, "account_suspended");
+assert.equal((await authApp.request("/me", { headers })).status, 401);
+assert.equal((await credentials()).status, 403);
+const refresh = () => authApp.request("/token", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: session.refreshToken }),
+});
+assert.equal((await refresh()).status, 401);
+assert.ok(db.raw.prepare("SELECT revoked_at FROM user_sessions WHERE uid=?").pluck().get("user-loyalty-2"));
+db.raw.exec("UPDATE profiles SET moderation_status='clear' WHERE uid='user-loyalty-2'");
+assert.equal((await authApp.request("/private", { headers })).status, 401);
+assert.equal((await refresh()).status, 401);
+const signedInAgain = await credentials();
+assert.equal(signedInAgain.status, 200);
+const freshSession = await signedInAgain.json() as { accessToken: string };
+
+db.raw.prepare("INSERT INTO admin_roles (uid, role, granted_at, updated_at) VALUES (?, 'admin', ?, ?)")
+  .run("user-loyalty-1", now, now);
+const admin = new Hono<{ Variables: AppVariables }>();
+admin.use("*", async (c, next) => { c.set("user", { uid: "user-loyalty-1" }); await next(); });
+admin.patch("/api/admin/user/:uid", handleAdminUserUpdate);
+const setModerationStatus = (moderationStatus: "banned" | "clear") => admin.request("/api/admin/user/user-loyalty-2", {
+  method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ moderationStatus }),
+});
+
+const sockets = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+createChatServer(sockets);
+await once(sockets, "listening", { signal: AbortSignal.timeout(5000) });
+const address = sockets.address();
+assert.ok(address && typeof address !== "string");
+const socket = new WebSocket("ws://127.0.0.1:" + address.port + "/chat");
+try {
+  await once(socket, "open", { signal: AbortSignal.timeout(5000) });
+  const accepted = once(socket, "message", { signal: AbortSignal.timeout(5000) });
+  socket.send(JSON.stringify({ event: "authenticate", payload: { idToken: freshSession.accessToken } }));
+  const [frame] = await accepted;
+  assert.equal(JSON.parse(String(frame)).event, "authenticated");
+  const revoked = once(socket, "close", { signal: AbortSignal.timeout(5000) });
+  assert.equal((await setModerationStatus("banned")).status, 200);
+  const [code, reason] = await revoked;
+  assert.equal(code, 4003);
+  assert.equal(String(reason), "account_suspended");
+  assert.equal((await setModerationStatus("clear")).status, 200);
+} finally {
+  socket.terminate();
+  await new Promise<void>((resolve) => sockets.close(() => resolve()));
+}
+
+db.raw.prepare("INSERT INTO matches (id, users, created_at) VALUES (?, ?, ?)")
+  .run("starter-regression", JSON.stringify(["user-loyalty-1", "user-loyalty-2"]), now);
+const chat = new Hono<{ Variables: AppVariables }>();
+chat.use("*", async (c, next) => { c.set("user", { uid: "user-loyalty-1" }); await next(); });
+registerAIConversationRoutes(chat);
+let excludeStarterIds: string[] = [];
+for (let index = 0; index < 6; index++) {
+  const response = await chat.request("/api/ai/conversation-starters", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ matchId: "starter-regression", count: 4, locale: "en", excludeStarterIds }),
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json() as { starters: Array<{ id: string }> };
+  assert.equal(data.starters.length, 4, "fresh suggestions remain available without the external AI provider");
+  excludeStarterIds = data.starters.map((item: { id: string }) => item.id);
+}
+
+const couple = new Hono<{ Variables: AppVariables }>();
+couple.use("/api/*", async (c, next) => {
+  c.set("user", { uid: c.req.header("X-Test-User") || "user-loyalty-1" });
+  await next();
+});
+registerCoupleSpaceRoutes(couple);
+registerVideoProfilesRoutes(couple);
+couple.get("/photos/*", handlePhotoServe);
+db.raw.prepare("INSERT INTO couple_spaces (id, match_id, status, requested_by, created_at, updated_at) VALUES (?, ?, 'active', ?, ?, ?)")
+  .run("couple-regression", "starter-regression", "user-loyalty-1", now, now);
+const insertMember = db.raw.prepare("INSERT INTO couple_members (space_id, uid, consent, created_at, updated_at) VALUES ('couple-regression', ?, 'accepted', ?, ?)");
+insertMember.run("user-loyalty-1", now, now);
+insertMember.run("user-loyalty-2", now, now);
+const memoryPath = "/api/couple/spaces/couple-regression/memories";
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9vwAAAAASUVORK5CYII=", "base64");
+const form = new FormData();
+form.set("title", "Shared memory");
+form.set("memoryOn", "2026-12-12");
+form.set("file", new File([new Uint8Array(png)], "memory.png", { type: "image/png" }));
+const savedMemory = await couple.request(memoryPath, { method: "POST", body: form });
+assert.equal(savedMemory.status, 201, await savedMemory.clone().text());
+const saved = await savedMemory.json() as { memory: { id: string; photoUrl: string } };
+const partnerPhoto = await couple.request(saved.memory.photoUrl, { headers: { "X-Test-User": "user-loyalty-2" } });
+assert.equal(partnerPhoto.status, 200);
+assert.deepEqual(Buffer.from(await partnerPhoto.arrayBuffer()), png);
+assert.equal((await couple.request(saved.memory.photoUrl, { headers: { "X-Test-User": "another-member" } })).status, 404);
+const privateKey = db.raw.prepare("SELECT photo_url FROM couple_memories WHERE id=?").pluck().get(saved.memory.id);
+assert.equal((await couple.request("/photos/" + privateKey)).status, 404);
+
+assert.equal((await couple.request("/api/couple/spaces/couple-regression/pause", { method: "POST" })).status, 200);
+assert.equal((await couple.request(memoryPath, {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Another memory" }),
+})).status, 409);
+assert.equal((await couple.request("/api/couple/spaces/couple-regression/resume", {
+  method: "POST", headers: { "X-Test-User": "user-loyalty-2" },
+})).status, 200);
+assert.equal((await couple.request("/api/couple/spaces/couple-regression/milestones", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+    title: "First trip", happenedOn: "2026-12-12", recurrence: "yearly", description: "A real milestone", category: "first_trip",
+  }),
+})).status, 201);
+
+const sampleVideo = Buffer.from("story-video-byte-range-fixture");
+const sampleKey = "user-loyalty-1/stories/sample.mp4";
+await getPhotos().put(sampleKey, sampleVideo, {
+  httpMetadata: { contentType: "video/mp4" },
+  customMetadata: { uid: "user-loyalty-1", mediaKind: "story-video" },
+});
+db.raw.prepare("INSERT INTO stories (id, uid, media_url, media_type, visibility, status, created_at, expires_at) VALUES (?, ?, ?, 'video', 'matches', 'active', ?, ?)")
+  .run("video-regression", "user-loyalty-1", "/photos/" + sampleKey, now, new Date(Date.now() + 86_400_000).toISOString());
+const partial = await couple.request("/api/stories/video-regression/media", { headers: { Range: "bytes=2-5" } });
+assert.equal(partial.status, 206);
+assert.equal(partial.headers.get("content-range"), "bytes 2-5/" + sampleVideo.length);
+assert.deepEqual(Buffer.from(await partial.arrayBuffer()), sampleVideo.subarray(2, 6));
+assert.equal((await couple.request("/api/stories/video-regression/media", { headers: { Range: "bytes=1000-" } })).status, 416);
 
 closeDB();
 fs.rmSync(tempDir, { recursive: true, force: true });

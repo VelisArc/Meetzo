@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { Hono, type Context } from "hono";
 import { getDB, json, err, requireInternal, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { revokeLiveSessions } from "./chat.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -221,6 +222,7 @@ async function applyModerationAction(
         UPDATE profiles SET moderation_status = 'banned', updated_at = ?
         WHERE uid = ?
       `).bind(timestamp, targetId).run();
+      revokeLiveSessions([targetId], "account_suspended");
       break;
 
     case "mute":
@@ -233,12 +235,15 @@ async function applyModerationAction(
       }
       break;
 
-    case "suspend":
+    case "suspend": {
+      const until = durationHours > 0 ? new Date(Date.now() + durationHours * 3_600_000).toISOString() : null;
       await db.prepare(`
-        UPDATE profiles SET moderation_status = 'suspended', updated_at = ?
+        UPDATE profiles SET moderation_status = 'suspended', suspended_until = ?, updated_at = ?
         WHERE uid = ?
-      `).bind(timestamp, targetId).run();
+      `).bind(until, timestamp, targetId).run();
+      revokeLiveSessions([targetId], "account_suspended");
       break;
+    }
 
     case "content_remove":
       if (targetType === "message") {

@@ -187,7 +187,10 @@ class ChatSocketManager private constructor() {
                 synchronized(connectionListeners) {
                     connectionListeners.forEach { it(false) }
                 }
-                if (shouldReconnect && code != 1000) {
+                if (code == 4003 && reason == "account_suspended") {
+                    shouldReconnect = false
+                    ApiClient.getInstance(MeetzoApplication.getInstance()).invalidateSession()
+                } else if (shouldReconnect && code != 1000) {
                     scheduleReconnect()
                 }
             }
@@ -242,7 +245,14 @@ class ChatSocketManager private constructor() {
                     flushPendingActions()
                 }
                 "auth_error" -> {
-                    Log.w(TAG, "WebSocket auth error: ${payload.optString("message")}")
+                    val authError = payload.optString("message")
+                    Log.w(TAG, "WebSocket auth error: $authError")
+                    if (authError == "account_suspended") {
+                        shouldReconnect = false
+                        ApiClient.getInstance(MeetzoApplication.getInstance()).invalidateSession()
+                        webSocket?.close(1000, "account_suspended")
+                        return
+                    }
                     _isAuthenticated.value = false
                     _isConnected.value = false
                     failPendingRequests("Chat authentication expired")

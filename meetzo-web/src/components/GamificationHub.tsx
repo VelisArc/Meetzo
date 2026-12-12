@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Award, CalendarDays, Check, Coins, Flame, Gift, Heart, Loader2, MessageCircle, RefreshCw, ShoppingBag, Sparkles, Star, Target, Trophy } from "lucide-react";
 import { apiFetch } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
+import MessageDialog from "@/components/MessageDialog";
 
 type Challenge = {
   id: string;
@@ -17,9 +18,9 @@ type Challenge = {
 };
 type Achievement = { id: string; key: string; earnedAt: string | null; xpReward: number; coinReward: number };
 type RankedMember = { uid: string; full_name?: string | null; level?: number; score?: number; rank: number };
-type ShopItem = { id: string; key: string; name: string; description: string; coinPrice: number | null; gemPrice: number | null; maxPerUser: number | null; purchasedQuantity: number };
+type ShopItem = { id: string; key: string; name: string; description: string; coinPrice: number | null; maxPerUser: number | null; purchasedQuantity: number };
 type Badge = { id: string; name: string; description?: string | null; icon?: string | null; category?: string; is_selectable?: number | boolean; owned: boolean; is_displayed?: number | boolean };
-type CatalogReward = { id: string; name: string; description?: string | null; type: string; cost_xp: number; cost_coins: number; cost_gems: number; claimed: boolean; stock?: number | null };
+type CatalogReward = { id: string; name: string; description?: string | null; type: string; cost_xp: number; cost_coins: number; claimed: boolean; claimedCount?: number; maxPerUser?: number | null; remainingStock?: number | null };
 type Leaderboard = { name: string; entries: RankedMember[]; userRank: { rank: number; score: number } | null };
 type WalletTransaction = { id: string; type: string; currency: string; amount: number; balance_after: number; description: string; created_at: string };
 type GamificationExtras = {
@@ -28,7 +29,7 @@ type GamificationExtras = {
   leaderboards: Leaderboard[];
 };
 type Dashboard = {
-  wallet: { coins: number; gems: number; dailyBonusStreak: number; dailyBonusClaimed: boolean; transactions: WalletTransaction[] };
+  wallet: { coins: number; dailyBonusStreak: number; dailyBonusClaimed: boolean; transactions: WalletTransaction[] };
   streaks: Record<string, number>;
   challenges: Challenge[];
   achievements: Achievement[];
@@ -76,6 +77,9 @@ export default function GamificationHub() {
   const [actionId, setActionId] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeTone, setNoticeTone] = useState<"ok" | "error">("ok");
+  const [purchaseError, setPurchaseError] = useState<{ title: string; message: string } | null>(null);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const selectedPeriod = useRef("all_time");
 
   const load = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -86,7 +90,7 @@ export default function GamificationHub() {
       const [result, badgeResult, rewardResult] = await Promise.all([
         request<Dashboard>("/api/gamification/dashboard"),
         optionalRequest<{ badges: Badge[] }>("/api/gamification/badges", { badges: [] }),
-        optionalRequest<{ rewards: CatalogReward[] }>("/api/gamification/rewards", { rewards: [] }),
+        request<{ rewards: CatalogReward[] }>("/api/gamification/rewards").catch(() => null),
       ]);
       if (!result?.wallet || !result.streaks || !Array.isArray(result.challenges) || !Array.isArray(result.achievements)) {
         throw new Error("Unexpected rewards dashboard response");
@@ -94,14 +98,16 @@ export default function GamificationHub() {
       const badges = Array.isArray(badgeResult?.badges) ? badgeResult.badges : [];
       setData({
         ...result,
-        shopItems: result.shopItems ?? [],
+        shopItems: (result.shopItems ?? []).filter((item) => (item.coinPrice ?? 0) > 0),
+        wallet: { ...result.wallet, transactions: (result.wallet.transactions ?? []).filter((item) => item.currency === "coins") },
         giftInventory: result.giftInventory ?? [],
       });
-      setExtras({
+      setCatalogFailed(!Array.isArray(rewardResult?.rewards));
+      setExtras((current) => ({
         badges,
-        rewards: Array.isArray(rewardResult?.rewards) ? rewardResult.rewards : [],
-        leaderboards: result.leaderboard ? [result.leaderboard] : [],
-      });
+        rewards: Array.isArray(rewardResult?.rewards) ? rewardResult.rewards : current.rewards,
+        leaderboards: selectedPeriod.current === "all_time" ? (result.leaderboard ? [result.leaderboard] : []) : current.leaderboards,
+      }));
       setSelectedBadgeIds(badges.filter((badge) => badge.owned && Boolean(badge.is_displayed)).map((badge) => badge.id));
     } catch {
       if (quiet) setRefreshFailed(true);
@@ -116,6 +122,7 @@ export default function GamificationHub() {
 
   const level = Math.max(1, Number(data?.streaks.level || 1));
   const xp = Math.max(0, Number(data?.streaks.total_xp || 0));
+  const spendableXp = Math.max(0, Number(data?.streaks.spendable_xp ?? xp));
   const xpNeeded = Math.max(1, Number(data?.streaks.xp_to_next_level || 1000));
   const xpPercent = Math.min(100, Math.round((xp / xpNeeded) * 100));
   const earnedCount = useMemo(() => data?.achievements.filter((item) => item.earnedAt).length || 0, [data]);
@@ -139,19 +146,17 @@ export default function GamificationHub() {
   const buyShopItem = async (item: ShopItem) => {
     setActionId(`shop:${item.id}`);
     setNotice("");
-    const useGems = item.coinPrice === null && item.gemPrice !== null;
     try {
       await request("/api/gamification/shop/purchase", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId: item.id, quantity: 1, currency: useGems ? "gems" : "coins" }),
+        body: JSON.stringify({ itemId: item.id, quantity: 1, currency: "coins", expectedPrice: item.coinPrice }),
       });
       setNoticeTone("ok");
-      setNotice(t("purchaseSuccess"));
+      setNotice(t("rewardClaimed"));
       await load(true);
-    } catch {
-      setNoticeTone("error");
-      setNotice(t("actionFailed"));
+    } catch (error) {
+      setPurchaseError({ title: item.name, message: error instanceof Error && error.message !== "request_failed" ? error.message : t("actionFailed") });
     } finally {
       setActionId("");
     }
@@ -163,7 +168,7 @@ export default function GamificationHub() {
     try {
       await request("/api/gamification/badges/display", { method: "PUT", body: JSON.stringify({ badgeIds: selectedBadgeIds }) });
       setNoticeTone("ok");
-      setNotice(t("purchaseSuccess"));
+      setNotice(t("badgesSaved"));
       await load(true);
     } catch {
       setNoticeTone("error");
@@ -177,43 +182,30 @@ export default function GamificationHub() {
     setActionId(`reward:${reward.id}`);
     setNotice("");
     try {
-      await request(`/api/gamification/rewards/${encodeURIComponent(reward.id)}/claim`, { method: "POST", body: "{}" });
+      await request(`/api/gamification/rewards/${encodeURIComponent(reward.id)}/claim`, {
+        method: "POST",
+        body: JSON.stringify({ costXp: reward.cost_xp, costCoins: reward.cost_coins }),
+      });
       setNoticeTone("ok");
-      setNotice(t("purchaseSuccess"));
+      setNotice(t("rewardClaimed"));
       await load(true);
-    } catch {
-      setNoticeTone("error");
-      setNotice(t("actionFailed"));
+    } catch (error) {
+      setPurchaseError({ title: reward.name, message: error instanceof Error && error.message !== "request_failed" ? error.message : t("claimFailed") });
     } finally {
       setActionId("");
     }
   };
 
   const changeLeaderboardPeriod = async (period: string) => {
+    selectedPeriod.current = period;
     setLeaderboardPeriod(period);
     if (period === "all_time") {
       setExtras((current) => ({ ...current, leaderboards: data?.leaderboard ? [data.leaderboard] : [] }));
       return;
     }
     const result = await optionalRequest<{ leaderboards: Leaderboard[] }>(`/api/gamification/leaderboards?period=${encodeURIComponent(period)}`, { leaderboards: [] });
-    setExtras((current) => ({ ...current, leaderboards: result.leaderboards || [] }));
-  };
-
-  const buySeasonPass = async () => {
-    const seasonId = String(data?.season && "id" in data.season ? data.season.id : "");
-    if (!seasonId) return;
-    setActionId("season-pass");
-    setNotice("");
-    try {
-      await request(`/api/gamification/season/${encodeURIComponent(seasonId)}/pass`, { method: "POST", body: "{}" });
-      setNoticeTone("ok");
-      setNotice(t("purchaseSuccess"));
-      await load(true);
-    } catch {
-      setNoticeTone("error");
-      setNotice(t("actionFailed"));
-    } finally {
-      setActionId("");
+    if (selectedPeriod.current === period) {
+      setExtras((current) => ({ ...current, leaderboards: result.leaderboards || [] }));
     }
   };
 
@@ -234,6 +226,7 @@ export default function GamificationHub() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 pb-28 sm:py-10">
+      {purchaseError && <MessageDialog {...purchaseError} closeLabel={tc("close")} onClose={() => setPurchaseError(null)} />}
       <header className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary/60">{t("subtitle")}</p>
@@ -262,7 +255,7 @@ export default function GamificationHub() {
 
         <article className={sectionClass}>
           <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-amber-50 text-amber-600"><Coins size={22} /></div><div><p className="text-xs font-semibold text-gray-500">{t("coins")}</p><p className="text-2xl font-bold text-gray-900">{data.wallet.coins.toLocaleString()}</p></div></div>
-          <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4 text-sm"><span className="font-semibold text-gray-600">{t("gems")}</span><span className="font-bold text-violet-700">💎 {data.wallet.gems.toLocaleString()}</span></div>
+          <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4 text-sm"><span className="font-semibold text-gray-600">{t("totalXp")}</span><span className="font-bold text-violet-700">{spendableXp.toLocaleString()} XP</span></div>
         </article>
       </section>
 
@@ -277,23 +270,55 @@ export default function GamificationHub() {
         </button>
       </section>
 
+      {(catalogFailed || extras.rewards.length > 0) && <section className={sectionClass}>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900"><Gift className="text-amber-600" size={19} />{t("rewardsCatalog")}</h2>
+          {catalogFailed && <button onClick={() => void load(true)} disabled={refreshing} className="text-sm font-semibold text-primary">{tc("retry")}</button>}
+        </div>
+        {catalogFailed && <p role="status" className="mb-3 text-sm text-rose-700">{t("loadFailed")}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {extras.rewards.map((reward) => {
+            const soldOut = reward.remainingStock === 0;
+            return <article key={reward.id} className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-gray-100 bg-gray-50/60 p-4">
+              <div className="flex gap-3">
+                <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700"><Gift size={18} /></div>
+                <div className="min-w-0">
+                  <h3 className="break-words font-semibold text-gray-900">{reward.name}</h3>
+                  {reward.description && <p className="mt-1 text-sm text-gray-600">{reward.description}</p>}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200/80 pt-3">
+                <div className="flex flex-wrap gap-2 text-xs font-semibold text-primary">
+                  {reward.cost_xp > 0 && <span className="rounded-full bg-violet-100 px-2 py-1">{reward.cost_xp.toLocaleString()} XP</span>}
+                  {reward.cost_coins > 0 && <span className="rounded-full bg-amber-100 px-2 py-1">{reward.cost_coins.toLocaleString()} {t("coinsShort")}</span>}
+                  {reward.maxPerUser != null && <span className="rounded-full bg-white px-2 py-1">{reward.claimedCount ?? 0}/{reward.maxPerUser} {t("claimed").toLocaleLowerCase()}</span>}
+                  {reward.remainingStock != null && <span className="rounded-full bg-white px-2 py-1">{reward.remainingStock} {t("remaining").toLocaleLowerCase()}</span>}
+                </div>
+                <button type="button" onClick={() => void claimCatalogReward(reward)} disabled={reward.claimed || soldOut || Boolean(actionId)}
+                  className="min-h-10 rounded-full bg-primary px-3 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">
+                  {actionId === `reward:${reward.id}` ? <Loader2 size={14} className="animate-spin" /> : reward.claimed ? t("claimed") : t("claimReward")}
+                </button>
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>}
+
       {data.shopItems.length > 0 && <section className={sectionClass}>
         <div className="mb-4 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-700"><ShoppingBag size={19} /></div><div><h2 className="text-lg font-bold text-gray-900">{t("shop")}</h2><p className="text-xs text-gray-500">{t("shopDescription")}</p></div></div>
         <div className="grid gap-3 sm:grid-cols-2">
           {data.shopItems.map((item) => {
             const name = item.key === "boost_2h" ? t("boostTwoHours") : item.key === "boost_6h" ? t("boostSixHours") : item.name;
             const description = item.key === "boost_2h" ? t("boostTwoHoursDescription") : item.key === "boost_6h" ? t("boostSixHoursDescription") : item.description;
-            const price = item.coinPrice ?? item.gemPrice;
-            const useGems = item.coinPrice === null && item.gemPrice !== null;
+            const price = item.coinPrice;
             const limitReached = item.maxPerUser !== null && item.purchasedQuantity >= item.maxPerUser;
-            const affordable = price !== null && (useGems ? data.wallet.gems >= price : data.wallet.coins >= price);
             const busy = actionId === `shop:${item.id}`;
             return <article key={item.id} className="flex items-center gap-3 rounded-2xl border border-gray-100 p-4">
               <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-xl text-violet-700">✨</div>
               <div className="min-w-0 flex-1"><h3 className="font-semibold text-gray-900">{name}</h3><p className="mt-1 text-xs leading-relaxed text-gray-500">{description}</p></div>
-              <button onClick={() => void buyShopItem(item)} disabled={!affordable || limitReached || Boolean(actionId)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">
+              <button onClick={() => void buyShopItem(item)} disabled={price === null || limitReached || Boolean(actionId)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">
                 {limitReached ? t("purchaseLimitReached") : <>
-                  {busy ? <Loader2 className="animate-spin" size={14} /> : useGems ? <span>💎</span> : <Coins size={14} />}{price?.toLocaleString()}
+                  {busy ? <Loader2 className="animate-spin" size={14} /> : <Coins size={14} />}{price?.toLocaleString()}
                 </>}
               </button>
             </article>;
@@ -356,14 +381,12 @@ export default function GamificationHub() {
         </article>
       </section>
 
-      {data.season && <section className={`${sectionClass} flex flex-wrap items-center justify-between gap-4 bg-violet-50`}><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">{t("season")}</p><h2 className="mt-1 text-lg font-bold text-gray-900">{data.season.name}</h2><p className="mt-1 text-xs text-gray-600">{String(data.season.description || "")}</p></div><div className="flex items-center gap-3"><span className="rounded-full bg-white px-4 py-2 text-sm font-bold text-violet-700">{t("tier", { tier: data.season.progress.tier || 0 })}</span><button onClick={() => void buySeasonPass()} disabled={Boolean(actionId) || Boolean(data.season.progress.has_premium_pass)} className="min-h-10 rounded-full bg-violet-700 px-4 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">{actionId === "season-pass" ? <Loader2 size={14} className="animate-spin" /> : data.season.progress.has_premium_pass ? t("bonusClaimed") : tc("apply")}</button></div></section>}
+      {data.season && <section className={`${sectionClass} flex flex-wrap items-center justify-between gap-4 bg-violet-50`}><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">{t("season")}</p><h2 className="mt-1 text-lg font-bold text-gray-900">{data.season.name}</h2><p className="mt-1 text-xs text-gray-600">{String(data.season.description || "")}</p></div><div className="flex items-center gap-3"><span className="rounded-full bg-white px-4 py-2 text-sm font-bold text-violet-700">{t("tier", { tier: data.season.progress.tier || 0 })}</span>{data.season.progress.has_premium_pass ? <span className="rounded-full bg-violet-100 px-4 py-2 text-xs font-semibold text-violet-800">{t("passOwned")}</span> : null}</div></section>}
 
       <section className={sectionClass}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-gray-900">{t("profileBadges")}</h2><p className="mt-1 text-xs text-gray-500">{t("badgesSelectHint")}</p></div><button onClick={() => void saveBadges()} disabled={Boolean(actionId) || extras.badges.filter((badge) => badge.owned && Boolean(badge.is_selectable)).length === 0} className="min-h-10 rounded-full bg-primary px-4 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">{actionId === "badges" ? <Loader2 size={14} className="animate-spin" /> : tc("save")}</button></div>
         {extras.badges.filter((badge) => badge.owned && Boolean(badge.is_selectable)).length === 0 ? <p className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">{t("noAchievements")}</p> : <div className="grid gap-2 sm:grid-cols-2">{extras.badges.filter((badge) => badge.owned && Boolean(badge.is_selectable)).map((badge) => <label key={badge.id} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-gray-100 p-3"><input type="checkbox" checked={selectedBadgeIds.includes(badge.id)} onChange={(event) => setSelectedBadgeIds((ids) => event.target.checked ? ids.length < 6 ? [...ids, badge.id] : ids : ids.filter((id) => id !== badge.id))} className="h-4 w-4 accent-primary" /><span className="text-xl">{badge.icon || "🏅"}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900">{badge.name}</strong><span className="block truncate text-xs text-gray-500">{badge.description}</span></span></label>)}</div>}
       </section>
-
-      {extras.rewards.length > 0 && <section className={sectionClass}><h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-gray-900"><Gift className="text-amber-600" size={19} />{t("rewardsCatalog")}</h2><div className="grid gap-3 sm:grid-cols-2">{extras.rewards.map((reward) => <article key={reward.id} className="flex items-center gap-3 rounded-2xl border border-gray-100 p-4"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600"><Gift size={18} /></div><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-gray-900">{reward.name}</h3><p className="mt-1 line-clamp-2 text-xs text-gray-500">{reward.description}</p><p className="mt-2 text-[11px] font-semibold text-primary">{reward.cost_xp > 0 && `${reward.cost_xp} XP `}{reward.cost_coins > 0 && `${reward.cost_coins} ${t("coinsShort")} `}{reward.cost_gems > 0 && `${reward.cost_gems} ${t("gems")}`}</p></div><button onClick={() => void claimCatalogReward(reward)} disabled={reward.claimed || Boolean(actionId)} className="min-h-10 shrink-0 rounded-full bg-primary px-3 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">{actionId === `reward:${reward.id}` ? <Loader2 size={14} className="animate-spin" /> : reward.claimed ? t("claimed") : t("claimReward")}</button></article>)}</div></section>}
 
       {data.wallet.transactions.length > 0 && <section className={sectionClass}><h2 className="mb-3 text-lg font-bold text-gray-900">{t("walletHistory")}</h2><div className="divide-y divide-gray-100">{data.wallet.transactions.slice(0, 8).map((transaction) => <div key={transaction.id} className="flex items-center gap-3 py-3"><span className={`grid h-9 w-9 place-items-center rounded-full ${transaction.amount >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{transaction.amount >= 0 ? "+" : "−"}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900">{transaction.description}</strong><span className="text-[11px] text-gray-500">{new Date(transaction.created_at).toLocaleDateString()}</span></span><span className="text-xs font-bold text-primary">{transaction.amount} {transaction.currency}</span></div>)}</div></section>}
 

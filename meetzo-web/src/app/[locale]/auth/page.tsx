@@ -105,6 +105,8 @@ export default function AuthPage() {
     if (!code) return;
     if (code === "signups_paused") {
       setError("New sign-ups are paused right now. Please try again later.");
+    } else if (code === "account_suspended") {
+      setError("This account is suspended. You can submit an appeal.");
     } else if (code === "google_unverified") {
       setError("Google has not verified this email address, so it cannot be used to sign in.");
     } else if (code === "google_state") {

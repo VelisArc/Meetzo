@@ -1,6 +1,9 @@
 package online.meetzo.app.repository
 
 import online.meetzo.app.networking.apis.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,9 +41,16 @@ class CoupleSpaceRepository @Inject constructor() : BaseRepository() {
     suspend fun getMemories(id: String): Result<List<CoupleMemoryDto>> =
         safeApiCall("Failed to load memories") { api.getMemories(id) }.map { it.memories }
 
-    suspend fun createMemory(id: String, title: String, body: String, memoryOn: String, place: String = ""): Result<Unit> =
+    suspend fun createMemory(id: String, title: String, description: String, memoryOn: String, place: String, photo: ByteArray? = null): Result<Unit> =
         safeUnitCall("Failed to add memory") {
-            api.createMemory(id, CreateCoupleMemoryRequest(title, body, memoryOn, place))
+            if (photo == null) {
+                api.createMemory(id, CreateCoupleMemoryRequest(title, description, memoryOn, place))
+            } else {
+                val text = "text/plain".toMediaType()
+                val file = MultipartBody.Part.createFormData("file", "memory.jpg", photo.toRequestBody("image/jpeg".toMediaType()))
+                api.createPhotoMemory(id, title.toRequestBody(text), description.toRequestBody(text),
+                    memoryOn.toRequestBody(text), place.toRequestBody(text), file)
+            }
         }
 
     suspend fun updateMemory(memoryId: String, request: UpdateCoupleMemoryRequest): Result<Unit> =

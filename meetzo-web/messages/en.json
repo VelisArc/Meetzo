@@ -3033,6 +3033,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "Accept",
     "activeBadge": "Active",
     "addGoal": "Add a goal",
@@ -3216,7 +3217,7 @@
   },
   "moments": {
     "title": "Moments",
-    "subtitle": "Share small updates with your connections. Stories disappear after 24 hours.",
+    "subtitle": "Share small updates with your connections. Stories disappear after 48 hours.",
     "yourStory": "Your story",
     "addStory": "Add story",
     "addPhoto": "Add photo",
@@ -3240,7 +3241,7 @@
     "composeTitle": "Create a story",
     "selectedPhoto": "Selected photo",
     "choosePhoto": "Choose a photo",
-    "imageOnly": "Photo stories stay up for 24 hours.",
+    "imageOnly": "Photo stories stay up for 48 hours.",
     "changePhoto": "Change photo",
     "captionLabel": "Caption",
     "captionPlaceholder": "Add a little context…",
@@ -3251,7 +3252,7 @@
     "publicPrivacy": "This story is visible to all Meetzo members.",
     "posting": "Posting story…",
     "postStory": "Post story",
-    "posted": "Story posted. It will disappear after 24 hours.",
+    "posted": "Story posted. It will disappear after 48 hours.",
     "postFailed": "The story could not be posted. Please try again.",
     "replySent": "Reply sent.",
     "replyFailed": "Your reply could not be sent.",
@@ -6138,6 +6139,20 @@
     "loadingExperiments": "Loading experiments...",
     "assign": "Assign",
     "defaultKeyName": "New API Key"
+  },
+  "giftsHub": {
+    "title": "Virtual Gifts",
+    "catalog": "Stickers",
+    "inventory": "Inventory",
+    "balance": "{amount} gift credits",
+    "credits": "{amount} credits",
+    "connections": "Connections",
+    "choose": "Choose a connection",
+    "recipientUid": "Recipient UID",
+    "note": "Message (optional)",
+    "empty": "Nothing here yet.",
+    "sent": "Sent",
+    "received": "Received"
   },
   "wallet": {
     "title": "My Wallet",

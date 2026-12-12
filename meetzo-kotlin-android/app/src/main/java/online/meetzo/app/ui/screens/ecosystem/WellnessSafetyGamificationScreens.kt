@@ -866,7 +866,9 @@ fun GamificationScreen(onBack: () -> Unit) {
     var challenges by remember { mutableStateOf<List<ChallengeDto>>(emptyList()) }
     var achievements by remember { mutableStateOf<List<AchievementDto>>(emptyList()) }
     var shopItems by remember { mutableStateOf<List<ShopItemDto>>(emptyList()) }
-    var pendingShopPurchase by remember { mutableStateOf<String?>(null) }
+    var pendingPurchase by remember { mutableStateOf<String?>(null) }
+    var purchaseError by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var catalogLoadFailed by remember { mutableStateOf(false) }
     var rewardsCatalog by remember { mutableStateOf<List<RewardDto>>(emptyList()) }
     var badgesCatalog by remember { mutableStateOf<List<BadgeDto>>(emptyList()) }
     var leaderboardPeriod by remember { mutableStateOf("weekly") }
@@ -876,7 +878,7 @@ fun GamificationScreen(onBack: () -> Unit) {
     var isError by remember { mutableStateOf(false) }
 
     suspend fun refreshShop() {
-        vm.getShop().onSuccess { shopItems = it }
+        vm.getShop().onSuccess { shopItems = it.filter { item -> item.resolvedPriceCoins > 0 } }
     }
 
     fun loadAll(period: String = leaderboardPeriod) {
@@ -887,7 +889,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                     dashboard = d
                     if (d.challenges.isNotEmpty() && challenges.isEmpty()) challenges = d.challenges
                     if (d.achievements.isNotEmpty() && achievements.isEmpty()) achievements = d.achievements
-                    if (d.shopItems.isNotEmpty() && shopItems.isEmpty()) shopItems = d.shopItems
+                    if (d.shopItems.isNotEmpty() && shopItems.isEmpty()) shopItems = d.shopItems.filter { it.resolvedPriceCoins > 0 }
                     if (period == "all_time" && d.leaderboard != null) {
                         leaderboardEntries = d.leaderboard.entries
                     }
@@ -899,7 +901,9 @@ fun GamificationScreen(onBack: () -> Unit) {
             vm.getChallenges().onSuccess { challenges = it }
             vm.getAchievements().onSuccess { achievements = it }
             refreshShop()
-            vm.getRewards().onSuccess { rewardsCatalog = it }
+            vm.getRewards()
+                .onSuccess { rewardsCatalog = it; catalogLoadFailed = false }
+                .onFailure { catalogLoadFailed = true }
             vm.getBadges().onSuccess { badgesCatalog = it }
             vm.getLeaderboards(period).onSuccess { res ->
                 val board = res.leaderboards.firstOrNull()?.entries ?: res.entries
@@ -924,7 +928,7 @@ fun GamificationScreen(onBack: () -> Unit) {
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             SecondaryTabRow(selectedTabIndex = activeTab) {
-                listOf("Overview", "Quests", "Ranks", "Shop").forEachIndexed { idx, label ->
+                listOf("Overview", "Quests", "Ranks", "Catalog").forEachIndexed { idx, label ->
                     Tab(selected = activeTab == idx, onClick = { activeTab = idx }, text = { Text(label, maxLines = 1) })
                 }
             }
@@ -953,7 +957,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                                 icon = Icons.Filled.EmojiEvents,
                                 stats = listOf(
                                     HeroStat("Coins", "${d.effectiveCoins}"),
-                                    HeroStat("Gems", "${d.effectiveGems}"),
+                                    HeroStat("Total XP", "${d.effectiveSpendableXp}"),
                                     HeroStat("Streak", "${d.effectiveStreak}d")
                                 ),
                                 actionContent = {
@@ -1146,10 +1150,7 @@ fun GamificationScreen(onBack: () -> Unit) {
                             } else {
                                 items(shopItems, key = { it.id }) { item ->
                                     val cPrice = item.resolvedPriceCoins
-                                    val gPrice = item.resolvedPriceGems
-                                    val useCoins = cPrice > 0
-                                    val currency = if (useCoins) "coins" else "gems"
-                                    val priceLabel = if (useCoins) "$cPrice coins" else "$gPrice gems"
+                                    val priceLabel = "$cPrice coins"
                                     val limitReached = item.maxPerUser?.let { item.resolvedPurchasedQuantity >= it } == true
                                     ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1166,12 +1167,12 @@ fun GamificationScreen(onBack: () -> Unit) {
                                                 }
                                             }
                                             Button(
-                                                enabled = !limitReached && pendingShopPurchase == null && (cPrice > 0 || gPrice > 0),
+                                                enabled = !limitReached && pendingPurchase == null && cPrice > 0,
                                                 onClick = {
-                                                    pendingShopPurchase = item.id
+                                                    pendingPurchase = item.id
                                                     scope.launch {
                                                         try {
-                                                            vm.purchaseShopItem(item.id, currency)
+                                                            vm.purchaseShopItem(item.id, cPrice)
                                                                 .onSuccess {
                                                                     isError = false
                                                                     notice = "Purchased ${item.resolvedName}!"
@@ -1183,10 +1184,10 @@ fun GamificationScreen(onBack: () -> Unit) {
                                                                     }
                                                                     vm.getGamificationDashboard().onSuccess { dashboard = it }
                                                                 }
-                                                                .onFailure { isError = true; notice = it.message ?: "Purchase failed" }
+                                                                .onFailure { purchaseError = item.resolvedName to (it.message ?: "Purchase failed") }
                                                             refreshShop()
                                                         } finally {
-                                                            pendingShopPurchase = null
+                                                            pendingPurchase = null
                                                         }
                                                     }
                                                 },
@@ -1205,34 +1206,57 @@ fun GamificationScreen(onBack: () -> Unit) {
                                     }
                                 }
                             }
-                            if (rewardsCatalog.isNotEmpty()) {
-                                item { Text("Redeem Rewards Catalog", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
-                                items(rewardsCatalog, key = { "rw_${it.id}" }) { rw ->
-                                    val costLabel = when {
-                                        rw.costXp > 0 -> "${rw.costXp} XP"
-                                        rw.costCoins > 0 -> "${rw.costCoins} Coins"
-                                        else -> "Free Claim"
-                                    }
-                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            item { Text("Rewards Catalog", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                            if (catalogLoadFailed) {
+                                item {
+                                    TextButton(onClick = { loadAll() }) { Text("Could not load rewards. Retry") }
+                                }
+                            } else if (rewardsCatalog.isEmpty()) {
+                                item { Text("No rewards available.") }
+                            }
+                            items(rewardsCatalog, key = { "rw_${it.id}" }) { reward ->
+                                val costs = listOfNotNull(
+                                    "${reward.costXp} XP".takeIf { reward.costXp > 0 },
+                                    "${reward.costCoins} coins".takeIf { reward.costCoins > 0 }
+                                ).joinToString(" + ")
+                                val soldOut = reward.remainingStock == 0
+                                ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                                             Icon(Icons.Filled.CardGiftcard, null, tint = MeetzoGoldDark)
                                             Column(Modifier.weight(1f)) {
-                                                Text(rw.resolvedName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                                if (rw.description.isNotBlank()) Text(rw.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(reward.resolvedName, fontWeight = FontWeight.Bold)
+                                                if (reward.description.isNotBlank()) {
+                                                    Text(reward.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                                reward.maxPerUser?.let { Text("${reward.claimedCount} of $it claimed", fontSize = 12.sp) }
                                             }
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text(costs.ifBlank { "Free" }, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = MeetzoGoldDark)
                                             Button(
+                                                enabled = !reward.claimed && !soldOut && pendingPurchase == null,
                                                 onClick = {
+                                                    pendingPurchase = reward.id
                                                     scope.launch {
-                                                        vm.claimReward(rw.id)
-                                                            .onSuccess { isError = false; notice = "Claimed ${rw.resolvedName}!"; loadAll() }
-                                                            .onFailure { isError = true; notice = it.message ?: "Could not claim reward" }
+                                                        try {
+                                                            vm.claimReward(reward)
+                                                                .onSuccess { isError = false; notice = "Claimed ${reward.resolvedName}!" }
+                                                                .onFailure { purchaseError = reward.resolvedName to (it.message ?: "Could not claim reward") }
+                                                            vm.getRewards().onSuccess { rewardsCatalog = it; catalogLoadFailed = false }
+                                                            vm.getGamificationDashboard().onSuccess { dashboard = it }
+                                                        } finally {
+                                                            pendingPurchase = null
+                                                        }
                                                     }
-                                                },
-                                                enabled = !rw.claimed,
-                                                shape = RoundedCornerShape(999.dp),
-                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                                }
                                             ) {
-                                                Text(if (rw.claimed) "Claimed" else costLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                                Text(when {
+                                                    reward.claimed -> "Claimed"
+                                                    soldOut -> "Sold out"
+                                                    pendingPurchase == reward.id -> "Claiming…"
+                                                    else -> "Claim reward"
+                                                })
                                             }
                                         }
                                     }
@@ -1257,6 +1281,14 @@ fun GamificationScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+    purchaseError?.let { (title, message) ->
+        AlertDialog(
+            onDismissRequest = { purchaseError = null },
+            title = { Text(title) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { purchaseError = null }) { Text("Close") } }
+        )
     }
 }
 

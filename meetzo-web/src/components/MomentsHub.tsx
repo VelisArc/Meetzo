@@ -42,6 +42,8 @@ import {
   type StoryPhotoFilter,
 } from "@/lib/storyFrame";
 import { useRouter } from "@/i18n/navigation";
+import { apiFetch } from "@/lib/database";
+import { getApiUrl } from "@/lib/api";
 import { useHardwareBack } from "@/lib/hardwareBack";
 import { useAuth } from "@/components/AuthProvider";
 import { Loading } from "@/components/Loading";
@@ -130,15 +132,8 @@ function overlayTextStyle(overlay: MomentTextOverlay): { className: string; back
 }
 
 function MomentImage({
-  story,
-  alt,
-  priority = false,
-  mode = "cover",
-  muted = true,
-  paused = false,
-  loop = true,
-  onEnded,
-  onVideoDuration,
+  story, alt, priority = false, mode = "cover", muted = true, paused = false, loop = true,
+  onEnded, onVideoDuration, onReady,
 }: {
   story: MomentStory;
   alt: string;
@@ -149,71 +144,97 @@ function MomentImage({
   loop?: boolean;
   onEnded?: () => void;
   onVideoDuration?: (durationSec: number) => void;
+  onReady?: () => void;
 }) {
-  const requiresProtectedMedia = story.media_url.startsWith("/api/stories/");
-  const [protectedMedia, setProtectedMedia] = useState<{ storyId: string; url: string } | null>(null);
-  const protectedUrlRef = useRef<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const common = useTranslations("common");
+  const isVideo = story.media_type === "video" && priority;
+  const mediaPath = !priority && story.media_type === "video"
+    ? story.thumbnail_url || storyPhoto(story)
+    : story.media_url;
+  const protectedMedia = Boolean(mediaPath?.startsWith("/api/stories/"));
+  const anchor = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [visible, setVisible] = useState(priority);
+  const [objectUrl, setObjectUrl] = useState("");
+  const [useBlob, setUseBlob] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const download = Boolean(mediaPath) && protectedMedia && (!isVideo || useBlob);
 
   useEffect(() => {
-    if (!requiresProtectedMedia) return;
+    const node = anchor.current;
+    if (!node || visible) return;
+    if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: "160px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!download || !visible || !mediaPath) return;
+    let url = "";
     const controller = new AbortController();
-    setProtectedMedia(null);
-    void getMomentStoryMediaBlob(story.id, controller.signal).then((blob) => {
+    void apiFetch(mediaPath, { signal: controller.signal }, 0).then(async (response) => {
+      if (!response.ok) throw new Error("story_media_unavailable");
+      const blob = await response.blob();
       if (controller.signal.aborted) return;
-      const url = URL.createObjectURL(blob);
-      protectedUrlRef.current = url;
-      setProtectedMedia({ storyId: story.id, url });
-    }).catch(() => {});
+      url = URL.createObjectURL(blob);
+      setObjectUrl(url);
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => {
       controller.abort();
-      if (protectedUrlRef.current) URL.revokeObjectURL(protectedUrlRef.current);
-      protectedUrlRef.current = null;
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [requiresProtectedMedia, story.id]);
+  }, [download, visible, mediaPath, retry]);
 
+  const src = download ? objectUrl : protectedMedia && mediaPath ? getApiUrl(mediaPath) : mediaPath;
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = muted;
-  }, [muted]);
+    const player = video.current;
+    if (!player) return;
+    if (paused) player.pause();
+    else void player.play().catch(() => {});
+  }, [paused, src]);
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (paused) {
-      video.pause();
-    } else if (priority) {
-      void video.play().catch(() => {});
+  function onError() {
+    if (isVideo && protectedMedia && !useBlob) {
+      setUseBlob(true);
+    } else {
+      setFailed(true);
     }
-  }, [paused, priority, story.id]);
+  }
 
-  const protectedUrl = protectedMedia?.storyId === story.id ? protectedMedia.url : null;
-  if (requiresProtectedMedia && !protectedUrl) return <div role="img" aria-label={alt} className="absolute inset-0 bg-[#17141a]" />;
-  const src = protectedUrl || story.media_url;
   const fitClass = mode === "contain" ? "object-contain" : "object-cover";
-
-  if (story.media_type === "video") {
-    return (
-      <video
-        ref={videoRef}
+  return <div ref={anchor} className="absolute inset-0 bg-[#17141a]">
+    {failed && priority ? <button type="button" onClick={() => {
+      setFailed(false);
+      setObjectUrl("");
+      setRetry((value) => value + 1);
+    }} className="absolute left-1/2 top-1/2 z-20 min-h-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-4 text-sm font-semibold text-primary">
+      {common("retry")}
+    </button> : !failed && src ? isVideo ? (
+      <video key={src + retry}
+        ref={video}
         src={src}
-        poster={requiresProtectedMedia ? undefined : story.thumbnail_url || storyPhoto(story) || undefined}
-        autoPlay={priority && !paused}
+        crossOrigin={protectedMedia && !useBlob ? "use-credentials" : undefined}
+        autoPlay={!paused}
+        preload="auto"
         muted={muted}
         loop={loop}
         playsInline
+        onLoadedData={onReady}
         onLoadedMetadata={(event) => {
-          const d = event.currentTarget.duration;
-          if (Number.isFinite(d) && d >= 1) onVideoDuration?.(d);
+          const duration = event.currentTarget.duration;
+          if (Number.isFinite(duration) && duration >= 1) onVideoDuration?.(duration);
         }}
+        onError={onError}
         onEnded={onEnded}
-        aria-hidden="true"
+        aria-label={alt}
         className={`absolute inset-0 h-full w-full ${fitClass}`}
       />
-    );
-  }
-  return <Image src={src} alt={alt} fill unoptimized priority={priority} className={fitClass} />;
+    ) : <Image key={src + retry} src={src} alt={alt} fill unoptimized priority={priority} onLoad={onReady} onError={onError} className={fitClass} /> : null}
+  </div>;
 }
 
 function groupStories(stories: MomentStory[], ownUid: string): StoryGroup[] {
@@ -324,6 +345,8 @@ export default function MomentsHub() {
   const activeStoryUid = activeStory?.uid || null;
   const activeStoryViewed = activeStory?.viewed || false;
   const viewedStoryRequestRef = useRef<string | null>(null);
+  const [readyStoryId, setReadyStoryId] = useState<string | null>(null);
+  const mediaReady = readyStoryId === activeStoryId;
 
   const viewerPaused = holdPaused || repliesOpen || viewsOpen || Boolean(replyDraft) || Boolean(replyNotice) || Boolean(deleteTarget);
 
@@ -335,6 +358,7 @@ export default function MomentsHub() {
 
   const closeViewer = useCallback(() => {
     setActiveGroupUid(null);
+    setReadyStoryId(null);
     setRepliesOpen(false);
     setViewsOpen(false);
     setHoldPaused(false);
@@ -393,7 +417,7 @@ export default function MomentsHub() {
   }, [authLoading, user, router, loadStories]);
 
   useEffect(() => {
-    if (!activeStoryId || !user || activeStoryUid === user.uid || activeStoryViewed || viewedStoryRequestRef.current === activeStoryId) return;
+    if (!activeStoryId || !mediaReady || !user || activeStoryUid === user.uid || activeStoryViewed || viewedStoryRequestRef.current === activeStoryId) return;
     const storyId = activeStoryId;
     viewedStoryRequestRef.current = storyId;
     setStories((previous) => previous.map((story) => story.id === storyId ? { ...story, viewed: true } : story));
@@ -401,7 +425,7 @@ export default function MomentsHub() {
       if (viewedStoryRequestRef.current === storyId) viewedStoryRequestRef.current = null;
       setStories((previous) => previous.map((story) => story.id === storyId ? { ...story, viewed: false } : story));
     });
-  }, [activeStoryId, activeStoryUid, activeStoryViewed, user]);
+  }, [activeStoryId, activeStoryUid, activeStoryViewed, mediaReady, user]);
 
   // Pause-resumable countdown timer for active story (images advance cleanly after 7s;
   // videos advance on natural `onEnded` or max duration safety timer).
@@ -419,7 +443,7 @@ export default function MomentsHub() {
   }, [activeStoryId, storyDurationSec]);
 
   useEffect(() => {
-    if (!activeStoryId || viewerPaused) return;
+    if (!activeStoryId || !mediaReady || viewerPaused) return;
     if (activeStory?.media_type === "video") return;
     const startedAt = Date.now();
     const waitMs = Math.max(250, remainingMsRef.current);
@@ -429,7 +453,7 @@ export default function MomentsHub() {
       const elapsed = Date.now() - startedAt;
       remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
     };
-  }, [activeStoryId, activeStory?.media_type, viewerPaused, moveStory]);
+  }, [activeStoryId, activeStory?.media_type, mediaReady, viewerPaused, moveStory]);
 
   useEffect(() => {
     if (!repliesOpen || !activeStoryId || !isOwnStory) return;
@@ -907,7 +931,7 @@ export default function MomentsHub() {
             {ownGroup.stories.map((story, index) => (
               <div key={story.id} className="group relative aspect-[9/14] overflow-hidden rounded-3xl bg-[#17141a] shadow-sm ring-1 ring-black/10">
                 <button type="button" onClick={() => openGroup(ownGroup, index)} aria-label={story.caption || t("yourStory")} className="absolute inset-0 h-full w-full text-left">
-                  <MomentImage story={story} alt={story.caption || t("yourStory")} mode="cover" />
+                  <MomentImage key={story.id} story={story} alt={story.caption || t("yourStory")} mode="cover" />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/35" />
                 </button>
                 <div className="pointer-events-none absolute left-2.5 right-2.5 top-2.5 flex items-center justify-between gap-1 text-[11px] font-bold text-white">
@@ -941,7 +965,7 @@ export default function MomentsHub() {
             const latest = group.stories[group.stories.length - 1];
             const unseen = group.stories.some((story) => !story.viewed);
             return <button key={group.uid} type="button" onClick={() => openGroup(group)} className="group relative aspect-[9/14] overflow-hidden rounded-3xl bg-[#17141a] text-left shadow-sm ring-1 ring-black/5">
-              <MomentImage story={latest} alt={latest.caption || t("storyPreview", { name: latest.user_name || t("storyOwner") })} mode="cover" />
+              <MomentImage key={latest.id} story={latest} alt={latest.caption || t("storyPreview", { name: latest.user_name || t("storyOwner") })} mode="cover" />
               <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25" />
               <span className="absolute left-3 top-3 flex items-center gap-2">
                 <span className={`grid h-9 w-9 place-items-center overflow-hidden rounded-full border-2 ${unseen ? "border-rose-400" : "border-white/80"} bg-white`}><ProfileImage src={storyPhoto(latest) || undefined} alt={latest.user_name || t("storyOwner")} width={36} height={36} className="h-full w-full rounded-full object-cover" fallbackText={latest.user_name} /></span>
@@ -1597,7 +1621,9 @@ export default function MomentsHub() {
             >
               <div className="relative aspect-[9/16] max-h-full w-full max-w-full overflow-hidden bg-[#17141a]">
                 <MomentImage
+                  key={activeStory.id}
                   story={activeStory}
+                  onReady={() => setReadyStoryId(activeStory.id)}
                   alt={activeStory.caption || t("storyPreview", { name: activeStory.user_name || t("storyOwner") })}
                   priority
                   mode="contain"
@@ -1651,7 +1677,7 @@ export default function MomentsHub() {
                         index < activeIndex
                           ? "w-full bg-white"
                           : index === activeIndex
-                            ? `bg-white moment-progress ${viewerPaused ? "moment-progress-paused" : ""}`
+                            ? `bg-white moment-progress ${viewerPaused || !mediaReady ? "moment-progress-paused" : ""}`
                             : "w-0"
                       }`}
                     />

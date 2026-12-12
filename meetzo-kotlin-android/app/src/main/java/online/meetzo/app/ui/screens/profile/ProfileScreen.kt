@@ -34,6 +34,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.ProfileAvatar
+import online.meetzo.app.ui.components.ProfileUidRow
 import online.meetzo.app.utils.AudioRecorderPlayer
 import online.meetzo.app.utils.ProfileOptions
 import online.meetzo.app.viewmodel.AuthViewModel
@@ -166,6 +167,9 @@ fun ProfileScreen(navController: NavController) {
                     if (sub.isNotBlank()) {
                         Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                     }
+
+                    Spacer(Modifier.height(8.dp))
+                    ProfileUidRow(profile.uid)
 
                     completeness?.let { comp ->
                         Spacer(Modifier.height(12.dp))

@@ -3,12 +3,16 @@ package online.meetzo.app.networking.apis
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Headers
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -82,6 +86,17 @@ interface CoupleSpaceApiService {
     suspend fun createMemory(
         @Path("id") id: String,
         @Body request: CreateCoupleMemoryRequest
+    ): Response<OkResponse>
+
+    @Multipart
+    @POST("api/couple/spaces/{id}/memories")
+    suspend fun createPhotoMemory(
+        @Path("id") id: String,
+        @Part("title") title: RequestBody,
+        @Part("body") body: RequestBody,
+        @Part("memoryOn") memoryOn: RequestBody,
+        @Part("place") place: RequestBody,
+        @Part file: MultipartBody.Part
     ): Response<OkResponse>
 
     @DELETE("api/couple/memories/{id}")
@@ -248,6 +263,7 @@ data class CoupleSpaceDto(
     @SerialName("status") val status: String = "pending",
     @SerialName("title") val title: String = "",
     @SerialName("theme") val theme: String = "rose",
+    @SerialName("timezone") val timezone: String = "UTC",
     @SerialName("anniversaryOn") val anniversaryOn: String? = null,
     @SerialName("myConsent") val myConsent: String = "",
     @SerialName("partnerConsent") val partnerConsent: String? = null,
@@ -277,7 +293,8 @@ data class CreateCoupleSpaceRequest(
 data class UpdateCoupleSpaceRequest(
     @SerialName("title") val title: String? = null,
     @SerialName("theme") val theme: String? = null,
-    @SerialName("anniversaryOn") val anniversaryOn: String? = null
+    @SerialName("anniversaryOn") val anniversaryOn: String? = null,
+    @SerialName("timezone") val timezone: String? = null
 )
 
 @Serializable

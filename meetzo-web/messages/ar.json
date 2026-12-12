@@ -2914,6 +2914,7 @@
     "ratingReceived": "Rating from matches"
   },
   "couple": {
+    "timeZone": "Timezone",
     "accept": "قبول",
     "activeBadge": "نشطة",
     "addGoal": "إضافة هدف",
@@ -3177,7 +3178,7 @@
   },
   "moments": {
     "title": "لحظات",
-    "subtitle": "شارك لحظات صغيرة مع اتصالاتك. تختفي القصص بعد 24 ساعة.",
+    "subtitle": "شارك لحظات صغيرة مع اتصالاتك. تختفي القصص بعد 48 ساعة.",
     "yourStory": "قصتك",
     "addStory": "إضافة قصة",
     "addPhoto": "إضافة صورة",
@@ -3201,7 +3202,7 @@
     "composeTitle": "إنشاء قصة",
     "selectedPhoto": "الصورة المحددة",
     "choosePhoto": "اختر صورة",
-    "imageOnly": "تبقى قصص الصور لمدة 24 ساعة.",
+    "imageOnly": "تبقى قصص الصور لمدة 48 ساعة.",
     "changePhoto": "تغيير الصورة",
     "captionLabel": "التعليق",
     "captionPlaceholder": "أضف بعض السياق…",
@@ -3212,7 +3213,7 @@
     "publicPrivacy": "هذه القصة مرئية لجميع أعضاء Meetzo.",
     "posting": "جارٍ نشر القصة…",
     "postStory": "نشر القصة",
-    "posted": "تم نشر القصة. ستختفي بعد 24 ساعة.",
+    "posted": "تم نشر القصة. ستختفي بعد 48 ساعة.",
     "postFailed": "تعذّر نشر القصة. حاول مرة أخرى.",
     "replySent": "تم إرسال الرد.",
     "replyFailed": "تعذّر إرسال ردك.",
@@ -6145,6 +6146,20 @@
     "loadingExperiments": "جارٍ تحميل التجارب...",
     "assign": "تعيين",
     "defaultKeyName": "مفتاح API جديد"
+  },
+  "giftsHub": {
+    "title": "هدايا افتراضية",
+    "catalog": "ملصقات",
+    "inventory": "المجموعة",
+    "balance": "{amount} من رصيد الهدايا",
+    "credits": "{amount} رصيد",
+    "connections": "جهات الاتصال",
+    "choose": "اختر جهة اتصال",
+    "recipientUid": "معرّف المستلِم",
+    "note": "رسالة (اختيارية)",
+    "empty": "لا يوجد شيء هنا بعد.",
+    "sent": "تم الإرسال",
+    "received": "تم الاستلام"
   },
   "wallet": {
     "title": "محفظتي",

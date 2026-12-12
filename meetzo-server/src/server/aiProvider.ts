@@ -19,7 +19,7 @@ export function getConfiguredAIModel(): string {
  * is not configured or is temporarily unavailable, allowing callers to use a
  * clearly marked local fallback without exposing credentials or provider data.
  */
-export async function generateAIText(messages: AIChatMessage[], maxTokens?: number): Promise<string | null> {
+export async function generateAIText(messages: AIChatMessage[], maxTokens?: number, timeoutMs = 20_000): Promise<string | null> {
   const provider = (process.env.AI_PROVIDER || "nvidia").trim().toLowerCase();
   const apiKey = process.env.NVIDIA_API_KEY?.trim();
   if (provider !== "nvidia" || !apiKey) return null;
@@ -50,7 +50,7 @@ export async function generateAIText(messages: AIChatMessage[], maxTokens?: numb
         stream: false,
         chat_template_kwargs: { enable_thinking: false },
       }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     if (!response.ok) {

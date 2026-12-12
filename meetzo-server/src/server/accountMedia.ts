@@ -1,4 +1,4 @@
-import { getPhotos, type R2BucketAdapter } from "./env.js";
+import { getDB, getPhotos, type R2BucketAdapter } from "./env.js";
 
 const PAGE_SIZE = 1000;
 const DELETE_BATCH_SIZE = 500;
@@ -67,6 +67,16 @@ export async function deleteAccountMediaFromBucket(
   return deleted;
 }
 
-export function deleteAccountMedia(uid: string): Promise<number> {
-  return deleteAccountMediaFromBucket(getPhotos(), uid);
+export async function deleteAccountMedia(uid: string): Promise<number> {
+  const bucket = getPhotos();
+  const photos = await getDB().prepare(`
+    SELECT DISTINCT photo_url FROM couple_memories
+    WHERE photo_url GLOB 'couple-memories/*' AND (created_by_uid = ?
+      OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?))
+  `).bind(uid, uid).all<{ photo_url: string }>();
+  const keys = (photos.results ?? []).map((row) => row.photo_url);
+  for (let start = 0; start < keys.length; start += DELETE_BATCH_SIZE) {
+    await bucket.delete(keys.slice(start, start + DELETE_BATCH_SIZE));
+  }
+  return keys.length + await deleteAccountMediaFromBucket(bucket, uid);
 }

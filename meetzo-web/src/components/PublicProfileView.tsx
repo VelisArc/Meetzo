@@ -1,5 +1,6 @@
 "use client";
 
+import ProfileUid from "@/components/ProfileUid";
 import { useState, useEffect } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import ProfileImage from "@/components/ProfileImage";
@@ -302,6 +303,8 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
             )}
           </div>
         </div>
+
+        {user && <div className="mt-4"><ProfileUid uid={profile.uid} canSendGift={user.uid !== profile.uid} /></div>}
 
         {/* Bio Card */}
         {profile.bio && (

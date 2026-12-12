@@ -34,6 +34,9 @@ interface GiftsApiService {
     @Headers("Content-Type: application/json")
     suspend fun getGiftInventory(): Response<GiftInventoryResponse>
 
+    @GET("api/gifts/recipients")
+    suspend fun getRecipients(): Response<GiftRecipientsResponse>
+
     @POST("api/gifts/send")
     @Headers("Content-Type: application/json")
     suspend fun sendGift(@Body request: SendGiftRequest): Response<SendGiftResponse>
@@ -93,12 +96,19 @@ data class GiftInventoryResponse(
 )
 
 @Serializable
+data class GiftRecipientDto(val uid: String, val name: String? = null, val matchId: String? = null)
+
+@Serializable
+data class GiftRecipientsResponse(val recipients: List<GiftRecipientDto> = emptyList())
+
+@Serializable
 data class SendGiftRequest(
     @SerialName("toUid") val toUid: String,
     @SerialName("giftId") val giftId: String,
     @SerialName("matchId") val matchId: String? = null,
     @SerialName("message") val message: String? = null,
-    @SerialName("anonymous") val anonymous: Boolean = false
+    @SerialName("requestId") val requestId: String? = null,
+    @SerialName("expectedPrice") val expectedPrice: Int? = null
 )
 
 @Serializable
@@ -116,7 +126,9 @@ data class GiftTransactionDto(
     @SerialName("giftId") val giftId: String = "",
     @SerialName("giftName") val giftName: String = "",
     @SerialName("message") val message: String? = null,
-    @SerialName("createdAt") val createdAt: String = ""
+    @SerialName("createdAt") val createdAt: String = "",
+    @SerialName("partnerName") val partnerName: String? = null,
+    @SerialName("direction") val direction: String = "sent"
 )
 
 @Serializable

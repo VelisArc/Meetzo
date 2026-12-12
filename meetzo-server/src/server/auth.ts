@@ -5,6 +5,7 @@ import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefresh
 import { getDB, corsHeaders, checkRateLimit, clientIp as trustedClientIp } from "./env.js";
 import { recordLogin } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
+import { accountAllowsSession, accountRestricted, readSessionAccount } from "./accountAccess.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
@@ -235,21 +236,21 @@ async function createOrTouchSession(c: AppContext, uid: string, existingSid?: st
       .run();
   } catch (err) {
     console.warn("[auth] user_sessions write failed:", err instanceof Error ? err.message : err);
+    throw err;
   }
   return sid;
 }
 
-async function isSessionRevoked(uid: string, sid?: string): Promise<boolean> {
-  if (!sid) return false;
-  try {
-    const row = await getDB()
-      .prepare("SELECT revoked_at FROM user_sessions WHERE id = ? AND uid = ?")
-      .bind(sid, uid)
-      .first<{ revoked_at: string | null }>();
-    return Boolean(row?.revoked_at);
-  } catch {
-    return false;
-  }
+function sessionToken(c: AppContext): string {
+  const authorization = c.req.header("authorization") || "";
+  return authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : getCookie(c, "access_token") || "";
+}
+
+function suspendedAccount(c: AppContext, status: 401 | 403): Response {
+  deleteCookie(c, "access_token", { path: "/" });
+  deleteCookie(c, "refresh_token", { path: "/" });
+  return c.json({ error: "This account is suspended.", reason: "account_suspended", user: null, accessToken: null },
+    status, corsHeaders(c.req.header("origin")));
 }
 
 /** Sets the httpOnly session cookies and returns the API user payload. */
@@ -258,7 +259,10 @@ async function issueSession(c: AppContext, profile: Record<string, any>): Promis
   const uid = String(profile.uid);
   const email = String(profile.email || "");
   const provider = "email" as const;
-  const ver = Number(profile.token_version ?? 0);
+  const account = readSessionAccount(uid);
+  if (accountRestricted(account)) return suspendedAccount(c, 403);
+  if (!account) return c.json({ error: "Account no longer exists" }, 401, corsHeaders(origin));
+  const ver = Number(account.token_version ?? 0);
   const sid = await createOrTouchSession(c, uid);
   const accessToken = createAccessToken({ uid, email, provider, ver, sid });
   const refreshToken = createRefreshToken(uid, ver, 30 * 24 * 60 * 60, sid);
@@ -320,100 +324,51 @@ async function issueSession(c: AppContext, profile: Record<string, any>): Promis
 
 /** Verify a JWT bearer token or cookie for routes that require authentication. */
 export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
-  const authorization = c.req.header("authorization") || "";
-  let token = "";
-
-  if (authorization.startsWith("Bearer ")) {
-    token = authorization.slice("Bearer ".length).trim();
-  } else {
-    token = getCookie(c, "access_token") || "";
+  const token = sessionToken(c);
+  const payload = token && token.length <= 8192 ? await verifyAccessToken(token) : null;
+  if (payload) {
+    const account = readSessionAccount(payload.uid, payload.sid);
+    if (accountRestricted(account)) return suspendedAccount(c, 401);
+    if (!accountAllowsSession(account, payload.ver, payload.sid)) return c.json({ error: "Unauthorized" }, 401);
+    c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, sid: payload.sid });
+    await next();
+    return;
   }
 
-  if (token && token.length <= 8192) {
-    const payload = await verifyAccessToken(token);
-    if (payload) {
-      // A bearer token is valid for 15 minutes after the account is deleted, so
-      // the session alone is not enough: without this read a erased user keeps
-      // a working token that can swipe, match and message as a ghost until it
-      // expires. One indexed primary-key lookup per authenticated request.
-      const exists = await getDB()
-        .prepare("SELECT token_version FROM profiles WHERE uid = ?")
-        .bind(payload.uid)
-        .first<{ token_version: number | null }>();
-      // A password reset bumps token_version; every token minted before it is
-      // dead even though its signature and expiry are still valid.
-      if (exists && Number(exists.token_version ?? 0) === payload.ver && !(await isSessionRevoked(payload.uid, payload.sid))) {
-        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) });
-        await next();
-        return;
-      }
-      return c.json({ error: "Unauthorized" }, 401);
-    }
-  }
-
-  // Fallback: try refresh token cookie
   const refreshToken = getCookie(c, "refresh_token");
-  if (refreshToken) {
-    const refreshed = await verifyRefreshToken(refreshToken);
-    if (refreshed) {
-      const db = getDB();
-      const profile = await db.prepare("SELECT uid, email, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string; token_version: number | null }>();
-      if (profile && Number(profile.token_version ?? 0) === refreshed.ver && !(await isSessionRevoked(profile.uid, refreshed.sid))) {
-        const sid = refreshed.sid ? await createOrTouchSession(c, profile.uid, refreshed.sid) : undefined;
-        const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver, ...(sid ? { sid } : {}) });
-        setCookie(c, "access_token", newAccessToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "Lax",
-          path: "/",
-          maxAge: 15 * 60,
-        });
-        c.set("user", { uid: profile.uid, email: profile.email, provider: "email", ver: refreshed.ver, ...(sid ? { sid } : {}) });
-        await next();
-        return;
-      }
+  const refreshed = refreshToken ? await verifyRefreshToken(refreshToken) : null;
+  if (refreshed) {
+    const account = readSessionAccount(refreshed.uid, refreshed.sid);
+    if (accountRestricted(account)) return suspendedAccount(c, 401);
+    if (accountAllowsSession(account, refreshed.ver, refreshed.sid)) {
+      const sid = refreshed.sid ? await createOrTouchSession(c, account.uid, refreshed.sid) : undefined;
+      const newAccessToken = createAccessToken({ uid: account.uid, email: account.email, ver: refreshed.ver, sid });
+      setCookie(c, "access_token", newAccessToken, {
+        httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "Lax", path: "/", maxAge: 15 * 60,
+      });
+      c.set("user", { uid: account.uid, email: account.email, provider: "email", ver: refreshed.ver, sid });
+      await next();
+      return;
     }
   }
 
   return c.json({ error: "Unauthorized" }, 401);
 };
 
-// Optional: middleware that allows unauthenticated requests but sets user if valid
 export const optionalUser: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
-  const authorization = c.req.header("authorization") || "";
-  let token = "";
-
-  if (authorization.startsWith("Bearer ")) {
-    token = authorization.slice("Bearer ".length).trim();
-  } else {
-    token = getCookie(c, "access_token") || "";
-  }
-
-  if (token && token.length <= 8192) {
-    const payload = await verifyAccessToken(token);
-    if (payload) {
-      // Same revocation semantics as requireUser: optional auth must not
-      // attribute actions to a token the account already rotated away.
-      const exists = await getDB()
-        .prepare("SELECT token_version FROM profiles WHERE uid = ?")
-        .bind(payload.uid)
-        .first<{ token_version: number | null }>();
-      if (exists && Number(exists.token_version ?? 0) === payload.ver && !(await isSessionRevoked(payload.uid, payload.sid))) {
-        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) });
-      }
-    }
+  const token = sessionToken(c);
+  const payload = token && token.length <= 8192 ? await verifyAccessToken(token) : null;
+  if (payload && accountAllowsSession(readSessionAccount(payload.uid, payload.sid), payload.ver, payload.sid)) {
+    c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, sid: payload.sid });
   }
   await next();
 };
 
-// Middleware to get user from httpOnly cookie (for web app)
 export const cookieAuth: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
-  const accessToken = getCookie(c, "access_token");
-  if (accessToken) {
-    const payload = await verifyAccessToken(accessToken);
-    if (payload) {
-      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) });
-    }
+  const token = getCookie(c, "access_token");
+  const payload = token ? await verifyAccessToken(token) : null;
+  if (payload && accountAllowsSession(readSessionAccount(payload.uid, payload.sid), payload.ver, payload.sid)) {
+    c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, sid: payload.sid });
   }
   await next();
 };
@@ -950,36 +905,30 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
   let user = c.get("user");
 
   if (!user) {
-    // Try cookie
-    const token = getCookie(c, "access_token");
-    if (token) {
-      const payload = await verifyAccessToken(token);
-      if (payload && !(await isSessionRevoked(payload.uid, payload.sid))) {
-        user = { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) };
+    const token = sessionToken(c);
+    const payload = token && token.length <= 8192 ? await verifyAccessToken(token) : null;
+    if (payload) {
+      const account = readSessionAccount(payload.uid, payload.sid);
+      if (accountRestricted(account)) return suspendedAccount(c, 401);
+      if (accountAllowsSession(account, payload.ver, payload.sid)) {
+        user = { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, sid: payload.sid };
       }
     }
   }
 
   if (!user) {
-    // Try refresh cookie
     const refreshToken = getCookie(c, "refresh_token");
-    if (refreshToken) {
-      const refreshed = await verifyRefreshToken(refreshToken);
-      if (refreshed) {
-        const db = getDB();
-        const p = await db.prepare("SELECT uid, email, full_name, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<Record<string, any>>();
-        if (p && Number(p.token_version ?? 0) === refreshed.ver && !(await isSessionRevoked(p.uid, refreshed.sid))) {
-          const sid = refreshed.sid ? await createOrTouchSession(c, p.uid, refreshed.sid) : undefined;
-          user = { uid: p.uid, email: p.email, provider: "email", ver: refreshed.ver, ...(sid ? { sid } : {}) };
-          const newAccess = createAccessToken({ uid: p.uid, email: p.email, ver: refreshed.ver, ...(sid ? { sid } : {}) });
-          setCookie(c, "access_token", newAccess, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "Lax",
-            path: "/",
-            maxAge: 15 * 60,
-          });
-        }
+    const refreshed = refreshToken ? await verifyRefreshToken(refreshToken) : null;
+    if (refreshed) {
+      const account = readSessionAccount(refreshed.uid, refreshed.sid);
+      if (accountRestricted(account)) return suspendedAccount(c, 401);
+      if (accountAllowsSession(account, refreshed.ver, refreshed.sid)) {
+        const sid = refreshed.sid ? await createOrTouchSession(c, account.uid, refreshed.sid) : undefined;
+        user = { uid: account.uid, email: account.email, provider: "email", ver: refreshed.ver, sid };
+        const newAccess = createAccessToken({ uid: account.uid, email: account.email, ver: refreshed.ver, sid });
+        setCookie(c, "access_token", newAccess, {
+          httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "Lax", path: "/", maxAge: 15 * 60,
+        });
       }
     }
   }
@@ -988,6 +937,7 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
     return c.json({ user: null }, 401, corsHeaders(origin));
   }
 
+  if (accountRestricted(readSessionAccount(user.uid, user.sid))) return suspendedAccount(c, 401);
   const db = getDB();
   const profile = await db.prepare("SELECT uid, email, full_name, photos, created_at, password_hash, token_version FROM profiles WHERE uid = ?").bind(user.uid).first<Record<string, any>>();
 
@@ -1041,21 +991,13 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
 
 export async function handleAuthToken(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const authHeader = c.req.header("authorization") || "";
+  const token = sessionToken(c);
+  const payload = token && token.length <= 8192 ? await verifyAccessToken(token) : null;
   let accessToken: string | null = null;
-
-  if (authHeader.startsWith("Bearer ")) {
-    const token = authHeader.slice("Bearer ".length).trim();
-    const payload = await verifyAccessToken(token);
-    if (payload) accessToken = token;
-  }
-
-  if (!accessToken) {
-    const cookieToken = getCookie(c, "access_token");
-    if (cookieToken) {
-      const payload = await verifyAccessToken(cookieToken);
-      if (payload) accessToken = cookieToken;
-    }
+  if (payload) {
+    const account = readSessionAccount(payload.uid, payload.sid);
+    if (accountRestricted(account)) return suspendedAccount(c, 401);
+    if (accountAllowsSession(account, payload.ver, payload.sid)) accessToken = token;
   }
 
   if (!accessToken) {
@@ -1074,8 +1016,9 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
       const refreshed = await verifyRefreshToken(refreshToken);
       if (refreshed) {
         const db = getDB();
-        const profile = await db.prepare("SELECT uid, email, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string; token_version: number | null }>();
-        if (profile && Number(profile.token_version ?? 0) === refreshed.ver && !(await isSessionRevoked(profile.uid, refreshed.sid))) {
+        const profile = readSessionAccount(refreshed.uid, refreshed.sid);
+        if (accountRestricted(profile)) return suspendedAccount(c, 401);
+        if (accountAllowsSession(profile, refreshed.ver, refreshed.sid)) {
           const accountRate = await checkRateLimit(db, `auth-refresh-account:${profile.uid}`, 120, 60_000, true);
           if (!accountRate.allowed) {
             return c.json(
@@ -1268,7 +1211,10 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     return c.json({ error: "Could not create account" }, 500, corsHeaders(origin));
   }
 
-  const googleVer = Number(profile.token_version ?? 0);
+  const googleAccount = readSessionAccount(String(profile.uid));
+  if (accountRestricted(googleAccount)) return suspendedAccount(c, 403);
+  if (!googleAccount) return c.json({ error: "Account no longer exists" }, 401, corsHeaders(origin));
+  const googleVer = Number(googleAccount.token_version ?? 0);
   const sid = await createOrTouchSession(c, String(profile.uid));
   const accessToken = createAccessToken({ uid: profile.uid, email, provider: "google", ver: googleVer, sid });
   const refreshToken = createRefreshToken(profile.uid, googleVer, 30 * 24 * 60 * 60, sid);
@@ -1339,7 +1285,10 @@ export async function handleGoogleNativeExchange(c: AppContext): Promise<Respons
 
   const email = String(profile.email || "").trim().toLowerCase();
   if (!email) return c.json({ error: "Google account has no email address." }, 401, corsHeaders(origin));
-  const version = Number(profile.token_version ?? 0);
+  const googleAccount = readSessionAccount(handoff.uid);
+  if (accountRestricted(googleAccount)) return suspendedAccount(c, 403);
+  if (!googleAccount) return c.json({ error: "Account no longer exists" }, 401, corsHeaders(origin));
+  const version = Number(googleAccount.token_version ?? 0);
   const sid = await createOrTouchSession(c, handoff.uid);
   const accessToken = createAccessToken({ uid: handoff.uid, email, provider: "google", ver: version, sid });
   const refreshToken = createRefreshToken(handoff.uid, version, 30 * 24 * 60 * 60, sid);
@@ -1606,8 +1555,12 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
         .first<Record<string, any>>();
     }
 
-    const uid = profile?.uid || crypto.randomUUID();
-    const googleVer = Number(profile?.token_version ?? 0);
+    if (!profile?.uid) return fail("google_failed");
+    const uid = String(profile.uid);
+    const googleAccount = readSessionAccount(uid);
+    if (accountRestricted(googleAccount)) return fail("account_suspended");
+    if (!googleAccount) return fail("google_failed");
+    const googleVer = Number(googleAccount.token_version ?? 0);
     const sid = nativeHandoff ? undefined : await createOrTouchSession(c, uid);
     const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google", ver: googleVer, ...(sid ? { sid } : {}) });
     const refreshToken = createRefreshToken(uid, googleVer, 30 * 24 * 60 * 60, sid);
