@@ -184,6 +184,7 @@ export default async function LocalizedDocument({
       dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"}
       style={{ colorScheme: "light" }}
     >
+      {/* eslint-disable-next-line @next/next/no-head-element -- Shared by the two App Router root layouts. */}
       <head>
         {/* WebView/Capacitor + macOS/Chrome dark-mode fix: pin light Chrome
             so the app never switches to dark surfaces in Android WebViews. */}
