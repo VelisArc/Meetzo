@@ -15,10 +15,45 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import online.meetzo.app.MeetzoApplication
 import online.meetzo.app.networking.ApiClient
+import online.meetzo.app.networking.apis.AccountAnalyticsDto
+import online.meetzo.app.networking.apis.AccountAnalyticsResponse
+import online.meetzo.app.networking.apis.AccountOverviewDto
+import online.meetzo.app.networking.apis.CrossDevicePreferencesRequest
+import online.meetzo.app.networking.apis.CrossDevicePreferencesResponse
+import online.meetzo.app.networking.apis.CrossDeviceSyncDto
+import online.meetzo.app.networking.apis.CrossDeviceSyncResponse
+import online.meetzo.app.networking.apis.DeviceMetricsDto
+import online.meetzo.app.networking.apis.DeviceSecurityProfile
+import online.meetzo.app.networking.apis.DeviceSecurityProfileResponse
+import online.meetzo.app.networking.apis.DeviceSecurityUpdateResponse
+import online.meetzo.app.networking.apis.DevicesListResponse
+import online.meetzo.app.networking.apis.EngagementMetricsDto
+import online.meetzo.app.networking.apis.EngagementScoreDto
+import online.meetzo.app.networking.apis.FeatureUsageDto
+import online.meetzo.app.networking.apis.LocationDto
+import online.meetzo.app.networking.apis.LocationIntelligenceDto
+import online.meetzo.app.networking.apis.LocationIntelligenceResponse
+import online.meetzo.app.networking.apis.LocationIntelligenceUpdateRequest
 import online.meetzo.app.networking.apis.MatchData
+import online.meetzo.app.networking.apis.MobileActivityDto
+import online.meetzo.app.networking.apis.MobileActivityResponse
+import online.meetzo.app.networking.apis.MobileAnalyticsDto
+import online.meetzo.app.networking.apis.MobileAnalyticsResponse
+import online.meetzo.app.networking.apis.MobileApiService
 import online.meetzo.app.networking.apis.NotificationDto
+import online.meetzo.app.networking.apis.ProfileExportResponse
 import online.meetzo.app.networking.apis.ProfilePromptAnswerDto
 import online.meetzo.app.networking.apis.ProfileUserData
+import online.meetzo.app.networking.apis.PushChannelPreferences
+import online.meetzo.app.networking.apis.PushNotificationListResponse
+import online.meetzo.app.networking.apis.PushPreferencesResponse
+import online.meetzo.app.networking.apis.PushPreferencesUpdateRequest
+import online.meetzo.app.networking.apis.RegisteredDeviceDto
+import online.meetzo.app.networking.apis.ScheduledNotificationDto
+import online.meetzo.app.networking.apis.ScheduledNotificationRequest
+import online.meetzo.app.networking.apis.ScheduledNotificationResponse
+import online.meetzo.app.networking.apis.SecurityReviewDto
+import online.meetzo.app.networking.apis.UpdateDeviceSecurityRequest
 import online.meetzo.app.networking.apis.UpdateProfileRequest
 import online.meetzo.app.offline.CacheManager
 import online.meetzo.app.offline.ConflictResolver
@@ -548,6 +583,116 @@ class MobileRepository @Inject constructor() {
         syncEngine.shutdown()
         scope.cancel()
     }
+
+    // ========================================================================
+    // MOBILE ECOSYSTEM API DELEGATION
+    // ========================================================================
+
+    // --- Device Security ---
+    suspend fun analyzeDeviceSecurity(deviceId: String): DeviceSecurityProfile? =
+        runCatching { apiClient.mobileApi().analyzeDeviceSecurity(deviceId) }
+            .map { it.body()?.profile }
+            .getOrNull()
+
+    suspend fun updateDeviceSecurityProfile(
+        deviceId: String,
+        request: UpdateDeviceSecurityRequest
+    ): DeviceSecurityUpdateResponse? =
+        runCatching { apiClient.mobileApi().updateDeviceSecurityProfile(deviceId, request) }
+            .map { it.body() }
+            .getOrNull()
+
+    // --- Location Intelligence ---
+    suspend fun getLocationIntelligence(): LocationIntelligenceResponse? =
+        runCatching { apiClient.mobileApi().getLocationIntelligence() }
+            .map { it.body() }
+            .getOrNull()
+
+    suspend fun updateLocationIntelligence(
+        request: LocationIntelligenceUpdateRequest
+    ): LocationIntelligenceResponse? =
+        runCatching { apiClient.mobileApi().updateLocationIntelligence(request) }
+            .map { it.body() }
+            .getOrNull()
+
+    // --- Mobile Analytics ---
+    suspend fun getMobileAnalytics(): MobileAnalyticsResponse? =
+        runCatching { apiClient.mobileApi().getMobileAnalytics() }
+            .map { it.body() }
+            .getOrNull()
+
+    // --- Account Analytics ---
+    suspend fun getAccountAnalytics(): AccountAnalyticsResponse? =
+        runCatching { apiClient.mobileApi().getAccountAnalytics() }
+            .map { it.body() }
+            .getOrNull()
+
+    // --- Push Notification Scheduling ---
+    suspend fun schedulePushNotification(
+        notification: ScheduledNotificationRequest
+    ): ScheduledNotificationResponse? =
+        runCatching { apiClient.mobileApi().schedulePushNotification(notification) }
+            .map { it.body() }
+            .getOrNull()
+
+    suspend fun getScheduledNotifications(): PushNotificationListResponse? =
+        runCatching { apiClient.mobileApi().getScheduledNotifications() }
+            .map { it.body() }
+            .getOrNull()
+
+    suspend fun cancelScheduledNotification(notificationId: String): Boolean =
+        runCatching { apiClient.mobileApi().cancelScheduledNotification(notificationId) }
+            .map { it.body()?.ok == true }
+            .getOrDefault(false)
+
+    // --- Cross-Device Sync ---
+    suspend fun getCrossDeviceSync(): CrossDeviceSyncResponse? =
+        runCatching { apiClient.mobileApi().getCrossDeviceSync() }
+            .map { it.body() }
+            .getOrNull()
+
+    suspend fun updateCrossDevicePreferences(
+        preferences: CrossDevicePreferencesRequest
+    ): CrossDevicePreferencesResponse? =
+        runCatching { apiClient.mobileApi().updateCrossDevicePreferences(preferences) }
+            .map { it.body() }
+            .getOrNull()
+
+    // --- Device Management ---
+    suspend fun getRegisteredDevices(): DevicesListResponse? =
+        runCatching { apiClient.mobileApi().getRegisteredDevices() }
+            .map { it.body() }
+            .getOrNull()
+
+    suspend fun unregisterDevice(deviceId: String): Boolean =
+        runCatching { apiClient.mobileApi().unregisterDevice(deviceId) }
+            .map { it.isSuccessful }
+            .getOrDefault(false)
+
+    // --- Activity Log ---
+    suspend fun getMobileActivityLog(limit: Int = 50, deviceId: String? = null): MobileActivityResponse? =
+        runCatching { apiClient.mobileApi().getMobileActivityLog(limit, deviceId) }
+            .map { it.body() }
+            .getOrNull()
+
+    // --- Profile Export ---
+    suspend fun exportProfile(): ProfileExportResponse? =
+        runCatching { apiClient.mobileApi().exportProfile() }
+            .map { it.body() }
+            .getOrNull()
+
+    // --- Push Preferences ---
+    suspend fun getPushPreferences(): PushPreferencesResponse? =
+        runCatching { apiClient.mobileApi().getPushPreferences() }
+            .map { it.body() }
+            .getOrNull()
+
+    suspend fun updatePushPreferences(
+        prefs: PushPreferencesUpdateRequest
+    ): PushPreferencesResponse? =
+        runCatching { apiClient.mobileApi().updatePushPreferences(prefs) }
+            .map { it.body() }
+            .getOrNull()
 }
 
 // =============================================================================

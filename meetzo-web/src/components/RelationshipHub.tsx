@@ -111,6 +111,7 @@ function PrivateAlbumPhoto({ src, alt, loadingText, errorText, caption }: {
 export default function RelationshipHub() {
   const t = useTranslations("relationship");
   const tc = useTranslations("common");
+  const tci = useTranslations("connectionIntelligence");
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [tab, setTab] = useState<"prompts" | "albums" | "spotlight">("prompts");
@@ -743,6 +744,19 @@ export default function RelationshipHub() {
         </section>
       ) : null}
       <p className="text-xs text-primary-muted">{t("privacyNote")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.07] bg-surface p-4">
+        <div>
+          <p className="text-sm font-bold text-primary">{tci("title")}</p>
+          <p className="mt-0.5 text-xs text-primary-muted">{tci("subtitle")}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => router.push("/connection-intelligence")}
+          className="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white"
+        >
+          {tci("openHub")}
+        </button>
+      </div>
     </div>
   );
 }

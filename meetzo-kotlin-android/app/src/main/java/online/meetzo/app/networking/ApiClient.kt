@@ -45,6 +45,7 @@ import online.meetzo.app.networking.apis.RefreshTokenRequest
 import online.meetzo.app.networking.apis.DebriefApiService
 import online.meetzo.app.networking.apis.RelationshipApiService
 import online.meetzo.app.networking.apis.TimeCapsulesApiService
+import online.meetzo.app.networking.apis.TravelApiService
 import online.meetzo.app.networking.apis.SafetyApiService
 import online.meetzo.app.networking.apis.SettingsApiService
 import online.meetzo.app.networking.apis.MobileApiService
@@ -271,6 +272,7 @@ class ApiClient(
     fun aiCoachApi(): AiCoachApiService = retrofit.create(AiCoachApiService::class.java)
     fun virtualEventsApi(): VirtualEventsApiService = retrofit.create(VirtualEventsApiService::class.java)
     fun socialProofApi(): SocialProofApiService = retrofit.create(SocialProofApiService::class.java)
+    fun travelApi(): TravelApiService = retrofit.create(TravelApiService::class.java)
     fun mobileApi(): MobileApiService = retrofit.create(MobileApiService::class.java)
 
     sealed class RefreshOutcome {

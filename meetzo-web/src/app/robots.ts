@@ -39,6 +39,8 @@ export default function robots(): MetadataRoute.Robots {
         // page renders a sign-in gate for anonymous visitors, so there is
         // nothing for a crawler to index.
         "/*/relationship",
+        "/*/connection-intelligence",
+        "/*/travel",
         "/*/privacy/controls",
         "/*/safety/plan",
         "/*/safety/trusted-contact",

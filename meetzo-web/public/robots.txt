@@ -24,9 +24,11 @@ Disallow: /*/search
 Disallow: /*/couple
 Disallow: /*/saved
 Disallow: /*/relationship
+Disallow: /*/connection-intelligence
+Disallow: /*/travel
 Disallow: /*/privacy/controls
 Disallow: /*/safety/plan
 Disallow: /*/safety/trusted-contact
 Disallow: /*/support
 
-Sitemap: https://meetzo.online/sitemap.xml
+Sitemap: https://www.meetzo.online/sitemap.xml

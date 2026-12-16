@@ -201,6 +201,22 @@ class WellnessSafetyViewModel @Inject constructor(
     suspend fun cancelSpotlight() = relationshipRepo.cancelSpotlight()
     suspend fun getConnectionReadiness() = relationshipRepo.getConnectionReadiness()
     suspend fun submitConnectionReadiness(answers: List<Int>) = relationshipRepo.submitConnectionReadiness(answers)
+    suspend fun getValuesQuizQuestions() = relationshipRepo.getValuesQuizQuestions()
+    suspend fun getMyValuesQuiz() = relationshipRepo.getMyValuesQuiz()
+    suspend fun submitValuesQuiz(answers: List<ValuesAnswerItem>) = relationshipRepo.submitValuesQuiz(answers)
+    suspend fun getMatchCompatibility(matchId: String) = relationshipRepo.getMatchCompatibility(matchId)
+    suspend fun getGhostingRadar() = relationshipRepo.getGhostingRadar()
+    suspend fun nudgeGhostingMatch(matchId: String) = relationshipRepo.nudgeGhostingMatch(matchId)
+    suspend fun getPulseInsights() = relationshipRepo.getPulseInsights()
+    suspend fun getSlowDating() = relationshipRepo.getSlowDating()
+    suspend fun updateSlowDating(enabled: Boolean, maxPerWeek: Int, minDays: Int) =
+        relationshipRepo.updateSlowDating(enabled, maxPerWeek, minDays)
+    suspend fun getConnectionSummary() = relationshipRepo.getConnectionSummary()
+    suspend fun getPersonalityCatalog() = relationshipRepo.getPersonalityCatalog()
+    suspend fun getMyPersonality() = relationshipRepo.getMyPersonality()
+    suspend fun submitPersonality(request: PersonalityAssessmentRequest) = relationshipRepo.submitPersonality(request)
+    suspend fun getPersonalityInsights() = relationshipRepo.getPersonalityInsights()
+    suspend fun markPersonalityInsightRead(id: String) = relationshipRepo.markPersonalityInsightRead(id)
 
     // Gamification & Loyalty
     suspend fun getGamificationDashboard() = gamificationRepo.getDashboard()

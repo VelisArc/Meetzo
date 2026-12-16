@@ -36,6 +36,51 @@ interface RelationshipApiService {
         @Body request: ConnectionReadinessRequest
     ): Response<ConnectionReadinessSubmissionResponse>
 
+    @GET("api/connection/values-quiz/questions")
+    suspend fun getValuesQuizQuestions(): Response<ValuesQuizQuestionsResponse>
+
+    @GET("api/connection/values-quiz/me")
+    suspend fun getMyValuesQuiz(): Response<ValuesQuizMeResponse>
+
+    @PUT("api/connection/values-quiz")
+    suspend fun submitValuesQuiz(@Body request: SubmitValuesQuizRequest): Response<ValuesQuizMeResponse>
+
+    @GET("api/connection/compatibility/{matchId}")
+    suspend fun getMatchCompatibility(@Path("matchId") matchId: String): Response<ConnectionCompatibilityResponse>
+
+    @GET("api/connection/ghosting")
+    suspend fun getGhostingRadar(): Response<GhostingRadarResponse>
+
+    @POST("api/connection/ghosting/{matchId}/nudge")
+    suspend fun nudgeGhostingMatch(@Path("matchId") matchId: String): Response<GhostingNudgeResponse>
+
+    @GET("api/connection/pulse-insights")
+    suspend fun getPulseInsights(): Response<PulseInsightsResponse>
+
+    @GET("api/connection/slow-dating")
+    suspend fun getSlowDatingPreferences(): Response<SlowDatingResponse>
+
+    @PUT("api/connection/slow-dating")
+    suspend fun updateSlowDatingPreferences(@Body request: SlowDatingUpdateRequest): Response<SlowDatingResponse>
+
+    @GET("api/connection/summary")
+    suspend fun getConnectionSummary(): Response<ConnectionSummaryResponse>
+
+    @GET("api/personality/questions")
+    suspend fun getPersonalityQuestions(): Response<PersonalityCatalogResponse>
+
+    @GET("api/personality/me")
+    suspend fun getMyPersonality(): Response<PersonalityProfileDto>
+
+    @POST("api/personality/assessment")
+    suspend fun submitPersonalityAssessment(@Body request: PersonalityAssessmentRequest): Response<PersonalityProfileDto>
+
+    @GET("api/personality/insights")
+    suspend fun getPersonalityInsights(): Response<List<PersonalityInsightDto>>
+
+    @PATCH("api/personality/insights/{id}/read")
+    suspend fun markPersonalityInsightRead(@Path("id") id: String): Response<OkResponse>
+
     @GET("api/relationship/prompts")
     @Headers("Content-Type: application/json")
     suspend fun getRelationshipPrompts(): Response<RelationshipPromptsResponse>
@@ -264,4 +309,187 @@ data class SpotlightStatusResponse(
 @Serializable
 data class ActivateSpotlightRequest(
     @SerialName("durationMinutes") val durationMinutes: Int = 30
+)
+
+@Serializable
+data class ValuesQuestionDto(
+    val id: String = "",
+    val dimension: String = "",
+    val position: Int = 0
+)
+
+@Serializable
+data class ValuesQuizQuestionsResponse(
+    val version: Int = 1,
+    val dimensions: List<String> = emptyList(),
+    val questions: List<ValuesQuestionDto> = emptyList()
+)
+
+@Serializable
+data class ValuesAnswerItem(val id: String, val value: Int)
+
+@Serializable
+data class SubmitValuesQuizRequest(val answers: List<ValuesAnswerItem>)
+
+@Serializable
+data class ValuesQuizMeResponse(
+    val completed: Boolean = false,
+    val overall: Int = 0,
+    val archetype: String? = null,
+    val dimensions: Map<String, Int> = emptyMap(),
+    val answers: Map<String, Int> = emptyMap(),
+    val updatedAt: String? = null
+)
+
+@Serializable
+data class PersonalityCompatSummaryDto(
+    val score: Int = 0,
+    val bigFiveSimilarity: Int = 0,
+    val attachmentSynergy: Int = 0,
+    val loveLanguageMatch: Boolean = false
+)
+
+@Serializable
+data class ConnectionCompatibilityResponse(
+    val overall: Int = 0,
+    val valuesAlignment: Int? = null,
+    val interestsAlignment: Int = 0,
+    val personalityCompatibility: PersonalityCompatSummaryDto? = null,
+    val sharedInterests: List<String> = emptyList(),
+    val strengths: List<String> = emptyList(),
+    val watchouts: List<String> = emptyList(),
+    val actionableTips: List<String> = emptyList()
+)
+
+@Serializable
+data class GhostingConversationDto(
+    val matchId: String = "",
+    val partnerUid: String = "",
+    val daysSilent: Int = 0,
+    val lastSender: String = "me",
+    val myMessages: Int = 0,
+    val theirMessages: Int = 0,
+    val risk: String = "watch",
+    val suggestedOpener: String = ""
+)
+
+@Serializable
+data class GhostingRadarResponse(
+    val conversations: List<GhostingConversationDto> = emptyList(),
+    val stableCount: Int = 0
+)
+
+@Serializable
+data class GhostingNudgeResponse(
+    val ok: Boolean = false,
+    val message: String = ""
+)
+
+@Serializable
+data class PulseInsightsResponse(
+    val totalMatches: Int = 0,
+    val activeThreads: Int = 0,
+    val balancedThreads: Int = 0,
+    val quietThreads: Int = 0,
+    val avgReciprocity: Int = 0,
+    val overallMomentumScore: Int = 0,
+    val recentNudges30d: Int = 0,
+    val topTip: String = ""
+)
+
+@Serializable
+data class SlowDatingPrefsDto(
+    val enabled: Boolean = false,
+    val maxNewConversationsPerWeek: Int = 3,
+    val minDaysBetweenNewMatches: Int = 2
+)
+
+@Serializable
+data class SlowDatingStatusDto(
+    val newConversationsThisWeek: Int = 0,
+    val remainingThisWeek: Int = 0,
+    val overBudget: Boolean = false
+)
+
+@Serializable
+data class SlowDatingResponse(
+    val preferences: SlowDatingPrefsDto = SlowDatingPrefsDto(),
+    val status: SlowDatingStatusDto = SlowDatingStatusDto()
+)
+
+@Serializable
+data class SlowDatingUpdateRequest(
+    val enabled: Boolean,
+    val maxNewConversationsPerWeek: Int,
+    val minDaysBetweenNewMatches: Int
+)
+
+@Serializable
+data class ConnectionQuizSummaryDto(
+    val completed: Boolean = false,
+    val archetype: String? = null
+)
+
+@Serializable
+data class ConnectionSummaryResponse(
+    val quiz: ConnectionQuizSummaryDto = ConnectionQuizSummaryDto(),
+    val readiness: ConnectionReadinessLatest? = null,
+    val compatibilityReports: Int = 0,
+    val slowDating: SlowDatingResponse = SlowDatingResponse()
+)
+
+@Serializable
+data class PersonalityQuestionDto(
+    val id: String = "",
+    val trait: String = "",
+    val reverse: Boolean = false
+)
+
+@Serializable
+data class PersonalityCatalogResponse(
+    val questions: List<PersonalityQuestionDto> = emptyList(),
+    val attachmentStyles: List<String> = emptyList(),
+    val loveLanguages: List<String> = emptyList(),
+    val communicationStyles: List<String> = emptyList(),
+    val conflictStyles: List<String> = emptyList()
+)
+
+@Serializable
+data class PersonalityProfileDto(
+    @SerialName("extraversion") val extraversion: Double = 50.0,
+    @SerialName("agreeableness") val agreeableness: Double = 50.0,
+    @SerialName("conscientiousness") val conscientiousness: Double = 50.0,
+    @SerialName("neuroticism") val neuroticism: Double = 50.0,
+    @SerialName("openness") val openness: Double = 50.0,
+    @SerialName("attachment_style") val attachmentStyle: String = "secure",
+    @SerialName("love_language_primary") val loveLanguagePrimary: String = "quality_time",
+    @SerialName("love_language_secondary") val loveLanguageSecondary: String = "words_of_affirmation",
+    @SerialName("communication_style") val communicationStyle: String = "direct",
+    @SerialName("conflict_style") val conflictStyle: String = "collaborative",
+    @SerialName("mbti_type") val mbtiType: String? = null
+)
+
+@Serializable
+data class PersonalityAssessmentRequest(
+    @SerialName("answers") val answers: Map<String, Int>? = null,
+    @SerialName("extraversion") val extraversion: Int? = null,
+    @SerialName("agreeableness") val agreeableness: Int? = null,
+    @SerialName("conscientiousness") val conscientiousness: Int? = null,
+    @SerialName("neuroticism") val neuroticism: Int? = null,
+    @SerialName("openness") val openness: Int? = null,
+    @SerialName("attachment_style") val attachmentStyle: String = "secure",
+    @SerialName("love_language_primary") val loveLanguagePrimary: String = "quality_time",
+    @SerialName("love_language_secondary") val loveLanguageSecondary: String = "words_of_affirmation",
+    @SerialName("communication_style") val communicationStyle: String = "direct",
+    @SerialName("conflict_style") val conflictStyle: String = "collaborative"
+)
+
+@Serializable
+data class PersonalityInsightDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("insight_type") val insightType: String = "",
+    @SerialName("title") val title: String = "",
+    @SerialName("content") val content: String = "",
+    @SerialName("strength") val strength: String = "medium",
+    @SerialName("is_read") val isRead: Int = 0
 )

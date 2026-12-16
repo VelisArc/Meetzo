@@ -1,6 +1,5 @@
 # Cloudflare Pages Redirects
 # Redirect root routes to default locale (/en)
-/welcome /en/welcome 302
 /download /en/download 302
 /auth /en/auth 302
 /chat /en/chat 302
@@ -61,7 +60,6 @@
 /terms /en/terms 302
 /privacy /en/privacy 302
 /cookies /en/cookies 302
-/guidelines /en/guidelines 302
 /child-safety /en/child-safety 302
 /appeal /en/appeal 302
 /refund /en/refund 302
@@ -83,11 +81,14 @@
 /calls /en/calls 302
 /capsules /en/capsules 302
 /coach /en/coach 302
+/connection-intelligence /en/connection-intelligence 302
+/travel /en/travel 302
 /communities/recommendations /en/communities/recommendations 302
 /communities/groups /en/communities/groups 302
 /debrief /en/debrief 302
 /ecosystem /en/ecosystem 302
 /ecosystem-demo /en/ecosystem-demo 302
+/gifts /en/gifts 302
 /loyalty /en/loyalty 302
 /marketplace/creators /en/marketplace/creators 302
 /profile-optimizer /en/profile-optimizer 302

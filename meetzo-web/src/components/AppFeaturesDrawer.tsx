@@ -29,6 +29,8 @@ type FeaturePath =
   | "/gifts"
   | "/couple"
   | "/capsules"
+  | "/connection-intelligence"
+  | "/travel"
   | "/group-chats"
   | "/debrief"
   | "/dates"
@@ -131,6 +133,8 @@ export default function AppFeaturesDrawer({
   const tw = useTranslations("webhookConsole");
   const ts = useTranslations("supportCenter");
   const tf = useTranslations("feedback");
+  const tci = useTranslations("connectionIntelligence");
+  const ttm = useTranslations("travelMode");
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
@@ -290,6 +294,8 @@ export default function AppFeaturesDrawer({
     { href: "/referral", icon: _UserPlus, label: "Invite Friends & Earn", description: "Invite friends with your code and share the Meetzo Android app." },
     { href: "/couple", icon: Heart, label: t("coupleSpace"), description: t("coupleSpaceDesc") },
     { href: "/capsules", icon: Mail, label: "Time Capsules", description: "Seal a letter or photo for a match, or your future self, and let it open later." },
+    { href: "/connection-intelligence", icon: Brain, label: tci("title"), description: tci("subtitle") },
+    { href: "/travel", icon: Globe, label: ttm("title"), description: ttm("subtitle") },
     { href: "/group-chats", icon: Users, label: "Group Chats", description: "Private circles, interest groups and community rooms with roles, invites, polls and group calls." },
     { href: "/communities/groups", icon: Users, label: "Communities", description: "Discover interest groups, share posts and review member requests." },
     { href: "/debrief", icon: NotebookPen, label: "Date Debriefs", description: "Reflect privately after every date, spot your patterns, and compare notes with a match when you both opt in." },

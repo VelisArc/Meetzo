@@ -18,7 +18,7 @@ interface MobileApiService {
     @GET("api/mobile/security/{deviceId}")
     suspend fun analyzeDeviceSecurity(
         @Path("deviceId") deviceId: String
-    ): Response<DeviceSecurityProfile>
+    ): Response<DeviceSecurityProfileResponse>
 
     @POST("api/mobile/security/{deviceId}")
     suspend fun updateDeviceSecurityProfile(
@@ -152,6 +152,11 @@ data class UpdateDeviceSecurityRequest(
     @SerialName("appVersionStatus") val appVersionStatus: String? = null,
     @SerialName("locationServices") val locationServices: String? = null,
     @SerialName("notificationSettings") val notificationSettings: String? = null
+)
+
+@Serializable
+data class DeviceSecurityProfileResponse(
+    @SerialName("profile") val profile: DeviceSecurityProfile? = null
 )
 
 @Serializable
@@ -402,7 +407,31 @@ data class MobileActivityDto(
 )
 
 @Serializable
+data class ProfileExportActivitySummaryDto(
+    @SerialName("swipeUps") val swipeUps: Int = 0,
+    @SerialName("swipeDowns") val swipeDowns: Int = 0,
+    @SerialName("likesSent") val likesSent: Int = 0,
+    @SerialName("likesReceived") val likesReceived: Int = 0,
+    @SerialName("messagesSent") val messagesSent: Int = 0,
+    @SerialName("messagesReceived") val messagesReceived: Int = 0
+)
+
+@Serializable
 data class ProfileExportResponse(
+    @SerialName("uid") val uid: String? = null,
+    @SerialName("email") val email: String? = null,
+    @SerialName("fullName") val fullName: String? = null,
+    @SerialName("age") val age: Int? = null,
+    @SerialName("gender") val gender: String? = null,
+    @SerialName("location") val location: String? = null,
+    @SerialName("bio") val bio: String? = null,
+    @SerialName("interests") val interests: List<String> = emptyList(),
+    @SerialName("photos") val photos: List<String> = emptyList(),
+    @SerialName("createdAt") val createdAt: String? = null,
+    @SerialName("lastActive") val lastActive: String? = null,
+    @SerialName("matchesCount") val matchesCount: Int = 0,
+    @SerialName("messagesCount") val messagesCount: Int = 0,
+    @SerialName("activitySummary") val activitySummary: ProfileExportActivitySummaryDto? = null,
     @SerialName("exportUrl") val exportUrl: String? = null,
     @SerialName("expiresAt") val expiresAt: String? = null
 )

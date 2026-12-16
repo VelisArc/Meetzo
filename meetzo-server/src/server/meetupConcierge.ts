@@ -1424,6 +1424,9 @@ export function registerMeetupConciergeRoutes(app: any): void {
   app.get("/api/meetup/ideas", handleIdeas);
   app.get("/api/meetup/proposals", handleProposals);
   app.post("/api/meetup/proposals", handleProposals);
+  // Backward-compatible alias used by ecosystem clients.
+  app.get("/api/ecosystem/meetups", handleProposals);
+  app.post("/api/ecosystem/meetups", handleProposals);
   app.get("/api/meetup/proposals/:id", handleProposal);
   app.post("/api/meetup/proposals/:id/:action", handleProposalAction);
 

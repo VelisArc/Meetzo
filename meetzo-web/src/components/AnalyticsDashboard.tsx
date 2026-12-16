@@ -235,7 +235,7 @@ export function AnalyticsDashboard({ className = "" }: AnalyticsDashboardProps) 
     { id: "retention", label: t("tabs.retention"), icon: Users },
     { id: "funnels", label: t("tabs.funnels"), icon: Target },
     { id: "insights", label: t("tabs.insights"), icon: Brain },
-    { id: "cohorts", label: t("tabs.cohorts"), icon: PieChart },
+    { id: "cohorts", label: t("tabs.cohorts"), icon: PieChartIcon },
   ];
 
   return (

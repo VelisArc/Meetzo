@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter } from "@/i18n/navigation";
+import { getApiUrl } from "@/lib/api";
 import { APP_VERSION } from "@/lib/version";
 import { LayoutDashboard as _LayoutDashboard, Zap, Brain, Users, BarChart2, Shield, Star, Settings as _Settings, ChevronRight as _ChevronRight } from "lucide-react";
 import { AIRecommendations } from "@/components/AIRecommendations";
@@ -50,7 +51,7 @@ const ECOSYSTEM_MODULES = [
     description: "ML-based detection, human review workflows, policy enforcement, and transparency reporting",
     icon: Shield,
     color: "red",
-    component: "ContentModeration",
+    component: "ContentModerationDemo",
   },
 ];
 
@@ -232,9 +233,11 @@ function ModuleCard({ module, onClick }: { module: typeof ECOSYSTEM_MODULES[0]; 
 
 function ContentModerationDemo() {
   const t = useTranslations("ecosystem");
+  const { getIdToken } = useAuth();
   const [testContent, setTestContent] = useState("");
   const [results, setResults] = useState<ContentTestResult[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   interface ContentTestResult {
     policy: { name: string; category: string; severity: "critical" | "high" | "medium" | "low" };
@@ -242,26 +245,52 @@ function ContentModerationDemo() {
     matchedPatterns: string[];
   }
 
+  const mapSeverity = (score: number): "critical" | "high" | "medium" | "low" => {
+    if (score >= 9) return "critical";
+    if (score >= 7) return "high";
+    if (score >= 4) return "medium";
+    return "low";
+  };
+
   const handleAnalyze = async () => {
     if (!testContent.trim()) return;
     setAnalyzing(true);
+    setError(null);
     try {
-      // This would call the actual API in production
-      const mockResults: ContentTestResult[] = [
-        {
-          policy: { name: "Spam & Scam Detection", category: "spam", severity: "medium" },
-          confidence: 85,
-          matchedPatterns: ["crypto investment", "guaranteed returns"],
+      const idToken = await getIdToken();
+      const res = await fetch(getApiUrl("/api/safety/moderate"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
         },
-        {
-          policy: { name: "Harassment & Bullying", category: "harassment", severity: "medium" },
-          confidence: 45,
-          matchedPatterns: [],
-        },
-      ];
-      setResults(mockResults);
+        credentials: "include",
+        body: JSON.stringify({ content: testContent, contentType: "message" }),
+      });
+      const data = await res.json().catch(() => ({})) as {
+        error?: string;
+        results?: Array<{ category: string; flagged: boolean; confidence: number; severity: number }>;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      const mapped: ContentTestResult[] = (data.results || [])
+        .slice()
+        .sort((a, b) => Number(b.flagged) - Number(a.flagged) || b.confidence - a.confidence)
+        .slice(0, 6)
+        .map((r) => ({
+          policy: {
+            name: r.category.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()),
+            category: r.category,
+            severity: mapSeverity(Number(r.severity || 0)),
+          },
+          confidence: Math.round(Number(r.confidence || 0) * 100),
+          matchedPatterns: r.flagged ? [r.category] : [],
+        }));
+      setResults(mapped);
     } catch (err) {
       console.error("Analysis failed:", err);
+      setError(err instanceof Error ? err.message : "Analysis failed");
     } finally {
       setAnalyzing(false);
     }
@@ -297,6 +326,12 @@ function ContentModerationDemo() {
           )}
         </button>
       </div>
+
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
 
       {results.length > 0 && (
         <div className="space-y-4">

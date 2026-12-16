@@ -82,6 +82,8 @@ import online.meetzo.app.ui.screens.ecosystem.PremiumScreen
 import online.meetzo.app.ui.screens.ecosystem.PurchasesScreen
 import online.meetzo.app.ui.screens.ecosystem.ReferralScreen
 import online.meetzo.app.ui.screens.ecosystem.RelationshipHubScreen
+import online.meetzo.app.ui.screens.ecosystem.ConnectionIntelligenceScreen
+import online.meetzo.app.ui.screens.ecosystem.TravelModeScreen
 import online.meetzo.app.ui.screens.ecosystem.SafetyScreen
 import online.meetzo.app.ui.screens.ecosystem.SharedSafetyPlanScreen
 import online.meetzo.app.ui.screens.ecosystem.TrustedContactsScreen
@@ -488,6 +490,13 @@ class MainActivity : ComponentActivity() {
                         composable("mentorship") { MentorshipScreen(onBack = { navController.popBackStack() }) }
                         composable("wellness") { WellnessScreen(onBack = { navController.popBackStack() }) }
                         composable("relationship") { RelationshipHubScreen(onBack = { navController.popBackStack() }) }
+                        composable("connection-intelligence") {
+                            ConnectionIntelligenceScreen(
+                                navController = navController,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable("travel") { TravelModeScreen(onBack = { navController.popBackStack() }) }
                         composable("safety") { SafetyScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("safety/plan") { DateSafetyPlanScreen(onBack = { navController.popBackStack() }) }
                         composable(
@@ -699,6 +708,8 @@ class MainActivity : ComponentActivity() {
             DeepLinkTarget.Couple -> navController.navigate("couple")
             DeepLinkTarget.CoupleRankings -> navController.navigate("couple/rankings")
             DeepLinkTarget.Relationship -> navController.navigate("relationship")
+            DeepLinkTarget.ConnectionIntelligence -> navController.navigate("connection-intelligence")
+            DeepLinkTarget.Travel -> navController.navigate("travel")
             DeepLinkTarget.Meetups -> navController.navigate("dates")
             DeepLinkTarget.Gamification -> navController.navigate("gamification")
             DeepLinkTarget.Loyalty -> navController.navigate("loyalty")

@@ -1022,7 +1022,9 @@ fun AppFeaturesDrawer(
                 DrawerMenuItem("Events & Speed Dating", "events", Icons.Filled.Celebration),
                 DrawerMenuItem("Community & Circles", "community", Icons.Filled.Groups),
                 DrawerMenuItem("Mentorship & Experts", "mentorship", Icons.Filled.School),
-                DrawerMenuItem("Relationship Hub", "relationship", Icons.Filled.Diversity1)
+                DrawerMenuItem("Relationship Hub", "relationship", Icons.Filled.Diversity1),
+                DrawerMenuItem("Connection Intelligence", "connection-intelligence", Icons.Filled.Psychology),
+                DrawerMenuItem("Travel Mode & Safety", "travel", Icons.Filled.FlightTakeoff)
             ).forEach { item ->
                 DrawerNavRow(item) { onClose(); onNavigate(item.route) }
             }

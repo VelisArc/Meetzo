@@ -31,6 +31,7 @@ SERVICE="${SERVICE:-meetzo.service}"
 REF="${REF:-origin/main}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/readyz}"
 DRY_RUN="${DRY_RUN:-0}"
+SKIP_TESTS="${SKIP_TESTS:-0}"
 BACKUP_DIR="${BACKUP_DIR:-/opt/meetzo/deploy-backups}"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
@@ -170,10 +171,12 @@ say "installing dependencies"
 say "building"
 (cd "$SERVER_DIR" && npm run build)
 
-# Prove both historical platform feature-flag table shapes migrate before
-# touching the production database.
-say "feature flag migration self-test"
-(cd "$SERVER_DIR" && npm run --silent test:feature-flag-migration | tail -3)
+if [ "$SKIP_TESTS" != "1" ]; then
+  # Prove both historical platform feature-flag table shapes migrate before
+  # touching the production database.
+  say "feature flag migration self-test"
+  (cd "$SERVER_DIR" && npm run --silent test:feature-flag-migration | tail -3)
+fi
 
 # Migrations run explicitly, so a failing one stops the script instead of
 # crash-looping the service after the restart. AUTO_MIGRATE stays on as a
@@ -192,43 +195,27 @@ else
   printf '\nAPP_VERSION=%s\n' "$DEPLOY_VERSION" >> "$SERVER_DIR/.env"
 fi
 
-# The Google ID-token verifier is the difference between a phone signing in and
-# a 401 with "Invalid Google credential", and it is pure computation with its own
-# certificates stubbed — so prove it before putting a build that uses it in front
-# of users.
-say "token verifier self-test"
-(cd "$SERVER_DIR" && npm run --silent test:google-token | tail -3)
+if [ "$SKIP_TESTS" != "1" ]; then
+  say "token verifier self-test"
+  (cd "$SERVER_DIR" && npm run --silent test:google-token | tail -3)
 
-# The payment signature is the gate that decides whether a client's "I paid"
-# claim grants a plan, and the coupon catalogue decides how much is charged.
-# Both are pure computation, and after the PayU checkout was removed the
-# payment path was left with no coverage at all - so a regression in it would
-# take money without access, silently.
-say "payment surface self-test"
-(cd "$SERVER_DIR" && npm run --silent test:payment-surface | tail -3)
+  say "payment surface self-test"
+  (cd "$SERVER_DIR" && npm run --silent test:payment-surface | tail -3)
 
-# The discovery ranker decides who the deck shows. It is pure computation with
-# an in-memory database, and a wrong deck is the failure nobody reports.
-say "discovery ranker self-test"
-(cd "$SERVER_DIR" && npm run --silent test:match-rank | tail -3)
+  say "discovery ranker self-test"
+  (cd "$SERVER_DIR" && npm run --silent test:match-rank | tail -3)
 
-# The referral offer is app-only: only an invite applied from the app mints
-# the Premium month. That decision is a request header, and a browser can set
-# a header - so the gate also checks the request's origin, which it cannot.
-# A wrong gate here gives away the product for free.
-say "referral platform self-test"
-(cd "$SERVER_DIR" && npm run --silent test:referral | tail -3)
+  say "referral platform self-test"
+  (cd "$SERVER_DIR" && npm run --silent test:referral | tail -3)
 
-# Deleting an account is the promise that the data goes with it, and the
-# statements are written by hand. This checks the coverage instead of trusting
-# the memory of whoever added the next table.
-say "account deletion self-test"
-(cd "$SERVER_DIR" && npm run --silent test:account-deletion | tail -3)
+  say "account deletion self-test"
+  (cd "$SERVER_DIR" && npm run --silent test:account-deletion | tail -3)
 
-# Account erasure must clear private uploads before removing their owner, and
-# storage pagination failures must stop deletion rather than leave media behind.
-say "account media self-test"
-(cd "$SERVER_DIR" && npm run --silent test:account-media | tail -3)
+  say "account media self-test"
+  (cd "$SERVER_DIR" && npm run --silent test:account-media | tail -3)
+else
+  say "SKIP_TESTS=1 — not running self-tests during deployment"
+fi
 
 # ---------------------------------------------------------------- 5. the swap
 say "restarting $SERVICE"

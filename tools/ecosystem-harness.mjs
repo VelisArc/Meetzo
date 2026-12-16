@@ -516,12 +516,21 @@ function stopServer() {
   check("internal routes reject unauthenticated external requests", unauthInternal.status === 403, `got ${unauthInternal.status}`);
   const unauthCommunityInternal = await api("GET", "/internal/community/groups");
   check("internal community routes reject external requests", unauthCommunityInternal.status === 403, `got ${unauthCommunityInternal.status}`);
-  // --- Virtual gifts & inventory -----------------------------------------------
-  db.prepare("UPDATE profiles SET virtual_credits = 50 WHERE uid = ?").run("user-a");
+    // --- Virtual gifts & inventory -----------------------------------------------
+  // Read the live catalog price instead of hardcoding it: the catalog is the
+  // source of truth and has been repriced before (gift_rose 15 -> 75 in 2.35.6).
+  const giftCatalog = await api("GET", "/api/gifts/catalog", { token: a });
+  const roseGift = (giftCatalog.body?.gifts || []).find((g) => g.id === "gift_rose");
+  const rosePrice = Number(roseGift?.price);
+  check("gift catalog exposes the rose price", giftCatalog.status === 200 && Number.isFinite(rosePrice) && rosePrice > 0, `got ${giftCatalog.status} ${JSON.stringify(giftCatalog.body)}`);
+  const giftBudget = rosePrice + 25;
+  db.prepare("UPDATE profiles SET virtual_credits = ? WHERE uid = ?").run(giftBudget, "user-a");
+  db.prepare("UPDATE profiles SET virtual_credits = 0 WHERE uid = ?").run("user-b");
+  db.prepare("DELETE FROM user_wallets WHERE uid IN ('user-a', 'user-b')").run();
   const selfGift = await api("POST", "/api/gifts/send", { token: a, body: { toUid: "user-a", giftId: "gift_rose" } });
   check("member cannot send a gift to themselves", selfGift.status === 400, `got ${selfGift.status}`);
   const sentGift = await api("POST", "/api/gifts/send", { token: a, body: { toUid: "user-b", giftId: "gift_rose", matchId: "qa-couple-match" } });
-  check("sending a virtual gift atomically updates credits & inventory", sentGift.status === 200 && sentGift.body?.senderCredits === 35 && sentGift.body?.recipientCredits === 15 && typeof sentGift.body?.transactionId === "string", `got ${sentGift.status} ${JSON.stringify(sentGift.body)}`);
+  check("sending a virtual gift atomically updates credits & inventory", sentGift.status === 200 && sentGift.body?.senderCredits === giftBudget - rosePrice && sentGift.body?.recipientCredits === rosePrice && typeof sentGift.body?.transactionId === "string", `got ${sentGift.status} ${JSON.stringify(sentGift.body)}`);
   const giftTxId = sentGift.body?.transactionId || "";
   const giftCollection = await api("GET", "/api/gifts/collection", { token: b });
   check("recipient gift collection reflects received gift", giftCollection.status === 200 && giftCollection.body?.totalGifts === 1 && giftCollection.body?.collectedTypes === 1, `got ${giftCollection.status} ${JSON.stringify(giftCollection.body)}`);

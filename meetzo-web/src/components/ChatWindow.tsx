@@ -139,6 +139,7 @@ function StatusTicks({ status, read, lightBg = false }: { status: MessageDeliver
 export default function ChatWindow({ match, currentUid, partner, isUnavailable = false, onBack, onNewMessage }: ChatWindowProps) {
   const t = useTranslations("chat");
   const tc = useTranslations("common");
+  const tci = useTranslations("connectionIntelligence");
   const locale = useLocale();
   const [input, setInput] = useState("");
   const [chatTools, setChatTools] = useState({ scheduled: false, translation: false, transcription: false });
@@ -194,6 +195,17 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const [partnerMenuOpen, setPartnerMenuOpen] = useState(false);
   const [dateSafetyOpen, setDateSafetyOpen] = useState(false);
+  const [compatOpen, setCompatOpen] = useState(false);
+  const [compatLoading, setCompatLoading] = useState(false);
+  const [compatError, setCompatError] = useState("");
+  const [compatData, setCompatData] = useState<{
+    overall: number;
+    valuesAlignment: number | null;
+    interestsAlignment: number;
+    personalityCompatibility?: { score: number; loveLanguageMatch: boolean } | null;
+    sharedInterests: string[];
+    actionableTips?: string[];
+  } | null>(null);
   const [confirmAction, setConfirmAction] = useState<"unmatch" | "block" | "report" | "clear" | null>(null);
   const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
   const reportSubmitting = useRef(false);
@@ -1399,6 +1411,25 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       <CalendarCheck size={15} className="shrink-0" /> {t("planSafeDate")}
                     </button>
                     <button
+                      onClick={() => {
+                        setPartnerMenuOpen(false);
+                        setCompatOpen(true);
+                        setCompatLoading(true);
+                        setCompatError("");
+                        void apiFetch(`/api/connection/compatibility/${encodeURIComponent(match.id)}`)
+                          .then(async (res) => {
+                            const body = await res.json().catch(() => ({}));
+                            if (!res.ok) throw new Error(body.error || tci("loadFailed"));
+                            setCompatData(body);
+                          })
+                          .catch((err) => setCompatError(err instanceof Error ? err.message : tci("loadFailed")))
+                          .finally(() => setCompatLoading(false));
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-semibold text-primary hover:bg-primary/5 transition-colors"
+                    >
+                      <Sparkles size={15} className="shrink-0" /> {tci("chatAction")}
+                    </button>
+                    <button
                       onClick={() => { setPartnerMenuOpen(false); setConfirmAction("clear"); }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                     >
@@ -2474,6 +2505,82 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         matched
       />
       <DateSafetyPlanner open={dateSafetyOpen} matchId={match.id} onClose={() => setDateSafetyOpen(false)} />
+      {compatOpen && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={tci("chatAction")}
+          onClick={() => setCompatOpen(false)}
+        >
+          <div
+            className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-primary">{tci("chatAction")}</h3>
+              <button
+                type="button"
+                onClick={() => setCompatOpen(false)}
+                aria-label={tc("close")}
+                className="rounded-full p-1.5 text-primary-muted hover:bg-black/5"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            {compatLoading ? (
+              <div className="flex justify-center py-6">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : compatError ? (
+              <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{compatError}</p>
+            ) : compatData ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between rounded-xl bg-primary/5 p-3">
+                  <span className="text-sm font-semibold text-primary">{tci("overallCompatibility")}</span>
+                  <span className="rounded-full bg-primary px-3 py-0.5 text-sm font-bold text-white">
+                    {compatData.overall}%
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl border border-black/[0.07] p-2.5">
+                    <p className="text-[11px] text-primary-muted">{tci("interestsMatch")}</p>
+                    <p className="mt-0.5 text-sm font-bold text-primary">{compatData.interestsAlignment}%</p>
+                  </div>
+                  <div className="rounded-xl border border-black/[0.07] p-2.5">
+                    <p className="text-[11px] text-primary-muted">{tci("valuesMatch")}</p>
+                    <p className="mt-0.5 text-sm font-bold text-primary">
+                      {compatData.valuesAlignment !== null ? `${compatData.valuesAlignment}%` : tci("cards.notStarted")}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-black/[0.07] p-2.5">
+                    <p className="text-[11px] text-primary-muted">{tci("personalityMatch")}</p>
+                    <p className="mt-0.5 text-sm font-bold text-primary">
+                      {compatData.personalityCompatibility ? `${compatData.personalityCompatibility.score}%` : tci("cards.notStarted")}
+                    </p>
+                  </div>
+                </div>
+                {compatData.sharedInterests.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {compatData.sharedInterests.map((interest) => (
+                      <span key={interest} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                        {interest}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {compatData.actionableTips && compatData.actionableTips.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-4 text-xs text-primary-muted">
+                    {compatData.actionableTips.map((tip, i) => (
+                      <li key={i}>{tip}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1161,6 +1161,7 @@ export function registerAdvancedSafetyPlatformRoutes(app: any): void {
 
   // Incidents
   app.post("/api/safety/incidents", handleCreateSafetyIncident);
+  app.post("/api/ecosystem/safety/incident", handleCreateSafetyIncident);
   app.get("/api/safety/incidents", handleGetSafetyIncidents);
   app.patch("/api/safety/incidents/:id", handleUpdateSafetyIncident);
 

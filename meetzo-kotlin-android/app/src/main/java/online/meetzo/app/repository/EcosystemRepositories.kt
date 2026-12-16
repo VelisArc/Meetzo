@@ -450,4 +450,51 @@ class RelationshipRepository @Inject constructor() : BaseRepository() {
         safeApiCall("Failed to save connection readiness") {
             api.submitConnectionReadiness(ConnectionReadinessRequest(answers))
         }
+
+    suspend fun getValuesQuizQuestions(): Result<ValuesQuizQuestionsResponse> =
+        safeApiCall("Failed to load values quiz") { api.getValuesQuizQuestions() }
+
+    suspend fun getMyValuesQuiz(): Result<ValuesQuizMeResponse> =
+        safeApiCall("Failed to load your values profile") { api.getMyValuesQuiz() }
+
+    suspend fun submitValuesQuiz(answers: List<ValuesAnswerItem>): Result<ValuesQuizMeResponse> =
+        safeApiCall("Failed to save values quiz") { api.submitValuesQuiz(SubmitValuesQuizRequest(answers)) }
+
+    suspend fun getMatchCompatibility(matchId: String): Result<ConnectionCompatibilityResponse> =
+        safeApiCall("Failed to compute compatibility") { api.getMatchCompatibility(matchId) }
+
+    suspend fun getGhostingRadar(): Result<GhostingRadarResponse> =
+        safeApiCall("Failed to load conversation pulse") { api.getGhostingRadar() }
+
+    suspend fun nudgeGhostingMatch(matchId: String): Result<GhostingNudgeResponse> =
+        safeApiCall("Failed to send nudge") { api.nudgeGhostingMatch(matchId) }
+
+    suspend fun getPulseInsights(): Result<PulseInsightsResponse> =
+        safeApiCall("Failed to load pulse insights") { api.getPulseInsights() }
+
+    suspend fun getSlowDating(): Result<SlowDatingResponse> =
+        safeApiCall("Failed to load slow dating preferences") { api.getSlowDatingPreferences() }
+
+    suspend fun updateSlowDating(enabled: Boolean, maxPerWeek: Int, minDays: Int): Result<SlowDatingResponse> =
+        safeApiCall("Failed to save slow dating preferences") {
+            api.updateSlowDatingPreferences(SlowDatingUpdateRequest(enabled, maxPerWeek, minDays))
+        }
+
+    suspend fun getConnectionSummary(): Result<ConnectionSummaryResponse> =
+        safeApiCall("Failed to load connection summary") { api.getConnectionSummary() }
+
+    suspend fun getPersonalityCatalog(): Result<PersonalityCatalogResponse> =
+        safeApiCall("Failed to load personality questions") { api.getPersonalityQuestions() }
+
+    suspend fun getMyPersonality(): Result<PersonalityProfileDto> =
+        safeApiCall("Failed to load personality profile") { api.getMyPersonality() }
+
+    suspend fun submitPersonality(request: PersonalityAssessmentRequest): Result<PersonalityProfileDto> =
+        safeApiCall("Failed to save personality assessment") { api.submitPersonalityAssessment(request) }
+
+    suspend fun getPersonalityInsights(): Result<List<PersonalityInsightDto>> =
+        safeApiCall("Failed to load personality insights") { api.getPersonalityInsights() }
+
+    suspend fun markPersonalityInsightRead(id: String): Result<Unit> =
+        safeUnitCall("Failed to mark insight read") { api.markPersonalityInsightRead(id) }
 }

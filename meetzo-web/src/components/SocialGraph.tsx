@@ -114,6 +114,7 @@ const TRUST_LEVEL_LABELS = {
 
 export function SocialGraph({ className = "", onProfileClick }: SocialGraphProps) {
   const t = useTranslations("socialGraph");
+  const tc = useTranslations("common");
   const { user, getIdToken } = useAuth();
   const [activeTab, setActiveTab] = useState<"connections" | "mutual" | "recommendations" | "influence" | "trust">("connections");
   const [loading, setLoading] = useState(true);
@@ -176,7 +177,12 @@ export function SocialGraph({ className = "", onProfileClick }: SocialGraphProps
           break;
         }
         case "trust": {
-          // Trust is fetched per profile
+          const response = await fetch(getApiUrl(`/api/social/trust?uid=${encodeURIComponent(user.uid)}`), { headers });
+          if (!response.ok) throw new Error("Failed to fetch trust score");
+          const data = await response.json();
+          if (data.trust) {
+            setTrustScores(prev => new Map(prev).set(user.uid, data.trust));
+          }
           break;
         }
       }
@@ -211,7 +217,7 @@ export function SocialGraph({ className = "", onProfileClick }: SocialGraphProps
       fetchData("connections");
     } catch (err) {
       console.error("Failed to add connection:", err);
-      alert("Failed to add connection");
+      setError(err instanceof Error ? err.message : "Failed to add connection");
     }
   };
 
@@ -230,7 +236,7 @@ export function SocialGraph({ className = "", onProfileClick }: SocialGraphProps
       fetchData("connections");
     } catch (err) {
       console.error("Failed to remove connection:", err);
-      alert("Failed to remove connection");
+      setError(err instanceof Error ? err.message : "Failed to remove connection");
     }
   };
 
@@ -239,15 +245,21 @@ export function SocialGraph({ className = "", onProfileClick }: SocialGraphProps
     
     try {
       const idToken = await getIdToken();
-      const response = await fetch(getApiUrl(`/api/social/trust?uid=${uid}`), {
+      const response = await fetch(getApiUrl(`/api/social/trust?uid=${encodeURIComponent(uid)}`), {
         headers: { Authorization: `Bearer ${idToken}` },
       });
       
-      if (!response.ok) return;
+      if (!response.ok) {
+        setError(`Failed to fetch trust score (${response.status})`);
+        return;
+      }
       const data = await response.json();
-      setTrustScores(prev => new Map(prev).set(uid, data.trust));
+      if (data.trust) {
+        setTrustScores(prev => new Map(prev).set(uid, data.trust));
+      }
     } catch (err) {
       console.error("Failed to fetch trust score:", err);
+      setError(err instanceof Error ? err.message : "Failed to fetch trust score");
     }
   };
 
@@ -298,7 +310,7 @@ export function SocialGraph({ className = "", onProfileClick }: SocialGraphProps
       {error && (
         <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
           {error}
-          <button onClick={() => fetchData(activeTab)} className="ml-2 underline">{t("retry")}</button>
+          <button onClick={() => fetchData(activeTab)} className="ml-2 underline">{tc("retry")}</button>
         </div>
       )}
 

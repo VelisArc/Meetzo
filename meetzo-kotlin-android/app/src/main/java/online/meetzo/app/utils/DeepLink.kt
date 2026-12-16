@@ -30,6 +30,8 @@ sealed interface DeepLinkTarget {
     data object Couple : DeepLinkTarget
     data object CoupleRankings : DeepLinkTarget
     data object Relationship : DeepLinkTarget
+    data object ConnectionIntelligence : DeepLinkTarget
+    data object Travel : DeepLinkTarget
     data object Meetups : DeepLinkTarget
     data object Gamification : DeepLinkTarget
     data object Loyalty : DeepLinkTarget
@@ -170,6 +172,8 @@ object DeepLinkParser {
             }
             "couple" -> if (segments.getOrNull(1) == "rankings") DeepLinkTarget.CoupleRankings else DeepLinkTarget.Couple
             "relationship" -> DeepLinkTarget.Relationship
+            "connection-intelligence" -> DeepLinkTarget.ConnectionIntelligence
+            "travel" -> DeepLinkTarget.Travel
             "events" -> if (segments.getOrNull(1) == "checkin") {
                 DeepLinkTarget.EventCheckin(query["event"] ?: query["eventId"], query["token"])
             } else {

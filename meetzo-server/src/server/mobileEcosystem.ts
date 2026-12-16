@@ -18,18 +18,26 @@ type AppContext = Context<{ Variables: AppVariables }>;
 
 interface ProfileDevice {
   id: string;
+  deviceId: string;
   platform: "ios" | "android" | "web";
+  model: string | null;
+  appVersion: string | null;
   installedAt: string;
+  registeredAt: string;
   lastSeen: string;
+  isActive: boolean;
 }
 
 interface AccountActivity {
   id: string;
   type: "login" | "logout" | "swipe" | "match" | "message" | "profile_update" | "purchase" | "account_deletion";
+  event: string;
   uid: string;
   ipAddress: string;
   userAgent: string;
   createdAt: string;
+  timestamp: string;
+  data: Record<string, string>;
 }
 
 interface ProfileExportFormat {
@@ -63,18 +71,28 @@ export async function getProfileDevices(uid: string): Promise<ProfileDevice[]> {
   const db = getDB();
   
   const rows = await db.prepare(`
-    SELECT device_id, platform, first_seen, last_seen
+    SELECT device_id, platform, app_version, os_version, first_seen, last_seen, is_active
     FROM profile_devices 
     WHERE uid = ? 
     ORDER BY last_seen DESC
   `).bind(uid).all<Record<string, unknown>>();
 
-  return (rows.results || []).map((row) => ({
-    id: String(row.device_id || ""),
-    platform: row.platform === "ios" || row.platform === "android" ? row.platform : "web",
-    installedAt: row.first_seen as string,
-    lastSeen: row.last_seen as string,
-  }));
+  return (rows.results || []).map((row) => {
+    const id = String(row.device_id || "");
+    const platform = row.platform === "ios" || row.platform === "android" ? row.platform : "web";
+    const installedAt = String(row.first_seen || "");
+    return {
+      id,
+      deviceId: id,
+      platform,
+      model: row.os_version ? String(row.os_version) : platform,
+      appVersion: row.app_version ? String(row.app_version) : null,
+      installedAt,
+      registeredAt: installedAt,
+      lastSeen: String(row.last_seen || ""),
+      isActive: row.is_active === null || row.is_active === undefined ? true : Boolean(row.is_active),
+    };
+  });
 }
 
 /**
@@ -103,26 +121,40 @@ export async function revokeDevice(uid: string, deviceId: string): Promise<boole
 /**
  * Get account activity log
  */
-export async function getAccountActivity(uid: string, limit = 50): Promise<AccountActivity[]> {
+export async function getAccountActivity(uid: string, limit = 50, deviceId?: string): Promise<AccountActivity[]> {
   const db = getDB();
   const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(100, Math.trunc(limit))) : 50;
+  const cleanDevice = deviceId ? deviceId.trim().slice(0, 128) : "";
   
   const rows = await db.prepare(`
-    SELECT id, type, uid, ip_address, user_agent, created_at
+    SELECT id, type, uid, details, ip_address, user_agent, created_at
     FROM account_activity 
-    WHERE uid = ? 
+    WHERE uid = ? AND (? = '' OR COALESCE(details, '') LIKE ? OR COALESCE(user_agent, '') LIKE ?)
     ORDER BY created_at DESC 
     LIMIT ?
-  `).bind(uid, safeLimit).all<Record<string, unknown>>();
+  `).bind(uid, cleanDevice, `%${cleanDevice}%`, `%${cleanDevice}%`, safeLimit).all<Record<string, unknown>>();
 
-  return (rows.results || []).map((row) => ({
-    id: row.id as string,
-    type: row.type as AccountActivity["type"],
-    uid: row.uid as string,
-    ipAddress: row.ip_address as string,
-    userAgent: row.user_agent as string,
-    createdAt: row.created_at as string,
-  }));
+  return (rows.results || []).map((row) => {
+    const type = String(row.type || "login") as AccountActivity["type"];
+    const ipAddress = String(row.ip_address || "");
+    const userAgent = String(row.user_agent || "");
+    const createdAt = String(row.created_at || "");
+    const data: Record<string, string> = {};
+    if (ipAddress) data.ipAddress = ipAddress;
+    if (userAgent) data.userAgent = userAgent;
+    if (typeof row.details === "string" && row.details) data.details = row.details;
+    return {
+      id: String(row.id || ""),
+      type,
+      event: type,
+      uid: String(row.uid || uid),
+      ipAddress,
+      userAgent,
+      createdAt,
+      timestamp: createdAt,
+      data,
+    };
+  });
 }
 
 /**
@@ -208,7 +240,8 @@ export function registerMobileEcosystemRoutes(app: Hono<{ Variables: AppVariable
     
     const parsedLimit = Number(c.req.query("limit") || 50);
     const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, Math.trunc(parsedLimit))) : 50;
-    const activity = await getAccountActivity(auth.uid, limit);
+    const deviceId = c.req.query("deviceId") || undefined;
+    const activity = await getAccountActivity(auth.uid, limit, deviceId);
     
     return json({ activity });
   });
@@ -465,10 +498,19 @@ export function registerMobileEcosystemRoutes(app: Hono<{ Variables: AppVariable
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     const preferences = await loadNotificationPreferences(auth.uid);
+    const pushEnabled = Object.entries(preferences.push).some(([category, enabled]) => enabled && category !== "safety" && category !== "billing");
     return json({
-      pushEnabled: Object.entries(preferences.push).some(([category, enabled]) => enabled && category !== "safety" && category !== "billing"),
+      pushEnabled,
       emailEnabled: Object.entries(preferences.email).some(([category, enabled]) => enabled && category !== "safety" && category !== "billing"),
       smsEnabled: false,
+      enabled: pushEnabled,
+      channels: {
+        matches: Boolean(preferences.push.match),
+        messages: Boolean(preferences.push.message),
+        events: Boolean(preferences.push.event),
+        gifts: Boolean(preferences.push.social),
+        anniversary: Boolean(preferences.push.system),
+      },
     });
   });
   
@@ -476,13 +518,35 @@ export function registerMobileEcosystemRoutes(app: Hono<{ Variables: AppVariable
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     
-    const prefs = await c.req.json().catch(() => ({})) as { pushEnabled?: unknown; emailEnabled?: unknown; smsEnabled?: unknown };
+    const prefs = await c.req.json().catch(() => ({})) as {
+      pushEnabled?: unknown;
+      emailEnabled?: unknown;
+      smsEnabled?: unknown;
+      enabled?: unknown;
+      channels?: {
+        matches?: unknown;
+        messages?: unknown;
+        events?: unknown;
+        gifts?: unknown;
+        anniversary?: unknown;
+      };
+    };
     if (prefs.smsEnabled === true) return err("SMS notifications are not available.", 422);
     const preferences = await loadNotificationPreferences(auth.uid);
-    if (typeof prefs.pushEnabled === "boolean") {
+    const effectivePushEnabled = typeof prefs.pushEnabled === "boolean"
+      ? prefs.pushEnabled
+      : (typeof prefs.enabled === "boolean" ? prefs.enabled : undefined);
+    if (typeof effectivePushEnabled === "boolean") {
       for (const category of Object.keys(preferences.push)) {
-        if (category !== "safety" && category !== "billing") preferences.push[category as keyof typeof preferences.push] = prefs.pushEnabled;
+        if (category !== "safety" && category !== "billing") preferences.push[category as keyof typeof preferences.push] = effectivePushEnabled;
       }
+    }
+    if (prefs.channels && typeof prefs.channels === "object") {
+      if (typeof prefs.channels.matches === "boolean") preferences.push.match = prefs.channels.matches;
+      if (typeof prefs.channels.messages === "boolean") preferences.push.message = prefs.channels.messages;
+      if (typeof prefs.channels.events === "boolean") preferences.push.event = prefs.channels.events;
+      if (typeof prefs.channels.gifts === "boolean") preferences.push.social = prefs.channels.gifts;
+      if (typeof prefs.channels.anniversary === "boolean") preferences.push.system = prefs.channels.anniversary;
     }
     if (typeof prefs.emailEnabled === "boolean") {
       for (const category of Object.keys(preferences.email)) {
@@ -506,24 +570,43 @@ export function registerMobileEcosystemRoutes(app: Hono<{ Variables: AppVariable
     legacy.events = preferences.push.event;
     legacy.promotions = preferences.push.billing && preferences.push.gamification && preferences.push.system;
     await db.prepare("UPDATE profiles SET notification_prefs=? WHERE uid=?").bind(JSON.stringify(legacy), auth.uid).run();
-    return json({ ok: true });
+    const pushEnabled = Object.entries(preferences.push).some(([category, enabled]) => enabled && category !== "safety" && category !== "billing");
+    return json({
+      ok: true,
+      enabled: pushEnabled,
+      channels: {
+        matches: Boolean(preferences.push.match),
+        messages: Boolean(preferences.push.message),
+        events: Boolean(preferences.push.event),
+        gifts: Boolean(preferences.push.social),
+        anniversary: Boolean(preferences.push.system),
+      },
+    });
   });
 }
 
 export interface MobileDevice {
   id: string;
+  deviceId: string;
   platform: "ios" | "android" | "web";
+  model: string | null;
+  appVersion: string | null;
   installedAt: string;
+  registeredAt: string;
   lastSeen: string;
+  isActive: boolean;
 }
 
 export interface MobileActivity {
   id: string;
   type: AccountActivity["type"];
+  event: string;
   uid: string;
   ipAddress: string;
   userAgent: string;
   createdAt: string;
+  timestamp: string;
+  data: Record<string, string>;
 }
 
 export { ProfileDevice, AccountActivity, ProfileExportFormat };

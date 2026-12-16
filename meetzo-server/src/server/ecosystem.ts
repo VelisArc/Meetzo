@@ -1934,6 +1934,235 @@ async function rsvpToEvent(c: Ctx): Promise<Response> {
   return json(c, { ok: true, status: rsvpStatus });
 }
 
+// ---------------------------------------------------------------------------
+// Missing Ecosystem Route Handlers (from audit)
+// ---------------------------------------------------------------------------
+
+async function handleEcosystemMember(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  
+  const db = getDB();
+  const profile = await db.prepare("SELECT uid, full_name, age, gender, location, bio, interests, photos, verified, plan_tier, created_at FROM profiles WHERE uid = ?")
+    .bind(auth.uid).first<Record<string, unknown>>();
+  
+  if (!profile) return fail(c, "Profile not found", 404);
+  
+  return json(c, {
+    member: {
+      uid: profile.uid,
+      fullName: profile.full_name,
+      age: profile.age,
+      gender: profile.gender,
+      location: profile.location,
+      bio: profile.bio,
+      interests: safeJson<string[]>(profile.interests, []),
+      photos: safeJson<string[]>(profile.photos, []),
+      verified: profile.verified,
+      planTier: profile.plan_tier,
+      createdAt: profile.created_at,
+    }
+  });
+}
+
+async function handleEcosystemEarnings(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  
+  const db = getDB();
+  const stats = await db.prepare("SELECT virtual_credits FROM profiles WHERE uid = ?")
+    .bind(auth.uid).first<{ virtual_credits: number }>();
+  
+  const wallet = await db.prepare(
+    "SELECT coins_balance, total_coins_earned, total_coins_spent FROM user_wallets WHERE uid = ?"
+  ).bind(auth.uid).first<{ coins_balance: number; total_coins_earned: number; total_coins_spent: number }>();
+  const transactions = await db.prepare(`
+    SELECT id, type, amount, balance_after, description, created_at
+    FROM wallet_transactions
+    WHERE uid = ? AND currency = 'coins'
+    ORDER BY created_at DESC
+    LIMIT 50
+  `).bind(auth.uid).all<Record<string, unknown>>();
+  
+  return json(c, {
+    earnings: {
+      currentBalance: Number(wallet?.coins_balance ?? 0) + Number(stats?.virtual_credits ?? 0),
+      totalEarned: Number(wallet?.total_coins_earned ?? 0),
+      totalSpent: Number(wallet?.total_coins_spent ?? 0),
+      transactions: (transactions.results || []).map(t => ({
+        id: t.id,
+        type: t.type,
+        amount: Number(t.amount),
+        balanceAfter: Number(t.balance_after),
+        description: t.description,
+        createdAt: t.created_at,
+      }))
+    }
+  });
+}
+
+async function handleEcosystemEvents(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  
+  const db = getDB();
+  const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "20")), 100);
+  const offset = Math.max(0, parseInt(c.req.query("offset") || "0"));
+  
+  const events = await db.prepare(`
+    SELECT e.id, e.title, e.description, e.starts_at, e.ends_at, e.venue_label, e.venue_url,
+           e.capacity, e.status, e.created_at,
+           (SELECT COUNT(*) FROM event_rsvps WHERE event_id = e.id AND status IN ('going', 'checked_in')) AS attendee_count,
+           (SELECT status FROM event_rsvps WHERE event_id = e.id AND uid = ?) AS my_rsvp
+    FROM community_events e
+    WHERE e.status = 'published'
+    ORDER BY e.starts_at ASC
+    LIMIT ? OFFSET ?
+  `).bind(auth.uid, limit, offset).all<Record<string, unknown>>();
+  
+  return json(c, {
+    events: (events.results || []).map(e => ({
+      id: e.id,
+      title: e.title,
+      description: e.description,
+      startsAt: e.starts_at,
+      endsAt: e.ends_at,
+      venueLabel: e.venue_label,
+      venueUrl: e.venue_url,
+      capacity: Number(e.capacity),
+      status: e.status,
+      attendeeCount: Number(e.attendee_count),
+      myRsvp: e.my_rsvp,
+      createdAt: e.created_at,
+    }))
+  });
+}
+
+async function handleEcosystemEventAttendance(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  const eventId = c.req.param("eventId");
+  if (!ID_RE.test(eventId)) return fail(c, "Invalid event", 400);
+  if (!(await rate(auth.uid, "event-rsvp", 20, 60_000))) return fail(c, "Too many RSVP changes. Try again shortly.", 429);
+
+  const db = getDB();
+  const stamp = nowIso();
+  const event = await db.prepare("SELECT id, capacity FROM community_events WHERE id = ? AND status = 'published'")
+    .bind(eventId).first<{ id: string; capacity: number }>();
+  if (!event) return fail(c, "Event not found", 404);
+  const result = await db.prepare(`
+    INSERT INTO event_rsvps (event_id, uid, status, created_at, updated_at)
+    VALUES (?, ?, CASE WHEN (
+      SELECT COUNT(*) FROM event_rsvps WHERE event_id = ? AND status IN ('going','checked_in') AND uid <> ?
+    ) < ? THEN 'going' ELSE 'waitlisted' END, ?, ?)
+    ON CONFLICT(event_id, uid) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at
+  `).bind(eventId, auth.uid, eventId, auth.uid, Number(event.capacity), stamp, stamp).run();
+  if (!Number(result.meta?.changes ?? 0)) return fail(c, "Could not save your RSVP", 409);
+  const rsvp = await db.prepare("SELECT status FROM event_rsvps WHERE event_id = ? AND uid = ?")
+    .bind(eventId, auth.uid).first<{ status: string }>();
+  return json(c, { ok: true, eventId, status: rsvp?.status ?? "waitlisted" });
+}
+
+async function handleEcosystemMentorship(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  
+  const db = getDB();
+  const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "20")), 100);
+  
+  const mentorships = await db.prepare(`
+    SELECT m.id, m.mentor_uid, m.mentee_uid, m.type, m.status, m.scheduled_for, m.duration_minutes, m.created_at,
+           p1.full_name as mentor_name, p2.full_name as mentee_name
+    FROM mentorship_sessions m
+    LEFT JOIN profiles p1 ON p1.uid = m.mentor_uid
+    LEFT JOIN profiles p2 ON p2.uid = m.mentee_uid
+    WHERE m.mentor_uid = ? OR m.mentee_uid = ?
+    ORDER BY m.created_at DESC
+    LIMIT ?
+  `).bind(auth.uid, auth.uid, limit).all<Record<string, unknown>>();
+  
+  return json(c, {
+    mentorship: (mentorships.results || []).map(m => ({
+      id: m.id,
+      mentorUid: m.mentor_uid,
+      menteeUid: m.mentee_uid,
+      topic: m.type,
+      status: m.status,
+      scheduledAt: m.scheduled_for,
+      durationMinutes: Number(m.duration_minutes),
+      mentorName: m.mentor_name,
+      menteeName: m.mentee_name,
+      createdAt: m.created_at,
+    }))
+  });
+}
+
+async function handleEcosystemMentorshipSessions(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const topic = cleanText(body.topic, 100);
+  const menteeUid = cleanText(body.menteeUid, 128);
+  const scheduledAt = typeof body.scheduledAt === "string" ? body.scheduledAt : "";
+  const durationMinutes = Math.min(Math.max(15, Number(body.durationMinutes) || 60), 180);
+  
+  if (!topic || !menteeUid || !Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now()) return fail(c, "A topic, mentee, and future scheduled time are required", 400);
+  if (menteeUid === auth.uid) return fail(c, "Cannot mentor yourself", 400);
+  
+  const db = getDB();
+  const mentee = await db.prepare("SELECT uid FROM profiles WHERE uid = ?").bind(menteeUid).first();
+  if (!mentee) return fail(c, "Mentee not found", 404);
+  
+  const id = `mentor_${crypto.randomUUID()}`;
+  const stamp = nowIso();
+  
+  await db.prepare(`
+    INSERT INTO mentorship_sessions (id, mentor_uid, mentee_uid, type, status, scheduled_for, duration_minutes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)
+  `).bind(id, auth.uid, menteeUid, topic, scheduledAt, durationMinutes, stamp, stamp).run();
+  
+  return json(c, {
+    session: {
+      id,
+      mentorUid: auth.uid,
+      menteeUid,
+      topic,
+      status: 'scheduled',
+      scheduledAt,
+      durationMinutes,
+      createdAt: stamp,
+    }
+  }, 201);
+}
+
+async function handleEcosystemDeviceSecurity(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  
+  const db = getDB();
+  const devices = await db.prepare(`
+    SELECT device_id, platform, app_version, os_version, first_seen, last_seen, is_active
+    FROM profile_devices
+    WHERE uid = ?
+    ORDER BY last_seen DESC
+  `).bind(auth.uid).all<Record<string, unknown>>();
+  
+  return json(c, {
+    deviceSecurity: {
+      devices: (devices.results || []).map(d => ({
+        deviceId: d.device_id,
+        platform: d.platform,
+        appVersion: d.app_version,
+        osVersion: d.os_version,
+        firstSeen: d.first_seen,
+        lastSeen: d.last_seen,
+        isActive: Boolean(d.is_active),
+      }))
+    }
+  });
+}
+
 export function registerEcosystemRoutes(app: Hono<{ Variables: AppVariables }>): void {
   // Loyalty Program Routes
   app.get("/api/loyalty/status", handleLoyaltyStatus);
@@ -2017,4 +2246,13 @@ export function registerEcosystemRoutes(app: Hono<{ Variables: AppVariables }>):
   app.post("/api/admin/ecosystem/trust", handleAdminTrust);
   app.get("/api/admin/ecosystem/reliability", handleReliability);
   app.post("/api/admin/ecosystem/reliability", handleReliability);
+
+  // Missing ecosystem routes from audit
+  app.get("/api/ecosystem/member", handleEcosystemMember);
+  app.get("/api/ecosystem/earnings", handleEcosystemEarnings);
+  app.get("/api/ecosystem/events", handleEcosystemEvents);
+  app.post("/api/ecosystem/events/:eventId/attend", handleEcosystemEventAttendance);
+  app.get("/api/ecosystem/mentorship", handleEcosystemMentorship);
+  app.post("/api/ecosystem/mentorship/sessions", handleEcosystemMentorshipSessions);
+  app.get("/api/ecosystem/device-security", handleEcosystemDeviceSecurity);
 }

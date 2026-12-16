@@ -404,9 +404,15 @@ async function handleCompatibility(c: Ctx): Promise<Response> {
   const shared = [...mine].filter((item) => theirs.has(item)).sort();
   const interestsAlignment = interestDice(mine, theirs);
 
-  const [myQuiz, theirQuiz] = await Promise.all([
+  const [myQuiz, theirQuiz, myPersonality, theirPersonality] = await Promise.all([
     loadQuizRow(auth.uid),
     loadQuizRow(found.partnerUid),
+    db.prepare(
+      "SELECT extraversion, agreeableness, conscientiousness, neuroticism, openness, attachment_style, love_language_primary, love_language_secondary, communication_style, conflict_style, mbti_type FROM personality_assessments WHERE uid = ?",
+    ).bind(auth.uid).first<Record<string, unknown>>(),
+    db.prepare(
+      "SELECT extraversion, agreeableness, conscientiousness, neuroticism, openness, attachment_style, love_language_primary, love_language_secondary, communication_style, conflict_style, mbti_type FROM personality_assessments WHERE uid = ?",
+    ).bind(found.partnerUid).first<Record<string, unknown>>(),
   ]);
 
   let valuesAlignment: number | null = null;
@@ -421,9 +427,49 @@ async function handleCompatibility(c: Ctx): Promise<Response> {
     valuesAlignment = Math.round(sum / VALUE_DIMENSIONS.length);
   }
 
-  const overall = valuesAlignment == null
+  let personalityCompatibility: {
+    score: number;
+    bigFiveSimilarity: number;
+    attachmentSynergy: number;
+    loveLanguageMatch: boolean;
+    myMbti: string | null;
+    partnerMbti: string | null;
+  } | null = null;
+
+  if (myPersonality && theirPersonality) {
+    const traitKeys = ["extraversion", "agreeableness", "conscientiousness", "neuroticism", "openness"] as const;
+    const traitDiffs = traitKeys.map((k) => 100 - Math.abs(Number(myPersonality[k] ?? 50) - Number(theirPersonality[k] ?? 50)));
+    const bigFiveSimilarity = Math.round(traitDiffs.reduce((a, b) => a + b, 0) / traitDiffs.length);
+    const attA = String(myPersonality.attachment_style || "secure");
+    const attB = String(theirPersonality.attachment_style || "secure");
+    const attachmentSynergy =
+      attA === "secure" && attB === "secure" ? 95
+      : attA === "secure" || attB === "secure" ? 80
+      : attA === attB ? 65
+      : 50;
+    const loveLanguageMatch =
+      myPersonality.love_language_primary === theirPersonality.love_language_primary ||
+      myPersonality.love_language_primary === theirPersonality.love_language_secondary ||
+      myPersonality.love_language_secondary === theirPersonality.love_language_primary;
+    const llScore = loveLanguageMatch ? 90 : 55;
+    const pScore = Math.round(bigFiveSimilarity * 0.45 + attachmentSynergy * 0.35 + llScore * 0.2);
+    personalityCompatibility = {
+      score: pScore,
+      bigFiveSimilarity,
+      attachmentSynergy,
+      loveLanguageMatch,
+      myMbti: myPersonality.mbti_type ? String(myPersonality.mbti_type) : null,
+      partnerMbti: theirPersonality.mbti_type ? String(theirPersonality.mbti_type) : null,
+    };
+  }
+
+  const overall = valuesAlignment == null && personalityCompatibility == null
     ? interestsAlignment
-    : Math.round(valuesAlignment * 0.6 + interestsAlignment * 0.4);
+    : valuesAlignment != null && personalityCompatibility != null
+      ? Math.round(valuesAlignment * 0.45 + personalityCompatibility.score * 0.3 + interestsAlignment * 0.25)
+      : valuesAlignment != null
+        ? Math.round(valuesAlignment * 0.6 + interestsAlignment * 0.4)
+        : Math.round(personalityCompatibility!.score * 0.55 + interestsAlignment * 0.45);
 
   const strengths = dimensionsAlignment
     .filter((entry) => entry.alignment >= 75)
@@ -432,6 +478,20 @@ async function handleCompatibility(c: Ctx): Promise<Response> {
     .filter((entry) => entry.alignment < 50)
     .map((entry) => entry.dimension);
   if (shared.length >= 3 && !strengths.includes("lifestyle")) strengths.push("lifestyle");
+
+  const actionableTips: string[] = [];
+  if (shared.length > 0) {
+    actionableTips.push(`Start a conversation or plan a meetup around your shared interest in ${shared.slice(0, 2).join(" and ")}.`);
+  }
+  if (personalityCompatibility?.loveLanguageMatch) {
+    actionableTips.push("You share overlapping love languages — express appreciation directly in your chat.");
+  }
+  if (watchouts.length > 0) {
+    actionableTips.push(`Explore ${watchouts[0]} expectations early with a low-pressure question.`);
+  }
+  if (actionableTips.length === 0) {
+    actionableTips.push("Complete both the Values Quiz and Personality Check-in to unlock deeper match insights.");
+  }
 
   const reportId = crypto.randomUUID();
   const stamp = nowIso();
@@ -469,11 +529,14 @@ async function handleCompatibility(c: Ctx): Promise<Response> {
     overall,
     valuesAlignment,
     interestsAlignment,
+    personalityCompatibility,
     sharedInterests: shared.slice(0, 12),
     dimensions: dimensionsAlignment,
     strengths,
     watchouts,
+    actionableTips,
     quizComplete: { mine: Boolean(myQuiz), partner: Boolean(theirQuiz) },
+    personalityComplete: { mine: Boolean(myPersonality), partner: Boolean(theirPersonality) },
     generatedAt: stamp,
   });
 }
@@ -691,6 +754,138 @@ async function handleSlowDatingPut(c: Ctx): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// Conversation Momentum & Pulse Insights
+// ---------------------------------------------------------------------------
+
+async function handlePulseInsights(c: Ctx): Promise<Response> {
+  const auth = authed(c);
+  if (!auth) return respond(c, { error: "Unauthorized" }, 401);
+  if (!(await limited(auth.uid, "pulse-insights", 60, 60 * 60_000))) {
+    return respond(c, { error: "Too many requests. Try again later." }, 429);
+  }
+  const db = getDB();
+  const matches = await db.prepare(
+    `SELECT id, users, last_message_at, created_at FROM matches
+     WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) WHERE value = ?)
+     ORDER BY COALESCE(last_message_at, created_at) DESC
+     LIMIT 50`,
+  ).bind(auth.uid).all<MatchRow>();
+
+  let totalMatches = 0;
+  let activeThreads = 0;
+  let balancedThreads = 0;
+  let quietThreads = 0;
+  let totalReciprocity = 0;
+  let reciprocityCount = 0;
+  const now = Date.now();
+
+  for (const match of matches.results || []) {
+    let members: string[] = [];
+    try {
+      const parsed = JSON.parse(String(match.users || "[]"));
+      if (Array.isArray(parsed)) members = parsed.filter((v): v is string => typeof v === "string");
+    } catch { continue; }
+    const partnerUid = members.find((m) => m !== auth.uid);
+    if (!partnerUid || (await isBlockedEitherWay(auth.uid, partnerUid))) continue;
+    totalMatches += 1;
+
+    const counts = await db.prepare(
+      "SELECT sender_uid, COUNT(*) AS n FROM messages WHERE match_id = ? GROUP BY sender_uid",
+    ).bind(match.id).all<{ sender_uid: string; n: number }>();
+    let mine = 0;
+    let theirs = 0;
+    for (const row of counts.results || []) {
+      if (row.sender_uid === auth.uid) mine = Number(row.n);
+      else theirs = Number(row.n);
+    }
+    const total = mine + theirs;
+    if (total > 0) {
+      activeThreads += 1;
+      const minSide = Math.min(mine, theirs);
+      const maxSide = Math.max(mine, theirs);
+      const ratio = maxSide > 0 ? Math.round((minSide / maxSide) * 100) : 0;
+      totalReciprocity += ratio;
+      reciprocityCount += 1;
+      if (ratio >= 50 && mine > 0 && theirs > 0) balancedThreads += 1;
+    }
+
+    const lastRow = await db.prepare(
+      "SELECT sender_uid, timestamp FROM messages WHERE match_id = ? ORDER BY timestamp DESC, rowid DESC LIMIT 1",
+    ).bind(match.id).first<{ sender_uid: string; timestamp: string }>();
+    if (lastRow) {
+      const ms = parseDbTimestamp(lastRow.timestamp);
+      const days = Number.isFinite(ms) ? Math.max(0, (now - ms) / 86_400_000) : 0;
+      if (riskFor(days, lastRow.sender_uid === auth.uid) !== "stable") quietThreads += 1;
+    }
+  }
+
+  const avgReciprocity = reciprocityCount > 0 ? Math.round(totalReciprocity / reciprocityCount) : 0;
+  const nudgeRow = await db.prepare(
+    "SELECT COUNT(*) AS total FROM connection_ghosting_nudges WHERE uid = ? AND created_at >= ?",
+  ).bind(auth.uid, new Date(now - 30 * 86_400_000).toISOString()).first<{ total: number }>();
+
+  const slow = await slowDatingStatus(auth.uid);
+  const overallMomentumScore = totalMatches === 0
+    ? 0
+    : Math.min(100, Math.round(
+        (activeThreads / Math.max(1, totalMatches)) * 45 +
+        avgReciprocity * 0.4 +
+        (quietThreads === 0 ? 15 : Math.max(0, 15 - quietThreads * 3)),
+      ));
+
+  const topTip = totalMatches === 0
+    ? "When you match with someone, send a thoughtful opener tied to one of their profile prompts."
+    : quietThreads > 0
+      ? `You have ${quietThreads} quiet conversation${quietThreads === 1 ? "" : "s"} — use a low-pressure check-in opener to restart momentum.`
+      : avgReciprocity < 50 && activeThreads > 0
+        ? "Try asking open-ended follow-up questions so conversations stay balanced."
+        : "Your conversation pacing looks healthy and reciprocal — keep nurturing your top matches.";
+
+  return respond(c, {
+    totalMatches,
+    activeThreads,
+    balancedThreads,
+    quietThreads,
+    avgReciprocity,
+    overallMomentumScore,
+    recentNudges30d: Number(nudgeRow?.total ?? 0),
+    slowDatingActive: slow.preferences.enabled,
+    topTip,
+    generatedAt: new Date(now).toISOString(),
+  });
+}
+
+async function handleConversationCheckinsList(c: Ctx): Promise<Response> {
+  const auth = authed(c);
+  if (!auth) return respond(c, { error: "Unauthorized" }, 401);
+  const rows = await getDB().prepare(
+    "SELECT id, match_id, partner_uid, momentum_score, balance_ratio, note, created_at FROM connection_conversation_checkins WHERE uid = ? ORDER BY created_at DESC LIMIT 30",
+  ).bind(auth.uid).all();
+  return respond(c, { checkins: rows.results || [] });
+}
+
+async function handleConversationCheckinCreate(c: Ctx): Promise<Response> {
+  const auth = authed(c);
+  if (!auth) return respond(c, { error: "Unauthorized" }, 401);
+  const body = (await c.req.json().catch(() => null)) as { matchId?: string; momentumScore?: number; balanceRatio?: number; note?: string } | null;
+  const matchId = String(body?.matchId || "").trim();
+  if (!matchId) return respond(c, { error: "matchId required" }, 400);
+  const found = await loadMatchForMember(matchId, auth.uid);
+  if (!found) return respond(c, { error: "Match not found." }, 404);
+
+  const momentumScore = Math.min(100, Math.max(0, Math.round(Number(body?.momentumScore ?? 70))));
+  const balanceRatio = Math.min(100, Math.max(0, Math.round(Number(body?.balanceRatio ?? 50))));
+  const note = typeof body?.note === "string" ? body.note.trim().slice(0, 500) : null;
+  const id = crypto.randomUUID();
+  const stamp = nowIso();
+  await getDB().prepare(
+    `INSERT INTO connection_conversation_checkins (id, uid, match_id, partner_uid, momentum_score, balance_ratio, note, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(id, auth.uid, matchId, found.partnerUid, momentumScore, balanceRatio, note, stamp).run();
+  return respond(c, { ok: true, id, matchId, momentumScore, balanceRatio, note, createdAt: stamp }, 201);
+}
+
+// ---------------------------------------------------------------------------
 // Summary aggregate
 // ---------------------------------------------------------------------------
 
@@ -738,6 +933,10 @@ export function registerConnectionIntelligenceRoutes(app: Hono<{ Variables: AppV
 
   app.get("/api/connection/ghosting", (c) => handleGhostingRadar(c as Ctx));
   app.post("/api/connection/ghosting/:matchId/nudge", (c) => handleGhostingNudge(c as Ctx));
+
+  app.get("/api/connection/pulse-insights", (c) => handlePulseInsights(c as Ctx));
+  app.get("/api/connection/pulse-checkins", (c) => handleConversationCheckinsList(c as Ctx));
+  app.post("/api/connection/pulse-checkins", (c) => handleConversationCheckinCreate(c as Ctx));
 
   app.get("/api/connection/slow-dating", (c) => handleSlowDatingGet(c as Ctx));
   app.put("/api/connection/slow-dating", (c) => handleSlowDatingPut(c as Ctx));

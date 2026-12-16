@@ -2,6 +2,17 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.35.7 (2026-12-16)
+
+- Added **Connection Intelligence** (`/connection-intelligence` on web + native Android screen) and **Travel Mode & Safety** (`/travel` on web + native Android screen, migration `0147_ecosystem_expansion_v3.sql`), with full 20-locale translations and compatibility report drawer in chat.
+- Upgraded **AI Personality** (`/api/personality/*`) with Big Five 15-item scoring, MBTI inference, and deterministic insight generation.
+- Fixed Mobile Ecosystem & Expansion APIs (`mobileEcosystem.ts`, `mobileEcosystemExpansion.ts`, `MobileApiService.kt`, `MobileRepository.kt`): real DB-backed analytics, location intelligence, persisted device security & cross-device sync preferences, semver parsing (`v2.x`), camelCase scheduled push responses, and aligned Android Retrofit DTOs.
+- Fixed web `ContentModerationDemo` to call live `POST /api/safety/moderate`, fixed `AnalyticsDashboard` Cohorts tab icon, improved `SocialGraph` trust tab, updated `robots.ts`/SEO generation, and ensured `api.ts`/`internal.ts` account deletion purges `travel_trip_checkins` and `connection_conversation_checkins`.
+- Repair ecosystem API handlers to use the migrated wallet, meetup, safety,
+  mentorship, and event schemas; published events only are visible and RSVP
+  changes are persisted with capacity-aware waitlisting.
+- Bring web, Android, API, and root release metadata into sync.
+
 ## v2.35.4 (2026-12-11)
 
 - Keep loyalty balances, streaks, one-time claims, and transaction history consistent when rewards overlap or are retried.
