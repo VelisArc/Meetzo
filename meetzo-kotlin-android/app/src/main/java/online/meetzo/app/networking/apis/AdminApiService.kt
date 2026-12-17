@@ -11,7 +11,7 @@ import retrofit2.http.GET
 import retrofit2.http.Headers
 
 /**
- * Admin check & stats endpoints matching `meetzo-server/src/server/api.ts`.
+ * Admin check, overview, ecosystem & safety endpoints matching `meetzo-server`.
  */
 interface AdminApiService {
 
@@ -23,9 +23,33 @@ interface AdminApiService {
     @Headers("Content-Type: application/json")
     suspend fun getStats(): Response<Map<String, JsonElement>>
 
+    @GET("api/admin/overview")
+    @Headers("Content-Type: application/json")
+    suspend fun getOverview(): Response<Map<String, JsonElement>>
+
+    @GET("api/admin/ecosystem/overview")
+    @Headers("Content-Type: application/json")
+    suspend fun getEcosystemOverview(): Response<Map<String, JsonElement>>
+
     @GET("api/admin/ecosystem/flags")
     @Headers("Content-Type: application/json")
     suspend fun getEcosystemFlags(): Response<Map<String, JsonElement>>
+
+    @GET("api/admin/ecosystem/trust")
+    @Headers("Content-Type: application/json")
+    suspend fun getEcosystemTrust(): Response<Map<String, JsonElement>>
+
+    @GET("api/safety/dashboard")
+    @Headers("Content-Type: application/json")
+    suspend fun getSafetyDashboard(): Response<Map<String, JsonElement>>
+
+    @GET("api/admin/governance/dashboard")
+    @Headers("Content-Type: application/json")
+    suspend fun getGovernanceDashboard(): Response<Map<String, JsonElement>>
+
+    @GET("api/admin/spotlight/stats")
+    @Headers("Content-Type: application/json")
+    suspend fun getSpotlightStats(): Response<Map<String, JsonElement>>
 }
 
 @Serializable

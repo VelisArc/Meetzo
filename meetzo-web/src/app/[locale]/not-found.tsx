@@ -1,10 +1,19 @@
 import { Search } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
 
 /**
  * Custom 404 page — branded "not found" page matching the luxury design system.
  */
 export default function NotFound() {
+  const t = useTranslations("notFound");
+  const popularLinks = t.raw("popularLinks") as Array<{ label: string; href: string }> || [
+    { label: "Discover", href: "/" },
+    { label: "Moments", href: "/moments" },
+    { label: "Premium", href: "/premium" },
+    { label: "Profile", href: "/profile" },
+  ];
+  
   return (
     <div className="flex-1 flex items-center justify-center p-6">
       <div className="max-w-md w-full text-center space-y-8">
@@ -17,11 +26,10 @@ export default function NotFound() {
         {/* Message */}
         <div className="space-y-3">
           <h1 className="font-serif text-2xl tracking-tight text-primary">
-            Page Not Found
+            {t("title")}
           </h1>
           <p className="text-sm text-primary-muted leading-relaxed max-w-sm mx-auto">
-            The page you&apos;re looking for doesn&apos;t exist or has been moved.
-            Let&apos;s get you back on track.
+            {t("description")}
           </p>
         </div>
 
@@ -32,22 +40,17 @@ export default function NotFound() {
             className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary text-accent-foreground text-sm font-medium tracking-wide uppercase hover:bg-primary/90 transition-colors btn-gold-overlay"
           >
             <Search className="w-4 h-4" />
-            Discover People
+            {t("discover")}
           </Link>
         </div>
 
         {/* Suggestions */}
         <div className="pt-4 border-t border-primary/5">
           <p className="text-[10px] uppercase tracking-[0.2em] text-primary-muted/60 mb-4">
-            Popular Pages
+            {t("popular")}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            {[
-              { label: "Discover", href: "/" },
-              { label: "Moments", href: "/moments" },
-              { label: "Premium", href: "/premium" },
-              { label: "Profile", href: "/profile" },
-            ].map((link) => (
+            {popularLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}

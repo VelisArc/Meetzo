@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertCircle, CheckCircle2, Clock, Download, FileDown } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Download, FileDown, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/database";
 import { getExportStatusColor, useDataExportManifest, useRequestDataExport } from "@/hooks/useDataExport";
 
@@ -94,6 +94,77 @@ export function DataExportDashboard() {
   const [selectedFormat, setSelectedFormat] = useState<"json" | "csv">("json");
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  // DSAR & Consent governance state
+  const [dsars, setDsars] = useState<Array<{
+    id: string;
+    request_type: string;
+    status: string;
+    jurisdiction?: string | null;
+    sla_deadline: string;
+    created_at: string;
+  }>>([]);
+  const [consentHistory, setConsentHistory] = useState<Array<{
+    id: string;
+    consent_type: string;
+    new_status: string;
+    created_at: string;
+  }>>([]);
+  const [dsarType, setDsarType] = useState<"access" | "portability" | "rectification" | "erasure" | "restriction" | "objection">("access");
+  const [dsarJurisdiction, setDsarJurisdiction] = useState("GDPR");
+  const [dsarBusy, setDsarBusy] = useState(false);
+  const [dsarNotice, setDsarNotice] = useState<string | null>(null);
+
+  const loadPrivacyGovernance = useCallback(async () => {
+    try {
+      const [dsarRes, histRes] = await Promise.all([
+        apiFetch("/api/privacy/dsar"),
+        apiFetch("/api/privacy/consent/history?limit=15"),
+      ]);
+      if (dsarRes.ok) {
+        const d = await dsarRes.json() as { requests?: typeof dsars };
+        setDsars(Array.isArray(d.requests) ? d.requests : []);
+      }
+      if (histRes.ok) {
+        const h = await histRes.json() as { history?: typeof consentHistory };
+        setConsentHistory(Array.isArray(h.history) ? h.history : []);
+      }
+    } catch {
+      // Non-fatal if user is offline or token not ready
+    }
+  }, []);
+
+  useEffect(() => { void loadPrivacyGovernance(); }, [loadPrivacyGovernance]);
+
+  const handleSubmitDsar = async () => {
+    setDsarBusy(true);
+    setDsarNotice(null);
+    setActionError(null);
+    try {
+      const res = await apiFetch("/api/privacy/dsar", {
+        method: "POST",
+        body: JSON.stringify({ requestType: dsarType, jurisdiction: dsarJurisdiction, format: "json" }),
+      });
+      const body = await res.json().catch(() => ({})) as { error?: string; slaDays?: number };
+      if (!res.ok) throw new Error(body.error || "Could not submit request");
+      setDsarNotice(`Submitted ${dsarType} request (${body.slaDays ?? 30}-day SLA).`);
+      await loadPrivacyGovernance();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not submit DSAR request");
+    } finally {
+      setDsarBusy(false);
+    }
+  };
+
+  const handleWithdrawDsar = async (id: string) => {
+    setDsarBusy(true);
+    try {
+      const res = await apiFetch(`/api/privacy/dsar/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: "{}" });
+      if (res.ok) await loadPrivacyGovernance();
+    } finally {
+      setDsarBusy(false);
+    }
+  };
 
   const { data, isLoading, error } = useDataExportManifest();
   const requestExport = useRequestDataExport();
@@ -259,6 +330,97 @@ export function DataExportDashboard() {
           </div>
         </div>
       )}
+
+      {/* GDPR / Data Subject Rights (DSAR) & Consent Audit Trail */}
+      <div className="mt-8 space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-slate-700" />
+            <div>
+              <h4 className="text-base font-semibold text-slate-900">Data Subject Rights (GDPR / CCPA)</h4>
+              <p className="text-xs text-slate-500">Submit formal access, portability, rectification, or erasure requests with SLA tracking.</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={dsarType}
+            onChange={(e) => setDsarType(e.target.value as typeof dsarType)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          >
+            <option value="access">Access (Art. 15)</option>
+            <option value="portability">Portability (Art. 20)</option>
+            <option value="rectification">Rectification (Art. 16)</option>
+            <option value="erasure">Erasure (Art. 17)</option>
+            <option value="restriction">Restriction (Art. 18)</option>
+            <option value="objection">Objection (Art. 21)</option>
+          </select>
+          <select
+            value={dsarJurisdiction}
+            onChange={(e) => setDsarJurisdiction(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+          >
+            <option value="GDPR">GDPR (EU/EEA)</option>
+            <option value="CCPA">CCPA / CPRA</option>
+            <option value="DPDP">DPDP (India)</option>
+            <option value="LGPD">LGPD</option>
+          </select>
+          <button
+            type="button"
+            disabled={dsarBusy}
+            onClick={() => void handleSubmitDsar()}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {dsarBusy ? "Submitting…" : "Submit DSAR"}
+          </button>
+        </div>
+
+        {dsarNotice && (
+          <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{dsarNotice}</p>
+        )}
+
+        {dsars.length > 0 && (
+          <div className="space-y-2 border-t border-slate-100 pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Your DSAR Requests</p>
+            {dsars.map((req) => (
+              <div key={req.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                <div>
+                  <span className="font-semibold capitalize text-slate-900">{req.request_type}</span>
+                  <span className="mx-1.5 text-slate-400">·</span>
+                  <span className="uppercase text-slate-600">{req.jurisdiction || "GDPR"}</span>
+                  <span className="mx-1.5 text-slate-400">·</span>
+                  <span className="text-slate-600">Status: <strong>{req.status}</strong></span>
+                  <span className="mx-1.5 text-slate-400">·</span>
+                  <span className="text-slate-500">SLA {new Date(req.sla_deadline).toLocaleDateString()}</span>
+                </div>
+                {!["completed", "rejected", "withdrawn"].includes(req.status) && (
+                  <button
+                    type="button"
+                    disabled={dsarBusy}
+                    onClick={() => void handleWithdrawDsar(req.id)}
+                    className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    Withdraw
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {consentHistory.length > 0 && (
+          <div className="space-y-1.5 border-t border-slate-100 pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Recent Consent Audit Trail</p>
+            {consentHistory.slice(0, 5).map((entry) => (
+              <div key={entry.id} className="flex items-center justify-between rounded bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+                <span>{entry.consent_type.replace(/_/g, " ")} → <strong>{entry.new_status}</strong></span>
+                <span>{new Date(entry.created_at).toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

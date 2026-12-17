@@ -139,13 +139,26 @@ jobs:
           npm run test:match-rank
           npm run test:observe
           npm run test:google-token
-          npm run test:payu
+          npm run test:payment-surface
           npm run test:account-deletion
+          npm run test:account-media
           npm run test:accessibility
           npm run test:db-path
           npm --prefix .. run test:copy-audit-baseline
           npm run test:migrations
           npm run test:offline-sync
+          npm run test:referral
+          npm run test:couple-pulse
+          npm run test:relationship-depth
+          npm run test:match-questions
+          npm run test:analytics-engine
+          npm run test:api-key-platform
+          npm run test:date-debrief
+          npm run test:date-safety
+          npm run test:time-capsules
+          npm run test:ecosystem-fixes
+          npm run test:ecosystem-v3
+          npm run test:feature-flag-migration
 
       # The web admin console shares this formatter with the profile API
       # response. Its harness imports the real .ts file (including its tsconfig

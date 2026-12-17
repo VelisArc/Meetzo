@@ -9,9 +9,13 @@ import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { useAccessibilityTester } from "@/hooks/useQualityAssurance";
 import type { AccessibilityAudit, AccessibilityIssue } from "@/components/admin/types";
 import {
+  createAdminAccessibilityAtTest,
   createAdminAccessibilityAudit,
+  getAdminAccessibilityAtTests,
   getAdminAccessibilityAudits,
   getAdminAccessibilityIssues,
+  getAdminAccessibilityTraining,
+  recordAdminAccessibilityTraining,
   updateAdminAccessibilityIssue,
   type AccessibilityAuditDraft,
 } from "@/lib/adminApi";
@@ -58,14 +62,24 @@ export default function AccessibilityReviewsPage() {
   const [reportUrl, setReportUrl] = useState("");
   const [notes, setNotes] = useState("");
   const [draftIssues, setDraftIssues] = useState<DraftIssue[]>([]);
+  const [atTests, setAtTests] = useState<Array<Record<string, unknown>>>([]);
+  const [trainingRecords, setTrainingRecords] = useState<Array<Record<string, unknown>>>([]);
+  const [atForm, setAtForm] = useState({ assistiveTechnology: "NVDA", platform: "web", totalTests: "10", passed: "10", failed: "0", criticalFailures: "0" });
+  const [trainForm, setTrainForm] = useState({ courseId: "", courseName: "", provider: "Deque University", completedAt: new Date().toISOString().slice(0, 10), score: "100" });
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const result = await getAdminAccessibilityAudits();
+      const [result, atRes, trainRes] = await Promise.all([
+        getAdminAccessibilityAudits(),
+        getAdminAccessibilityAtTests().catch(() => ({ tests: [] })),
+        getAdminAccessibilityTraining().catch(() => ({ training: [] })),
+      ]);
       const next = Array.isArray(result.audits) ? result.audits : [];
       setAudits(next);
+      setAtTests(Array.isArray(atRes.tests) ? atRes.tests : []);
+      setTrainingRecords(Array.isArray(trainRes.training) ? trainRes.training : []);
       setSelectedId((current) => next.some((audit) => audit.id === current) ? current : next[0]?.id || "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load accessibility reviews");
@@ -294,6 +308,110 @@ export default function AccessibilityReviewsPage() {
                   ))}
                 </div>}
               </div>
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Assistive Technology (AT) compatibility runs" icon={Accessibility} hint="Track VoiceOver, TalkBack, NVDA and JAWS verification suites.">
+          {canCreate && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSaving(true);
+                try {
+                  await createAdminAccessibilityAtTest({
+                    assistiveTechnology: atForm.assistiveTechnology,
+                    platform: atForm.platform,
+                    totalTests: Number(atForm.totalTests) || 1,
+                    passed: Number(atForm.passed) || 0,
+                    failed: Number(atForm.failed) || 0,
+                    criticalFailures: Number(atForm.criticalFailures) || 0,
+                  });
+                  setNotice("AT compatibility run recorded.");
+                  await load();
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : "Failed to save AT test");
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="mb-4 grid gap-2 sm:grid-cols-3"
+            >
+              <input className={inputCls} required value={atForm.assistiveTechnology} onChange={(e) => setAtForm((p) => ({ ...p, assistiveTechnology: e.target.value }))} placeholder="NVDA / VoiceOver" />
+              <select className={selectCls} value={atForm.platform} onChange={(e) => setAtForm((p) => ({ ...p, platform: e.target.value }))}>
+                <option value="web">Web</option>
+                <option value="android">Android</option>
+                <option value="ios">iOS</option>
+              </select>
+              <input type="number" min={1} className={inputCls} required value={atForm.totalTests} onChange={(e) => setAtForm((p) => ({ ...p, totalTests: e.target.value }))} placeholder="Total tests" />
+              <input type="number" min={0} className={inputCls} required value={atForm.passed} onChange={(e) => setAtForm((p) => ({ ...p, passed: e.target.value }))} placeholder="Passed" />
+              <input type="number" min={0} className={inputCls} required value={atForm.failed} onChange={(e) => setAtForm((p) => ({ ...p, failed: e.target.value }))} placeholder="Failed" />
+              <Btn type="submit" variant="primary" disabled={saving}>Record AT run</Btn>
+            </form>
+          )}
+          {atTests.length === 0 ? (
+            <p className="text-xs text-primary-muted">No AT compatibility runs recorded yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {atTests.slice(0, 10).map((t, i) => (
+                <div key={String(t.id ?? i)} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                  <div>
+                    <strong className="text-primary">{String(t.assistive_technology ?? t.assistiveTechnology ?? "AT")}</strong>
+                    <span className="ml-2 text-primary-muted">{String(t.platform ?? "web")}</span>
+                  </div>
+                  <span>{Number(t.passed || 0)}/{Number(t.total_tests ?? t.totalTests ?? 0)} passed</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Staff accessibility training" icon={ClipboardCheck} hint="Track WCAG engineering & design certifications.">
+          {canCreate && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setSaving(true);
+                try {
+                  await recordAdminAccessibilityTraining({
+                    courseId: trainForm.courseId.trim(),
+                    courseName: trainForm.courseName.trim(),
+                    provider: trainForm.provider.trim() || undefined,
+                    completedAt: trainForm.completedAt,
+                    score: Number(trainForm.score) || undefined,
+                  });
+                  setNotice("Training completion recorded.");
+                  setTrainForm((p) => ({ ...p, courseId: "", courseName: "" }));
+                  await load();
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : "Failed to save training record");
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="mb-4 grid gap-2 sm:grid-cols-2"
+            >
+              <input className={inputCls} required value={trainForm.courseId} onChange={(e) => setTrainForm((p) => ({ ...p, courseId: e.target.value }))} placeholder="Course ID (e.g. wcag-22-aa)" />
+              <input className={inputCls} required value={trainForm.courseName} onChange={(e) => setTrainForm((p) => ({ ...p, courseName: e.target.value }))} placeholder="Course title" />
+              <input type="date" className={inputCls} required value={trainForm.completedAt} onChange={(e) => setTrainForm((p) => ({ ...p, completedAt: e.target.value }))} />
+              <Btn type="submit" variant="primary" disabled={saving}>Record completion</Btn>
+            </form>
+          )}
+          {trainingRecords.length === 0 ? (
+            <p className="text-xs text-primary-muted">No staff training completions recorded yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {trainingRecords.slice(0, 10).map((rec, i) => (
+                <div key={`${String(rec.uid ?? "")}-${String(rec.course_id ?? i)}`} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                  <div>
+                    <strong className="text-primary">{String(rec.course_name ?? rec.course_id)}</strong>
+                    <p className="text-primary-muted">{String(rec.uid)} · {String(rec.provider || "Internal")}</p>
+                  </div>
+                  <Chip tone="ok">{String(rec.completed_at).slice(0, 10)}</Chip>
+                </div>
+              ))}
             </div>
           )}
         </Panel>

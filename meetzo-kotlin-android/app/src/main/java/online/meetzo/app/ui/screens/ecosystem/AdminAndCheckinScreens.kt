@@ -29,6 +29,9 @@ fun AdminScreen(onBack: () -> Unit) {
     var check by remember { mutableStateOf<AdminCheckResponse?>(null) }
     var stats by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
     var flags by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
+    var ecoOverview by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
+    var governance by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
+    var spotlightStats by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var adminError by remember { mutableStateOf<String?>(null) }
 
@@ -39,6 +42,9 @@ fun AdminScreen(onBack: () -> Unit) {
         if (check?.isAdmin == true) {
             vm.getStats().getOrNull()?.let { stats = it }
             vm.getEcosystemFlags().getOrNull()?.let { flags = it }
+            vm.getEcosystemOverview().getOrNull()?.let { ecoOverview = it }
+            vm.getGovernanceDashboard().getOrNull()?.let { governance = it }
+            vm.getSpotlightStats().getOrNull()?.let { spotlightStats = it }
         }
         loading = false
     }
@@ -101,6 +107,43 @@ fun AdminScreen(onBack: () -> Unit) {
                                 flags.entries.take(20).forEach { (k, v) ->
                                     Text("$k: $v", fontSize = 12.sp)
                                 }
+                            }
+                        }
+                    }
+                }
+                if (ecoOverview.isNotEmpty()) {
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Ecosystem Command Pulse", fontWeight = FontWeight.Bold)
+                                ecoOverview.entries.take(12).forEach { (k, v) ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(k, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(v.toString().take(80), fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (governance.isNotEmpty()) {
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Governance & Compliance", fontWeight = FontWeight.Bold)
+                                governance.entries.take(10).forEach { (k, v) ->
+                                    Text("$k: $v", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (spotlightStats.isNotEmpty()) {
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Spotlight Performance", fontWeight = FontWeight.Bold)
+                                spotlightStats["totals"]?.let { Text("Totals: $it", fontSize = 12.sp) }
                             }
                         }
                     }

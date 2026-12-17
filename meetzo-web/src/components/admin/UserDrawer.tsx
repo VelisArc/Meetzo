@@ -1,8 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Check, CheckCircle2, X } from "lucide-react";
-import { getAdminUserDetail, updateAdminUser } from "@/lib/adminApi";
+import { Ban, Check, CheckCircle2, Coins, ShieldAlert, Sparkles, X } from "lucide-react";
+import {
+  adjustAdminCurrencyBalance,
+  getAdminUser360,
+  getAdminUserDetail,
+  grantAdminSpotlight,
+  updateAdminUser,
+  type AdminUser360Payload,
+} from "@/lib/adminApi";
+import { useAdmin } from "./AdminProvider";
 import type { AdminUserDetail } from "@/lib/database";
 import { formatProfileLocation } from "@/lib/profileLocation";
 import { genderLabels, lookingForLabels } from "@/types/profile";
@@ -33,7 +41,9 @@ export function UserDrawer({
   canVerify?: boolean;
   onChanged?: () => void;
 }) {
+  const { can, toast } = useAdmin();
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
+  const [eco360, setEco360] = useState<AdminUser360Payload | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +52,12 @@ export function UserDrawer({
     setLoading(true);
     setError(null);
     try {
-      setDetail(await getAdminUserDetail(target));
+      const [userDetail, user360] = await Promise.all([
+        getAdminUserDetail(target),
+        getAdminUser360(target).catch(() => null),
+      ]);
+      setDetail(userDetail);
+      setEco360(user360);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this profile");
     } finally {
@@ -53,6 +68,7 @@ export function UserDrawer({
   useEffect(() => {
     if (!uid) {
       setDetail(null);
+      setEco360(null);
       return;
     }
     void load(uid);
@@ -146,6 +162,33 @@ export function UserDrawer({
               Email member
             </a>
           )}
+          {profile && can("economy.manage") && (
+            <ConfirmButton
+              variant="secondary"
+              icon={<Sparkles size={11} />}
+              disabled={busy}
+              onConfirm={async () => {
+                if (!uid) return;
+                setBusy(true);
+                try {
+                  await grantAdminSpotlight(uid, 60);
+                  toast("60-minute Spotlight granted", "ok");
+                  await load(uid);
+                  onChanged?.();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not grant spotlight");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              confirmTitle="Grant a 60-minute Spotlight?"
+              confirmDescription="Activates an admin-comped Spotlight session immediately with zero coin deduction."
+              confirmDetails={[{ label: "Member", value: profile.fullName || profile.uid }]}
+              confirmLabel="Grant Spotlight"
+            >
+              Grant Spotlight
+            </ConfirmButton>
+          )}
         </div>
       }
     >
@@ -231,6 +274,104 @@ export function UserDrawer({
               <Field label="Updated" value={fmtDateTime(profile.updatedAt)} />
             </div>
           </Panel>
+
+          {eco360 && (
+            <Panel title="Ecosystem 360° telemetry" icon={ShieldAlert} bodyClassName="space-y-3 p-3.5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-lg border border-slate-200/70 bg-surface-muted/50 p-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-muted">Trust score</p>
+                  <p className="mt-1 text-[15px] font-semibold tabular-nums text-primary">
+                    {eco360.trust ? String(eco360.trust.overall_score ?? eco360.trust.score ?? "—") : "Unscored"}
+                  </p>
+                  <p className="text-[11px] text-primary-muted">
+                    {eco360.trust ? `${String(eco360.trust.tier || "standard")} · ${String(eco360.trust.risk_level || "low")}` : "No signal record"}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-200/70 bg-surface-muted/50 p-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-muted">Virtual wallet</p>
+                  <p className="mt-1 text-[15px] font-semibold tabular-nums text-primary">
+                    {eco360.balances.length > 0
+                      ? eco360.balances.map((b) => `${String(b.symbol || "")}${Number(b.balance || 0).toLocaleString()}`).join(" · ")
+                      : "0"}
+                  </p>
+                  <p className="text-[11px] text-primary-muted">{eco360.balances.length} currency ledger(s)</p>
+                </div>
+                <div className="rounded-lg border border-slate-200/70 bg-surface-muted/50 p-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-muted">Break / Spotlight</p>
+                  <p className="mt-1 text-[13px] font-semibold text-primary">
+                    {eco360.datingPause.some((p) => p.status === "active") ? "Dating paused" : "Discoverable"}
+                  </p>
+                  <p className="text-[11px] text-primary-muted">
+                    {eco360.spotlight.some((s) => s.status === "active") ? "Spotlight running" : `${eco360.spotlight.length} past spotlights`}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-200/70 bg-surface-muted/50 p-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-muted">Creator &amp; GDPR</p>
+                  <p className="mt-1 text-[13px] font-semibold text-primary">
+                    {eco360.creator ? (eco360.creator.is_verified ? "Verified Creator" : "Creator") : "Standard Member"}
+                  </p>
+                  <p className="text-[11px] text-primary-muted">
+                    {eco360.incidents.length} safety · {eco360.dsars.length} DSAR(s)
+                  </p>
+                </div>
+              </div>
+
+              {eco360.balances.length > 0 && can("economy.manage") && uid && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
+                  <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary-muted">
+                    <Coins size={13} /> Quick wallet grant:
+                  </span>
+                  {eco360.balances.slice(0, 2).map((b) => (
+                    <ConfirmButton
+                      key={String(b.currency_id)}
+                      variant="secondary"
+                      disabled={busy}
+                      onConfirm={async () => {
+                        setBusy(true);
+                        try {
+                          await adjustAdminCurrencyBalance(String(b.currency_id), {
+                            uid,
+                            amount: 100,
+                            reason: "Admin support comp from UserDrawer",
+                          });
+                          toast(`Granted +100 ${String(b.code || "")}`, "ok");
+                          await load(uid);
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Grant failed");
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      confirmTitle={`Grant +100 ${String(b.name || b.code)}?`}
+                      confirmDescription="Credits the member's virtual balance and writes an immutable currency transaction and admin audit entry."
+                      confirmLabel="Grant +100"
+                    >
+                      +100 {String(b.symbol || b.code)}
+                    </ConfirmButton>
+                  ))}
+                </div>
+              )}
+
+              {(eco360.incidents.length > 0 || eco360.dsars.length > 0) && (
+                <div className="grid gap-3 border-t border-border pt-2.5 sm:grid-cols-2">
+                  <History title="Safety incidents" empty="None">
+                    {eco360.incidents.map((inc, idx) => (
+                      <p key={idx} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[12px]">
+                        {String(inc.type)} ({String(inc.severity)}) · <StatusChip status={String(inc.status)} />
+                      </p>
+                    ))}
+                  </History>
+                  <History title="DSAR requests" empty="None">
+                    {eco360.dsars.map((d, idx) => (
+                      <p key={idx} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[12px]">
+                        {String(d.request_type)} · <StatusChip status={String(d.status)} /> · SLA {fmtDateTime(String(d.sla_deadline || ""))}
+                      </p>
+                    ))}
+                  </History>
+                </div>
+              )}
+            </Panel>
+          )}
 
           {detail?.recent && (
             <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">

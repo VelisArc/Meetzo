@@ -4,7 +4,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, Check, Clock3, Download, Eye, Globe2, Loader2, LogOut, MapPin, Shield, Smartphone, Trash2 } from "lucide-react";
+import { Bell, Check, Clock3, Download, Eye, FileText, Globe2, Loader2, LogOut, MapPin, Shield, Smartphone, Trash2 } from "lucide-react";
 import { apiFetch, updateProfile } from "@/lib/database";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -13,6 +13,8 @@ import { useAppStore } from "@/lib/store";
 type Prefs = { discoverable: boolean; location_visibility: "hidden" | "city" | "approximate"; chat_retention_days: number };
 type Session = { id: string; deviceInfo: string; platform: string; appVersion: string; startedAt: string | null; lastActiveAt: string | null; isCurrent: boolean };
 type PushDevice = { id: string; kind: "web" | "fcm"; platform: string; created_at: string; last_seen_at: string };
+type DsarRow = { id: string; request_type: string; status: string; sla_deadline: string; created_at: string };
+type ConsentHistoryRow = { id: string; consent_type: string; previous_status: string | null; new_status: string; change_reason: string; created_at: string };
 const defaults: Prefs = { discoverable: true, location_visibility: "city", chat_retention_days: 365 };
 const defaultNotifs = { likes: true, matches: true, messages: true, superLikes: true, events: true };
 
@@ -47,14 +49,20 @@ export default function PrivacyControlCenter() {
   const [pushDevices, setPushDevices] = useState<PushDevice[] | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
+  const [dsarRequests, setDsarRequests] = useState<DsarRow[]>([]);
+  const [dsarType, setDsarType] = useState<"access" | "portability" | "rectification" | "erasure" | "restriction">("access");
+  const [dsarBusy, setDsarBusy] = useState(false);
+  const [consentHistory, setConsentHistory] = useState<ConsentHistoryRow[]>([]);
 
   const load = useCallback(async () => {
     setLoadError("");
     try {
-      const [controlResult, deviceResult, sessionResult] = await Promise.allSettled([
+      const [controlResult, deviceResult, sessionResult, dsarResult, consentHistoryResult] = await Promise.allSettled([
         apiFetch("/api/privacy/control-center"),
         apiFetch("/api/push/devices"),
         apiFetch("/api/auth/sessions"),
+        apiFetch("/api/privacy/dsar"),
+        apiFetch("/api/privacy/consent/history"),
       ]);
       if (controlResult.status !== "fulfilled" || !controlResult.value.ok) throw new Error(t("loadFailed"));
       const data = await controlResult.value.json() as { preferences?: Partial<Prefs> };
@@ -76,6 +84,14 @@ export default function PrivacyControlCenter() {
         setPushDevices(Array.isArray(body.devices) ? body.devices : []);
       } else {
         setPushDevices([]);
+      }
+      if (dsarResult.status === "fulfilled" && dsarResult.value.ok) {
+        const body = await dsarResult.value.json().catch(() => ({})) as { requests?: DsarRow[] };
+        setDsarRequests(Array.isArray(body.requests) ? body.requests : []);
+      }
+      if (consentHistoryResult.status === "fulfilled" && consentHistoryResult.value.ok) {
+        const body = await consentHistoryResult.value.json().catch(() => ({})) as { history?: ConsentHistoryRow[] };
+        setConsentHistory(Array.isArray(body.history) ? body.history : []);
       }
     } catch (e) { setLoadError(e instanceof Error ? e.message : t("loadFailed")); }
     finally { setLoading(false); }
@@ -167,6 +183,38 @@ export default function PrivacyControlCenter() {
     finally { setSessionBusyId(null); }
   }
 
+  async function submitDsarRequest() {
+    if (dsarBusy) return;
+    setDsarBusy(true); setError(""); setMessage("");
+    try {
+      const response = await apiFetch("/api/privacy/dsar", {
+        method: "POST",
+        body: JSON.stringify({ requestType: dsarType, format: "json" }),
+      });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(data.error || t("dsarSubmitFailed"));
+      setMessage(t("dsarSubmitted"));
+      const listRes = await apiFetch("/api/privacy/dsar");
+      if (listRes.ok) {
+        const body = await listRes.json().catch(() => ({})) as { requests?: DsarRow[] };
+        setDsarRequests(Array.isArray(body.requests) ? body.requests : []);
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : t("dsarSubmitFailed")); }
+    finally { setDsarBusy(false); }
+  }
+
+  async function withdrawDsarRequest(id: string) {
+    if (dsarBusy) return;
+    setDsarBusy(true); setError(""); setMessage("");
+    try {
+      const response = await apiFetch(`/api/privacy/dsar/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: "{}" });
+      if (!response.ok) throw new Error(t("dsarSubmitFailed"));
+      setDsarRequests((rows) => rows.map((row) => (row.id === id ? { ...row, status: "withdrawn" } : row)));
+      setMessage(t("dsarWithdrawn"));
+    } catch (e) { setError(e instanceof Error ? e.message : t("dsarSubmitFailed")); }
+    finally { setDsarBusy(false); }
+  }
+
   async function exportData() {
     setSaving(true); setError(""); setMessage("");
     try {
@@ -225,6 +273,50 @@ export default function PrivacyControlCenter() {
         <button onClick={() => void revokeSessions()} disabled={saving || sessionBusyId !== null} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-rose-200 px-4 text-sm font-semibold text-rose-700 disabled:opacity-50"><LogOut size={16} />{t("signOutEverywhere")}</button></section>
       <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="flex items-center gap-2 font-bold"><Smartphone size={18} />{t("pushHeading")}</h2><p className="mt-1 text-xs leading-relaxed text-gray-500">{t("pushDesc")}</p><div className="mt-3 space-y-2">{pushDevices === null ? <div className="flex justify-center py-3"><Loader2 size={18} className="animate-spin text-primary" /></div> : pushDevices.length === 0 ? <p className="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">{t("pushEmpty")}</p> : pushDevices.map((device) => <div key={device.id} className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{device.kind === "web" ? t("pushWeb") : t("pushMobile")} · {device.platform}</p><p className="mt-1 text-xs text-gray-500">{t("pushLastSeen", { date: new Date(device.last_seen_at).toLocaleString() })}</p></div><button type="button" disabled={pushBusy} onClick={() => void removePushDevice(device.id)} className="shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold text-rose-700 disabled:opacity-50">{t("pushRemove")}</button></div>)}</div><button onClick={() => void sendPushTest()} disabled={pushBusy || !pushDevices?.length} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/25 px-4 text-sm font-semibold text-primary disabled:opacity-50">{pushBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{t("pushTest")}</button></section>
       <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="font-bold">{t("dataRights")}</h2><div className="mt-3 flex flex-wrap gap-3"><button onClick={() => void exportData()} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-gray-900 px-4 text-sm font-bold text-white disabled:opacity-50"><Download size={16} />{t("export")}</button><Link href="/data-deletion" className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold"><Trash2 size={16} />{t("deleteAccount")}</Link></div></section>
+      <section className="mt-4 rounded-3xl border bg-white p-5">
+        <h2 className="flex items-center gap-2 font-bold"><FileText size={18} />{t("dsarHeading")}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-gray-500">{t("dsarDesc")}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <select aria-label={t("dsarTypeLabel")} value={dsarType} onChange={(e) => setDsarType(e.target.value as typeof dsarType)} className="min-h-11 flex-1 rounded-xl border px-3 text-sm">
+            <option value="access">{t("dsarTypeAccess")}</option>
+            <option value="portability">{t("dsarTypePortability")}</option>
+            <option value="rectification">{t("dsarTypeRectification")}</option>
+            <option value="erasure">{t("dsarTypeErasure")}</option>
+            <option value="restriction">{t("dsarTypeRestriction")}</option>
+          </select>
+          <button type="button" onClick={() => void submitDsarRequest()} disabled={dsarBusy} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white disabled:opacity-50">
+            {dsarBusy ? <Loader2 size={16} className="animate-spin" /> : null}
+            {t("dsarSubmit")}
+          </button>
+        </div>
+        <div className="mt-3 space-y-2">
+          {dsarRequests.length === 0 ? <p className="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">{t("dsarEmpty")}</p> : dsarRequests.map((req) => (
+            <div key={req.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 p-3 text-xs">
+              <div>
+                <p className="font-semibold capitalize">{req.request_type.replace(/_/g, " ")} · <span className="uppercase">{req.status.replace(/_/g, " ")}</span></p>
+                <p className="text-gray-500">{t("dsarDeadline", { date: formatSessionDate(req.sla_deadline) })}</p>
+              </div>
+              {!["completed", "rejected", "withdrawn"].includes(req.status) && (
+                <button type="button" disabled={dsarBusy} onClick={() => void withdrawDsarRequest(req.id)} className="rounded-full border border-rose-200 px-3 py-1 font-semibold text-rose-700 disabled:opacity-50">{t("dsarWithdraw")}</button>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="mt-4 rounded-3xl border bg-white p-5">
+        <h2 className="flex items-center gap-2 font-bold"><Shield size={18} />{t("consentHeading")}</h2>
+        <div className="mt-3 space-y-2">
+          {consentHistory.length === 0 ? <p className="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">{t("consentEmpty")}</p> : consentHistory.slice(0, 12).map((item) => (
+            <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 p-3 text-xs">
+              <div>
+                <p className="font-semibold capitalize">{item.consent_type.replace(/_/g, " ")}</p>
+                <p className="text-gray-500">{item.previous_status || "—"} → {item.new_status}</p>
+              </div>
+              <span className="text-gray-500">{formatSessionDate(item.created_at)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
       <button onClick={() => void save()} disabled={saving} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-white disabled:opacity-50">{saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{t("save")}</button>
     </>}
   </div></main>;

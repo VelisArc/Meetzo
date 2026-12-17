@@ -29,7 +29,11 @@ import {
   Avatar, Btn, Chip, EmptyState, LoadingBlock, Notice, Panel, Segmented, SkeletonPage,
   StatTile, StatusChip, TONE_CLASS, fmtBytes, fmtMoney, relTime,
 } from "@/components/admin/ui";
-import { getAdminAnalytics } from "@/lib/adminApi";
+import {
+  getAdminAnalytics,
+  getAdminEcosystemOverview,
+  type AdminEcosystemOverviewPayload,
+} from "@/lib/adminApi";
 import type { AdminAnalytics } from "@/lib/database";
 import { formatProfileLocation } from "@/lib/profileLocation";
 
@@ -243,7 +247,7 @@ function ActivityChart() {
   );
 }
 
-const QUEUE_ORDER = ["reports", "verifications", "appeals", "refund-requests", "feedback", "referrals"];
+const QUEUE_ORDER = ["reports", "verifications", "appeals", "refund-requests", "feedback", "referrals", "content-ops", "governance", "observability"];
 
 function ReviewQueue({ overview }: { overview: AdminOverview }) {
   const { can } = useAdmin();
@@ -288,6 +292,16 @@ export default function AdminOverviewPage() {
   const router = useRouter();
   const format = useFormatter();
   const { overview, overviewError, refreshOverview, can } = useAdmin();
+
+  const [eco, setEco] = useState<AdminEcosystemOverviewPayload | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAdminEcosystemOverview().then((data) => {
+      if (!cancelled) setEco(data);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [overview?.generatedAt]);
 
   if (!overview && !overviewError) return <SkeletonPage />;
   if (!overview) {
@@ -396,6 +410,68 @@ export default function AdminOverviewPage() {
           ))}
         </dl>
       </Panel>
+
+      {eco && (
+        <Panel
+          title="Ecosystem command pulse"
+          hint="Live cross-subsystem posture across safety, governance, economy and workers"
+          icon={ShieldCheck}
+          tone="info"
+          bodyClassName="p-4 sm:p-5"
+        >
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Link href="/admin/safety" className="group rounded-xl border border-border bg-surface-muted/40 p-3.5 transition-colors hover:border-accent/50 hover:bg-surface-muted">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold text-primary-muted">Safety &amp; Threats</span>
+                <Chip tone={eco.safety.criticalIncidents > 0 || eco.safety.activeThreats > 0 ? "danger" : "ok"}>
+                  {eco.safety.criticalIncidents > 0 ? `${eco.safety.criticalIncidents} critical` : "Monitored"}
+                </Chip>
+              </div>
+              <p className="mt-2 text-[20px] font-semibold tabular-nums text-primary">{format.number(eco.safety.openIncidents)} open incidents</p>
+              <p className="mt-1 text-[12px] text-primary-muted">
+                {format.number(eco.safety.activeThreats)} threats · {format.number(eco.safety.openModSignals)} signals · {format.number(eco.safety.flaggedPrompts)} prompt flags
+              </p>
+            </Link>
+
+            <Link href="/admin/governance" className="group rounded-xl border border-border bg-surface-muted/40 p-3.5 transition-colors hover:border-accent/50 hover:bg-surface-muted">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold text-primary-muted">Data Governance</span>
+                <Chip tone={eco.governance.overdueDsars > 0 ? "danger" : eco.governance.openDsars > 0 ? "warn" : "ok"}>
+                  {eco.governance.overdueDsars > 0 ? `${eco.governance.overdueDsars} overdue` : "Within SLA"}
+                </Chip>
+              </div>
+              <p className="mt-2 text-[20px] font-semibold tabular-nums text-primary">{format.number(eco.governance.openDsars)} open DSARs</p>
+              <p className="mt-1 text-[12px] text-primary-muted">
+                {format.number(eco.governance.activeLegalHolds)} legal holds · {format.number(eco.governance.activePolicies)} retention policies
+              </p>
+            </Link>
+
+            <Link href="/admin/ecosystem" className="group rounded-xl border border-border bg-surface-muted/40 p-3.5 transition-colors hover:border-accent/50 hover:bg-surface-muted">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold text-primary-muted">Creators &amp; Economy</span>
+                <Chip tone="gold">{format.number(eco.economy.transactions24h)} tx / 24h</Chip>
+              </div>
+              <p className="mt-2 text-[20px] font-semibold tabular-nums text-primary">{format.number(eco.creators.total)} creators</p>
+              <p className="mt-1 text-[12px] text-primary-muted">
+                {format.number(eco.creators.verified)} verified · {format.number(eco.economy.activeCurrencies)} currencies · {format.number(eco.economy.activeItems)} shop items
+              </p>
+            </Link>
+
+            <Link href="/admin/observability" className="group rounded-xl border border-border bg-surface-muted/40 p-3.5 transition-colors hover:border-accent/50 hover:bg-surface-muted">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold text-primary-muted">Reliability &amp; Community</span>
+                <Chip tone={eco.platform.deadJobs > 0 ? "warn" : "ok"}>
+                  {eco.platform.deadJobs > 0 ? `${eco.platform.deadJobs} dead jobs` : "Workers healthy"}
+                </Chip>
+              </div>
+              <p className="mt-2 text-[20px] font-semibold tabular-nums text-primary">{format.number(eco.community.activeCoupleSpaces)} couple spaces</p>
+              <p className="mt-1 text-[12px] text-primary-muted">
+                {format.number(eco.community.activeSpotlights)} spotlights · {format.number(eco.community.pendingVenues)} pending venues · {format.number(eco.platform.runningExperiments)} experiments
+              </p>
+            </Link>
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

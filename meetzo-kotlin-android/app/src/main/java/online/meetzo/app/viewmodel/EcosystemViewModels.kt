@@ -266,4 +266,16 @@ class AdminViewModel @Inject constructor(
         val res = adminApi.getEcosystemFlags()
         if (res.isSuccessful) res.body() else null
     }
+    suspend fun getEcosystemOverview() = runCatching {
+        val res = adminApi.getEcosystemOverview()
+        if (res.isSuccessful) res.body() else null
+    }
+    suspend fun getGovernanceDashboard() = runCatching {
+        val res = adminApi.getGovernanceDashboard()
+        if (res.isSuccessful) res.body() else null
+    }
+    suspend fun getSpotlightStats() = runCatching {
+        val res = adminApi.getSpotlightStats()
+        if (res.isSuccessful) res.body() else null
+    }
 }

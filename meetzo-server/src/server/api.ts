@@ -1328,8 +1328,11 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
     "p.incognito = 0",
     "p.moderation_status = 'clear'",
     "COALESCE((SELECT discoverable FROM user_privacy_preferences WHERE uid = p.uid), 1) = 1",
+    // Dating Pause: a member on a break is hidden from new discovery until
+    // the pause ends or expires. Existing matches and chats are unaffected.
+    "NOT EXISTS (SELECT 1 FROM dating_pauses dp WHERE dp.uid = p.uid AND dp.status = 'active' AND dp.ends_at > ?)",
   ];
-  const params: unknown[] = [uid];
+  const params: unknown[] = [uid, new Date().toISOString()];
 
   // A profile is not active until every onboarding step has written its field,
   // so an incomplete account must never be suggested — that is the same test
@@ -3713,6 +3716,9 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM user_privacy_preferences WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM saved_profiles WHERE uid = ? OR target_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM trusted_contacts WHERE owner_uid = ? OR uid = ? OR contact_uid = ?").bind(auth.uid, auth.uid, auth.uid),
+      db.prepare("DELETE FROM dating_pause_notices WHERE uid = ? OR recipient_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM dating_pause_current WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM dating_pauses WHERE uid = ?").bind(auth.uid),
       // Feature tables keep user-owned content, safety data, credentials and
       // analytics. Remove it with the account; remove children before owners.
       db.prepare("DELETE FROM chat_folder_members WHERE folder_id IN (SELECT id FROM chat_folders WHERE uid = ?) OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(auth.uid, likePattern),
@@ -3768,6 +3774,18 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM sos_alerts WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM background_checks WHERE uid = ? OR paid_by_uid = ? OR user_id = ?").bind(auth.uid, auth.uid, auth.uid),
       db.prepare("DELETE FROM consent_records WHERE uid = ?").bind(auth.uid),
+      // Data Governance: the member's consent ledger, denormalized preferences,
+      // DSAR requests and their communications, and export jobs all go with the
+      // account. The compliance audit trail is retained for regulatory review
+      // but detached with the same unlinkable stand-in as the other ledgers.
+      db.prepare("DELETE FROM consent_history WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM consent_preferences WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM dsar_communications WHERE dsar_id IN (SELECT id FROM dsar_requests WHERE uid = ?)").bind(auth.uid),
+      db.prepare("DELETE FROM dsar_requests WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM data_export_jobs WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM legal_hold_entities WHERE entity_type = 'user' AND entity_id = ?").bind(auth.uid),
+      db.prepare("UPDATE compliance_audit_log SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, auth.uid),
+      db.prepare("UPDATE compliance_audit_log SET target_uid = ? WHERE target_uid = ?").bind(erasedUid, auth.uid),
       db.prepare("DELETE FROM safety_pattern_alerts WHERE target_uid = ? OR source_uid = ? OR assigned_moderator_uid = ?").bind(auth.uid, auth.uid, auth.uid),
       db.prepare("DELETE FROM video_verifications WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM api_keys WHERE uid = ? OR user_id = ?").bind(auth.uid, auth.uid),
@@ -5822,8 +5840,40 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
   ]);
   const cn = (i: number): number => Number(channels[i].results?.[0]?.c ?? 0);
 
+  const safeCount = async (sql: string, ...params: unknown[]): Promise<number> => {
+    try {
+      const row = await db.prepare(sql).bind(...params).first<{ c: number }>();
+      return Number(row?.c ?? 0);
+    } catch {
+      return 0;
+    }
+  };
+
+  const nowStamp = nowIso();
+  const [
+    promptFlags,
+    openDsars,
+    overdueDsars,
+    deadJobs,
+    activeCoupleSpaces,
+    activeSpotlights,
+    activeLegalHolds,
+    activeVenues,
+    totalCreators,
+  ] = await Promise.all([
+    safeCount("SELECT COUNT(*) AS c FROM prompt_answer_flags WHERE status = 'open'"),
+    safeCount("SELECT COUNT(*) AS c FROM dsar_requests WHERE status IN ('submitted','verified','in_progress','escalated')"),
+    safeCount("SELECT COUNT(*) AS c FROM dsar_requests WHERE sla_deadline < ? AND status NOT IN ('completed','rejected','withdrawn')", nowStamp),
+    safeCount("SELECT COUNT(*) AS c FROM durable_jobs WHERE status = 'dead'"),
+    safeCount("SELECT COUNT(*) AS c FROM couple_spaces WHERE status = 'active'"),
+    safeCount("SELECT COUNT(*) AS c FROM spotlight_sessions WHERE status = 'active' AND ends_at > ?", nowStamp),
+    safeCount("SELECT COUNT(*) AS c FROM legal_holds WHERE status = 'active'"),
+    safeCount("SELECT COUNT(*) AS c FROM meetup_venues WHERE active = 1"),
+    safeCount("SELECT COUNT(*) AS c FROM creator_profiles"),
+  ]);
+
   return c.json({
-    generatedAt: nowIso(),
+    generatedAt: nowStamp,
     stats: {
       users: n(0), newToday: n(1), new7d: n(2), active24h: n(3), onlineNow: n(4),
       premium: n(5), verified: n(6), banned: n(7), matches: n(8), messages: n(9),
@@ -5840,6 +5890,17 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
       feedback: n(14),
       referrals: n(18),
       refundRequests: n(20),
+      promptFlags,
+      openDsars,
+      overdueDsars,
+      deadJobs,
+    },
+    ecosystem: {
+      activeCoupleSpaces,
+      activeSpotlights,
+      activeLegalHolds,
+      activeVenues,
+      totalCreators,
     },
     channels: { telegramLinked: cn(0), telegramGroups: cn(1), broadcasts: cn(2) },
     storage: { d1Bytes, d1Tables },

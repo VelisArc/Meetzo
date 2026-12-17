@@ -38,6 +38,9 @@ function auditRoutes() {
     "meetzo-server/src/server/mobileEcosystem.ts",
     "meetzo-server/src/server/mobileEcosystemExpansion.ts",
     "meetzo-server/src/server/advancedEcosystem.ts",
+    "meetzo-server/src/server/meetupConcierge.ts",
+    "meetzo-server/src/server/advancedSafetyPlatform.ts",
+    "meetzo-server/src/server/adminEcosystemRoutes.ts",
   ];
 
   const allRoutes = new Map();

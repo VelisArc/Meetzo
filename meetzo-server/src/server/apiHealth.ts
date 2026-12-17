@@ -447,5 +447,12 @@ export function registerAPIHealthRoutes(app: Hono<{ Variables: AppVariables }>):
   // unreachable under Hono's first-match routing.
   app.get("/api/health/metrics", handleGetAPIMetrics);
   app.get("/api/health/trends", handleGetHealthTrends);
+  app.get("/api/health/latency", async (c) => {
+    const auth = c.get("user");
+    if (!auth) return err("Unauthorized", 401);
+    const start = Date.now();
+    await getDB().prepare("SELECT 1").first();
+    return json({ latencyMs: Date.now() - start, serverTime: nowIso() }, 200);
+  });
   app.get("/internal/health", handleGetInternalHealth);
 }

@@ -9,8 +9,10 @@ import {
   Gauge,
   Gavel,
   Gift,
+  HeartPulse,
   Images,
   LayoutDashboard,
+  Lock,
   Mail,
   MessageSquare,
   ScrollText,
@@ -18,6 +20,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Undo2,
   UserCog,
   Users,
@@ -82,7 +85,18 @@ export type PermissionKey =
   | "team.view"
   | "team.manage"
   | "permissions.manage"
-  | "audit.view";
+  | "audit.view"
+  | "governance.view"
+  | "governance.manage"
+  | "content.view"
+  | "content.moderate"
+  | "observability.view"
+  | "observability.manage"
+  | "economy.view"
+  | "economy.manage"
+  | "ecosystem.view"
+  | "ecosystem.manage"
+  | "safety.manage";
 
 export interface PermissionDefinition {
   key: PermissionKey;
@@ -102,6 +116,9 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": true, "payments.refund": true, "email.send": true, "email.templates": true,
     "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
     "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
+    "governance.view": true, "governance.manage": true, "content.view": true, "content.moderate": true,
+    "observability.view": true, "observability.manage": true, "economy.view": true, "economy.manage": true,
+    "ecosystem.view": true, "ecosystem.manage": true, "safety.manage": true,
   },
   admin: {
     "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": true,
@@ -110,6 +127,9 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": true, "payments.refund": true, "email.send": true, "email.templates": true,
     "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
     "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
+    "governance.view": true, "governance.manage": true, "content.view": true, "content.moderate": true,
+    "observability.view": true, "observability.manage": true, "economy.view": true, "economy.manage": true,
+    "ecosystem.view": true, "ecosystem.manage": true, "safety.manage": true,
   },
   manager: {
     "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": false,
@@ -118,6 +138,9 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": false, "payments.refund": false, "email.send": false, "email.templates": false,
     "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
     "team.view": true, "team.manage": false, "permissions.manage": false, "audit.view": false,
+    "governance.view": true, "governance.manage": false, "content.view": true, "content.moderate": true,
+    "observability.view": true, "observability.manage": false, "economy.view": true, "economy.manage": false,
+    "ecosystem.view": true, "ecosystem.manage": false, "safety.manage": true,
   },
   viewer: {
     "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": false, "users.export": false,
@@ -126,6 +149,9 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": false, "payments.refund": false, "email.send": false, "email.templates": false,
     "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
     "team.view": false, "team.manage": false, "permissions.manage": false, "audit.view": false,
+    "governance.view": true, "governance.manage": false, "content.view": true, "content.moderate": false,
+    "observability.view": true, "observability.manage": false, "economy.view": true, "economy.manage": false,
+    "ecosystem.view": true, "ecosystem.manage": false, "safety.manage": false,
   },
 };
 
@@ -208,7 +234,25 @@ export interface AdminOverview {
     totalReferrals: number;
     openRefundRequests: number;
   };
-  queues: { verifications: number; reports: number; appeals: number; feedback: number; referrals: number; refundRequests: number };
+  queues: {
+    verifications: number;
+    reports: number;
+    appeals: number;
+    feedback: number;
+    referrals: number;
+    refundRequests: number;
+    promptFlags?: number;
+    openDsars?: number;
+    overdueDsars?: number;
+    deadJobs?: number;
+  };
+  ecosystem?: {
+    activeCoupleSpaces: number;
+    activeSpotlights: number;
+    activeLegalHolds: number;
+    activeVenues: number;
+    totalCreators: number;
+  };
   channels: { telegramLinked: number; telegramGroups: number; broadcasts: number };
   storage: { d1Bytes: number | null; d1Tables: number | null };
   recent: {
@@ -477,15 +521,20 @@ export interface AdminNavItem {
   blurb: string;
   group: "Overview" | "Moderation" | "Community" | "Operations" | "Configuration";
   /** Count key in the overview payload, when this page owns a queue. */
-  countKey?: "verifications" | "reports" | "appeals" | "feedback" | "referrals" | "refundRequests";
+  countKey?: "verifications" | "reports" | "appeals" | "feedback" | "referrals" | "refundRequests" | "promptFlags" | "openDsars" | "deadJobs";
 }
 
 export const ADMIN_NAV: AdminNavItem[] = [
   { id: "overview", label: "Overview", href: "/admin", icon: LayoutDashboard, permission: "overview.view", blurb: "Review member activity, moderation queues and revenue.", group: "Overview" },
   { id: "analytics", label: "Analytics", href: "/admin/analytics", icon: BarChart3, permission: "analytics.view", blurb: "Traffic, engagement, storage and live connection health.", group: "Overview" },
   { id: "audiences", label: "Audience studio", href: "/admin/analytics/segments", icon: Users, permission: "analytics.view", blurb: "Build reusable dynamic segments for flags and experiments.", group: "Overview" },
-  { id: "ecosystem", label: "Ecosystem operations", href: "/admin/ecosystem", icon: Activity, permission: "overview.view", blurb: "Trust cases, staged releases, experiments and background workers.", group: "Operations" },
-  { id: "accessibility", label: "Accessibility reviews", href: "/admin/accessibility", icon: Accessibility, permission: "audit.view", blurb: "Record WCAG reviews, track findings and verify fixes.", group: "Operations" },
+  { id: "ecosystem", label: "Ecosystem operations", href: "/admin/ecosystem", icon: Activity, permission: "ecosystem.view", blurb: "Creators, virtual economy, flags, workers, trust cases and rollouts.", group: "Operations" },
+  { id: "safety-center", label: "Safety & threats", href: "/admin/safety", icon: ShieldAlert, permission: "reports.view", blurb: "Safety incidents, threat intelligence scans, trust scores and moderation actions.", group: "Moderation" },
+  { id: "content-ops", label: "Content & relationships", href: "/admin/content", icon: Sparkles, permission: "content.view", blurb: "Moderate prompts, curate questions, icebreakers, venues, couple spaces & spotlights.", group: "Moderation", countKey: "promptFlags" },
+  { id: "safety", label: "Safety command", href: "/admin/safety", icon: ShieldAlert, permission: "reports.view", blurb: "Safety incidents, threat intelligence scans, trust tiers and enforcement actions.", group: "Moderation" },
+  { id: "governance", label: "Data governance", href: "/admin/governance", icon: Lock, permission: "governance.view", blurb: "DSAR queues, retention policies, legal holds, processing register & compliance audit.", group: "Operations", countKey: "openDsars" },
+  { id: "observability", label: "Observability & SLOs", href: "/admin/observability", icon: HeartPulse, permission: "observability.view", blurb: "Service health, SLO error budgets, alert rules, traces and live logs.", group: "Operations", countKey: "deadJobs" },
+  { id: "accessibility", label: "Accessibility reviews", href: "/admin/accessibility", icon: Accessibility, permission: "audit.view", blurb: "Record WCAG reviews, AT compatibility tests, staff training and verify fixes.", group: "Operations" },
   { id: "verifications", label: "Verifications", href: "/admin/verifications", icon: ShieldCheck, permission: "verifications.view", blurb: "Review photo identity verification requests.", group: "Moderation", countKey: "verifications" },
   { id: "reports", label: "Reports", href: "/admin/reports", icon: Flag, permission: "reports.view", blurb: "Behaviour reports filed by members.", group: "Moderation", countKey: "reports" },
   { id: "appeals", label: "Appeals", href: "/admin/appeals", icon: Gavel, permission: "appeals.view", blurb: "Members asking for a moderation decision to be revisited.", group: "Moderation", countKey: "appeals" },

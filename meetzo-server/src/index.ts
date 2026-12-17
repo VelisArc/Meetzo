@@ -100,6 +100,7 @@ import { registerComprehensiveNotificationRoutes } from "./server/comprehensiveN
 import { registerSafetyVerificationRoutes } from "./server/safetyVerification.js";
 import { registerSmartDatePlannerRoutes } from "./server/smartDatePlanner.js";
 import { registerTimeCapsulesRoutes } from "./server/timeCapsules.js";
+import { registerDatingPauseRoutes } from "./server/datingPause.js";
 import { registerTravelModeRoutes } from "./server/travelMode.js";
 import { registerVirtualEventsRoutes } from "./server/virtualEvents.js";
 import { registerVoiceVideoRoutes } from "./server/voiceVideoMessages.js";
@@ -123,6 +124,7 @@ import { registerDocumentationHubRoutes } from "./server/documentationHub.js";
 import { registerObservabilityRoutes } from "./server/observability.js";
 import { registerFeatureFlagRoutes } from "./server/featureFlags.js";
 import { registerAdminEcosystemRoutes } from "./server/adminEcosystemRoutes.js";
+import { registerDataGovernanceRoutes } from "./server/dataGovernance.js";
 
 import {
   requireUser,
@@ -632,6 +634,7 @@ registerComprehensiveNotificationRoutes(app);
 registerContentPlatformRoutes(app);
 registerSafetyVerificationRoutes(app);
 registerTimeCapsulesRoutes(app);
+registerDatingPauseRoutes(app);
 registerTravelModeRoutes(app);
 registerVirtualEventsRoutes(app);
 registerVideoCallingRoutes(app);
@@ -700,6 +703,10 @@ registerPresenceRoutes(app);
 // is owned by api.ts handleProfileCompleteness.
 registerFeatureFlagRoutes(app);
 registerAdminEcosystemRoutes(app);
+
+// Data Governance & Compliance: consent history ledger, DSAR lifecycle,
+// retention policies, legal holds, processing register, compliance audit.
+registerDataGovernanceRoutes(app);
 
 // ---------------------------------------------------------------------------
 // 404 handler

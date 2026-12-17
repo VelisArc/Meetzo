@@ -13,6 +13,7 @@
 
 import { Context } from "hono";
 import { getDB, json, err, requireInternal } from "./env.js";
+import { requireAdminAccess } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
@@ -2111,10 +2112,12 @@ export function registerVirtualEconomyRoutes(app: {
     return json(subscription, 200, c.req.header("origin"));
   });
 
-  // Analytics (admin)
+  // Analytics (admin or internal service)
   app.get("/api/admin/economy/analytics", async (c) => {
-    if (!requireInternal(c)) return err("Forbidden", 403, c.req.header("origin"));
-    
+    const internal = requireInternal(c);
+    const admin = internal ? null : await requireAdminAccess(c, "viewer");
+    if (!internal && !admin) return err("Forbidden", 403, c.req.header("origin"));
+
     const uid = c.req.query("uid");
     const analytics = await getEconomyAnalytics(uid);
     return json(analytics, 200, c.req.header("origin"));

@@ -274,6 +274,7 @@ class ApiClient(
     fun socialProofApi(): SocialProofApiService = retrofit.create(SocialProofApiService::class.java)
     fun travelApi(): TravelApiService = retrofit.create(TravelApiService::class.java)
     fun mobileApi(): MobileApiService = retrofit.create(MobileApiService::class.java)
+    fun voiceVideoApi(): VoiceVideoApiService = retrofit.create(VoiceVideoApiService::class.java)
 
     sealed class RefreshOutcome {
         data class Success(val accessToken: String) : RefreshOutcome()

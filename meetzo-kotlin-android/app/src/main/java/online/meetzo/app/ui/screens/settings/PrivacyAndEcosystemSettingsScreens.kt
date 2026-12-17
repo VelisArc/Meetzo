@@ -69,6 +69,10 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
     var twoFactorBusy by remember { mutableStateOf(false) }
     var twoFactorError by remember { mutableStateOf<String?>(null) }
     var twoFactorNotice by remember { mutableStateOf<String?>(null) }
+    var dsarRequests by remember { mutableStateOf<List<DsarRequestDto>>(emptyList()) }
+    var consentHistory by remember { mutableStateOf<List<ConsentHistoryItemDto>>(emptyList()) }
+    var selectedDsarType by remember { mutableStateOf("access") }
+    var dsarBusy by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     fun copySecurityText(label: String, value: String) {
@@ -82,6 +86,8 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
         vm.getTwoFactorStatus().onSuccess { twoFactorStatus = it }.onFailure {
             twoFactorError = it.message ?: "Could not load two-factor status"
         }
+        vm.getDsarRequests().onSuccess { dsarRequests = it }
+        vm.getConsentHistory().onSuccess { consentHistory = it }
     }
     LaunchedEffect(center) {
         center?.preferences?.let {
@@ -328,6 +334,72 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
                     }
                     OutlinedButton(onClick = { vm.sendTestPush() }, modifier = Modifier.fillMaxWidth()) {
                         Text("Send Test Push Notification")
+                    }
+                }
+            }
+
+            item {
+                SettingsCard("Data Subject Requests (GDPR / CCPA)", Icons.Filled.Policy) {
+                    Text("Submit formal requests to access, export, correct, restrict, or erase your personal data.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("access", "portability", "rectification", "erasure", "restriction").forEach { reqType ->
+                            FilterChip(
+                                selected = selectedDsarType == reqType,
+                                onClick = { selectedDsarType = reqType },
+                                label = { Text(reqType.replaceFirstChar { it.uppercase() }) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = {
+                            dsarBusy = true
+                            scope.launch {
+                                vm.submitDsarRequest(selectedDsarType).onSuccess {
+                                    vm.getDsarRequests().onSuccess { dsarRequests = it }
+                                    twoFactorNotice = "Data request submitted"
+                                }.onFailure { twoFactorError = it.message ?: "Could not submit request" }
+                                dsarBusy = false
+                            }
+                        },
+                        enabled = !dsarBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (dsarBusy) "Submitting…" else "Submit ${selectedDsarType.replaceFirstChar { it.uppercase() }} Request") }
+
+                    if (dsarRequests.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        dsarRequests.forEach { req ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${req.requestType.uppercase()} · ${req.status.uppercase()}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                    Text("Due: ${req.slaDeadline.take(10)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (req.status !in listOf("completed", "rejected", "withdrawn")) {
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            vm.withdrawDsarRequest(req.id).onSuccess {
+                                                vm.getDsarRequests().onSuccess { dsarRequests = it }
+                                            }
+                                        }
+                                    }) { Text("Withdraw", color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (consentHistory.isNotEmpty()) {
+                item {
+                    SettingsCard("Consent History (${consentHistory.size})", Icons.Filled.History) {
+                        consentHistory.take(10).forEach { entry ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                Text("${entry.consentType}: ${entry.previousStatus ?: "unset"} → ${entry.newStatus}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(entry.createdAt.take(19), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }

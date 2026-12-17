@@ -48,6 +48,18 @@ export const PERMISSION_DEFINITIONS = [
   { key: "team.manage", label: "Grant / revoke access", group: "Access" },
   { key: "permissions.manage", label: "Change permission matrix", group: "Access" },
   { key: "audit.view", label: "View audit log", group: "Access" },
+
+  { key: "governance.view", label: "View data governance & DSARs", group: "Governance" },
+  { key: "governance.manage", label: "Manage DSARs, retention & legal holds", group: "Governance" },
+  { key: "content.view", label: "View content, prompts & venues", group: "Content & Relationships" },
+  { key: "content.moderate", label: "Moderate prompts, venues & couple spaces", group: "Content & Relationships" },
+  { key: "observability.view", label: "View SLOs, health, traces & logs", group: "Reliability" },
+  { key: "observability.manage", label: "Manage alert rules & acknowledge alerts", group: "Reliability" },
+  { key: "economy.view", label: "View virtual economy & spotlights", group: "Economy" },
+  { key: "economy.manage", label: "Manage currencies & grant spotlights", group: "Economy" },
+  { key: "ecosystem.view", label: "View ecosystem command center", group: "Ecosystem" },
+  { key: "ecosystem.manage", label: "Manage ecosystem flags, workers & ops", group: "Ecosystem" },
+  { key: "safety.manage", label: "Manage safety incidents & threat scans", group: "Moderation" },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_DEFINITIONS)[number]["key"];
@@ -79,6 +91,13 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, Record<string, boolean>
     "payments.view": true,
     "settings.view": true,
     "team.view": true,
+    "governance.view": true,
+    "content.view": true,
+    "content.moderate": true,
+    "observability.view": true,
+    "economy.view": true,
+    "ecosystem.view": true,
+    "safety.manage": true,
   },
   viewer: {
     ...allPermissions(false),
@@ -91,6 +110,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, Record<string, boolean>
     "feedback.view": true,
     "payments.view": true,
     "settings.view": true,
+    "governance.view": true,
+    "content.view": true,
+    "observability.view": true,
+    "economy.view": true,
+    "ecosystem.view": true,
   },
 };
 

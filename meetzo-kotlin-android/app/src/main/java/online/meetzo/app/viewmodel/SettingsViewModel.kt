@@ -185,6 +185,11 @@ class SettingsViewModel @Inject constructor(
     suspend fun getApiKeys() = settingsRepo.getApiKeys()
     suspend fun createApiKey(name: String, scopes: List<String>) = settingsRepo.createApiKey(name, scopes)
     suspend fun deleteApiKey(id: String) = settingsRepo.deleteApiKey(id)
+    suspend fun getConsentPreferences() = settingsRepo.getConsentPreferences()
+    suspend fun getConsentHistory(limit: Int = 50) = settingsRepo.getConsentHistory(limit)
+    suspend fun getDsarRequests() = settingsRepo.getDsarRequests()
+    suspend fun submitDsarRequest(requestType: String, format: String = "json") = settingsRepo.submitDsarRequest(requestType, format)
+    suspend fun withdrawDsarRequest(id: String) = settingsRepo.withdrawDsarRequest(id)
 
     fun clearMessage() {
         _message.value = null

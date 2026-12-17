@@ -887,3 +887,586 @@ export function computeAdminAnalyticsExperiment(id: string): Promise<{ ok: boole
 export function getAdminAnalyticsExperimentResults(id: string): Promise<Record<string, unknown>> {
   return request(`/api/admin/analytics/experiments/${encodeURIComponent(id)}/results`);
 }
+
+/* ── Data Governance & Privacy Compliance ──────────────────────────────────── */
+
+export interface GovernanceDashboardPayload {
+  dsar: { total?: number; open?: number; completed?: number; overdue?: number };
+  retention: { totalPolicies?: number; activePolicies?: number };
+  legalHolds: { totalHolds?: number; activeHolds?: number };
+  audit: { total?: number };
+  exports: { total?: number; queued?: number; processing?: number; completed?: number };
+  consent?: { usersWithConsent?: number };
+}
+
+export function getAdminGovernanceDashboard(): Promise<GovernanceDashboardPayload> {
+  return request("/api/admin/governance/dashboard");
+}
+
+export function getAdminDsarRequests(query: {
+  status?: string;
+  type?: string;
+  priority?: string;
+  assignedTo?: string;
+  overdue?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<{ requests: Array<Record<string, unknown>>; total: number; stats: Record<string, number> }> {
+  return request(`/api/admin/dsar${qs({
+    status: query.status,
+    type: query.type,
+    priority: query.priority,
+    assignedTo: query.assignedTo,
+    overdue: query.overdue,
+    limit: query.limit,
+    offset: query.offset,
+  })}`);
+}
+
+export function updateAdminDsarRequest(id: string, body: {
+  status?: string;
+  priority?: string;
+  assignedTo?: string;
+  adminNotes?: string;
+  rejectionReason?: string;
+}): Promise<{ ok: boolean }> {
+  return request(`/api/admin/dsar/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function assignAdminDsarRequest(id: string, assignedTo: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/dsar/${encodeURIComponent(id)}/assign`, { method: "POST", body: JSON.stringify({ assignedTo }) });
+}
+
+export function getAdminRetentionPolicies(query: { category?: string; active?: string } = {}): Promise<{ policies: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/retention/policies${qs({ category: query.category, active: query.active })}`);
+}
+
+export function createAdminRetentionPolicy(body: {
+  name: string;
+  description?: string;
+  category: string;
+  retentionDays: number;
+  retentionType?: string;
+  eventTrigger?: string;
+  legalBasis?: string;
+  appliesToRegions?: string;
+}): Promise<{ ok: boolean; id: string }> {
+  return request("/api/admin/retention/policies", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminRetentionPolicy(id: string, body: {
+  retentionDays?: number;
+  description?: string;
+  isActive?: boolean;
+  legalBasis?: string;
+}): Promise<{ ok: boolean }> {
+  return request(`/api/admin/retention/policies/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function deleteAdminRetentionPolicy(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/retention/policies/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function assignAdminRetentionTable(body: {
+  policyId: string;
+  tableName: string;
+  columnName?: string;
+  priority?: number;
+}): Promise<{ ok: boolean; id: string }> {
+  return request("/api/admin/retention/assignments", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function dryRunAdminRetentionPolicy(policyId: string): Promise<{ result: Record<string, unknown> }> {
+  return request(`/api/admin/retention/execute/${encodeURIComponent(policyId)}/dry-run`, { method: "POST", body: "{}" });
+}
+
+export function executeAdminRetentionPolicy(policyId: string): Promise<{ result: Record<string, unknown> }> {
+  return request(`/api/admin/retention/execute/${encodeURIComponent(policyId)}`, { method: "POST", body: "{}" });
+}
+
+export function getAdminRetentionExecutions(query: { limit?: number; offset?: number } = {}): Promise<{ executions: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/retention/executions${qs({ limit: query.limit, offset: query.offset })}`);
+}
+
+export function getAdminLegalHolds(query: { status?: string; limit?: number; offset?: number } = {}): Promise<{ holds: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/legal-holds${qs({ status: query.status, limit: query.limit, offset: query.offset })}`);
+}
+
+export function createAdminLegalHold(body: {
+  name: string;
+  description?: string;
+  holdType: string;
+  scope: Record<string, unknown>;
+  authorityReference?: string;
+  effectiveUntil?: string;
+}): Promise<{ ok: boolean; id: string }> {
+  return request("/api/admin/legal-holds", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function liftAdminLegalHold(id: string, reason?: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/legal-holds/${encodeURIComponent(id)}/lift`, { method: "POST", body: JSON.stringify({ reason }) });
+}
+
+export function getAdminProcessingRegister(query: { status?: string; limit?: number; offset?: number } = {}): Promise<{ entries: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/processing-register${qs({ status: query.status, limit: query.limit, offset: query.offset })}`);
+}
+
+export function createAdminProcessingActivity(body: {
+  activityName: string;
+  purpose: string;
+  legalBasis: string;
+  controller: string;
+  processor?: string;
+  dataCategories?: string[];
+  dataSubjectCategories?: string[];
+  recipientCategories?: string[];
+  internationalTransfers?: string[];
+  retentionPeriodDays?: number;
+  securityMeasures?: string[];
+  dpiaRequired?: boolean;
+  dpiaReference?: string;
+}): Promise<{ ok: boolean; id: string }> {
+  return request("/api/admin/processing-register", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminComplianceAudit(query: {
+  eventType?: string;
+  actorUid?: string;
+  targetUid?: string;
+  resourceType?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<{ entries: Array<Record<string, unknown>>; total: number }> {
+  return request(`/api/admin/compliance-audit${qs({
+    eventType: query.eventType,
+    actorUid: query.actorUid,
+    targetUid: query.targetUid,
+    resourceType: query.resourceType,
+    from: query.from,
+    to: query.to,
+    limit: query.limit,
+    offset: query.offset,
+  })}`);
+}
+
+export function getAdminExportJobs(query: { status?: string; type?: string; limit?: number; offset?: number } = {}): Promise<{ jobs: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/export-jobs${qs({ status: query.status, type: query.type, limit: query.limit, offset: query.offset })}`);
+}
+
+export function getAdminUserConsentHistory(uid: string, limit = 100): Promise<{
+  history: Array<Record<string, unknown>>;
+  preferences: Record<string, unknown> | null;
+  records: Array<Record<string, unknown>>;
+}> {
+  return request(`/api/admin/consent-history/${encodeURIComponent(uid)}${qs({ limit })}`);
+}
+
+/* ── Content, Prompts, Questions, Icebreakers, Venues, Couples & Spotlights ── */
+
+export function getAdminPromptAnswers(query: { status?: string; q?: string; limit?: number; offset?: number } = {}): Promise<{ answers: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/prompts/answers${qs({ status: query.status, q: query.q, limit: query.limit, offset: query.offset })}`);
+}
+
+export function moderateAdminPromptAnswer(id: string, status: "published" | "hidden"): Promise<{ ok: boolean }> {
+  return request(`/api/admin/prompts/answers/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status }) });
+}
+
+export function getAdminPromptFlags(query: { status?: string; limit?: number } = {}): Promise<{ flags: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/prompts/flags${qs({ status: query.status, limit: query.limit })}`);
+}
+
+export function getAdminMatchQuestions(): Promise<{ questions: Array<Record<string, unknown>> }> {
+  return request("/api/admin/questions");
+}
+
+export function updateAdminMatchQuestion(id: string, body: { isPublic?: boolean; isPremium?: boolean; displayOrder?: number }): Promise<{ updated: boolean }> {
+  return request(`/api/admin/questions/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function getAdminIcebreakerStats(): Promise<{
+  icebreakers: Array<Record<string, unknown>>;
+  totalUses: number;
+  totalReplies: number;
+  replyRate: number;
+}> {
+  return request("/api/admin/icebreakers/stats");
+}
+
+export function updateAdminIcebreaker(id: string, body: { active?: boolean; weight?: number }): Promise<{ ok: boolean }> {
+  return request(`/api/admin/icebreakers/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminMeetupVenues(status: "pending" | "published" | "hidden" = "pending"): Promise<{ items: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/meetup/venues${qs({ status })}`);
+}
+
+export function updateAdminMeetupVenue(id: string, body: { status?: "pending" | "published" | "hidden"; verified?: boolean; category?: string }): Promise<Record<string, unknown>> {
+  return request(`/api/admin/meetup/venues/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function getAdminCoupleSpaces(query: { status?: string; q?: string; limit?: number } = {}): Promise<{ spaces: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/couple/spaces${qs({ status: query.status, q: query.q, limit: query.limit })}`);
+}
+
+export function endAdminCoupleSpace(id: string): Promise<{ ok: boolean; status: string }> {
+  return request(`/api/admin/couple/spaces/${encodeURIComponent(id)}/end`, { method: "POST", body: "{}" });
+}
+
+export function getAdminSpotlightStats(): Promise<{
+  days: number;
+  totals: { sessions: number; coinsSpent: number; impressions: number; taps: number; tapRate: number; members: number };
+  daily: Array<Record<string, unknown>>;
+  top: Array<Record<string, unknown>>;
+  prices: Array<{ durationMinutes: number; coins: number }>;
+}> {
+  return request("/api/admin/spotlight/stats");
+}
+
+export function grantAdminSpotlight(uid: string, durationMinutes: number): Promise<{ ok: boolean; id: string }> {
+  return request("/api/admin/spotlight/grant", { method: "POST", body: JSON.stringify({ uid, durationMinutes }) });
+}
+
+/* ── Observability, Health, SLOs, Alerts, Traces & Logs ────────────────────── */
+
+export function getAdminDetailedHealth(): Promise<{ status: string; timestamp: string; checks: Array<Record<string, unknown>> }> {
+  return request("/health/detailed");
+}
+
+export function getAdminObservabilityHealth(): Promise<{ checks: Array<Record<string, unknown>> }> {
+  return request("/api/observability/health");
+}
+
+export function getAdminObservabilitySLOs(): Promise<{ slos: Array<Record<string, unknown>> }> {
+  return request("/api/observability/slos");
+}
+
+export function getAdminObservabilityAlerts(query: { status?: string; severity?: string } = {}): Promise<{ alerts: Array<Record<string, unknown>> }> {
+  return request(`/api/observability/alerts${qs({ status: query.status, severity: query.severity })}`);
+}
+
+export function acknowledgeAdminObservabilityAlert(id: string): Promise<Record<string, unknown>> {
+  return request(`/api/observability/alerts/${encodeURIComponent(id)}/acknowledge`, { method: "POST", body: "{}" });
+}
+
+export function getAdminObservabilityAlertRules(): Promise<{ rules: Array<Record<string, unknown>> }> {
+  return request("/api/observability/alerts/rules");
+}
+
+export function createAdminAlertRule(body: {
+  name: string;
+  description?: string;
+  metric: string;
+  condition: "gt" | "lt" | "gte" | "lte" | "eq" | "neq";
+  threshold: number;
+  duration?: number;
+  severity: "info" | "warning" | "critical";
+  cooldown?: number;
+  enabled?: boolean;
+}): Promise<Record<string, unknown>> {
+  return request("/api/observability/alerts/rules", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminAlertRule(id: string, body: { enabled?: boolean; threshold?: number; severity?: string }): Promise<Record<string, unknown>> {
+  return request(`/api/observability/alerts/rules/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function deleteAdminAlertRule(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/observability/alerts/rules/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function getAdminObservabilityTraces(query: { traceId?: string; service?: string; operation?: string; minDuration?: number; limit?: number } = {}): Promise<{ traces: Array<Record<string, unknown>> }> {
+  return request(`/api/observability/traces${qs({ traceId: query.traceId, service: query.service, operation: query.operation, minDuration: query.minDuration, limit: query.limit })}`);
+}
+
+export function getAdminObservabilityLogs(query: { level?: string; service?: string; traceId?: string; since?: string; limit?: number } = {}): Promise<{ logs: Array<Record<string, unknown>> }> {
+  return request(`/api/observability/logs${qs({ level: query.level, service: query.service, traceId: query.traceId, since: query.since, limit: query.limit })}`);
+}
+
+export function getAdminObservabilityMetrics(): Promise<{ metrics: Array<Record<string, unknown>> }> {
+  return request("/api/observability/metrics?format=json");
+}
+
+/* ── Accessibility AT Tests & Training, Segment Members, Economy & Perf Extras */
+
+export function getAdminAccessibilityAtTests(): Promise<{ tests: Array<Record<string, unknown>> }> {
+  return request("/api/admin/accessibility/at-tests");
+}
+
+export function createAdminAccessibilityAtTest(body: {
+  assistiveTechnology: string;
+  version?: string;
+  platform: string;
+  browser?: string;
+  testSuite?: string;
+  totalTests: number;
+  passed: number;
+  failed: number;
+  skipped?: number;
+  criticalFailures?: number;
+  reportUrl?: string;
+}): Promise<{ test: Record<string, unknown> }> {
+  return request("/api/admin/accessibility/at-tests", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminAccessibilityTraining(): Promise<{ training: Array<Record<string, unknown>> }> {
+  return request("/api/admin/accessibility/training");
+}
+
+export function recordAdminAccessibilityTraining(body: {
+  courseId: string;
+  courseName: string;
+  provider?: string;
+  completedAt: string;
+  expiresAt?: string;
+  score?: number;
+  certificateUrl?: string;
+}): Promise<{ ok: boolean }> {
+  return request("/api/admin/accessibility/training", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminSegmentMembers(segmentId: string, query: { limit?: number; offset?: number } = {}): Promise<{ members: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/analytics/segments/${encodeURIComponent(segmentId)}/members${qs({ limit: query.limit, offset: query.offset })}`);
+}
+
+export function setAdminStaticSegmentMembers(segmentId: string, uids: string[], replace = false): Promise<{ ok: boolean; memberCount: number }> {
+  return request(`/api/admin/analytics/segments/${encodeURIComponent(segmentId)}/members`, {
+    method: "POST",
+    body: JSON.stringify({ uids, replace }),
+  });
+}
+
+export function getAdminEconomyAnalytics(uid?: string): Promise<Record<string, unknown>> {
+  return request(`/api/admin/economy/analytics${qs({ uid })}`);
+}
+
+export function updateAdminEcosystemCurrency(id: string, body: { isActive?: boolean; convertible?: boolean; transferable?: boolean; description?: string }): Promise<{ ok: boolean }> {
+  return request(`/api/admin/ecosystem/currencies/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function getAdminPerformanceViewRefreshes(viewName?: string): Promise<{ refreshes: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/performance/views/refreshes${qs({ view_name: viewName })}`);
+}
+
+export function getAdminPerformanceJobDefinitions(): Promise<{ definitions: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/job-definitions");
+}
+
+export function getAdminPerformanceJobExecutions(limit = 50): Promise<{ executions: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/performance/job-executions${qs({ limit })}`);
+}
+
+export function getAdminPerformanceEdgeScripts(): Promise<{ scripts: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/edge-scripts");
+}
+
+export function getAdminPerformanceAssets(status?: string): Promise<{ jobs: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/performance/assets${qs({ status })}`);
+}
+
+export function updateAdminIndexStats(body: { tableName: string; indexName: string; rowsScanned: number; rowsReturned: number; indexSizeBytes?: number }): Promise<{ ok: boolean }> {
+  return request("/api/admin/performance/indexes/update", { method: "POST", body: JSON.stringify(body) });
+}
+
+
+/* ── Expanded Ecosystem Operations, Safety Command & User 360 ─────────────── */
+
+export interface AdminEcosystemOverviewPayload {
+  generatedAt: string;
+  creators: { total: number; verified: number };
+  economy: { activeCurrencies: number; activeItems: number; transactions24h: number };
+  safety: {
+    openIncidents: number;
+    criticalIncidents: number;
+    activeThreats: number;
+    openModSignals: number;
+    flaggedPrompts: number;
+  };
+  governance: {
+    openDsars: number;
+    overdueDsars: number;
+    activeLegalHolds: number;
+    activePolicies: number;
+  };
+  community: {
+    activeCoupleSpaces: number;
+    activeSpotlights: number;
+    activeDatingPauses: number;
+    publishedVenues: number;
+    pendingVenues: number;
+  };
+  platform: {
+    activeFlags: number;
+    runningExperiments: number;
+    deadJobs: number;
+    queuedJobs: number;
+  };
+  recentRuns: Array<Record<string, unknown>>;
+}
+
+export function getAdminEcosystemOverview(): Promise<AdminEcosystemOverviewPayload> {
+  return request("/api/admin/ecosystem/overview");
+}
+
+export function getAdminEcosystemCreators(): Promise<{ creators: Array<Record<string, unknown>> }> {
+  return request("/api/admin/ecosystem/creators");
+}
+
+export function updateAdminCreator(
+  uid: string,
+  body: { verified?: boolean; isActive?: boolean; verificationTier?: string; reason?: string },
+): Promise<{ ok: boolean; uid: string; verified: boolean; isActive: boolean; verificationTier: string }> {
+  return request(`/api/admin/ecosystem/creators/${encodeURIComponent(uid)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function getAdminCreatorLedger(uid: string): Promise<{
+  creator: Record<string, unknown>;
+  revenue: Array<Record<string, unknown>>;
+  tiers: Array<Record<string, unknown>>;
+  tips: Array<Record<string, unknown>>;
+}> {
+  return request(`/api/admin/ecosystem/creators/${encodeURIComponent(uid)}/ledger`);
+}
+
+export function getAdminEcosystemCurrencies(): Promise<{ currencies: Array<Record<string, unknown>> }> {
+  return request("/api/admin/ecosystem/currencies");
+}
+
+export function createAdminEcosystemCurrency(body: {
+  name: string;
+  symbol: string;
+  type?: "earned" | "purchased" | "gift";
+  description?: string;
+  convertible?: boolean;
+  transferable?: boolean;
+}): Promise<{ currency: Record<string, unknown> }> {
+  return request("/api/admin/ecosystem/currencies", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function adjustAdminCurrencyBalance(
+  currencyId: string,
+  body: { uid: string; amount: number; reason?: string },
+): Promise<{ ok: boolean; txId: string; delta: number; balanceBefore: number; balanceAfter: number }> {
+  return request(`/api/admin/ecosystem/currencies/${encodeURIComponent(currencyId)}/adjust`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function getAdminShopItems(): Promise<{ items: Array<Record<string, unknown>> }> {
+  return request("/api/admin/ecosystem/shop-items");
+}
+
+export function createAdminShopItem(body: {
+  sku: string;
+  name: string;
+  description?: string;
+  category: string;
+  currencyId: string;
+  price: number;
+  inventory?: number;
+  maxPerUser?: number | null;
+}): Promise<{ ok: boolean; id: string }> {
+  return request("/api/admin/ecosystem/shop-items", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminShopItem(
+  id: string,
+  body: { isActive?: boolean; price?: number; inventory?: number },
+): Promise<{ ok: boolean }> {
+  return request(`/api/admin/ecosystem/shop-items/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function runAdminEcosystemWorker(worker: string): Promise<{ ok: boolean; worker: string; processed: number; status: string }> {
+  return request("/api/admin/ecosystem/workers/run", { method: "POST", body: JSON.stringify({ worker }) });
+}
+
+export function retryAllAdminDurableJobs(): Promise<{ ok: boolean; requeued: number }> {
+  return request("/api/admin/ecosystem/reliability/retry-all", { method: "POST", body: "{}" });
+}
+
+export interface AdminUser360Payload {
+  uid: string;
+  trust: Record<string, unknown> | null;
+  balances: Array<Record<string, unknown>>;
+  spotlight: Array<Record<string, unknown>>;
+  datingPause: Array<Record<string, unknown>>;
+  creator: Record<string, unknown> | null;
+  consent: Record<string, unknown> | null;
+  incidents: Array<Record<string, unknown>>;
+  dsars: Array<Record<string, unknown>>;
+}
+
+export function getAdminUser360(uid: string): Promise<AdminUser360Payload> {
+  return request(`/api/admin/ecosystem/user-360/${encodeURIComponent(uid)}`);
+}
+
+/* ── Safety Command Center & Threat Intelligence ──────────────────────────── */
+
+export function getAdminSafetyDashboard(): Promise<{
+  summary: { openIncidents: number; criticalIncidents: number; recentActions24h: number; activeThreats: number };
+  trustDistribution: Array<{ tier: string; count: number }>;
+  moderationStats: Array<{ type: string; count: number }>;
+  timestamp: string;
+}> {
+  return request("/api/safety/dashboard");
+}
+
+export function getAdminSafetyIncidents(query: {
+  status?: string;
+  severity?: string;
+  type?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<{ incidents: Array<Record<string, unknown>> }> {
+  return request(`/api/safety/incidents${qs({
+    status: query.status,
+    severity: query.severity,
+    type: query.type,
+    limit: query.limit,
+    offset: query.offset,
+  })}`);
+}
+
+export function updateAdminSafetyIncident(
+  id: string,
+  body: { status?: string; assignedTo?: string; resolution?: string },
+): Promise<{ ok?: boolean; incident?: Record<string, unknown> }> {
+  return request(`/api/safety/incidents/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export function getAdminSafetyThreats(query: { status?: string; type?: string; limit?: number } = {}): Promise<{
+  detections: Array<Record<string, unknown>>;
+}> {
+  return request(`/api/safety/threats${qs({ status: query.status, type: query.type, limit: query.limit })}`);
+}
+
+export function runAdminThreatScan(): Promise<{ detections: Array<Record<string, unknown>>; scannedAt?: string }> {
+  return request("/api/safety/threats/scan", { method: "POST", body: "{}" });
+}
+
+export function mitigateAdminThreat(id: string, body: { action?: string; notes?: string } = {}): Promise<{ ok?: boolean }> {
+  return request(`/api/safety/threats/${encodeURIComponent(id)}/mitigate`, { method: "POST", body: JSON.stringify(body) });
+}
+
+export function createAdminModerationAction(body: {
+  incidentId?: string;
+  type: "warning" | "content_removal" | "temp_suspension" | "perm_ban" | "shadow_ban" | "feature_restriction" | "verification_required" | "trust_score_adjustment" | "notification";
+  targetUid: string;
+  reason: string;
+  duration?: number;
+  metadata?: Record<string, unknown>;
+}): Promise<{ ok?: boolean; action?: Record<string, unknown> }> {
+  return request("/api/safety/moderation/actions", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminUserTrustScore(uid: string): Promise<{ trustScore: Record<string, unknown> }> {
+  return request(`/api/safety/trust-score${qs({ uid })}`);
+}

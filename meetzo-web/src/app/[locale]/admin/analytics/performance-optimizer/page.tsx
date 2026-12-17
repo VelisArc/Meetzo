@@ -46,11 +46,17 @@ import {
   getAdminIndexUsage,
   getAdminJobQueues,
   getAdminMaterializedViews,
+  getAdminPerformanceAssets,
   getAdminPerformanceBudgets,
+  getAdminPerformanceEdgeScripts,
+  getAdminPerformanceJobDefinitions,
+  getAdminPerformanceJobExecutions,
+  getAdminPerformanceViewRefreshes,
   getAdminQueryStats,
   getAdminSlowQueries,
   getAdminWorkers,
   refreshAdminMaterializedView,
+  updateAdminIndexStats,
 } from "@/lib/adminApi";
 
 type SlowQuery = {
@@ -112,6 +118,11 @@ export default function PerformanceOptimizerPage() {
   const [pools, setPools] = useState<PoolRow[]>([]);
   const [views, setViews] = useState<ViewRow[]>([]);
   const [indexes, setIndexes] = useState<Array<Record<string, unknown>>>([]);
+  const [viewRefreshes, setViewRefreshes] = useState<Array<Record<string, unknown>>>([]);
+  const [jobDefinitions, setJobDefinitions] = useState<Array<Record<string, unknown>>>([]);
+  const [jobExecutions, setJobExecutions] = useState<Array<Record<string, unknown>>>([]);
+  const [edgeScripts, setEdgeScripts] = useState<Array<Record<string, unknown>>>([]);
+  const [assetJobs, setAssetJobs] = useState<Array<Record<string, unknown>>>([]);
 
   const load = useCallback(async () => {
     setError("");
@@ -128,6 +139,11 @@ export default function PerformanceOptimizerPage() {
         getAdminConnectionPool(),
         getAdminMaterializedViews(),
         getAdminIndexUsage(),
+        getAdminPerformanceViewRefreshes(),
+        getAdminPerformanceJobDefinitions(),
+        getAdminPerformanceJobExecutions(),
+        getAdminPerformanceEdgeScripts(),
+        getAdminPerformanceAssets(),
       ]);
       const settled = <T,>(index: number, fallback: T): T => {
         const result = results[index];
@@ -144,6 +160,11 @@ export default function PerformanceOptimizerPage() {
       setPools(settled(8, { metrics: [] }).metrics as PoolRow[]);
       setViews(settled(9, { views: [] }).views as ViewRow[]);
       setIndexes(settled(10, { indexes: [] }).indexes);
+      setViewRefreshes(settled(11, { refreshes: [] }).refreshes);
+      setJobDefinitions(settled(12, { definitions: [] }).definitions);
+      setJobExecutions(settled(13, { executions: [] }).executions);
+      setEdgeScripts(settled(14, { scripts: [] }).scripts);
+      setAssetJobs(settled(15, { jobs: [] }).jobs);
       if (results.every((result) => result.status === "rejected")) {
         throw new Error("No performance subsystem responded. Check API health and admin scope.");
       }
@@ -266,6 +287,20 @@ export default function PerformanceOptimizerPage() {
                   { key: "table", label: "Table", render: (row) => <span className="font-mono text-[11px]">{String(row.table_name ?? "—")}</span> },
                   { key: "scans", label: "Scans", align: "right", render: (row) => fmtNum(num(row.scans ?? row.usage_count)) },
                   { key: "size", label: "Size", align: "right", render: (row) => fmtBytes(num(row.size_bytes)) },
+                  { key: "action", label: "Sync", align: "right", render: (row) => (
+                    <Btn size="xs" variant="ghost" onClick={async () => {
+                      try {
+                        await updateAdminIndexStats({
+                          tableName: String(row.table_name ?? ""),
+                          indexName: String(row.index_name ?? row.name ?? ""),
+                          rowsScanned: num(row.rows_scanned ?? row.scans ?? 0),
+                          rowsReturned: num(row.rows_returned ?? 0),
+                          indexSizeBytes: num(row.size_bytes ?? 0),
+                        });
+                        toast("Index stats synced", "ok");
+                      } catch { toast("Could not sync index", "danger"); }
+                    }}>Sync</Btn>
+                  ) },
                 ]}
               />
             )}
@@ -349,6 +384,43 @@ export default function PerformanceOptimizerPage() {
                   { key: "heartbeat", label: "Heartbeat", render: (row) => relTime(row.last_heartbeat_at ?? null) },
                 ]}
               />
+            )}
+          </Panel>
+          <Panel title="Job definitions & executions" icon={ListChecks}>
+            <p className="mb-2 text-xs text-primary-muted">{jobDefinitions.length} registered job definitions · {jobExecutions.length} recent executions · {viewRefreshes.length} view refreshes</p>
+            {jobExecutions.length === 0 ? (
+              <EmptyState icon={<ListChecks size={18} />} label="No job executions recorded" hint="Scheduled and queued job runs appear here." />
+            ) : (
+              <DataTable
+                rows={jobExecutions.slice(0, 15)}
+                rowKey={(row) => String(row.id ?? Math.random())}
+                columns={[
+                  { key: "job", label: "Job", render: (row) => <span className="font-mono text-[11px]">{String(row.job_key ?? row.job_id ?? "—")}</span> },
+                  { key: "status", label: "Status", render: (row) => String(row.status ?? "—") },
+                  { key: "duration", label: "Duration", align: "right", render: (row) => `${num(row.duration_ms)} ms` },
+                ]}
+              />
+            )}
+          </Panel>
+          <Panel title="Edge scripts & asset optimization" icon={Layers}>
+            <p className="mb-2 text-xs text-primary-muted">{edgeScripts.length} active edge scripts · {assetJobs.length} asset optimization jobs</p>
+            {edgeScripts.length === 0 && assetJobs.length === 0 ? (
+              <EmptyState icon={<Layers size={18} />} label="No edge scripts or asset jobs" hint="Deploy edge scripts or enqueue optimization jobs to track them here." />
+            ) : (
+              <div className="space-y-2 text-xs">
+                {edgeScripts.slice(0, 8).map((s) => (
+                  <div key={String(s.id)} className="flex justify-between rounded border px-3 py-2">
+                    <span className="font-semibold">{String(s.name)}</span>
+                    <span className="font-mono text-primary-muted">v{num(s.version)}</span>
+                  </div>
+                ))}
+                {assetJobs.slice(0, 8).map((a) => (
+                  <div key={String(a.id)} className="flex justify-between rounded border px-3 py-2">
+                    <span className="font-mono">{String(a.asset_url ?? a.id)}</span>
+                    <span>{String(a.status)}</span>
+                  </div>
+                ))}
+              </div>
             )}
           </Panel>
         </div>

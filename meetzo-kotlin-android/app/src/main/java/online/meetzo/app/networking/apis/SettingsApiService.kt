@@ -73,6 +73,33 @@ interface SettingsApiService {
     @Headers("Content-Type: application/json")
     suspend fun revokeOtherSessions(): Response<RevokeOtherSessionsResponse>
 
+    // Data Governance & Privacy Rights (dataGovernance.ts)
+    @GET("api/privacy/consent")
+    @Headers("Content-Type: application/json")
+    suspend fun getConsentPreferences(): Response<Map<String, JsonElement>>
+
+    @GET("api/privacy/consent/history")
+    @Headers("Content-Type: application/json")
+    suspend fun getConsentHistory(
+        @Query("limit") limit: Int = 50,
+        @Query("offset") offset: Int = 0
+    ): Response<ConsentHistoryResponse>
+
+    @GET("api/privacy/dsar")
+    @Headers("Content-Type: application/json")
+    suspend fun getDsarRequests(
+        @Query("limit") limit: Int = 20,
+        @Query("offset") offset: Int = 0
+    ): Response<DsarListResponse>
+
+    @POST("api/privacy/dsar")
+    @Headers("Content-Type: application/json")
+    suspend fun submitDsarRequest(@Body request: SubmitDsarRequest): Response<DsarSubmitResponse>
+
+    @POST("api/privacy/dsar/{id}/withdraw")
+    @Headers("Content-Type: application/json")
+    suspend fun withdrawDsarRequest(@Path("id") id: String): Response<OkResponse>
+
     // Mobile Ecosystem (mobileEcosystem.ts)
     @GET("api/me/data-export")
     @Headers("Content-Type: application/json")
@@ -582,4 +609,50 @@ data class CreateApiKeyRequest(
 data class ApiKeyCreateResponse(
     @SerialName("key") val key: ApiKeyDto? = null,
     @SerialName("rawKey") val rawKey: String? = null
+)
+
+@Serializable
+data class ConsentHistoryItemDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("consent_type") val consentType: String = "",
+    @SerialName("previous_status") val previousStatus: String? = null,
+    @SerialName("new_status") val newStatus: String = "",
+    @SerialName("change_reason") val changeReason: String = "",
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class ConsentHistoryResponse(
+    @SerialName("history") val history: List<ConsentHistoryItemDto> = emptyList(),
+    @SerialName("total") val total: Int = 0
+)
+
+@Serializable
+data class DsarRequestDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("request_type") val requestType: String = "",
+    @SerialName("status") val status: String = "",
+    @SerialName("priority") val priority: String = "normal",
+    @SerialName("sla_deadline") val slaDeadline: String = "",
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class DsarListResponse(
+    @SerialName("requests") val requests: List<DsarRequestDto> = emptyList(),
+    @SerialName("total") val total: Int = 0
+)
+
+@Serializable
+data class SubmitDsarRequest(
+    @SerialName("requestType") val requestType: String,
+    @SerialName("format") val format: String = "json"
+)
+
+@Serializable
+data class DsarSubmitResponse(
+    @SerialName("id") val id: String = "",
+    @SerialName("requestType") val requestType: String = "",
+    @SerialName("status") val status: String = "",
+    @SerialName("slaDeadline") val slaDeadline: String = ""
 )

@@ -23,6 +23,7 @@ import online.meetzo.app.data.entities.OutboxMessageEntity
 import online.meetzo.app.model.ChatMessage
 import online.meetzo.app.model.MessageDeliveryStatus
 import online.meetzo.app.networking.apis.*
+import online.meetzo.app.networking.models.VoiceVideoModels.*
 import online.meetzo.app.socket.ChatSocketManager
 import java.io.File
 import java.util.UUID
@@ -539,4 +540,242 @@ class ChatRepository @Inject constructor() : BaseRepository() {
         status = if (status == "failed") MessageDeliveryStatus.FAILED else MessageDeliveryStatus.SENDING,
         replyTo = replyTo
     )
+}
+
+// ==================== VOICE & VIDEO MESSAGE METHODS ====================
+
+private val voiceVideoApi: VoiceVideoApiService = apiClient.voiceVideoApi()
+
+// Voice Message operations
+suspend fun sendVoiceMessage(
+    matchId: String,
+    audioUrl: String,
+    duration: Double,
+    fileSize: Long,
+    mimeType: String,
+    waveformUrl: String? = null,
+    bitrate: Int = 64000,
+    sampleRate: Int = 16000,
+    isEphemeral: Boolean = false,
+    ephemeralDuration: Int? = null
+): Result<VoiceMessage> =
+    safeApiCall("Failed to send voice message") {
+        voiceVideoApi.sendVoiceMessage(
+            SendVoiceMessageRequest(
+                matchId = matchId,
+                audioUrl = audioUrl,
+                duration = duration,
+                waveformUrl = waveformUrl,
+                fileSize = fileSize,
+                mimeType = mimeType,
+                bitrate = bitrate,
+                sampleRate = sampleRate,
+                isEphemeral = isEphemeral,
+                ephemeralDuration = ephemeralDuration
+            )
+        ).body()?.data ?: run { throw Exception("Empty response") }
+    }
+
+suspend fun getVoiceMessages(
+    matchId: String,
+    limit: Int = 50,
+    before: String? = null
+): Result<List<VoiceMessage>> =
+    safeApiCall("Failed to load voice messages") {
+        voiceVideoApi.getVoiceMessages(matchId, limit, before).body()?.data?.messages
+            ?: emptyList()
+    }
+
+suspend fun markVoiceMessageViewed(messageId: String): Result<Unit> =
+    safeUnitCall("Failed to mark voice message viewed") {
+        voiceVideoApi.markVoiceMessageViewed(messageId)
+    }
+
+// Video Message operations
+suspend fun sendVideoMessage(
+    matchId: String,
+    videoUrl: String,
+    thumbnailUrl: String,
+    duration: Double,
+    fileSize: Long,
+    mimeType: String,
+    width: Int,
+    height: Int,
+    previewUrl: String? = null,
+    codec: String = "h264",
+    hasAudio: Boolean = true,
+    isEphemeral: Boolean = false,
+    ephemeralDuration: Int? = null
+): Result<VideoMessage> =
+    safeApiCall("Failed to send video message") {
+        voiceVideoApi.sendVideoMessage(
+            SendVideoMessageRequest(
+                matchId = matchId,
+                videoUrl = videoUrl,
+                thumbnailUrl = thumbnailUrl,
+                duration = duration,
+                fileSize = fileSize,
+                mimeType = mimeType,
+                width = width,
+                height = height,
+                previewUrl = previewUrl,
+                codec = codec,
+                hasAudio = hasAudio,
+                isEphemeral = isEphemeral,
+                ephemeralDuration = ephemeralDuration
+            )
+        ).body()?.data ?: run { throw Exception("Empty response") }
+    }
+
+suspend fun getVideoMessages(
+    matchId: String,
+    limit: Int = 50,
+    before: String? = null
+): Result<List<VideoMessage>> =
+    safeApiCall("Failed to load video messages") {
+        voiceVideoApi.getVideoMessages(matchId, limit, before).body()?.data?.messages
+            ?: emptyList()
+    }
+
+suspend fun markVideoMessageViewed(messageId: String): Result<Unit> =
+    safeUnitCall("Failed to mark video message viewed") {
+        voiceVideoApi.markVideoMessageViewed(messageId)
+    }
+
+// Reaction operations for voice/video messages
+suspend fun addVoiceVideoReaction(
+    messageId: String,
+    messageType: String,
+    reactionType: String
+): Result<Unit> =
+    safeUnitCall("Failed to add reaction") {
+        voiceVideoApi.addReaction(
+            messageId,
+            ReactionRequest(messageType, reactionType)
+        )
+    }
+
+suspend fun removeVoiceVideoReaction(
+    messageId: String,
+    messageType: String,
+    reactionType: String
+): Result<Unit> =
+    safeUnitCall("Failed to remove reaction") {
+        voiceVideoApi.removeReaction(
+            messageId,
+            ReactionRequest(messageType, reactionType)
+        )
+    }
+
+// Reply operations
+suspend fun replyToVoiceVideoMessage(
+    messageId: String,
+    messageType: String,
+    content: String
+): Result<String> =
+    safeApiCall("Failed to reply") {
+        voiceVideoApi.replyToMessage(
+            messageId,
+            ReplyRequest(messageType, content)
+        ).body()?.data?.replyId ?: ""
+    }
+
+// ==================== CALL OPERATIONS ====================
+
+suspend fun initiateCall(
+    type: String = "voice",
+    participantUids: List<String>,
+    matchId: String? = null,
+    groupId: String? = null
+): Result<CallSession> =
+    safeApiCall("Failed to initiate call") {
+        voiceVideoApi.initiateCall(
+            InitiateCallRequest(type, participantUids, matchId, groupId)
+        ).body()?.data ?: run { throw Exception("Failed to initiate call") }
+    }
+
+suspend fun answerCall(sessionId: String, accepted: Boolean): Result<CallSession> =
+    safeApiCall("Failed to answer call") {
+        voiceVideoApi.answerCall(sessionId, AnswerCallRequest(accepted))
+            .body()?.data?.session ?: run { throw Exception("Failed to answer call") }
+    }
+
+suspend fun endCall(sessionId: String, reason: String? = null): Result<Unit> =
+    safeUnitCall("Failed to end call") {
+        voiceVideoApi.endCall(sessionId, EndCallRequest(reason))
+    }
+
+suspend fun getCallSession(sessionId: String): Result<CallSessionResponse> =
+    safeApiCall("Failed to get call session") {
+        voiceVideoApi.getCallSession(sessionId).body()?.data ?: run {
+            throw Exception("Call session not found")
+        }
+    }
+
+suspend fun updateCallQuality(
+    sessionId: String,
+    avgBitrate: Double? = null,
+    avgLatency: Double? = null
+): Result<Unit> =
+    safeUnitCall("Failed to update call quality") {
+        voiceVideoApi.updateCallQuality(
+            sessionId,
+            CallQualityRequest(avgBitrate, avgLatency)
+        )
+    }
+
+// ==================== TRANSCRIPTION ====================
+
+suspend fun requestTranscription(
+    messageId: String,
+    messageType: String,
+    language: String? = null
+): Result<TranscriptionJob> =
+    safeApiCall("Failed to request transcription") {
+        voiceVideoApi.requestTranscription(
+            messageId,
+            TranscriptionRequest(messageType, language)
+        ).body()?.data ?: run { throw Exception("Failed to request transcription") }
+    }
+
+// ==================== TRANSLATION ====================
+
+suspend fun requestTranslation(
+    messageId: String,
+    messageType: String,
+    targetLanguage: String = "en"
+): Result<TranslationJob> =
+    safeApiCall("Failed to request translation") {
+        voiceVideoApi.requestTranslation(
+            messageId,
+            TranslationRequest(messageType, null, targetLanguage)
+        ).body()?.data ?: run { throw Exception("Failed to request translation") }
+    }
+
+// ==================== SETTINGS ====================
+
+suspend fun getVoiceVideoSettings(): Result<VoiceVideoSettings> =
+    safeApiCall("Failed to get settings") {
+        voiceVideoApi.getSettings().body()?.data?.settings
+            ?: VoiceVideoSettings(userId = "")
+    }
+
+suspend fun updateVoiceVideoSettings(
+    autoPlayVoice: Boolean? = null,
+    autoPlayVideo: Boolean? = null,
+    transcriptionEnabled: Boolean? = null,
+    translationEnabled: Boolean? = null,
+    quality: String? = null
+): Result<VoiceVideoSettings> =
+    safeApiCall("Failed to update settings") {
+        voiceVideoApi.updateSettings(
+            UpdateSettingsRequest(
+                autoPlayVoice = autoPlayVoice,
+                autoPlayVideo = autoPlayVideo,
+                transcriptionEnabled = transcriptionEnabled,
+                translationEnabled = translationEnabled,
+                quality = quality
+            )
+        ).body()?.data?.settings ?: VoiceVideoSettings(userId = "")
+    }
 }

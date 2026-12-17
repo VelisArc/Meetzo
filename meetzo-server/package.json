@@ -43,7 +43,8 @@
     "test:date-debrief": "tsx scripts/test-date-debrief.ts",
     "test:time-capsules": "tsx scripts/test-time-capsules.ts",
     "test:ecosystem-fixes": "tsx scripts/test-ecosystem-fixes.ts",
-    "test:ecosystem-v3": "tsx scripts/test-ecosystem-v3.ts"
+    "test:ecosystem-v3": "tsx scripts/test-ecosystem-v3.ts",
+    "restore": "tsx scripts/restore.cjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",

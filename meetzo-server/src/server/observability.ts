@@ -11,6 +11,7 @@ import v8 from "node:v8";
 import { getDB, json, err, checkRateLimit, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { isAdminUser } from "./adminAccess.js";
+import { requireUser } from "./auth.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 
@@ -488,6 +489,12 @@ export async function handleAcknowledgeAlert(c: Ctx): Promise<Response> {
 
 // Health Checks
 export async function handleHealthCheck(c: Ctx): Promise<Response> {
+  const auth = c.get("user");
+  if (!auth) return err("Unauthorized", 401);
+
+  const isAdmin = await isAdminUser(auth.uid);
+  if (!isAdmin) return err("Forbidden", 403);
+
   const checks = await runHealthChecks();
   const overallStatus = checks.every(c => c.status === "healthy") ? "healthy"
     : checks.some(c => c.status === "unhealthy") ? "unhealthy" : "degraded";
@@ -548,7 +555,7 @@ export async function handleGetHealthChecks(c: Ctx): Promise<Response> {
   return json(c, { checks: Array.from(healthChecks.values()) });
 }
 
-// SLOs
+// SLOs — deterministic computations over recorded traffic_log and durable_jobs
 export async function handleGetSLOs(c: Ctx): Promise<Response> {
   const auth = c.get("user");
   if (!auth) return err("Unauthorized", 401);
@@ -556,40 +563,90 @@ export async function handleGetSLOs(c: Ctx): Promise<Response> {
   const isAdmin = await isAdminUser(auth.uid);
   if (!isAdmin) return err("Forbidden", 403);
 
-  // Calculate SLOs from metrics
+  const db = getDB();
+  let apiAvailability = 1;
+  let fastLatencyRatio = 1;
+  let jobSuccessRatio = 1;
+
+  try {
+    const traffic = await db.prepare(`
+      SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN status < 500 THEN 1 ELSE 0 END) AS ok_count,
+        SUM(CASE WHEN ms <= 500 THEN 1 ELSE 0 END) AS fast_count
+      FROM traffic_log
+      WHERE datetime(created_at) >= datetime('now', '-30 days')
+    `).first<{ total: number; ok_count: number | null; fast_count: number | null }>();
+    const total = Number(traffic?.total || 0);
+    if (total > 0) {
+      apiAvailability = Number(traffic?.ok_count || 0) / total;
+      fastLatencyRatio = Number(traffic?.fast_count || 0) / total;
+    }
+  } catch {
+    // Fresh DB without traffic_log rows keeps 1.0 baseline.
+  }
+
+  try {
+    const jobs = await db.prepare(`
+      SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN status != 'dead' THEN 1 ELSE 0 END) AS healthy_count
+      FROM durable_jobs
+      WHERE datetime(updated_at) >= datetime('now', '-7 days')
+    `).first<{ total: number; healthy_count: number | null }>();
+    const totalJobs = Number(jobs?.total || 0);
+    if (totalJobs > 0) {
+      jobSuccessRatio = Number(jobs?.healthy_count || 0) / totalJobs;
+    }
+  } catch {
+    // Fresh DB without durable_jobs rows keeps 1.0 baseline.
+  }
+
+  const budgetRemaining = (current: number, target: number): number => {
+    const allowedError = Math.max(1e-6, 1 - target);
+    const actualError = Math.max(0, 1 - current);
+    return Math.max(0, Math.min(100, Math.round(((allowedError - actualError) / allowedError) * 100)));
+  };
+
+  const sloStatus = (current: number, target: number): ServiceLevelObjective["status"] => {
+    if (current < target) return "breached";
+    if (budgetRemaining(current, target) < 25) return "at_risk";
+    return "met";
+  };
+
   const slos: ServiceLevelObjective[] = [
     {
       id: "api-availability",
-      name: "API Availability",
+      name: "API Availability (30d)",
       service: "api",
-      indicator: "http_requests_total{status!~\"5..\"} / http_requests_total",
+      indicator: "http_requests_total{status<500} / http_requests_total",
       target: 0.999,
       window: "30d",
-      currentValue: 0.9995,
-      status: "met",
-      errorBudgetRemaining: 50,
+      currentValue: Math.round(apiAvailability * 100000) / 100000,
+      status: sloStatus(apiAvailability, 0.999),
+      errorBudgetRemaining: budgetRemaining(apiAvailability, 0.999),
     },
     {
       id: "api-latency",
-      name: "API Latency P99 < 500ms",
+      name: "API Fast Responses <= 500ms",
       service: "api",
-      indicator: "histogram_quantile(0.99, http_request_duration_seconds)",
+      indicator: "http_requests_total{duration_ms<=500} / http_requests_total",
       target: 0.95,
-      window: "7d",
-      currentValue: 0.97,
-      status: "met",
-      errorBudgetRemaining: 40,
+      window: "30d",
+      currentValue: Math.round(fastLatencyRatio * 10000) / 10000,
+      status: sloStatus(fastLatencyRatio, 0.95),
+      errorBudgetRemaining: budgetRemaining(fastLatencyRatio, 0.95),
     },
     {
-      id: "websocket-availability",
-      name: "WebSocket Availability",
-      service: "websocket",
-      indicator: "websocket_uptime_seconds / (websocket_uptime_seconds + websocket_downtime_seconds)",
-      target: 0.9995,
-      window: "30d",
-      currentValue: 0.9998,
-      status: "met",
-      errorBudgetRemaining: 60,
+      id: "durable-jobs-delivery",
+      name: "Background Job Reliability (7d)",
+      service: "workers",
+      indicator: "durable_jobs_total{status!='dead'} / durable_jobs_total",
+      target: 0.99,
+      window: "7d",
+      currentValue: Math.round(jobSuccessRatio * 10000) / 10000,
+      status: sloStatus(jobSuccessRatio, 0.99),
+      errorBudgetRemaining: budgetRemaining(jobSuccessRatio, 0.99),
     },
   ];
 
@@ -849,34 +906,36 @@ alertTimer.unref?.();
 // Register routes
 export function registerObservabilityRoutes(app: any): void {
   // Alerting
-  app.get("/api/observability/alerts/rules", handleGetAlertRules);
-  app.post("/api/observability/alerts/rules", handleCreateAlertRule);
-  app.patch("/api/observability/alerts/rules/:id", handleUpdateAlertRule);
-  app.delete("/api/observability/alerts/rules/:id", handleDeleteAlertRule);
-  app.get("/api/observability/alerts", handleGetAlerts);
-  app.post("/api/observability/alerts/:id/acknowledge", handleAcknowledgeAlert);
+  app.get("/api/observability/alerts/rules", requireUser, handleGetAlertRules);
+  app.post("/api/observability/alerts/rules", requireUser, handleCreateAlertRule);
+  app.patch("/api/observability/alerts/rules/:id", requireUser, handleUpdateAlertRule);
+  app.delete("/api/observability/alerts/rules/:id", requireUser, handleDeleteAlertRule);
+  app.get("/api/observability/alerts", requireUser, handleGetAlerts);
+  app.post("/api/observability/alerts/:id/acknowledge", requireUser, handleAcknowledgeAlert);
 
   // Health
   // Detailed checks live here; bare GET /health is registered earlier in
   // index.ts (trivial {ok,service,version} used by deploy probes) and would
   // shadow a second registration, leaving this handler unreachable.
-  app.get("/health/detailed", handleHealthCheck);
-  app.get("/api/observability/health", handleGetHealthChecks);
+  // Require authentication to prevent info disclosure.
+  app.get("/health/detailed", requireUser, handleHealthCheck);
+  app.get("/api/observability/health", requireUser, handleGetHealthChecks);
 
   // SLOs
-  app.get("/api/observability/slos", handleGetSLOs);
+  app.get("/api/observability/slos", requireUser, handleGetSLOs);
 
   // Tracing
-  app.get("/api/observability/traces", handleGetTraces);
-  app.get("/api/observability/traces/:traceId", handleGetTrace);
+  app.get("/api/observability/traces", requireUser, handleGetTraces);
+  app.get("/api/observability/traces/:traceId", requireUser, handleGetTrace);
 
-  // Metrics
+  // Metrics - Prometheus scrape via /metrics is unauthenticated (industry standard),
+  // JSON format requires auth to prevent resource enumeration.
   app.get("/metrics", handleMetrics);
-  app.get("/api/observability/metrics", handleMetrics);
-  app.get("/api/observability/metrics/stream", handleMetricsStream);
+  app.get("/api/observability/metrics", requireUser, handleMetrics);
+  app.get("/api/observability/metrics/stream", requireUser, handleMetricsStream);
 
   // Logs
-  app.get("/api/observability/logs", handleGetLogs);
+  app.get("/api/observability/logs", requireUser, handleGetLogs);
 }
 
 export type { TraceSpan, TraceLog, Metric, LogEntry, AlertRule, Alert, HealthCheck, ServiceLevelObjective };

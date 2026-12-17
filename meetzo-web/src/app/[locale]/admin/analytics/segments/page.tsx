@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { AlertCircle, Clock3, Filter, Loader2, Plus, RefreshCw, Users } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
-import { Btn, Chip, Panel, SkeletonPage, fmtDateTime, fmtNum } from "@/components/admin/ui";
+import { Btn, Chip, Modal, Panel, SkeletonPage, fmtDateTime, fmtNum, inputCls } from "@/components/admin/ui";
+import { getAdminSegmentMembers, setAdminStaticSegmentMembers } from "@/lib/adminApi";
 import { apiFetch } from "@/lib/database";
 
 type FilterSchema = { field: string; operators: string[]; value: string };
@@ -60,6 +61,10 @@ export default function AudienceStudioPage() {
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [memberSegment, setMemberSegment] = useState<Segment | null>(null);
+  const [segmentMembers, setSegmentMembers] = useState<Array<Record<string, unknown>>>([]);
+  const [memberUidsInput, setMemberUidsInput] = useState("");
+  const [membersBusy, setMembersBusy] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -281,7 +286,18 @@ export default function AudienceStudioPage() {
                       <div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-semibold text-black">{segment.name}</h3><code className="border border-[#ddd] bg-[#f7f7f7] px-1.5 py-0.5 text-[11px] text-[#333]">{segment.key}</code><Chip tone={dynamic ? statusTone : "neutral"}>{dynamic ? segment.refresh_status || "idle" : "static"}</Chip></div>
                       {segment.description && <p className="mt-1 text-sm text-[#555]">{segment.description}</p>}
                     </div>
-                    {dynamic && <div className="flex gap-2"><button type="button" onClick={() => editSegment(segment)} className="min-h-10 border border-[#888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3]">Edit</button><button type="button" onClick={() => void refreshSegment(segment)} disabled={refreshingId !== null} className="inline-flex min-h-10 items-center gap-2 border border-[#888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3] disabled:opacity-50"><RefreshCw className={refreshingId === segment.id ? "h-4 w-4 animate-spin" : "h-4 w-4"} />Refresh</button></div>}
+                    <div className="flex gap-2">
+                      <button type="button" onClick={async () => {
+                        setMemberSegment(segment);
+                        setMembersBusy(true);
+                        try {
+                          const res = await getAdminSegmentMembers(segment.id, { limit: 100 });
+                          setSegmentMembers(res.members || []);
+                        } catch { setSegmentMembers([]); }
+                        finally { setMembersBusy(false); }
+                      }} className="min-h-10 border border-[#888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3]">Members</button>
+                      {dynamic && <><button type="button" onClick={() => editSegment(segment)} className="min-h-10 border border-[#888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3]">Edit</button><button type="button" onClick={() => void refreshSegment(segment)} disabled={refreshingId !== null} className="inline-flex min-h-10 items-center gap-2 border border-[#888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3] disabled:opacity-50"><RefreshCw className={refreshingId === segment.id ? "h-4 w-4 animate-spin" : "h-4 w-4"} />Refresh</button></>}
+                    </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#555]">
                     <span className="inline-flex items-center gap-1"><Users size={14} />{fmtNum(Number(segment.estimated_size) || 0)} members</span>
@@ -295,6 +311,54 @@ export default function AudienceStudioPage() {
           </div>
         )}
       </Panel>
+
+      <Modal open={Boolean(memberSegment)} onClose={() => setMemberSegment(null)} title={memberSegment ? `Members: ${memberSegment.name}` : "Segment members"}>
+        <div className="space-y-4">
+          {memberSegment && !isDynamic(memberSegment) && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const uids = memberUidsInput.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
+                if (!uids.length) return;
+                setMembersBusy(true);
+                try {
+                  await setAdminStaticSegmentMembers(memberSegment.id, uids, false);
+                  setMemberUidsInput("");
+                  const res = await getAdminSegmentMembers(memberSegment.id, { limit: 100 });
+                  setSegmentMembers(res.members || []);
+                  await load();
+                  toast("Static segment members updated", "ok");
+                } catch (cause) {
+                  toast(cause instanceof Error ? cause.message : "Failed to add members", "danger");
+                } finally {
+                  setMembersBusy(false);
+                }
+              }}
+              className="flex gap-2"
+            >
+              <input className={inputCls} value={memberUidsInput} onChange={(e) => setMemberUidsInput(e.target.value)} placeholder="Add member UIDs (comma-separated)…" />
+              <Btn type="submit" variant="primary" disabled={membersBusy}>Add</Btn>
+            </form>
+          )}
+          {membersBusy ? (
+            <p className="text-xs text-primary-muted">Loading members…</p>
+          ) : segmentMembers.length === 0 ? (
+            <p className="text-xs text-primary-muted">No members currently in this segment.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {segmentMembers.map((m) => (
+                <div key={String(m.uid)} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
+                  <div>
+                    <strong className="text-primary">{String(m.full_name || m.uid)}</strong>
+                    <p className="font-mono text-[11px] text-primary-muted">{String(m.uid)}</p>
+                  </div>
+                  <span className="text-primary-muted">{fmtDateTime(String(m.added_at || ""))}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

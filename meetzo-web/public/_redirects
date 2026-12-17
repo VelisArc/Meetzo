@@ -1,5 +1,13 @@
 # Cloudflare Pages Redirects
 # Redirect root routes to default locale (/en)
+
+# Welcome and guidelines are special pages that need redirects for bare URLs
+/welcome /en/welcome 302
+/guidelines /en/guidelines 302
+
+# Root redirect (must be after special pages)
+/ /en 302
+
 /download /en/download 302
 /auth /en/auth 302
 /chat /en/chat 302
@@ -22,6 +30,10 @@
 /meetups /en/meetups 302
 /admin /en/admin 302
 /admin/ecosystem /en/admin/ecosystem 302
+/admin/content /en/admin/content 302
+/admin/safety /en/admin/safety 302
+/admin/governance /en/admin/governance 302
+/admin/observability /en/admin/observability 302
 /admin/analytics /en/admin/analytics 302
 /admin/appeals /en/admin/appeals 302
 /admin/audit /en/admin/audit 302

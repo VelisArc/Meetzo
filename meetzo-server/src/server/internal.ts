@@ -1578,6 +1578,9 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM scheduled_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM user_privacy_preferences WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM trusted_contacts WHERE owner_uid = ? OR uid = ? OR contact_uid = ?").bind(uid, uid, uid),
+    db.prepare("DELETE FROM dating_pause_notices WHERE uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM dating_pause_current WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM dating_pauses WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM saved_profiles WHERE uid = ? OR target_uid = ?").bind(uid, uid),
     // Feature tables keep user-owned content, safety data, credentials and
     // analytics. Remove it with the account; remove children before owners.
@@ -1633,6 +1636,17 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM sos_alerts WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM background_checks WHERE uid = ? OR paid_by_uid = ? OR user_id = ?").bind(uid, uid, uid),
     db.prepare("DELETE FROM consent_records WHERE uid = ?").bind(uid),
+    // Data Governance erasure mirrors handleAccountDelete in api.ts: personal
+    // governance rows are deleted, the compliance audit trail is retained but
+    // detached with the unlinkable stand-in.
+    db.prepare("DELETE FROM consent_history WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM consent_preferences WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM dsar_communications WHERE dsar_id IN (SELECT id FROM dsar_requests WHERE uid = ?)").bind(uid),
+    db.prepare("DELETE FROM dsar_requests WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM data_export_jobs WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM legal_hold_entities WHERE entity_type = 'user' AND entity_id = ?").bind(uid),
+    db.prepare("UPDATE compliance_audit_log SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE compliance_audit_log SET target_uid = ? WHERE target_uid = ?").bind(erasedUid, uid),
     db.prepare("DELETE FROM safety_pattern_alerts WHERE target_uid = ? OR source_uid = ? OR assigned_moderator_uid = ?").bind(uid, uid, uid),
     db.prepare("DELETE FROM video_verifications WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM api_keys WHERE uid = ? OR user_id = ?").bind(uid, uid),

@@ -252,215 +252,18 @@ export interface VoiceVideoSettings {
 
 // ==================== DATABASE HELPERS ====================
 
-let voiceVideoTablesReady: Promise<void> | null = null;
-
+/**
+ * Tables for voice/video messages are created via migration 0150_voice_video_messages.sql.
+ * This function exists for backward compatibility and will check if the tables exist.
+ */
 async function ensureVoiceVideoTables(db: any): Promise<void> {
-  if (!voiceVideoTablesReady) {
-    voiceVideoTablesReady = (async () => {
-      await db.exec(`
-    -- Voice messages
-    CREATE TABLE IF NOT EXISTS voice_messages (
-      id TEXT PRIMARY KEY,
-      match_id TEXT NOT NULL,
-      sender_uid TEXT NOT NULL,
-      duration REAL NOT NULL,
-      audio_url TEXT NOT NULL,
-      waveform_url TEXT,
-      transcript TEXT,
-      transcript_language TEXT,
-      transcript_confidence REAL,
-      translations_json TEXT DEFAULT '{}',
-      file_size INTEGER NOT NULL,
-      mime_type TEXT NOT NULL,
-      bitrate INTEGER NOT NULL,
-      sample_rate INTEGER NOT NULL,
-      channels INTEGER NOT NULL DEFAULT 1,
-      encryption_key TEXT,
-      iv TEXT,
-      is_ephemeral INTEGER NOT NULL DEFAULT 0,
-      ephemeral_duration INTEGER,
-      viewed_at TEXT,
-      viewed_by_json TEXT DEFAULT '[]',
-      reactions_json TEXT DEFAULT '[]',
-      replies_json TEXT DEFAULT '[]',
-      forwarded_from TEXT,
-      metadata_json TEXT DEFAULT '{}',
-      status TEXT NOT NULL DEFAULT 'sending',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS idx_voice_messages_match ON voice_messages(match_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_voice_messages_sender ON voice_messages(sender_uid);
-    CREATE INDEX IF NOT EXISTS idx_voice_messages_status ON voice_messages(status);
-
-    -- Video messages
-    CREATE TABLE IF NOT EXISTS video_messages (
-      id TEXT PRIMARY KEY,
-      match_id TEXT NOT NULL,
-      sender_uid TEXT NOT NULL,
-      duration REAL NOT NULL,
-      video_url TEXT NOT NULL,
-      thumbnail_url TEXT NOT NULL,
-      preview_url TEXT,
-      transcript TEXT,
-      transcript_language TEXT,
-      transcript_confidence REAL,
-      translations_json TEXT DEFAULT '{}',
-      captions_json TEXT DEFAULT '[]',
-      file_size INTEGER NOT NULL,
-      mime_type TEXT NOT NULL,
-      width INTEGER NOT NULL,
-      height INTEGER NOT NULL,
-      bitrate INTEGER NOT NULL,
-      frame_rate REAL NOT NULL,
-      codec TEXT NOT NULL,
-      has_audio INTEGER NOT NULL DEFAULT 1,
-      encryption_key TEXT,
-      iv TEXT,
-      is_ephemeral INTEGER NOT NULL DEFAULT 0,
-      ephemeral_duration INTEGER,
-      viewed_at TEXT,
-      viewed_by_json TEXT DEFAULT '[]',
-      reactions_json TEXT DEFAULT '[]',
-      replies_json TEXT DEFAULT '[]',
-      forwarded_from TEXT,
-      metadata_json TEXT DEFAULT '{}',
-      status TEXT NOT NULL DEFAULT 'sending',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS idx_video_messages_match ON video_messages(match_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_video_messages_sender ON video_messages(sender_uid);
-    CREATE INDEX IF NOT EXISTS idx_video_messages_status ON video_messages(status);
-
-    -- Call sessions
-    CREATE TABLE IF NOT EXISTS call_sessions (
-      id TEXT PRIMARY KEY,
-      type TEXT NOT NULL,
-      initiator_uid TEXT NOT NULL,
-      participants_json TEXT NOT NULL DEFAULT '[]',
-      match_id TEXT,
-      group_id TEXT,
-      status TEXT NOT NULL DEFAULT 'ringing',
-      signaling_server TEXT NOT NULL,
-      ice_servers_json TEXT NOT NULL DEFAULT '[]',
-      started_at TEXT,
-      connected_at TEXT,
-      ended_at TEXT,
-      duration INTEGER NOT NULL DEFAULT 0,
-      recording_url TEXT,
-      recording_consent INTEGER NOT NULL DEFAULT 0,
-      avg_bitrate REAL NOT NULL DEFAULT 0,
-      avg_latency REAL NOT NULL DEFAULT 0,
-      avg_jitter REAL NOT NULL DEFAULT 0,
-      packet_loss REAL NOT NULL DEFAULT 0,
-      resolution_changes INTEGER NOT NULL DEFAULT 0,
-      reconnections INTEGER NOT NULL DEFAULT 0,
-      quality_score REAL NOT NULL DEFAULT 0,
-      ended_reason TEXT,
-      metadata_json TEXT DEFAULT '{}',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_call_sessions_initiator ON call_sessions(initiator_uid, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_call_sessions_match ON call_sessions(match_id);
-    CREATE INDEX IF NOT EXISTS idx_call_sessions_group ON call_sessions(group_id);
-    CREATE INDEX IF NOT EXISTS idx_call_sessions_status ON call_sessions(status);
-
-    -- Transcription jobs
-    CREATE TABLE IF NOT EXISTS transcription_jobs (
-      id TEXT PRIMARY KEY,
-      message_id TEXT NOT NULL,
-      message_type TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
-      language TEXT,
-      result_json TEXT,
-      error TEXT,
-      created_at TEXT NOT NULL,
-      completed_at TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_transcription_jobs_message ON transcription_jobs(message_id);
-    CREATE INDEX IF NOT EXISTS idx_transcription_jobs_status ON transcription_jobs(status);
-
-    -- Translation jobs
-    CREATE TABLE IF NOT EXISTS translation_jobs (
-      id TEXT PRIMARY KEY,
-      message_id TEXT NOT NULL,
-      message_type TEXT NOT NULL,
-      source_language TEXT NOT NULL,
-      target_language TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
-      result TEXT,
-      error TEXT,
-      created_at TEXT NOT NULL,
-      completed_at TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_translation_jobs_message ON translation_jobs(message_id);
-    CREATE INDEX IF NOT EXISTS idx_translation_jobs_status ON translation_jobs(status);
-
-    -- User settings
-    CREATE TABLE IF NOT EXISTS voice_video_settings (
-      user_id TEXT PRIMARY KEY,
-      auto_play_voice INTEGER NOT NULL DEFAULT 1,
-      auto_play_video INTEGER NOT NULL DEFAULT 0,
-      auto_download_wifi INTEGER NOT NULL DEFAULT 1,
-      auto_download_mobile INTEGER NOT NULL DEFAULT 0,
-      transcription_enabled INTEGER NOT NULL DEFAULT 1,
-      translation_enabled INTEGER NOT NULL DEFAULT 1,
-      default_transcription_language TEXT NOT NULL DEFAULT 'en',
-      default_translation_language TEXT NOT NULL DEFAULT 'en',
-      ephemeral_default_duration INTEGER NOT NULL DEFAULT 0,
-      encryption_enabled INTEGER NOT NULL DEFAULT 1,
-      quality TEXT NOT NULL DEFAULT 'auto',
-      noise_suppression INTEGER NOT NULL DEFAULT 1,
-      echo_cancellation INTEGER NOT NULL DEFAULT 1,
-      auto_gain_control INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-
-    -- Call quality metrics (per session)
-    CREATE TABLE IF NOT EXISTS call_quality_metrics (
-      id TEXT PRIMARY KEY,
-      session_id TEXT NOT NULL,
-      participant_uid TEXT NOT NULL,
-      timestamp TEXT NOT NULL,
-      bitrate REAL NOT NULL,
-      latency REAL NOT NULL,
-      jitter REAL NOT NULL,
-      packet_loss REAL NOT NULL,
-      resolution_width INTEGER,
-      resolution_height INTEGER,
-      frame_rate REAL,
-      cpu_usage REAL,
-      memory_usage REAL,
-      network_type TEXT,
-      FOREIGN KEY (session_id) REFERENCES call_sessions(id) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS idx_call_quality_session ON call_quality_metrics(session_id, timestamp);
-
-    -- Message playbacks (analytics)
-    CREATE TABLE IF NOT EXISTS message_playbacks (
-      id TEXT PRIMARY KEY,
-      message_id TEXT NOT NULL,
-      message_type TEXT NOT NULL,
-      user_id TEXT NOT NULL,
-      playback_duration REAL NOT NULL,
-      completion_rate REAL NOT NULL, -- 0-1
-      started_at TEXT NOT NULL,
-      completed_at TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_message_playbacks_message ON message_playbacks(message_id, message_type);
-    CREATE INDEX IF NOT EXISTS idx_message_playbacks_user ON message_playbacks(user_id);
-  `);
-    })().catch((e) => {
-      voiceVideoTablesReady = null;
-      throw e;
-    });
+  const tableCheck = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('voice_messages', 'video_messages', 'call_sessions')"
+  ).all();
+  
+  if (tableCheck?.results?.length < 3) {
+    console.warn('[voiceVideo] Tables not found - ensure migration 0150_voice_video_messages.sql was applied');
   }
-  return voiceVideoTablesReady;
 }
 
 // ==================== VOICE MESSAGES ====================
@@ -1588,12 +1391,14 @@ export function registerVoiceVideoRoutes(app: Hono<{ Variables: AppVariables }>)
     return json({ success: true, settings });
   });
 
-  app.patch("/api/voice-video/settings", authMiddleware, async (c) => {
+  const handleUpdateVoiceVideoSettings = async (c: Ctx) => {
     const auth = user(c);
     const body = await c.req.json() as Partial<VoiceVideoSettings>;
     const settings = await updateUserSettings(auth.uid, body);
     return json({ success: true, settings });
-  });
+  };
+  app.patch("/api/voice-video/settings", authMiddleware, handleUpdateVoiceVideoSettings);
+  app.put("/api/voice-video/settings", authMiddleware, handleUpdateVoiceVideoSettings);
 
   // ==================== PLAYBACK ANALYTICS ====================
   app.post("/api/voice-video-messages/:messageId/playback", authMiddleware, async (c) => {

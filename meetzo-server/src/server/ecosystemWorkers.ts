@@ -10,6 +10,8 @@ import { nowIso } from "../shared/common.js";
 import { processWebhookDeliveries } from "./webhookDeliveries.js";
 import { processAlbumGrantExpiry, processSpotlightExpiry } from "./relationshipDepth.js";
 import { processDueTimeCapsules } from "./timeCapsules.js";
+import { processDueDatingPauses } from "./datingPause.js";
+import { processExpiredLegalHolds, processDsarSlas, processRetentionPolicies } from "./dataGovernance.js";
 
 const POLL_MS = 30_000;
 const STALE_LOCK_MS = 5 * 60_000;
@@ -264,7 +266,7 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
   await db.prepare("INSERT INTO ecosystem_job_runs(id,worker,started_at,status,processed,error_code) VALUES(?,'ecosystem',?,'running',0,'')")
     .bind(id, started).run();
   try {
-    const [messages, checkins, scheduledCheckins, retention, pushNotify, broadcasts, digests, notificationRetention, meetupReminders, meetupExpiry, webhooks, spotlightExpiry, albumGrantExpiry, storyRetention, capsules] = await Promise.all([
+    const [messages, checkins, scheduledCheckins, retention, pushNotify, broadcasts, digests, notificationRetention, meetupReminders, meetupExpiry, webhooks, spotlightExpiry, albumGrantExpiry, storyRetention, capsules, datingPauses, legalHolds, dsarSlas, retentionPolicies] = await Promise.all([
       processDueMessages(now),
       processMissedCheckins(now),
       processScheduledDateCheckins(now),
@@ -280,11 +282,15 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
       processAlbumGrantExpiry(now),
       purgeExpiredStories(now),
       processDueTimeCapsules().then((count) => ({ count, degraded: false })),
+      processDueDatingPauses().then((count) => ({ count, degraded: false })).catch(() => ({ count: 0, degraded: true })),
+      processExpiredLegalHolds(now).catch(() => ({ count: 0, degraded: true })),
+      processDsarSlas(now).catch(() => ({ count: 0, degraded: true })),
+      processRetentionPolicies(now).catch(() => ({ count: 0, degraded: true })),
     ]);
     const processed =
-      messages.count + checkins.count + scheduledCheckins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count + webhooks.count + spotlightExpiry.count + albumGrantExpiry.count + storyRetention.count + capsules.count;
+      messages.count + checkins.count + scheduledCheckins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count + webhooks.count + spotlightExpiry.count + albumGrantExpiry.count + storyRetention.count + capsules.count + datingPauses.count + legalHolds.count + dsarSlas.count + retentionPolicies.count;
     const status =
-      messages.degraded || checkins.degraded || scheduledCheckins.degraded || retention.degraded || pushNotify.degraded || broadcasts.degraded || digests.degraded || notificationRetention.degraded || meetupReminders.degraded || meetupExpiry.degraded || webhooks.degraded || spotlightExpiry.degraded || albumGrantExpiry.degraded
+      messages.degraded || checkins.degraded || scheduledCheckins.degraded || retention.degraded || pushNotify.degraded || broadcasts.degraded || digests.degraded || notificationRetention.degraded || meetupReminders.degraded || meetupExpiry.degraded || webhooks.degraded || spotlightExpiry.degraded || albumGrantExpiry.degraded || datingPauses.degraded || legalHolds.degraded || dsarSlas.degraded || retentionPolicies.degraded
         ? "degraded"
         : "ok";
     await db.prepare("UPDATE ecosystem_job_runs SET finished_at=?,status=?,processed=? WHERE id=?")
@@ -296,6 +302,111 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
       .bind(nowIso(), code, id).run().catch(() => {});
     console.error("ecosystem worker sweep failed:", code);
     return { processed: 0, status: "failed" };
+  }
+}
+
+export type EcosystemWorkerKey =
+  | "all"
+  | "messages"
+  | "checkins"
+  | "push_notify"
+  | "notifications"
+  | "meetups"
+  | "webhooks"
+  | "spotlight"
+  | "stories"
+  | "time_capsules"
+  | "dating_pauses"
+  | "legal_holds"
+  | "dsar_slas"
+  | "retention_policies";
+
+export async function runSingleEcosystemWorker(
+  worker: EcosystemWorkerKey,
+  now = Date.now(),
+): Promise<{ worker: EcosystemWorkerKey; processed: number; status: string }> {
+  if (worker === "all") {
+    const res = await processEcosystemWorkers(now);
+    return { worker, ...res };
+  }
+  const db = getDB();
+  const id = crypto.randomUUID();
+  const started = new Date(now).toISOString();
+  await db
+    .prepare("INSERT INTO ecosystem_job_runs(id,worker,started_at,status,processed,error_code) VALUES(?,?,?,'running',0,'')")
+    .bind(id, `manual:${worker}`, started)
+    .run();
+  try {
+    let result: { count: number; degraded: boolean } = { count: 0, degraded: false };
+    switch (worker) {
+      case "messages": {
+        const [due, expired] = await Promise.all([processDueMessages(now), purgeExpiredMessages(now)]);
+        result = { count: due.count + expired.count, degraded: due.degraded || expired.degraded };
+        break;
+      }
+      case "checkins": {
+        const [missed, scheduled] = await Promise.all([processMissedCheckins(now), processScheduledDateCheckins(now)]);
+        result = { count: missed.count + scheduled.count, degraded: missed.degraded || scheduled.degraded };
+        break;
+      }
+      case "push_notify":
+        result = await processPushNotifyJobs(now);
+        break;
+      case "notifications": {
+        const [b, d, r] = await Promise.all([
+          processNotificationBroadcasts(now),
+          processNotificationDigests(now),
+          processNotificationRetention(now),
+        ]);
+        result = { count: b.count + d.count + r.count, degraded: b.degraded || d.degraded || r.degraded };
+        break;
+      }
+      case "meetups": {
+        const [rem, exp] = await Promise.all([processMeetupReminders(now), processMeetupExpiry(now)]);
+        result = { count: rem.count + exp.count, degraded: rem.degraded || exp.degraded };
+        break;
+      }
+      case "webhooks":
+        result = await processWebhookDeliveries(now);
+        break;
+      case "spotlight": {
+        const [sp, al] = await Promise.all([processSpotlightExpiry(now), processAlbumGrantExpiry(now)]);
+        result = { count: sp.count + al.count, degraded: sp.degraded || al.degraded };
+        break;
+      }
+      case "stories":
+        result = await purgeExpiredStories(now);
+        break;
+      case "time_capsules":
+        result = { count: await processDueTimeCapsules(), degraded: false };
+        break;
+      case "dating_pauses":
+        result = { count: await processDueDatingPauses(), degraded: false };
+        break;
+      case "legal_holds":
+        result = await processExpiredLegalHolds(now);
+        break;
+      case "dsar_slas":
+        result = await processDsarSlas(now);
+        break;
+      case "retention_policies":
+        result = await processRetentionPolicies(now);
+        break;
+    }
+    const status = result.degraded ? "degraded" : "ok";
+    await db
+      .prepare("UPDATE ecosystem_job_runs SET finished_at=?,status=?,processed=? WHERE id=?")
+      .bind(nowIso(), status, result.count, id)
+      .run();
+    return { worker, processed: result.count, status };
+  } catch (error) {
+    const code = error instanceof Error ? error.name.slice(0, 80) : "unknown";
+    await db
+      .prepare("UPDATE ecosystem_job_runs SET finished_at=?,status='failed',error_code=? WHERE id=?")
+      .bind(nowIso(), code, id)
+      .run()
+      .catch(() => {});
+    return { worker, processed: 0, status: "failed" };
   }
 }
 

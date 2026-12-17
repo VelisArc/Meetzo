@@ -155,6 +155,28 @@ export default function EcosystemPage() {
         </div>
       )}
 
+      {/* Connected Ecosystem Portals */}
+      <div className="mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {[
+          { label: "Creator Hub", href: "/marketplace/creators" },
+          { label: "Virtual Wallet", href: "/wallet" },
+          { label: "Couple Space", href: "/couple" },
+          { label: "Meetup Concierge", href: "/meetups" },
+          { label: "Date Safety Plan", href: "/safety/plan" },
+          { label: "Data & DSARs", href: "/settings/data" },
+        ].map((portal) => (
+          <button
+            key={portal.href}
+            type="button"
+            onClick={() => router.push(portal.href)}
+            className="p-3.5 rounded-xl bg-white border border-primary/10 hover:border-primary/40 hover:shadow-sm text-left transition-all"
+          >
+            <p className="text-sm font-semibold text-primary">{portal.label}</p>
+            <p className="text-xs text-primary/50 mt-0.5">{portal.href}</p>
+          </button>
+        ))}
+      </div>
+
       {/* Footer Info */}
       <div className="mt-12 p-6 rounded-2xl bg-primary/5 border border-primary/10">
         <h3 className="font-semibold text-primary mb-3 flex items-center gap-2">

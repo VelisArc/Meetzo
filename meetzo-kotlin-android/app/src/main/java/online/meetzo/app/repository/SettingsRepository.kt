@@ -170,4 +170,20 @@ class SettingsRepository @Inject constructor() : BaseRepository() {
 
     suspend fun getFeatureFlags(): Result<Map<String, JsonElement>> =
         safeApiCall("Failed to load feature flags") { api.getFeatureFlags() }
+
+    // Data Governance & DSAR
+    suspend fun getConsentPreferences(): Result<Map<String, JsonElement>> =
+        safeApiCall("Failed to load consent preferences") { api.getConsentPreferences() }
+
+    suspend fun getConsentHistory(limit: Int = 50, offset: Int = 0): Result<List<ConsentHistoryItemDto>> =
+        safeApiCall("Failed to load consent history") { api.getConsentHistory(limit, offset) }.map { it.history }
+
+    suspend fun getDsarRequests(limit: Int = 20, offset: Int = 0): Result<List<DsarRequestDto>> =
+        safeApiCall("Failed to load data requests") { api.getDsarRequests(limit, offset) }.map { it.requests }
+
+    suspend fun submitDsarRequest(requestType: String, format: String = "json"): Result<DsarSubmitResponse> =
+        safeApiCall("Could not submit data request") { api.submitDsarRequest(SubmitDsarRequest(requestType, format)) }
+
+    suspend fun withdrawDsarRequest(id: String): Result<Unit> =
+        safeUnitCall("Could not withdraw request") { api.withdrawDsarRequest(id) }
 }

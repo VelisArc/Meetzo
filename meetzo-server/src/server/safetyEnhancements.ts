@@ -7,6 +7,7 @@ import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso, safeEqual } from "../shared/common.js";
 import { requireAdminAccess } from "./adminAccess.js";
 import { sendTransactionalEmail } from "./mailer.js";
+import { appendConsentHistory } from "./dataGovernance.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
@@ -521,6 +522,12 @@ export async function handleUpdateConsent(c: Ctx): Promise<Response> {
   const deniedAt = status === "denied" ? now : null;
   const withdrawnAt = status === "withdrawn" ? now : null;
 
+  // Capture the previous status before the upsert so the governance ledger can
+  // record an accurate transition. A missing row means "no prior choice".
+  const previous = await getDB().prepare(
+    "SELECT status FROM consent_records WHERE uid = ? AND consent_type = ?"
+  ).bind(auth.uid, consentType).first<{ status: string }>();
+
   await getDB().prepare(`
     INSERT INTO consent_records (id, uid, consent_type, status, version, granted_at, denied_at, withdrawn_at, expires_at, ip_address, user_agent, jurisdiction, metadata_json, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -537,6 +544,24 @@ export async function handleUpdateConsent(c: Ctx): Promise<Response> {
     grantedAt, deniedAt, withdrawnAt,
     hasExpiry ? expiresAt ?? null : null, null, null, 'global', JSON.stringify(metadata), now, now,
     hasExpiry ? 1 : 0).run();
+
+  // Append the transition to the append-only governance ledger and keep the
+  // denormalized consent_preferences row in sync. Failure here must not break
+  // the consent write itself, but it is logged so the gap is visible.
+  try {
+    await appendConsentHistory(
+      auth.uid,
+      consentType,
+      previous?.status ?? null,
+      status,
+      version,
+      "user_action",
+      auth.uid,
+      { expiresAt: hasExpiry ? expiresAt ?? null : undefined },
+    );
+  } catch (historyError) {
+    console.error("consent history append failed:", historyError instanceof Error ? historyError.name : "unknown");
+  }
 
   return json({ ok: true });
 }

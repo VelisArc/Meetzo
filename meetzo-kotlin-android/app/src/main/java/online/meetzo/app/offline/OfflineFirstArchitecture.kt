@@ -47,6 +47,15 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import online.meetzo.app.MeetzoApplication
 import online.meetzo.app.networking.ApiClient
+import online.meetzo.app.networking.apis.UserApiService
+import online.meetzo.app.networking.apis.MatchApiService
+import online.meetzo.app.networking.apis.SettingsApiService
+import online.meetzo.app.networking.apis.UserApiService.SwipeRequest
+import online.meetzo.app.networking.apis.UserApiService.UpdateProfileRequest
+import online.meetzo.app.networking.apis.MatchApiService.MarkMatchMessagesReadRequest
+import online.meetzo.app.networking.apis.SettingsApiService.PrivacyControlCenterRequest
+import online.meetzo.app.networking.apis.SettingsApiService.UserPreferences
+import online.meetzo.app.socket.ChatSocketManager
 import online.meetzo.app.repository.AuthRepository
 import online.meetzo.app.repository.BaseRepository
 import online.meetzo.app.utils.AppPreferences
@@ -630,9 +639,124 @@ class SyncEngine(
     }
 
     private suspend fun executeOperation(operation: PendingOperation): Boolean {
-        // Execute the actual API call based on operation type and entity
-        // This would dispatch to the appropriate API service
-        return true // Placeholder
+        return try {
+            when (operation.entityType) {
+                EntityType.USER_PROFILE -> {
+                    val request = mobileJson.decodeFromString(operation.payload, UpdateProfileRequest.serializer())
+                    val response = apiClient.userApi().updateProfile(request)
+                    response.isSuccessful
+                }
+                EntityType.MESSAGES -> {
+                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
+                    when (operation.operation) {
+                        OperationType.CREATE -> {
+                            // Send via WebSocket if authenticated; else requeue
+                            val matchId = payload.jsonObject.getString("matchId")
+                            val targetUid = payload.jsonObject.optString("targetUid").takeIf { it.isNotEmpty() }
+                            val content = payload.jsonObject.getString("content")
+                            val type = payload.jsonObject.getString("type")
+                            val mediaUrl = payload.jsonObject.optString("mediaUrl").takeIf { it.isNotEmpty() }
+                            val replyTo = payload.jsonObject.optString("replyTo").takeIf { it.isNotEmpty() }
+                            val clientMessageId = payload.jsonObject.optString("messageId").takeIf { it.isNotEmpty() }
+
+                            val socketManager = ChatSocketManager.getInstance()
+                            if (socketManager.isAuthenticated.value && socketManager.authenticatedUid != null) {
+                                val result = socketManager.sendMessage(
+                                    matchId = matchId,
+                                    targetUid = targetUid ?: "",
+                                    content = content,
+                                    replyTo = replyTo,
+                                    clientMessageId = clientMessageId,
+                                    expectedSenderUid = socketManager.authenticatedUid
+                                )
+                                result.isSuccess
+                            } else {
+                                // WebSocket not ready, will retry when connection restores
+                                false
+                            }
+                        }
+                        OperationType.UPDATE -> {
+                            // mark read via REST
+                            val matchId = payload.jsonObject.getString("matchId")
+                            val response = apiClient.matchApi().markMessagesRead(MarkMatchMessagesReadRequest(matchId = matchId))
+                            response.isSuccessful
+                        }
+                        else -> false
+                    }
+                }
+                EntityType.SWIPES -> {
+                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
+                    val targetUid = payload.jsonObject.getString("targetUid")
+                    val action = payload.jsonObject.getString("action")
+                    val response = apiClient.userApi().swipe(SwipeRequest(targetUid = targetUid, action = action))
+                    response.isSuccessful
+                }
+                EntityType.LIKES -> {
+                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
+                    val toUid = payload.jsonObject.getString("toUid")
+                    val isSuperLike = payload.jsonObject.getBoolean("isSuperLike")
+                    // Uses swipe endpoint with super_like action
+                    val response = apiClient.userApi().swipe(SwipeRequest(targetUid = toUid, action = if (isSuperLike) "super_like" else "like"))
+                    response.isSuccessful
+                }
+                EntityType.SETTINGS -> {
+                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
+                    // Each key in the payload is a setting to update
+                    var allOk = true
+                    for ((key, value) in payload.jsonObject) {
+                        val response = apiClient.settingsApi().updatePrivacyControlCenter(PrivacyControlCenterRequest(
+                            preferences = UserPreferences(
+                                isDiscoverable = if (key == "discoverable") value.jsonPrimitive.boolean else null,
+                                locationVisibility = if (key == "locationVisibility") value.jsonPrimitive.content else null,
+                                chatRetentionDays = if (key == "chatRetentionDays") value.jsonPrimitive.int else null
+                            )
+                        ))
+                        allOk = allOk && response.isSuccessful
+                    }
+                    allOk
+                }
+                EntityType.PREFERENCES -> {
+                    // Similar to SETTINGS but for preferences
+                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
+                    var allOk = true
+                    for ((key, value) in payload.jsonObject) {
+                        // preferences endpoint uses updatePrivacyControlCenter
+                        val response = apiClient.settingsApi().updatePrivacyControlCenter(PrivacyControlCenterRequest(
+                            preferences = UserPreferences(
+                                isDiscoverable = if (key == "isDiscoverable") value.jsonPrimitive.boolean else null,
+                                locationVisibility = if (key == "locationVisibility") value.jsonPrimitive.content else null,
+                                chatRetentionDays = if (key == "chatRetentionDays") value.jsonPrimitive.int else null
+                            )
+                        ))
+                        allOk = allOk && response.isSuccessful
+                    }
+                    allOk
+                }
+                EntityType.NOTIFICATIONS -> {
+                    // Notification read is local-only, no server sync needed
+                    true
+                }
+                EntityType.MATCHES -> {
+                    // Matches are fetched from server, not pushed
+                    true
+                }
+                EntityType.MOMENTS -> {
+                    // Moments sync via separate endpoints if needed
+                    true
+                }
+                EntityType.PURCHASES -> {
+                    // Purchases validated via receipt endpoint
+                    true
+                }
+                else -> {
+                    Log.w(TAG, "executeOperation: no dispatch for ${operation.entityType}")
+                    true // Non-critical entities succeed locally
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "executeOperation failed for ${operation.entityType}", e)
+            false
+        }
     }
 
     private suspend fun processPendingQueue() {
