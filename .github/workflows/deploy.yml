@@ -1,0 +1,181 @@
+name: Auto Deploy (Cloudflare Pages & VM API)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "meetzo-web/**"
+      - "meetzo-server/**"
+      - "tools/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which target to deploy"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - web
+          - server
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      server: ${{ steps.filter.outputs.server }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Determine deploy targets
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            target="${{ inputs.target }}"
+            if [ "$target" = "both" ] || [ "$target" = "web" ]; then
+              echo "web=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "web=false" >> "$GITHUB_OUTPUT"
+            fi
+            if [ "$target" = "both" ] || [ "$target" = "server" ]; then
+              echo "server=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "server=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          before="${{ github.event.before }}"
+          if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed=$(git diff --name-only "$before" "${{ github.sha }}")
+          echo "Changed files:"
+          echo "$changed"
+
+          if echo "$changed" | grep -qE '^(meetzo-web/|tools/|package\.json$|package-lock\.json$|\.github/workflows/deploy\.yml$)'; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if echo "$changed" | grep -qE '^(meetzo-server/|tools/|package\.json$|package-lock\.json$|\.github/workflows/deploy\.yml$)'; then
+            echo "server=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "server=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meetzo-web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: meetzo-web
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Type check web
+        working-directory: meetzo-web
+        run: npm run typecheck
+
+      - name: Build static export
+        working-directory: meetzo-web
+        run: npm run build:static
+        env:
+          NEXT_PUBLIC_SITE_URL: https://meetzo.online
+          NEXT_PUBLIC_APP_URL: https://meetzo.online
+          NEXT_PUBLIC_API_URL: https://api.meetzo.online
+          NEXT_PUBLIC_SOCKET_URL: wss://api.meetzo.online/chat
+          NEXT_PUBLIC_RAZORPAY_KEY_ID: ${{ secrets.NEXT_PUBLIC_RAZORPAY_KEY_ID }}
+          NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY }}
+
+      - name: Verify exported pages
+        working-directory: meetzo-web
+        run: |
+          test -d out || { echo "out/ missing"; exit 1; }
+          count=$(find out -name '*.html' | wc -l)
+          echo "Exported $count html pages"
+          [ "$count" -gt 200 ] || { echo "Only $count pages exported — aborting deploy"; exit 1; }
+          for l in en es hi ar; do
+            test -f "out/$l.html" || test -d "out/$l" || { echo "Missing locale /$l"; exit 1; }
+          done
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 pages deploy meetzo-web/out \
+            --project-name=meetzo-web \
+            --branch=main \
+            --commit-hash="${{ github.sha }}" \
+            --commit-dirty=true
+
+  deploy-server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-server
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meetzo-server/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: meetzo-server
+        run: npm ci --no-audit --no-fund
+
+      - name: Type check server
+        working-directory: meetzo-server
+        run: npm run typecheck
+
+      - name: Build server
+        working-directory: meetzo-server
+        run: npm run build
+
+      - name: Deploy to Oracle VM via SSH
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 15 -H "$VM_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=20 "${VM_USER}@${VM_HOST}" \
+            "REF=origin/main bash /opt/meetzo/repo/tools/deploy-api.sh"
+
+      - name: Verify public API readiness
+        run: |
+          curl -fsS --max-time 15 https://api.meetzo.online/readyz
+          echo ""
