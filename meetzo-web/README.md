@@ -67,8 +67,9 @@ npm run migrate
 
 ## Deployment
 
-- **Backend API & Chat Server:** `cd meetzo-server && npm run build && npm start`
-- **Next.js Web App:** Deploy the `npm run build:static` output (`out/`) to Cloudflare Pages, or run any Node host with environment variables set from `.env`.
+- **Automatic (GitHub Actions):** Pushes to `main` touching `meetzo-web/**` run `.github/workflows/deploy.yml` (`deploy-web`), which type-checks, lints, builds `npm run build:static`, verifies 200+ exported HTML pages, and deploys `out/` to Cloudflare Pages (`meetzo-web`).
+- **Manual fallback:** Run `bash tools/deploy-web.sh` from the repo root (or `npm run build:static` and deploy `out/` with Wrangler).
+- **Backend API & Chat Server:** Auto-deployed via `.github/workflows/deploy.yml` (`deploy-server` -> `tools/deploy-api.sh` on the VM), or manually via `cd meetzo-server && npm run build && npm start`.
 
 ## Telegram chat bot
 

@@ -1,7 +1,7 @@
-# Meetzo Ecosystem Expansion - Deployment Checklist
+# Meetzo Deployment Checklist
 
-**Version:** 2.33.0  
-**Date:** December 3, 2026
+**Version:** 2.35.7  
+**Date:** December 17, 2026
 
 ---
 
@@ -67,51 +67,29 @@
 
 ## Deployment Steps
 
-### Step 1: Staging Deployment
+### Step 1: Automatic Deployment via GitHub Actions (Recommended)
+Push to `main` (or trigger **Actions → Auto Deploy (Cloudflare Pages & VM API) → Run workflow**):
+- `deploy-web` runs typecheck, lint, `npm run build:static`, verifies 200+ HTML pages, and deploys `meetzo-web/out` to Cloudflare Pages (`meetzo-web`).
+- `deploy-server` runs typecheck + build, SSHs to the VM (`92.4.79.213`), executes `REF=origin/main bash /opt/meetzo/repo/tools/deploy-api.sh` (which snapshots SQLite + `.env`, pulls `origin/main`, builds, runs migrations & self-tests, restarts `meetzo.service`, and verifies `/readyz`).
+
+### Step 2: Manual Production Backend Deployment (VM Fallback)
 ```bash
-# 1. Switch to staging branch or set staging env
-git checkout staging
-git pull origin staging
-
-# 2. Run migration on staging DB
-npm run migrate
-
-# 3. Restart staging server
-pm2 restart meetzo-staging
-
-# 4. Run smoke tests
-npm run test:smoke
+ssh -i keys/server/meetzo-vm-key.pem ubuntu@92.4.79.213
+cd /opt/meetzo/repo
+bash tools/deploy-api.sh
 ```
 
-### Step 2: Production Deployment
+### Step 3: Web Deployment Fallback (Cloudflare Pages)
 ```bash
-# 1. Switch to production branch
-git checkout main
-git pull origin main
-
-# 2. Run migration on production DB
-npm run migrate
-
-# 3. Build production server
-npm run build
-
-# 4. Restart production server
-pm2 restart meetzo
-
-# 5. Monitor logs
-pm2 logs meetzo
+# Automatic via .github/workflows/deploy.yml on push to main.
+# Manual fallback from workstation:
+bash tools/deploy-web.sh
 ```
 
-### Step 3: Web Deployment (Cloudflare Pages)
-```bash
-# The web app uses static export, which doesn't need server changes
-# Just ensure API calls point to api.meetzo.online
-```
-
-### Step 4: Mobile App Update
-```bash
-# No mobile app binary changes required
-# All new features available via API
+### Step 4: Mobile App Update (Local Build)
+```powershell
+cd meetzo-kotlin-android
+.\gradlew :app:bundleRelease
 ```
 
 ---
@@ -119,10 +97,10 @@ pm2 logs meetzo
 ## Post-Deployment Verification
 
 ### Health Checks
-- [ ] `/health` endpoint responding
-- [ ] Database connections active
-- [ ] WebSocket connections working
-- [ ] New endpoints returning correct data
+- [ ] `https://api.meetzo.online/readyz` and `/api/health` return `200 OK` with expected `version` (`2.35.7`)
+- [ ] `sudo systemctl status meetzo.service` active on VM
+- [ ] WebSocket connections working on `wss://api.meetzo.online/chat`
+- [ ] Cloudflare Pages `https://meetzo.online` serving latest commit
 
 ### Feature Verification
 - [ ] Users can browse virtual gifts
@@ -145,21 +123,14 @@ pm2 logs meetzo
 If issues are detected:
 
 ```bash
-# 1. Identify the issue
-tail -f /var/log/meetzo/*.log
+# 1. Check service logs on the VM
+sudo journalctl -u meetzo.service -n 50 --no-pager
 
-# 2. Stop the server
-pm2 stop meetzo
+# 2. Roll back to a previous commit using tools/deploy-api.sh
+cd /opt/meetzo/repo
+REF=<previous-good-sha> bash tools/deploy-api.sh
 
-# 3. Restore previous version
-git checkout HEAD~1
-npm run build
-
-# 4. Restore previous database state (if schema changes)
-# This depends on your backup strategy
-
-# 5. Restart server
-pm2 start dist/index.js
+# 3. Restore previous database/env snapshot from /opt/meetzo/deploy-backups/ if needed
 ```
 
 ---

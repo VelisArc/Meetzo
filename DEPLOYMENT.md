@@ -6,7 +6,7 @@ Meetzo production deployment is architected around:
 - **Web Application (`meetzo-web`)**: Next.js 15 built as a **static export** (`npm run build:static`) and served by **Cloudflare Pages** at `https://meetzo.online`. There is no Node runtime behind `meetzo.online`: every request the browser makes goes to `api.meetzo.online` through `getApiUrl()`.
 - **Android Application (`meetzo-kotlin-android`)**: native Kotlin + Jetpack Compose app connecting to `api.meetzo.online`.
 
-> **⚠️ Android status:** `meetzo-kotlin-android/` is the current Android app. `meetzo-mobile/` (Next.js + Capacitor) was retired and removed. Sections below that mention Capacitor, `meetzo-mobile/...`, iOS, or old E2EE key handling describe the retired app — do **not** follow them for the current Android client. Use [`meetzo-kotlin-android/README.md`](./meetzo-kotlin-android/README.md) and [`.github/workflows/android-build.yml`](./.github/workflows/android-build.yml) instead.
+> **⚠️ Android status:** `meetzo-kotlin-android/` is the current Android app. `meetzo-mobile/` (Next.js + Capacitor) was retired and removed. Sections below that mention Capacitor, `meetzo-mobile/...`, iOS, or old E2EE key handling describe the retired app — do **not** follow them for the current Android client. Use [`meetzo-kotlin-android/README.md`](./meetzo-kotlin-android/README.md) for local Gradle APK/AAB builds instead (CI Android builds were retired in favor of local builds).
 
 ---
 
@@ -26,9 +26,24 @@ Meetzo production deployment is architected around:
 
 ## Step 1: Deploy Backend Server (`meetzo-server`)
 
-The API runs on the VM as the `meetzo.service` systemd unit, from
-`/opt/meetzo/repo/meetzo-server`, with `dist/index.mjs` as its entry point. To
-ship a new build, run the deploy script **on the VM**:
+The API runs on the VM (`92.4.79.213`) as the `meetzo.service` systemd unit, from
+`/opt/meetzo/repo/meetzo-server`, with `dist/index.mjs` as its entry point.
+
+### Automatic deployment (GitHub Actions)
+
+Pushes to `main` touching `meetzo-server/**`, `tools/**`, `package.json`,
+`package-lock.json`, or `.github/workflows/deploy.yml` trigger the `deploy-server`
+job in [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml):
+
+1. Installs dependencies, type-checks (`npm run typecheck`), and builds (`npm run build`) on GitHub Actions.
+2. Connects to the VM over SSH using `VM_HOST`, `VM_USER`, and `VM_SSH_KEY` repository secrets.
+3. Runs `REF=origin/main bash /opt/meetzo/repo/tools/deploy-api.sh` on the VM and verifies `https://api.meetzo.online/readyz`.
+
+You can also trigger it manually from GitHub → **Actions** → **Auto Deploy (Cloudflare Pages & VM API)** → **Run workflow**.
+
+### Manual deployment on the VM
+
+To ship a new build directly from the VM:
 
 ```bash
 ssh -i <key> ubuntu@<vm>
@@ -140,8 +155,21 @@ For the complete list (OTP email, web push, admin UIDs, Telegram bot), copy [`me
 
 ## Step 3: Deploy the web app (Cloudflare Pages)
 
-`meetzo.online` is a Cloudflare Pages site serving the static export. Build and
-deploy the export, not the SSR bundle:
+`meetzo.online` is a Cloudflare Pages site (`meetzo-web`) serving the static export.
+
+### Automatic deployment (GitHub Actions — primary)
+
+Pushes to `main` touching `meetzo-web/**`, `tools/**`, `package.json`,
+`package-lock.json`, or `.github/workflows/deploy.yml` trigger the `deploy-web`
+job in [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml):
+
+1. Runs `npm ci --legacy-peer-deps`, `npm run typecheck`, and `npm run build:static` (including `eslint --max-warnings=0`) with production `NEXT_PUBLIC_*` variables (`NEXT_PUBLIC_RAZORPAY_KEY_ID` and `NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY` from GitHub Secrets).
+2. Verifies `meetzo-web/out` contains 200+ HTML pages and the core locale roots (`en`, `es`, `hi`, `ar`).
+3. Deploys `meetzo-web/out` directly to Cloudflare Pages (`--project-name=meetzo-web --branch=main`) via Wrangler v4 using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+### Manual deployment fallback (`tools/deploy-web.sh`)
+
+Build and deploy the export manually if needed, not the SSR bundle:
 
 ```bash
 bash tools/deploy-web.sh        # build + upload + deploy
@@ -561,8 +589,8 @@ If realtime issues appear after a deploy:
 Release-ready:
 
 - Node-hosted API + WebSocket chat behind nginx/Cloudflare (`api.meetzo.online`)
-- Web app as a Cloudflare Pages static export (`meetzo.online`)
-- Android build via Capacitor 7 (`meetzo-mobile/android`)
+- Web app as a Cloudflare Pages static export (`meetzo.online`) via GitHub Actions auto-deploy
+- Native Android app built locally via Gradle (`meetzo-kotlin-android/`)
 
 Not release-ready:
 

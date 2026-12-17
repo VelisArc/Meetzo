@@ -60,7 +60,7 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 
 ## 🌐 Web-specific development rules (`meetzo-web/`)
 
-1. **Deployment:** `meetzo.online` is served by **Cloudflare Pages** from the static export in `meetzo-web/out`. A push to `main` does not upload it by itself — the Pages build has to succeed (`npm run web:build:static`) and the deploy comes from Pages; if that build throws a prerender error the site silently keeps serving the last good build.
+1. **Deployment:** `meetzo.online` is served by **Cloudflare Pages** from the static export in `meetzo-web/out`. Pushes to `main` touching `meetzo-web/**` trigger the `deploy-web` job in `.github/workflows/deploy.yml`, which runs `npm run typecheck` and `npm run build:static` (`eslint` + static export), verifies 200+ exported HTML pages, and uploads `meetzo-web/out` via Wrangler (the native Pages GitHub App integration is not relied upon). Similarly, pushes touching `meetzo-server/**` trigger `deploy-server` to run `tools/deploy-api.sh` on the Oracle VM.
 2. **CORS:** Keep CORS consistent with the clients that call the API. The web origin is primary; `capacitor://localhost` only remains for old installed Capacitor builds until they are fully retired.
 
 ---

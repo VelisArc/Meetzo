@@ -4,6 +4,7 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## v2.35.7 (2026-12-16)
 
+- **CI/CD Auto-Deploy (2026-12-17):** Added `.github/workflows/deploy.yml` to automatically deploy `meetzo-web` static exports to **Cloudflare Pages** (`deploy-web` via Wrangler v4) and `meetzo-server` to the **Oracle VM** (`deploy-server` over SSH running `tools/deploy-api.sh`), connected the VM read-only deploy key (`meetzo-vm-readonly`), and removed `.github/workflows/android-build.yml` in favor of local Gradle Android builds.
 - Added **Connection Intelligence** (`/connection-intelligence` on web + native Android screen) and **Travel Mode & Safety** (`/travel` on web + native Android screen, migration `0147_ecosystem_expansion_v3.sql`), with full 20-locale translations and compatibility report drawer in chat.
 - Upgraded **AI Personality** (`/api/personality/*`) with Big Five 15-item scoring, MBTI inference, and deterministic insight generation.
 - Fixed Mobile Ecosystem & Expansion APIs (`mobileEcosystem.ts`, `mobileEcosystemExpansion.ts`, `MobileApiService.kt`, `MobileRepository.kt`): real DB-backed analytics, location intelligence, persisted device security & cross-device sync preferences, semver parsing (`v2.x`), camelCase scheduled push responses, and aligned Android Retrofit DTOs.
