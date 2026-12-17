@@ -3780,10 +3780,11 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       // but detached with the same unlinkable stand-in as the other ledgers.
       db.prepare("DELETE FROM consent_history WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM consent_preferences WHERE uid = ?").bind(auth.uid),
-      db.prepare("DELETE FROM dsar_communications WHERE dsar_id IN (SELECT id FROM dsar_requests WHERE uid = ?)").bind(auth.uid),
+      db.prepare("DELETE FROM dsar_communications WHERE sender_uid = ? OR recipient_uid = ? OR dsar_id IN (SELECT id FROM dsar_requests WHERE uid = ?)").bind(auth.uid, auth.uid, auth.uid),
       db.prepare("DELETE FROM dsar_requests WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM data_export_jobs WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM legal_hold_entities WHERE entity_type = 'user' AND entity_id = ?").bind(auth.uid),
+      db.prepare("UPDATE processing_register SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, auth.uid),
       db.prepare("UPDATE compliance_audit_log SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, auth.uid),
       db.prepare("UPDATE compliance_audit_log SET target_uid = ? WHERE target_uid = ?").bind(erasedUid, auth.uid),
       db.prepare("DELETE FROM safety_pattern_alerts WHERE target_uid = ? OR source_uid = ? OR assigned_moderator_uid = ?").bind(auth.uid, auth.uid, auth.uid),

@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "Du lịch: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "Du lịch: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang",
+    "description": "Trang bạn đang tìm không tồn tại hoặc đã được di chuyển. Hãy quay lại đúng hướng nhé.",
+    "discover": "Khám phá mọi người",
+    "popular": "Trang phổ biến",
+    "linkDiscover": "Khám phá",
+    "linkMoments": "Khoảnh khắc",
+    "linkPremium": "Premium",
+    "linkProfile": "Hồ sơ"
   }
 }

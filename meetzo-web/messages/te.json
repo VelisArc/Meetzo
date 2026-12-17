@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "ప్రయాణం: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "ప్రయాణం: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "పేజీ కనుగొనబడలేదు",
+    "description": "మీరు వెతుకుతున్న పేజీ లేదు లేదా తరలించబడింది. మిమ్మల్ని తిరిగి సరైన మార్గంలోకి తీసుకెళ్దాం.",
+    "discover": "వ్యక్తులను కనుగొనండి",
+    "popular": "ప్రముఖ పేజీలు",
+    "linkDiscover": "కనుగొనండి",
+    "linkMoments": "క్షణాలు",
+    "linkPremium": "ప్రీమియం",
+    "linkProfile": "ప్రొఫైల్"
   }
 }

@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "Seyahat: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "Seyahat: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "Sayfa bulunamadı",
+    "description": "Aradığınız sayfa mevcut değil veya taşınmış. Sizi tekrar doğru yola yönlendirelim.",
+    "discover": "İnsanları keşfet",
+    "popular": "Popüler sayfalar",
+    "linkDiscover": "Keşfet",
+    "linkMoments": "Anlar",
+    "linkPremium": "Premium",
+    "linkProfile": "Profil"
   }
 }

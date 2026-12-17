@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "ভ্রমণ: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "ভ্রমণ: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "পৃষ্ঠাটি পাওয়া যায়নি",
+    "description": "আপনি যে পৃষ্ঠাটি খুঁজছেন তা নেই বা সরানো হয়েছে। আসুন আপনাকে সঠিক পথে ফিরিয়ে নিয়ে যাই।",
+    "discover": "মানুষ খুঁজুন",
+    "popular": "জনপ্রিয় পৃষ্ঠাসমূহ",
+    "linkDiscover": "খুঁজুন",
+    "linkMoments": "মুহূর্ত",
+    "linkPremium": "প্রিমিয়াম",
+    "linkProfile": "প্রোফাইল"
   }
 }

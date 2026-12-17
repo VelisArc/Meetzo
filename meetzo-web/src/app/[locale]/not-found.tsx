@@ -7,13 +7,13 @@ import { useTranslations } from "next-intl";
  */
 export default function NotFound() {
   const t = useTranslations("notFound");
-  const popularLinks = t.raw("popularLinks") as Array<{ label: string; href: string }> || [
-    { label: "Discover", href: "/" },
-    { label: "Moments", href: "/moments" },
-    { label: "Premium", href: "/premium" },
-    { label: "Profile", href: "/profile" },
+  const popularLinks = [
+    { label: t("linkDiscover"), href: "/" },
+    { label: t("linkMoments"), href: "/moments" },
+    { label: t("linkPremium"), href: "/premium" },
+    { label: t("linkProfile"), href: "/profile" },
   ];
-  
+
   return (
     <div className="flex-1 flex items-center justify-center p-6">
       <div className="max-w-md w-full text-center space-y-8">

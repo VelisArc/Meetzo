@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "여행: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "여행: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "페이지를 찾을 수 없습니다",
+    "description": "찾으시는 페이지가 존재하지 않거나 이동되었습니다. 다시 원래 경로로 돌아가세요.",
+    "discover": "사람 찾기",
+    "popular": "인기 페이지",
+    "linkDiscover": "둘러보기",
+    "linkMoments": "모멘트",
+    "linkPremium": "프리미엄",
+    "linkProfile": "프로필"
   }
 }

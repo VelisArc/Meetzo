@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "เดินทาง: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "เดินทาง: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "ไม่พบหน้านี้",
+    "description": "ไม่มีหน้าที่คุณกำลังค้นหาหรือถูกย้ายไปแล้ว กลับไปยังเส้นทางหลักกันเถอะ",
+    "discover": "ค้นหาผู้คน",
+    "popular": "หน้ายอดนิยม",
+    "linkDiscover": "ค้นพบ",
+    "linkMoments": "โมเมนต์",
+    "linkPremium": "พรีเมียม",
+    "linkProfile": "โปรไฟล์"
   }
 }

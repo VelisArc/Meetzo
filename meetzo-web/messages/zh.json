@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "旅行： No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "旅行： No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "页面未找到",
+    "description": "您访问的页面不存在或已被移动。让我们带您回到正轨。",
+    "discover": "探索用户",
+    "popular": "热门页面",
+    "linkDiscover": "探索",
+    "linkMoments": "动态",
+    "linkPremium": "会员",
+    "linkProfile": "个人资料"
   }
 }

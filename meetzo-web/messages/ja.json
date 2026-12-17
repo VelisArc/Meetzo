@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "旅行： No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "旅行： No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "ページが見つかりません",
+    "description": "お探しのページは存在しないか、移動された可能性があります。元の場所へ戻りましょう。",
+    "discover": "新しい出会いを探す",
+    "popular": "人気のページ",
+    "linkDiscover": "探す",
+    "linkMoments": "モーメント",
+    "linkPremium": "プレミアム",
+    "linkProfile": "プロフィール"
   }
 }

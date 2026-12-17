@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "وضع السفر: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "وضع السفر: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "الصفحة غير موجودة",
+    "description": "الصفحة التي تبحث عنها غير موجودة أو تم نقلها. دعنا نعيدك إلى المسار الصحيح.",
+    "discover": "اكتشف الأشخاص",
+    "popular": "الصفحات الشائعة",
+    "linkDiscover": "اكتشف",
+    "linkMoments": "اللحظات",
+    "linkPremium": "بريميوم",
+    "linkProfile": "الملف الشخصي"
   }
 }

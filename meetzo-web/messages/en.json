@@ -6448,5 +6448,15 @@
     "noDiscoverMembers": "No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "Page Not Found",
+    "description": "The page you're looking for doesn't exist or has been moved. Let's get you back on track.",
+    "discover": "Discover People",
+    "popular": "Popular Pages",
+    "linkDiscover": "Discover",
+    "linkMoments": "Moments",
+    "linkPremium": "Premium",
+    "linkProfile": "Profile"
   }
 }

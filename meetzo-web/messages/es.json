@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "Viaje: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "Viaje: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "description": "La página que buscas no existe o se ha movido. Volvamos al camino correcto.",
+    "discover": "Descubrir personas",
+    "popular": "Páginas populares",
+    "linkDiscover": "Descubrir",
+    "linkMoments": "Momentos",
+    "linkPremium": "Premium",
+    "linkProfile": "Perfil"
   }
 }

@@ -6455,5 +6455,15 @@
     "noDiscoverMembers": "Perjalanan: No members found in this destination yet. Try another city.",
     "discoverVenuesHeading": "Recommended Date Spots",
     "noDiscoverVenues": "Perjalanan: No curated venues listed for this city yet."
+  },
+  "notFound": {
+    "title": "Halaman tidak ditemukan",
+    "description": "Halaman yang Anda cari tidak ada atau telah dipindahkan. Mari kembali ke jalur yang benar.",
+    "discover": "Temukan orang",
+    "popular": "Halaman populer",
+    "linkDiscover": "Jelajahi",
+    "linkMoments": "Momen",
+    "linkPremium": "Premium",
+    "linkProfile": "Profil"
   }
 }
