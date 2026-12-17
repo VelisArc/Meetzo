@@ -1334,7 +1334,7 @@
       {
         "id": "subscriptions",
         "title": "సబ్‌స్క్రిప్షన్‌లు & చెల్లింపులు",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1989,7 +1989,7 @@
     "privacyThree": "కొన్ని పబ్లిక్ పేజీలలో Google AdSense ప్రకటనలు కనిపించవచ్చు. ఉచిత Android ఖాతాల్లో AdMob ప్రకటనలు కనిపించవచ్చు; యాక్టివ్ Premium ప్రకటనలు లేనిది. Settingsలో మీ డేటాను ఎగుమతి చేయండి లేదా ఖాతాను తొలగించండి.",
     "privacyFour": "బ్లాక్, రిపోర్ట్ మరియు అన్‌మ్యాచ్ ఒక ట్యాప్ దూరంలో, ఏ మాడరేషన్ నిర్ణయానికైనా అప్పీల్ చేయవచ్చు.",
     "plansTitle": "ఉచితం ఒక నిజమైన ప్లాన్",
-    "plansLead": "ఉచిత ప్లాన్‌లో రోజుకు 10 లైక్‌లు, నెలకు 1 మ్యాచ్, మీ దేశంలోనే కనుగొనడం, చాట్, ధృవీకరణ ఉంటాయి. Premiumలో అపరిమిత మ్యాచ్‌లు, ప్రపంచవ్యాప్తంగా కనుగొనడం, ప్రకటనలు లేని Android యాప్ ఉంటాయి.",
+    "plansLead": "ఉచిత ప్లాన్‌లో రోజుకు 10 లైక్‌లు, నెలకు 1 మ్యాచ్, ప్రపంచవ్యాప్తంగా కనుగొనడం, చాట్, ధృవీకరణ ఉంటాయి. Premiumలో అపరిమిత మ్యాచ్‌లు మరియు ప్రకటనలు లేని Android యాప్ ఉంటాయి.",
     "plansFreeName": "ఉచితం",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "ప్రతిరోజూ 10 లైక్‌లు",

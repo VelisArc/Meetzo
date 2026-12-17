@@ -183,7 +183,7 @@ object ProfileOptions {
             price = "₹89",
             period = "/week",
             badge = null,
-            features = listOf("Unlimited matches", "Unlimited likes", "See who liked you", "5 Super Likes weekly", "Advanced filters", "Premium badge", "Global discovery across countries", "Ad-free Meetzo app")
+            features = listOf("Unlimited matches", "Unlimited likes", "See who liked you", "5 Super Likes weekly", "Advanced filters", "Premium badge", "Ad-free Meetzo app")
         ),
         PlanSpec(
             id = "premium_monthly",
@@ -191,7 +191,7 @@ object ProfileOptions {
             price = "₹297",
             period = "/month",
             badge = "Best value",
-            features = listOf("Unlimited matches", "Unlimited likes", "See who liked you", "5 Super Likes weekly", "Advanced filters", "Premium badge", "Priority matching", "Global discovery across countries", "Ad-free Meetzo app")
+            features = listOf("Unlimited matches", "Unlimited likes", "See who liked you", "5 Super Likes weekly", "Advanced filters", "Premium badge", "Priority matching", "Ad-free Meetzo app")
         ),
         PlanSpec(
             id = "premium_yearly",
@@ -199,7 +199,7 @@ object ProfileOptions {
             price = "₹2970",
             period = "/year",
             badge = "2 months free",
-            features = listOf("Everything in Monthly", "5 Super Likes weekly", "24-hour profile boost", "Read receipts", "Incognito mode", "Global discovery across countries", "Ad-free Meetzo app")
+            features = listOf("Everything in Monthly", "5 Super Likes weekly", "24-hour profile boost", "Read receipts", "Incognito mode", "Ad-free Meetzo app")
         )
     )
 
@@ -220,7 +220,7 @@ object ProfileOptions {
 
 data class DiscoverFilterState(
     val distance: Int = 50,
-    val anywhere: Boolean = false,
+    val anywhere: Boolean = true,
     val locationTarget: String = "country", // "country" | "location"
     val country: String = "",
     val countries: List<String> = emptyList(),

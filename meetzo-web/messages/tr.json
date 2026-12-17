@@ -91,7 +91,7 @@
     "privacyThree": "Bazı herkese açık sayfalarda Google AdSense reklamları gösterilebilir. Ücretsiz Android hesapları AdMob reklamları görebilir; etkin Premium reklamsızdır. Ayarlar’dan verilerinizi dışa aktarabilir veya hesabınızı silebilirsiniz.",
     "privacyFour": "Engelle, şikayet et ve eşleşmeyi bitir tek dokunuş uzakta; her moderasyon kararına itiraz edebilirsin.",
     "plansTitle": "Ücretsiz gerçek bir plandır",
-    "plansLead": "Ücretsiz planda günde 10 beğeni, ayda 1 eşleşme, kendi ülkenizde keşif, sohbet ve doğrulama bulunur. Premium sınırsız eşleşme, dünya çapında keşif ve reklamsız Android uygulaması sunar.",
+    "plansLead": "Ücretsiz planda günde 10 beğeni, ayda 1 eşleşme, dünya çapında keşif, sohbet ve doğrulama bulunur. Premium sınırsız eşleşme ve reklamsız Android uygulaması sunar.",
     "plansFreeName": "Ücretsiz",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "Her gün 10 beğeni",
@@ -1423,7 +1423,7 @@
       {
         "id": "subscriptions",
         "title": "Abonelikler ve Ödemeler",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",

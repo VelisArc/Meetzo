@@ -643,7 +643,7 @@ export default function PremiumPage() {
                 </tr>
                 <tr>
                   <td className="py-3 px-3 font-medium text-primary">{t("passport")}</td>
-                  <td className="py-3 px-2 text-center text-gray-400">{t("localOnly")}</td>
+                  <td className="py-3 px-2 text-center text-emerald-600 font-bold">{t("anyCountry")}</td>
                   <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50">{t("anyCountry")}</td>
                 </tr>
                 <tr>

@@ -27,7 +27,7 @@ export interface FilterState {
 
 export const defaultFilters: FilterState = {
   distance: 50,
-  anywhere: false,
+  anywhere: true,
   locationTarget: "country",
   country: "",
   countries: [],
@@ -108,6 +108,7 @@ interface FiltersStoreState {
 // survived every restart and permanently hid profiles: the report users made as
 // "the temp filter never goes away".
 const FILTERS_SESSION_KEY = "meetzo-filters";
+const FILTERS_VERSION = 2;
 // The same name was used in localStorage before this change; clearing it on
 // every read is what heals an install that still carries the old copy.
 
@@ -117,7 +118,8 @@ function readStoredFilters(): { filters: FilterState; uid: string | null } | nul
     window.localStorage.removeItem(FILTERS_SESSION_KEY);
     const raw = window.sessionStorage.getItem(FILTERS_SESSION_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { filters?: unknown; uid?: unknown };
+    const parsed = JSON.parse(raw) as { filters?: unknown; uid?: unknown; v?: unknown };
+    if (parsed?.v !== FILTERS_VERSION) return null;
     const source = parsed && typeof parsed === "object" && "filters" in parsed ? parsed.filters : parsed;
     return {
       filters: sanitizeFilters(source as Partial<FilterState> | null),
@@ -131,7 +133,7 @@ function readStoredFilters(): { filters: FilterState; uid: string | null } | nul
 function persistFilters(filters: FilterState, uid: string | null) {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(FILTERS_SESSION_KEY, JSON.stringify({ filters, uid }));
+    window.sessionStorage.setItem(FILTERS_SESSION_KEY, JSON.stringify({ v: FILTERS_VERSION, filters, uid }));
   } catch {
     // Private mode / quota — filters stay in memory.
   }

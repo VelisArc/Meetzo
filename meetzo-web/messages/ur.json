@@ -1334,7 +1334,7 @@
       {
         "id": "subscriptions",
         "title": "سبسکرپشنز اور ادائیگیاں",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1989,7 +1989,7 @@
     "privacyThree": "کچھ عوامی صفحات پر Google AdSense اشتہارات دکھائے جا سکتے ہیں۔ مفت Android اکاؤنٹس کو AdMob اشتہارات دکھائے جا سکتے ہیں؛ فعال Premium اشتہارات سے پاک ہے۔ ترتیبات سے اپنا ڈیٹا برآمد کریں یا اکاؤنٹ حذف کریں۔",
     "privacyFour": "بلاک، رپورٹ اور ان میچ ایک ٹیپ پر ہیں، اور کسی بھی موڈریشن فیصلے کے خلاف اپیل کی جا سکتی ہے۔",
     "plansTitle": "مفت ایک حقیقی پلان ہے",
-    "plansLead": "مفت پلان میں روزانہ 10 لائکس، ماہانہ 1 میچ، اپنے ملک میں دریافت، چیٹ اور تصدیق شامل ہیں۔ Premium میں لامحدود میچز، عالمی دریافت اور اشتہارات سے پاک Android ایپ شامل ہے۔",
+    "plansLead": "مفت پلان میں روزانہ 10 لائکس، ماہانہ 1 میچ، عالمی دریافت، چیٹ اور تصدیق شامل ہیں۔ Premium میں لامحدود میچز اور اشتہارات سے پاک Android ایپ شامل ہے۔",
     "plansFreeName": "مفت",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "ہر روز 10 لائکس",

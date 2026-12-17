@@ -1429,18 +1429,12 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   // cross-selected unrelated countries (filtering "Guinea" also returned
   // "Equatorial Guinea" and "Papua New Guinea"), so match the country part
   // exactly: whole value, or the suffix after the last comma.
-  // A free account is always scoped to the country on its own profile. Ignore
-  // every client-supplied country/global override so old app builds and
-  // direct API requests cannot expose profiles from other countries.
-  const countries = isPremiumActive(me)
-    ? [
-        (url.searchParams.get("country") || "").trim(),
-        ...(url.searchParams.get("countries") || "").split(",").map((v) => v.trim()),
-      ].filter(Boolean).slice(0, 20)
-    : [countryFromLocation(me.location)].filter(Boolean);
-  if (!isPremiumActive(me) && countries.length === 0) {
-    conditions.push("1 = 0");
-  }
+  // Country filtering is opt-in for all tiers; worldwide discovery is the
+  // default when neither `country` nor `countries` is provided.
+  const countries = [
+    (url.searchParams.get("country") || "").trim(),
+    ...(url.searchParams.get("countries") || "").split(",").map((v) => v.trim()),
+  ].filter(Boolean).slice(0, 20);
   if (countries.length > 0) {
     const perCountry = countries.map(() => "(p.location = ? OR p.location LIKE ? ESCAPE '\\' OR p.location LIKE ? ESCAPE '\\')").join(" OR ");
     conditions.push(`(${perCountry})`);

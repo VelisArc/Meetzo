@@ -170,7 +170,7 @@ class UserRepository @Inject constructor() : BaseRepository() {
             userApi.getDiscover(
                 limit = limit,
                 country = if (!filters.anywhere && filters.locationTarget == "country" && filters.country.isNotBlank()) filters.country else null,
-                countries = if (!filters.anywhere && filters.countries.isNotEmpty()) filters.countries.joinToString(",") else null,
+                countries = if (!filters.anywhere && filters.locationTarget == "country" && filters.countries.isNotEmpty()) filters.countries.joinToString(",") else null,
                 verifiedOnly = if (filters.verifiedOnly) true else null,
                 activeRecently = if (filters.activeRecently) true else null,
                 heightMin = if (filters.heightMin > 140) filters.heightMin else null,

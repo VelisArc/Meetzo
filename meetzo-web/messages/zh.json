@@ -91,7 +91,7 @@
     "privacyThree": "部分公开页面可能展示 Google AdSense 广告。免费 Android 账号可能会看到 AdMob 广告；有效 Premium 账号无广告。可在设置中导出数据或删除账号。",
     "privacyFour": "拉黑、举报和解除配对都是一键完成，任何审核决定都可以申诉。",
     "plansTitle": "免费版是实打实的套餐",
-    "plansLead": "免费方案包含每天 10 个赞、每月 1 次匹配、仅限本国的发现、聊天和验证。Premium 提供不限次数的匹配、全球发现和无广告 Android 应用。",
+    "plansLead": "免费方案包含每天 10 个赞、每月 1 次匹配、全球发现、聊天和验证。Premium 提供不限次数的匹配和无广告 Android 应用。",
     "plansFreeName": "免费",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "每天 10 次喜欢",
@@ -1423,7 +1423,7 @@
       {
         "id": "subscriptions",
         "title": "订阅与支付",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",

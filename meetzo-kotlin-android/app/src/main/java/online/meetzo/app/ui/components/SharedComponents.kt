@@ -663,17 +663,9 @@ fun ProfileDetailSheet(
 fun GlobalFilterSheet(
     current: DiscoverFilterState,
     onApply: (DiscoverFilterState) -> Unit,
-    onDismiss: () -> Unit,
-    isPremium: Boolean,
-    ownCountry: String
+    onDismiss: () -> Unit
 ) {
-    val initialState = if (isPremium) current else current.copy(
-        anywhere = false,
-        locationTarget = "country",
-        country = ownCountry,
-        countries = ownCountry.takeIf(String::isNotBlank)?.let(::listOf).orEmpty()
-    )
-    var state by remember(initialState) { mutableStateOf(initialState) }
+    var state by remember(current) { mutableStateOf(current) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -693,80 +685,57 @@ fun GlobalFilterSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Discovery Filters", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = {
-                    state = if (isPremium) DiscoverFilterState() else DiscoverFilterState(
-                        anywhere = false,
-                        locationTarget = "country",
-                        country = ownCountry,
-                        countries = ownCountry.takeIf(String::isNotBlank)?.let(::listOf).orEmpty()
-                    )
-                }) {
+                TextButton(onClick = { state = DiscoverFilterState() }) {
                     Text("Reset")
                 }
             }
 
-            if (isPremium) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Discover Anywhere", fontWeight = FontWeight.Medium)
-                        Text("Ignore distance and country limits", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(checked = state.anywhere, onCheckedChange = { state = state.copy(anywhere = it) })
-                }
-            } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column {
-                    Text("Free plan country", fontWeight = FontWeight.Medium)
-                    Text(
-                        ownCountry.ifBlank { "Set your country in your profile to discover people." },
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text("Upgrade to Premium to discover profiles in other countries.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Discover Anywhere", fontWeight = FontWeight.Medium)
+                    Text("Ignore distance and country limits", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Switch(checked = state.anywhere, onCheckedChange = { state = state.copy(anywhere = it) })
             }
 
             if (!state.anywhere) {
-                if (isPremium) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = state.locationTarget == "country",
-                            onClick = { state = state.copy(locationTarget = "country") },
-                            label = { Text("By Country") }
-                        )
-                        FilterChip(
-                            selected = state.locationTarget == "location",
-                            onClick = { state = state.copy(locationTarget = "location") },
-                            label = { Text("GPS Radius (${state.distance} km)") }
-                        )
-                    }
-                    if (state.locationTarget == "location") {
-                        MeetzoSlider(
-                            value = state.distance.toFloat(),
-                            onValueChange = { state = state.copy(distance = it.toInt()) },
-                            valueRange = 5f..200f
-                        )
-                    } else {
-                        Text("Countries", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ProfileOptions.countries.forEach { country ->
-                                val selected = country in state.countries || state.country == country
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = {
-                                        val updated = if (country in state.countries) state.countries - country else state.countries + country
-                                        state = state.copy(countries = updated, country = updated.firstOrNull().orEmpty())
-                                    },
-                                    label = { Text(country, fontSize = 12.sp) }
-                                )
-                            }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.locationTarget == "country",
+                        onClick = { state = state.copy(locationTarget = "country") },
+                        label = { Text("By Country") }
+                    )
+                    FilterChip(
+                        selected = state.locationTarget == "location",
+                        onClick = { state = state.copy(locationTarget = "location") },
+                        label = { Text("GPS Radius (${state.distance} km)") }
+                    )
+                }
+                if (state.locationTarget == "location") {
+                    MeetzoSlider(
+                        value = state.distance.toFloat(),
+                        onValueChange = { state = state.copy(distance = it.toInt()) },
+                        valueRange = 5f..200f
+                    )
+                } else {
+                    Text("Countries", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ProfileOptions.countries.forEach { country ->
+                            val selected = country in state.countries || state.country == country
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    val updated = if (country in state.countries) state.countries - country else state.countries + country
+                                    state = state.copy(countries = updated, country = updated.firstOrNull().orEmpty())
+                                },
+                                label = { Text(country, fontSize = 12.sp) }
+                            )
                         }
                     }
-                } else {
-                    Text("Discovering only in ${ownCountry.ifBlank { "your country" }}", fontSize = 13.sp)
                 }
             }
 

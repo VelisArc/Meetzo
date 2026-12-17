@@ -1334,7 +1334,7 @@
       {
         "id": "subscriptions",
         "title": "সাবস্ক্রিপশন ও পেমেন্ট",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
@@ -1989,7 +1989,7 @@
     "privacyThree": "নির্বাচিত পাবলিক পেজে Google AdSense বিজ্ঞাপন দেখা যেতে পারে। বিনামূল্যের Android অ্যাকাউন্টে AdMob বিজ্ঞাপন দেখানো হতে পারে; সক্রিয় Premium বিজ্ঞাপনমুক্ত। Settings থেকে আপনার ডেটা রপ্তানি করুন বা অ্যাকাউন্ট মুছুন।",
     "privacyFour": "ব্লক, রিপোর্ট ও আনম্যাচ এক ট্যাপে, এবং যেকোনো মডারেশন সিদ্ধান্তের বিরুদ্ধে আপিল করা যায়।",
     "plansTitle": "ফ্রি একটি আসল প্ল্যান",
-    "plansLead": "বিনামূল্যের প্ল্যানে প্রতিদিন ১০টি লাইক, মাসে ১টি ম্যাচ, নিজের দেশের মধ্যে আবিষ্কার, চ্যাট ও যাচাইকরণ আছে। Premium-এ সীমাহীন ম্যাচ, সব দেশে আবিষ্কার এবং বিজ্ঞাপনমুক্ত Android অ্যাপ রয়েছে।",
+    "plansLead": "বিনামূল্যের প্ল্যানে প্রতিদিন ১০টি লাইক, মাসে ১টি ম্যাচ, সব দেশে আবিষ্কার, চ্যাট ও যাচাইকরণ আছে। Premium-এ সীমাহীন ম্যাচ এবং বিজ্ঞাপনমুক্ত Android অ্যাপ রয়েছে।",
     "plansFreeName": "ফ্রি",
     "plansFreePrice": "₹০",
     "plansFreeItemOne": "প্রতিদিন ১০টি লাইক",

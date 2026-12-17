@@ -88,6 +88,7 @@ class ServerSchemaAndFilterTest {
         assertEquals(0, empty.countActive())
 
         val active = DiscoverFilterState(
+            anywhere = false,
             country = "India",
             verifiedOnly = true,
             heightMin = 160,

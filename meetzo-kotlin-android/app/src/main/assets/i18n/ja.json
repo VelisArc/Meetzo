@@ -91,7 +91,7 @@
     "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "ブロック、報告、マッチ解除はワンタップ。モデレーションの判断には異議を申し立てできます。",
     "plansTitle": "無料プランは本物のプランです",
-    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
+    "plansLead": "無料プランには、1日10件のいいね、月1件のマッチ、世界中の検索、チャット、認証が含まれます。Premium ではマッチ無制限、広告なしの Android アプリを利用できます。",
     "plansFreeName": "無料",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "毎日10いいね",
@@ -1234,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "サブスクリプションと支払い",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",

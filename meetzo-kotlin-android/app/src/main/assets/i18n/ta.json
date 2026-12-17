@@ -91,7 +91,7 @@
     "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "தடை, புகார் மற்றும் பொருத்தத்தை நீக்குதல் ஒரு தட்டல் தூரத்தில், எந்த நடுவர் முடிவுக்கும் மேல்முறையீடு செய்யலாம்.",
     "plansTitle": "இலவசம் ஒரு உண்மையான திட்டம்",
-    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
+    "plansLead": "இலவச திட்டத்தில் தினமும் 10 விருப்பங்கள், மாதத்திற்கு 1 பொருத்தம், உலகளாவிய கண்டறிதல், அரட்டை மற்றும் சரிபார்ப்பு உள்ளன. Premium வரம்பற்ற பொருத்தங்கள் மற்றும் விளம்பரமற்ற Android செயலியை வழங்குகிறது.",
     "plansFreeName": "இலவசம்",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "ஒவ்வொரு நாளும் 10 விருப்பங்கள்",
@@ -1234,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "சந்தாக்கள் மற்றும் கட்டணங்கள்",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",

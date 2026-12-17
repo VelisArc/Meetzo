@@ -91,7 +91,7 @@
     "privacyThree": "Alcune pagine pubbliche possono mostrare annunci Google AdSense. Gli account Android gratuiti possono vedere annunci AdMob; Premium attivo non contiene annunci. Esporta i dati o elimina l’account dalle Impostazioni.",
     "privacyFour": "Blocca, segnala e annulla il match sono a un tap, e ogni decisione di moderazione può essere contestata.",
     "plansTitle": "Gratis è un piano vero",
-    "plansLead": "Il piano gratuito include 10 Mi piace al giorno, 1 match al mese, scoperta nel tuo Paese, chat e verifica. Premium aggiunge match illimitati, scoperta globale e un’app Android senza annunci.",
+    "plansLead": "Il piano gratuito include 10 Mi piace al giorno, 1 match al mese, scoperta globale, chat e verifica. Premium aggiunge match illimitati e un’app Android senza annunci.",
     "plansFreeName": "Gratis",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "10 mi piace ogni giorno",
@@ -1423,7 +1423,7 @@
       {
         "id": "subscriptions",
         "title": "Abbonamenti e Pagamenti",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",

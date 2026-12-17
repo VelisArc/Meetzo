@@ -91,7 +91,7 @@
     "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "บล็อก รายงาน และเลิกแมตช์อยู่ห่างเพียงแตะเดียว และคุณอุทธรณ์การตัดสินใจของผู้ดูแลได้เสมอ",
     "plansTitle": "ฟรีคือแพ็กที่แท้จริง",
-    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
+    "plansLead": "แผนฟรีมี 10 ไลก์ต่อวัน 1 แมตช์ต่อเดือน การค้นหาทั่วโลก แชต และการยืนยันตัวตน Premium เพิ่มแมตช์ไม่จำกัดและแอป Android ที่ไม่มีโฆษณา",
     "plansFreeName": "ฟรี",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "ไลก์ 10 ครั้งทุกวัน",
@@ -1234,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "การสมัครสมาชิกและการชำระเงิน",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",

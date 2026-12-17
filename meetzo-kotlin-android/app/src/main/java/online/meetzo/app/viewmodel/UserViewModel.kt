@@ -42,6 +42,7 @@ class UserViewModel @Inject constructor(
             val jsonStr = kotlinx.serialization.json.Json.encodeToString(
                 kotlinx.serialization.serializer<Map<String, String>>(),
                 mapOf(
+                    "v" to FILTERS_SCHEMA_VERSION,
                     "distance" to filters.distance.toString(),
                     "anywhere" to filters.anywhere.toString(),
                     "locationTarget" to filters.locationTarget,
@@ -63,12 +64,13 @@ class UserViewModel @Inject constructor(
         val raw = online.meetzo.app.utils.AppPreferences(getApplication()).getDiscoveryFiltersJson(uid) ?: return
         runCatching {
             val map = kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(raw)
+            val isV2 = map["v"] == FILTERS_SCHEMA_VERSION
             _filterState.value = DiscoverFilterState(
                 distance = map["distance"]?.toIntOrNull() ?: 50,
-                anywhere = map["anywhere"] == "true",
-                locationTarget = map["locationTarget"] ?: "country",
-                country = map["country"].orEmpty(),
-                countries = map["countries"]?.split('|')?.filter { it.isNotBlank() }.orEmpty(),
+                anywhere = if (isV2) (map["anywhere"]?.toBooleanStrictOrNull() ?: true) else true,
+                locationTarget = if (isV2) (map["locationTarget"] ?: "country") else "country",
+                country = if (isV2) map["country"].orEmpty() else "",
+                countries = if (isV2) map["countries"]?.split('|')?.filter { it.isNotBlank() }.orEmpty() else emptyList(),
                 verifiedOnly = map["verifiedOnly"] == "true",
                 activeRecently = map["activeRecently"] == "true",
                 heightMin = map["heightMin"]?.toIntOrNull() ?: 140,
@@ -77,6 +79,10 @@ class UserViewModel @Inject constructor(
                 preferences = map["preferences"]?.split('|')?.filter { it.isNotBlank() }.orEmpty()
             )
         }
+    }
+
+    private companion object {
+        const val FILTERS_SCHEMA_VERSION = "2"
     }
 
     suspend fun ackReferralTrial(): Result<Unit> = repository.ackReferralTrial()

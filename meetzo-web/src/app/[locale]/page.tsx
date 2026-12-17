@@ -174,13 +174,10 @@ export default function DiscoverPage() {
     // after a filter change keeps the current cards visible (no flashing).
     if (!hasProfilesRef.current) setLoading(true);
     try {
-      const isFreeUser = !isPremiumActive(storeProfile);
-
       // Location modes are exclusive: Nearby (my country OR my location) or
-      // Global (anywhere). Only ONE restriction applies at a time —
-      // "My Country" must NOT also apply the distance radius (that was a bug:
-      // default 50km made whole-country browsing return almost nothing).
-      const global = !isFreeUser && filters.anywhere;
+      // Global (anywhere, default for all tiers). Only ONE restriction applies
+      // at a time — "My Country" must NOT also apply the distance radius.
+      const global = filters.anywhere;
       const selectedCountry = filters.country || storeProfile?.country || undefined;
       const myCountry = !global && filters.locationTarget === "country" && Boolean(selectedCountry);
       const effectiveCountry = myCountry ? selectedCountry : undefined;

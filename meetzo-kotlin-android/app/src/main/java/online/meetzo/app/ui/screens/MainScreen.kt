@@ -151,9 +151,6 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
         val uid = myProfile?.uid ?: authUser?.uid.orEmpty()
         matches.count { uid.isNotBlank() && uid in it.unreadBy }
     }
-    val isPremium = myProfile?.isPremiumActive == true
-    val ownCountry = (myProfile?.country?.takeIf { it.isNotBlank() }
-        ?: myProfile?.location?.substringAfterLast(',')?.trim()).orEmpty()
 
     val tabs = listOf(
         MainTabItem(I18nManager.t("nav.discover", "Discover"), Icons.Filled.LocalFireDepartment),
@@ -311,21 +308,13 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
     if (filterSheetOpen) {
         GlobalFilterSheet(
             current = filterState ?: DiscoverFilterState(),
-            onApply = { selectedFilters ->
+            onApply = { nextFilters ->
                 filterSheetOpen = false
-                val nextFilters = if (isPremium) selectedFilters else selectedFilters.copy(
-                    anywhere = false,
-                    locationTarget = "country",
-                    country = ownCountry,
-                    countries = ownCountry.takeIf { it.isNotBlank() }?.let(::listOf).orEmpty()
-                )
                 userViewModel.updateFilters(nextFilters, myProfile?.uid ?: authUser?.uid)
                 scope.launch { userViewModel.getDiscover(limit = 20, filters = nextFilters) }
                 selectedTab = 0
             },
-            onDismiss = { filterSheetOpen = false },
-            isPremium = isPremium,
-            ownCountry = ownCountry
+            onDismiss = { filterSheetOpen = false }
         )
     }
 

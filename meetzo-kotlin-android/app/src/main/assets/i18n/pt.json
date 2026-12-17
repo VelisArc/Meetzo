@@ -91,7 +91,7 @@
     "privacyThree": "The web app is ad-free. Free Android accounts may see AdMob ads; active Premium is ad-free. Export your data or delete your account from Settings.",
     "privacyFour": "Bloquear, denunciar e desfazer o match estão a um toque, e qualquer decisão de moderação pode ser contestada.",
     "plansTitle": "Grátis é um plano de verdade",
-    "plansLead": "Free includes 10 likes a day, 1 match a month, same-country discovery, chat, and verification. Premium adds unlimited matches, global discovery, and an ad-free Android app.",
+    "plansLead": "O plano grátis inclui 10 curtidas por dia, 1 match por mês, descoberta global, chat e verificação. O Premium adiciona matches ilimitados e um app Android sem anúncios.",
     "plansFreeName": "Grátis",
     "plansFreePrice": "₹0",
     "plansFreeItemOne": "10 curtidas todo dia",
@@ -1234,7 +1234,7 @@
       {
         "id": "subscriptions",
         "title": "Assinaturas e Pagamentos",
-        "content": "Meetzo offers free and Premium features. Free accounts may see ads and discover only in their profile country; active Premium accounts are ad-free and can discover across countries. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
+        "content": "Meetzo offers free and Premium features. Free accounts may see ads; active Premium accounts are ad-free and include unlimited likes and matches. Premium subscriptions auto-renew unless cancelled 24 hours before the current period ends. Prices may change. Refunds follow the applicable Apple, Google Play, or payment-provider policies."
       },
       {
         "id": "termination",
