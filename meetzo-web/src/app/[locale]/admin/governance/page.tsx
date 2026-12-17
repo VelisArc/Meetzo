@@ -10,7 +10,6 @@ import {
   ClipboardList,
   Clock,
   FileDown,
-  Gavel,
   Lock,
   Play,
   Plus,
