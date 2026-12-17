@@ -1434,10 +1434,14 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   // exactly: whole value, or the suffix after the last comma.
   // Country filtering is opt-in for all tiers; worldwide discovery is the
   // default when neither `country` nor `countries` is provided.
-  const countries = [
-    (url.searchParams.get("country") || "").trim(),
-    ...(url.searchParams.get("countries") || "").split(",").map((v) => v.trim()),
-  ].filter(Boolean).slice(0, 20);
+  const countries = Array.from(
+    new Set(
+      [
+        (url.searchParams.get("country") || "").trim(),
+        ...(url.searchParams.get("countries") || "").split(",").map((v) => v.trim()),
+      ].filter(Boolean)
+    )
+  ).slice(0, 20);
   if (countries.length > 0) {
     const perCountry = countries.map(() => "(p.location = ? OR p.location LIKE ? ESCAPE '\\' OR p.location LIKE ? ESCAPE '\\')").join(" OR ");
     conditions.push(`(${perCountry})`);

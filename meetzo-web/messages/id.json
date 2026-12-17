@@ -1048,7 +1048,13 @@
     "politics": "Politik",
     "smoking": "Merokok",
     "drinking": "Minum",
-    "dealBreakersHint": "Gunakan ini sebagai penentu: setiap kategori yang dipilih wajib. Beberapa pilihan dalam satu kategori adalah alternatif. Hapus pilihan kapan pun prioritas Anda berubah."
+    "dealBreakersHint": "Gunakan ini sebagai penentu: setiap kategori yang dipilih wajib. Beberapa pilihan dalam satu kategori adalah alternatif. Hapus pilihan kapan pun prioritas Anda berubah.",
+    "specificCountry": "Negara tertentu",
+    "globalDefaultTitle": "Penemuan global sedang aktif",
+    "chooseSpecificCountry": "Pilih negara tertentu",
+    "switchToGlobal": "Beralih ke Global",
+    "selectCountriesHint": "Pilih satu atau beberapa negara, atau tetap Global",
+    "noCountriesMatch": "Tidak ada negara yang cocok"
   },
   "report": {
     "report": "Laporkan",

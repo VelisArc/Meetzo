@@ -44,12 +44,21 @@ export const FILTER_HEIGHT_MIN = 140;
 export const FILTER_HEIGHT_MAX = 210;
 
 /** Every control the sheet offers, counted the same way everywhere. */
+export function getSelectedCountries(filters: Pick<FilterState, "country" | "countries">): string[] {
+  const list = [
+    ...(Array.isArray(filters.countries) ? filters.countries : []),
+    ...(typeof filters.country === "string" && filters.country.trim() ? [filters.country.trim()] : []),
+  ];
+  return Array.from(new Set(list.map((c) => c.trim()).filter(Boolean))).slice(0, 20);
+}
+
 export function countActiveFilters(filters: FilterState): number {
-  const radiusActive = !filters.anywhere && filters.locationTarget === "location" && filters.distance < FILTER_DISTANCE_MAX;
+  const radiusActive = !filters.anywhere && filters.locationTarget === "location";
+  const countryList = getSelectedCountries(filters);
+  const countryActive = (!filters.anywhere && filters.locationTarget === "country" && countryList.length > 0)
+    || (filters.anywhere && countryList.length > 0);
   return [
-    radiusActive,
-    !filters.anywhere && filters.locationTarget === "country",
-    (filters.countries || []).length > 0,
+    radiusActive || countryActive,
     Boolean(filters.verifiedOnly),
     Boolean(filters.activeRecently),
     filters.heightMin > FILTER_HEIGHT_MIN || filters.heightMax < FILTER_HEIGHT_MAX,
@@ -67,11 +76,30 @@ function sanitizeFilters(raw: Partial<FilterState> | null | undefined): FilterSt
   };
   const heightMin = num(base.heightMin, defaultFilters.heightMin, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX);
   const heightMax = num(base.heightMax, defaultFilters.heightMax, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX);
+  const locationTarget = base.locationTarget === "location" ? "location" : "country";
+  const rawCountries = Array.isArray(base.countries)
+    ? Array.from(new Set(base.countries.filter((c): c is string => typeof c === "string" && c.trim().length > 0).map((c) => c.trim()))).slice(0, 20)
+    : [];
+  const rawSingleCountry = typeof base.country === "string" ? base.country.trim() : "";
+  const normalizedCountries = rawCountries.length > 0
+    ? rawCountries
+    : (rawSingleCountry ? [rawSingleCountry] : []);
+
+  let anywhere = Boolean(base.anywhere);
+  // If old global mode had targeted countries, or country mode had no country, normalize cleanly:
+  // Global = default worldwide (no countries); Specific Country = !anywhere with >= 1 country.
+  if (anywhere && normalizedCountries.length > 0) {
+    anywhere = false;
+  }
+  if (!anywhere && locationTarget === "country" && normalizedCountries.length === 0) {
+    anywhere = true;
+  }
+
   return {
     distance: num(base.distance, defaultFilters.distance, 1, FILTER_DISTANCE_MAX),
-    anywhere: Boolean(base.anywhere),
-    locationTarget: base.locationTarget === "location" ? "location" : "country",
-    country: typeof base.country === "string" ? base.country : "",
+    anywhere,
+    locationTarget: !anywhere && locationTarget === "location" ? "location" : "country",
+    country: !anywhere && locationTarget !== "location" && normalizedCountries.length === 1 ? normalizedCountries[0] : "",
     verifiedOnly: Boolean(base.verifiedOnly),
     activeRecently: Boolean(base.activeRecently),
     heightMin: Math.min(heightMin, heightMax),
@@ -80,9 +108,7 @@ function sanitizeFilters(raw: Partial<FilterState> | null | undefined): FilterSt
       ? Array.from(new Set(base.interests.filter((v): v is string => typeof v === "string" && v.trim().length > 0))).slice(0, 20)
       : [],
     preferences: Array.isArray(base.preferences) ? base.preferences : [],
-    countries: Array.isArray(base.countries)
-      ? Array.from(new Set(base.countries.filter((c): c is string => typeof c === "string" && c.trim().length > 0))).slice(0, 20)
-      : [],
+    countries: !anywhere && locationTarget !== "location" ? normalizedCountries : [],
   };
 }
 

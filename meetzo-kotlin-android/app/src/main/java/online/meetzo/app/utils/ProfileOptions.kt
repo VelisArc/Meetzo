@@ -231,11 +231,57 @@ data class DiscoverFilterState(
     val interests: List<String> = emptyList(),
     val preferences: List<String> = emptyList()
 ) {
+    fun effectiveCountries(): List<String> =
+        (countries + listOfNotNull(country.takeIf { it.isNotBlank() }))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(20)
+
+    fun normalized(): DiscoverFilterState {
+        val targetCountries = effectiveCountries()
+        return when {
+            anywhere && targetCountries.isNotEmpty() -> copy(
+                anywhere = false,
+                locationTarget = "country",
+                countries = targetCountries,
+                country = if (targetCountries.size == 1) targetCountries.first() else ""
+            )
+            anywhere -> copy(
+                anywhere = true,
+                locationTarget = "country",
+                country = "",
+                countries = emptyList()
+            )
+            locationTarget == "location" -> copy(
+                anywhere = false,
+                locationTarget = "location",
+                distance = distance.coerceIn(1, 200),
+                country = "",
+                countries = emptyList()
+            )
+            targetCountries.isEmpty() -> copy(
+                anywhere = true,
+                locationTarget = "country",
+                country = "",
+                countries = emptyList()
+            )
+            else -> copy(
+                anywhere = false,
+                locationTarget = "country",
+                countries = targetCountries,
+                country = if (targetCountries.size == 1) targetCountries.first() else ""
+            )
+        }
+    }
+
     fun countActive(): Int {
         var count = 0
-        if (!anywhere && locationTarget == "location" && distance < 200) count++
-        if (!anywhere && locationTarget == "country" && country.isNotBlank()) count++
-        if (countries.isNotEmpty()) count++
+        val targetCountries = effectiveCountries()
+        val radiusActive = !anywhere && locationTarget == "location"
+        val countryActive = (!anywhere && locationTarget == "country" && targetCountries.isNotEmpty()) ||
+            (anywhere && targetCountries.isNotEmpty())
+        if (radiusActive || countryActive) count++
         if (verifiedOnly) count++
         if (activeRecently) count++
         if (heightMin > 140 || heightMax < 210) count++

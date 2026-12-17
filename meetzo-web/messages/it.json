@@ -1048,7 +1048,13 @@
     "politics": "Politica",
     "smoking": "Fumo",
     "drinking": "Alcol",
-    "dealBreakersHint": "Usali come criteri eliminatori: ogni categoria selezionata è obbligatoria. Più scelte in una categoria sono alternative. Cancella una scelta quando cambiano le tue priorità."
+    "dealBreakersHint": "Usali come criteri eliminatori: ogni categoria selezionata è obbligatoria. Più scelte in una categoria sono alternative. Cancella una scelta quando cambiano le tue priorità.",
+    "specificCountry": "Paese specifico",
+    "globalDefaultTitle": "La ricerca globale è attiva",
+    "chooseSpecificCountry": "Seleziona un paese specifico",
+    "switchToGlobal": "Passa a Globale",
+    "selectCountriesHint": "Scegli uno o più paesi oppure resta su Globale",
+    "noCountriesMatch": "Nessun paese corrispondente"
   },
   "report": {
     "report": "Segnala",

@@ -36,24 +36,25 @@ class UserViewModel @Inject constructor(
     val filterState: LiveData<DiscoverFilterState> = _filterState
 
     fun updateFilters(filters: DiscoverFilterState, uid: String? = null) {
-        _filterState.value = filters
+        val clean = filters.normalized()
+        _filterState.value = clean
         if (!uid.isNullOrBlank()) {
             val prefs = online.meetzo.app.utils.AppPreferences(getApplication())
             val jsonStr = kotlinx.serialization.json.Json.encodeToString(
                 kotlinx.serialization.serializer<Map<String, String>>(),
                 mapOf(
                     "v" to FILTERS_SCHEMA_VERSION,
-                    "distance" to filters.distance.toString(),
-                    "anywhere" to filters.anywhere.toString(),
-                    "locationTarget" to filters.locationTarget,
-                    "country" to filters.country,
-                    "countries" to filters.countries.joinToString("|"),
-                    "verifiedOnly" to filters.verifiedOnly.toString(),
-                    "activeRecently" to filters.activeRecently.toString(),
-                    "heightMin" to filters.heightMin.toString(),
-                    "heightMax" to filters.heightMax.toString(),
-                    "interests" to filters.interests.joinToString("|"),
-                    "preferences" to filters.preferences.joinToString("|")
+                    "distance" to clean.distance.toString(),
+                    "anywhere" to clean.anywhere.toString(),
+                    "locationTarget" to clean.locationTarget,
+                    "country" to clean.country,
+                    "countries" to clean.countries.joinToString("|"),
+                    "verifiedOnly" to clean.verifiedOnly.toString(),
+                    "activeRecently" to clean.activeRecently.toString(),
+                    "heightMin" to clean.heightMin.toString(),
+                    "heightMax" to clean.heightMax.toString(),
+                    "interests" to clean.interests.joinToString("|"),
+                    "preferences" to clean.preferences.joinToString("|")
                 )
             )
             prefs.setDiscoveryFiltersJson(uid, jsonStr)
@@ -77,7 +78,7 @@ class UserViewModel @Inject constructor(
                 heightMax = map["heightMax"]?.toIntOrNull() ?: 210,
                 interests = map["interests"]?.split('|')?.filter { it.isNotBlank() }.orEmpty(),
                 preferences = map["preferences"]?.split('|')?.filter { it.isNotBlank() }.orEmpty()
-            )
+            ).normalized()
         }
     }
 

@@ -1048,7 +1048,13 @@
     "politics": "Chính trị",
     "smoking": "Hút thuốc",
     "drinking": "Uống rượu",
-    "dealBreakersHint": "Dùng những tiêu chí này làm điều kiện loại trừ: mỗi danh mục đã chọn là bắt buộc. Nhiều lựa chọn trong một danh mục là các phương án thay thế. Xóa lựa chọn bất cứ khi nào ưu tiên của bạn thay đổi."
+    "dealBreakersHint": "Dùng những tiêu chí này làm điều kiện loại trừ: mỗi danh mục đã chọn là bắt buộc. Nhiều lựa chọn trong một danh mục là các phương án thay thế. Xóa lựa chọn bất cứ khi nào ưu tiên của bạn thay đổi.",
+    "specificCountry": "Quốc gia cụ thể",
+    "globalDefaultTitle": "Khám phá toàn cầu đang bật",
+    "chooseSpecificCountry": "Chọn quốc gia cụ thể",
+    "switchToGlobal": "Chuyển sang Toàn cầu",
+    "selectCountriesHint": "Chọn một hoặc nhiều quốc gia, hoặc giữ chế độ Toàn cầu",
+    "noCountriesMatch": "Không có quốc gia phù hợp"
   },
   "report": {
     "report": "Báo cáo",

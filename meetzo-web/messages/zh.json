@@ -1048,7 +1048,13 @@
     "politics": "政治",
     "smoking": "吸烟",
     "drinking": "饮酒",
-    "dealBreakersHint": "将这些设为硬性条件：每个已选类别都是必需的。同一类别中的多个选项是备选项。优先级变化时清除选项。"
+    "dealBreakersHint": "将这些设为硬性条件：每个已选类别都是必需的。同一类别中的多个选项是备选项。优先级变化时清除选项。",
+    "specificCountry": "指定国家",
+    "globalDefaultTitle": "全球发现已开启",
+    "chooseSpecificCountry": "选择特定国家",
+    "switchToGlobal": "切换至全球",
+    "selectCountriesHint": "选择一个或多个国家，或保持全球发现",
+    "noCountriesMatch": "没有匹配的国家"
   },
   "report": {
     "report": "举报",

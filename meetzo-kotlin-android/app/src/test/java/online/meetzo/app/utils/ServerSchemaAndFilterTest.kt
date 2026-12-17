@@ -86,6 +86,7 @@ class ServerSchemaAndFilterTest {
     fun `discover filter count matches active controls`() {
         val empty = DiscoverFilterState()
         assertEquals(0, empty.countActive())
+        assertEquals(true, empty.anywhere)
 
         val active = DiscoverFilterState(
             anywhere = false,
@@ -95,5 +96,15 @@ class ServerSchemaAndFilterTest {
             interests = listOf("Music")
         )
         assertEquals(4, active.countActive())
+
+        val deduped = DiscoverFilterState(
+            anywhere = false,
+            country = "India",
+            countries = listOf("India")
+        )
+        assertEquals(1, deduped.countActive())
+
+        val emptyCountryNormalized = DiscoverFilterState(anywhere = false, locationTarget = "country").normalized()
+        assertEquals(true, emptyCountryNormalized.anywhere)
     }
 }

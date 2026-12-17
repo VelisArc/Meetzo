@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Check, ChevronDown, ChevronRight, Search } from "lucide-react";
+import { X, Check, ChevronDown, ChevronRight, Search, Globe, MapPin, Compass } from "lucide-react";
 import {
   FILTER_DISTANCE_MAX,
   FILTER_HEIGHT_MIN,
   FILTER_HEIGHT_MAX,
   countActiveFilters,
   defaultFilters,
+  getSelectedCountries,
   type FilterState,
 } from "@/lib/filters";
 import { countries } from "@/lib/countries";
@@ -254,10 +255,17 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
 
   const toggleTargetCountry = (country: string) => {
     setLocal((prev) => {
-      const current = prev.countries || [];
-      return current.includes(country)
-        ? { ...prev, countries: current.filter((c) => c !== country) }
-        : { ...prev, countries: [...current, country] };
+      const current = getSelectedCountries(prev);
+      const next = current.includes(country)
+        ? current.filter((c) => c !== country)
+        : [...current, country].slice(0, 20);
+      return {
+        ...prev,
+        anywhere: false,
+        locationTarget: "country",
+        countries: next,
+        country: next.length === 1 ? next[0] : "",
+      };
     });
   };
 
@@ -266,7 +274,15 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
   };
 
   const handleApply = () => {
-    onApply(local);
+    const selected = getSelectedCountries(local);
+    // Keep Global (worldwide) as the clean fallback when Country mode has no selected countries.
+    const next: FilterState =
+      !local.anywhere && local.locationTarget === "country" && selected.length === 0
+        ? { ...local, anywhere: true, country: "", countries: [] }
+        : !local.anywhere && local.locationTarget === "country"
+          ? { ...local, country: selected.length === 1 ? selected[0] : "", countries: selected }
+          : local;
+    onApply(next);
     onClose();
   };
 
@@ -275,18 +291,36 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
     setCountrySearch("");
   };
 
-  // Two exclusive location modes: Nearby (my country or my GPS location) or
-  // Global (worldwide, optionally targeting countries).
-  const locationMode: "nearby" | "global" = local.anywhere ? "global" : "nearby";
-  const nearbyMode = local.locationTarget;
+  // Three explicit location modes with Global (worldwide) as the default:
+  // Global (all countries), Specific Country (opt-in country picker), or Nearby (GPS distance).
+  type LocationMode = "global" | "country" | "nearby";
+  const selectedCountries = getSelectedCountries(local);
+  const locationMode: LocationMode = local.anywhere
+    ? "global"
+    : local.locationTarget === "location"
+      ? "nearby"
+      : "country";
   const activeCount = countActiveFilters(local);
+  const filteredCountries = countries.filter((c) =>
+    c.toLowerCase().includes(countrySearch.trim().toLowerCase())
+  );
 
-  const selectLocationMode = (mode: "nearby" | "global") => {
+  const selectLocationMode = (mode: LocationMode) => {
     if (mode === "global") {
-      update({ anywhere: true, country: "" });
+      update({ anywhere: true, locationTarget: "country", country: "", countries: [] });
+      setCountrySearch("");
       return;
     }
-    update({ anywhere: false, locationTarget: "country", country: userCountry, countries: [] });
+    if (mode === "nearby") {
+      update({ anywhere: false, locationTarget: "location", country: "", countries: [] });
+      return;
+    }
+    update({
+      anywhere: false,
+      locationTarget: "country",
+      countries: selectedCountries,
+      country: selectedCountries.length === 1 ? selectedCountries[0] : "",
+    });
   };
 
   const lookingLabel = profile?.lookingFor === "woman" ? t("women") : profile?.lookingFor === "man" ? t("men") : t("everyone");
@@ -355,72 +389,119 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
 
               {/* Location */}
               <section className="px-5 py-5">
-                <h3 className={HEADING}>{t("location")}</h3>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-muted">{t("location")}</h3>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/[0.06] px-2 py-0.5 text-[11px] font-medium text-primary">
+                    {locationMode === "global"
+                      ? t("modeGlobal")
+                      : locationMode === "country"
+                        ? (selectedCountries.length === 1
+                            ? selectedCountries[0]
+                            : selectedCountries.length > 1
+                              ? t("countriesTargeted", { count: String(selectedCountries.length) })
+                              : t("specificCountry"))
+                        : formatDistance(local.distance, distanceUnit)}
+                  </span>
+                </div>
 
-                <div className="flex rounded-full bg-black/[0.04] p-1" role="radiogroup" aria-label={t("location")}>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={locationMode === "nearby"}
-                    onClick={() => selectLocationMode("nearby")}
-                    className={`flex-1 rounded-full py-2 text-[13px] font-medium transition-colors ${locationMode === "nearby" ? "bg-surface text-primary shadow-sm" : "text-primary-muted"}`}
-                  >
-                    {t("modeNearby")}
-                  </button>
+                <div className="grid grid-cols-3 gap-1 rounded-2xl bg-black/[0.04] p-1" role="radiogroup" aria-label={t("location")}>
                   <button
                     type="button"
                     role="radio"
                     aria-checked={locationMode === "global"}
                     onClick={() => selectLocationMode("global")}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[13px] font-medium transition-colors ${locationMode === "global" ? "bg-surface text-primary shadow-sm" : "text-primary-muted"}`}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12.5px] font-medium transition-all ${locationMode === "global" ? "bg-surface text-primary shadow-sm" : "text-primary-muted hover:text-primary"}`}
                   >
-                    {t("modeGlobal")}
+                    <Globe size={13.5} />
+                    <span>{t("modeGlobal")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={locationMode === "country"}
+                    onClick={() => selectLocationMode("country")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12.5px] font-medium transition-all ${locationMode === "country" ? "bg-surface text-primary shadow-sm" : "text-primary-muted hover:text-primary"}`}
+                  >
+                    <MapPin size={13.5} />
+                    <span className="truncate">{t("country")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={locationMode === "nearby"}
+                    onClick={() => selectLocationMode("nearby")}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12.5px] font-medium transition-all ${locationMode === "nearby" ? "bg-surface text-primary shadow-sm" : "text-primary-muted hover:text-primary"}`}
+                  >
+                    <Compass size={13.5} />
+                    <span>{t("modeNearby")}</span>
                   </button>
                 </div>
 
-                {locationMode === "nearby" ? (
-                  <>
-                    <div className="mt-3 flex gap-2">
+                {locationMode === "global" && (
+                  <div className="mt-3 rounded-2xl border border-primary/10 bg-primary/[0.025] p-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <Globe size={14} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-semibold text-primary">{t("globalDefaultTitle")}</p>
+                        <p className="mt-0.5 text-[12px] leading-relaxed text-primary-muted">{t("allCountriesHint")}</p>
+                        <button
+                          type="button"
+                          onClick={() => selectLocationMode("country")}
+                          className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-surface px-3 py-1.5 text-[12px] font-medium text-primary transition-colors hover:bg-primary/5"
+                        >
+                          <MapPin size={12} />
+                          <span>{t("chooseSpecificCountry")}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {locationMode === "country" && (
+                  <div className="mt-3">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      {userCountry ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleTargetCountry(userCountry)}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                            selectedCountries.includes(userCountry)
+                              ? "border-primary bg-primary text-accent-foreground"
+                              : "border-black/12 bg-surface text-primary hover:border-primary/40"
+                          }`}
+                        >
+                          <MapPin size={11} />
+                          <span>{t("nearbyMyCountry")}: {userCountry}</span>
+                        </button>
+                      ) : <span />}
                       <button
                         type="button"
-                        onClick={() => update({ country: "", countries: [], locationTarget: "location", anywhere: false })}
-                        aria-pressed={nearbyMode === "location"}
-                        className={`flex-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "location" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
+                        onClick={() => selectLocationMode("global")}
+                        className="inline-flex items-center gap-1 text-[11.5px] font-medium text-primary-muted transition-colors hover:text-primary"
                       >
-                        <span className="block text-[13px] font-medium text-primary">{t("nearbyMyLocation")}</span>
-                        <span className="mt-0.5 block text-[12px] text-primary-muted">{formatDistance(local.distance, distanceUnit)}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => update({ country: userCountry, countries: [], locationTarget: "country", anywhere: false })}
-                        aria-pressed={nearbyMode === "country"}
-                        className={`flex-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "country" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
-                      >
-                        <span className="block text-[13px] font-medium text-primary">{t("nearbyMyCountry")}</span>
-                        <span className="mt-0.5 block truncate text-[12px] text-primary-muted">{userCountry || "Country not set in profile"}</span>
+                        <Globe size={11} />
+                        <span>{t("switchToGlobal")}</span>
                       </button>
                     </div>
 
-                    {nearbyMode === "location" && (
-                      <div className="mt-4">
-                        <div className="flex items-center justify-between text-[13px]">
-                          <span className="text-primary-muted">{t("distance")}</span>
-                          <span className="font-medium tabular-nums text-primary">{formatDistance(local.distance, distanceUnit)}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={1}
-                          max={FILTER_DISTANCE_MAX}
-                          value={local.distance}
-                          onChange={(e) => update({ distance: Number(e.target.value) })}
-                          className="mt-2 h-1 w-full cursor-pointer appearance-none rounded-full bg-black/10 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow"
-                          aria-label={t("ariaMaxDistance")}
-                        />
+                    {selectedCountries.length > 0 && (
+                      <div className="mb-2.5 flex flex-wrap gap-1.5">
+                        {selectedCountries.map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => toggleTargetCountry(c)}
+                            className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
+                          >
+                            <span>{c}</span>
+                            <X size={11} />
+                          </button>
+                        ))}
                       </div>
                     )}
-                  </>
-                ) : (
-                  <div className="mt-3">
+
                     <div className="relative">
                       <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary-muted" />
                       <input
@@ -428,42 +509,92 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                         value={countrySearch}
                         onChange={(e) => setCountrySearch(e.target.value)}
                         placeholder={t("searchCountry")}
-                        className="w-full rounded-xl bg-black/[0.04] py-2.5 pl-9 pr-3 text-sm text-primary outline-none placeholder:text-primary-muted/70 focus:ring-1 focus:ring-primary/20"
+                        className="w-full rounded-xl bg-black/[0.04] py-2.5 pl-9 pr-8 text-sm text-primary outline-none placeholder:text-primary-muted/70 focus:ring-1 focus:ring-primary/20"
                         aria-label={t("searchCountry")}
                       />
+                      {countrySearch && (
+                        <button
+                          type="button"
+                          onClick={() => setCountrySearch("")}
+                          aria-label={t("clear")}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-primary-muted hover:text-primary"
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
                     </div>
-                    <div className="mt-2 max-h-44 overflow-y-auto rounded-xl bg-black/[0.02]">
-                      {countries
-                        .filter((c) => c.toLowerCase().includes(countrySearch.toLowerCase()))
-                        .map((c) => {
-                          const selected = (local.countries || []).includes(c);
+
+                    <div className="mt-2 max-h-44 overflow-y-auto rounded-xl border border-black/[0.06] bg-black/[0.015] divide-y divide-black/[0.04]">
+                      {filteredCountries.length === 0 ? (
+                        <p className="px-3 py-4 text-center text-[12px] text-primary-muted">{t("noCountriesMatch")}</p>
+                      ) : (
+                        filteredCountries.map((c) => {
+                          const selected = selectedCountries.includes(c);
                           return (
                             <button
                               key={c}
                               type="button"
                               onClick={() => toggleTargetCountry(c)}
                               className={`flex w-full items-center justify-between px-3 py-2 text-left text-[13px] transition-colors ${
-                                selected ? "text-primary" : "text-primary-muted hover:text-primary"
+                                selected ? "bg-primary/[0.06] font-medium text-primary" : "text-primary-muted hover:bg-black/[0.025] hover:text-primary"
                               }`}
                             >
-                              {c}
+                              <span>{c}</span>
                               {selected && <Check size={14} className="text-primary" strokeWidth={2.4} />}
                             </button>
                           );
-                        })}
+                        })
+                      )}
                     </div>
-                    <div className="mt-2 flex items-center justify-between">
+
+                    <div className="mt-2 flex items-center justify-between gap-2">
                       <span className="text-[12px] text-primary-muted">
-                        {(local.countries || []).length > 0 ? t("countriesTargeted", { count: String(local.countries.length) }) : t("allCountriesHint")}
+                        {selectedCountries.length > 0
+                          ? t("countriesTargeted", { count: String(selectedCountries.length) })
+                          : t("selectCountriesHint")}
                       </span>
                       <button
                         type="button"
-                        onClick={() => update({ countries: [] })}
-                        disabled={(local.countries || []).length === 0}
+                        onClick={() => update({ anywhere: false, locationTarget: "country", country: "", countries: [] })}
+                        disabled={selectedCountries.length === 0}
                         className="text-[12px] font-medium text-primary underline-offset-2 hover:underline disabled:opacity-40 disabled:no-underline"
                       >
                         {t("clearAllCountries")}
                       </button>
+                    </div>
+                  </div>
+                )}
+
+                {locationMode === "nearby" && (
+                  <div className="mt-3 rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5">
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="text-primary-muted">{t("distance")}</span>
+                      <span className="font-semibold tabular-nums text-primary">{formatDistance(local.distance, distanceUnit)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={FILTER_DISTANCE_MAX}
+                      value={local.distance}
+                      onChange={(e) => update({ distance: Number(e.target.value), anywhere: false, locationTarget: "location" })}
+                      className="mt-2.5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-black/10 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow"
+                      aria-label={t("ariaMaxDistance")}
+                    />
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {[10, 25, 50, 100, 200].map((km) => (
+                        <button
+                          key={km}
+                          type="button"
+                          onClick={() => update({ distance: km, anywhere: false, locationTarget: "location" })}
+                          className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                            local.distance === km
+                              ? "bg-primary text-accent-foreground"
+                              : "bg-surface text-primary-muted ring-1 ring-black/10 hover:text-primary"
+                          }`}
+                        >
+                          {formatDistance(km, distanceUnit)}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 )}

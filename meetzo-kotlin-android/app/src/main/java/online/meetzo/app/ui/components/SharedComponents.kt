@@ -662,10 +662,25 @@ fun ProfileDetailSheet(
 @Composable
 fun GlobalFilterSheet(
     current: DiscoverFilterState,
+    userCountry: String? = null,
     onApply: (DiscoverFilterState) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var state by remember(current) { mutableStateOf(current) }
+    var state by remember(current) { mutableStateOf(current.normalized()) }
+    var countrySearch by remember { mutableStateOf("") }
+    val normalizedUserCountry = remember(userCountry) { userCountry?.trim().orEmpty() }
+    val selectedCountries = state.effectiveCountries()
+    val locationMode = when {
+        state.anywhere -> "global"
+        state.locationTarget == "location" -> "nearby"
+        else -> "country"
+    }
+    val filteredCountries = remember(countrySearch) {
+        val q = countrySearch.trim()
+        if (q.isEmpty()) ProfileOptions.countries
+        else ProfileOptions.countries.filter { it.contains(q, ignoreCase = true) }
+    }
+    val activeCount = state.countActive()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -684,56 +699,235 @@ fun GlobalFilterSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Discovery Filters", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { state = DiscoverFilterState() }) {
+                Column {
+                    Text("Discovery Filters", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (activeCount == 0) "Global default active" else "$activeCount active filter${if (activeCount == 1) "" else "s"}",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = {
+                    state = DiscoverFilterState()
+                    countrySearch = ""
+                }) {
                     Text("Reset")
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Discover Anywhere", fontWeight = FontWeight.Medium)
-                    Text("Ignore distance and country limits", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.anywhere, onCheckedChange = { state = state.copy(anywhere = it) })
-            }
-
-            if (!state.anywhere) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Location Scope", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
-                        selected = state.locationTarget == "country",
-                        onClick = { state = state.copy(locationTarget = "country") },
-                        label = { Text("By Country") }
+                        selected = locationMode == "global",
+                        onClick = {
+                            state = state.copy(anywhere = true, locationTarget = "country", country = "", countries = emptyList())
+                            countrySearch = ""
+                        },
+                        leadingIcon = { Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Global", maxLines = 1) },
+                        modifier = Modifier.weight(1f)
                     )
                     FilterChip(
-                        selected = state.locationTarget == "location",
-                        onClick = { state = state.copy(locationTarget = "location") },
-                        label = { Text("GPS Radius (${state.distance} km)") }
-                    )
-                }
-                if (state.locationTarget == "location") {
-                    MeetzoSlider(
-                        value = state.distance.toFloat(),
-                        onValueChange = { state = state.copy(distance = it.toInt()) },
-                        valueRange = 5f..200f
-                    )
-                } else {
-                    Text("Countries", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ProfileOptions.countries.forEach { country ->
-                            val selected = country in state.countries || state.country == country
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    val updated = if (country in state.countries) state.countries - country else state.countries + country
-                                    state = state.copy(countries = updated, country = updated.firstOrNull().orEmpty())
-                                },
-                                label = { Text(country, fontSize = 12.sp) }
+                        selected = locationMode == "country",
+                        onClick = {
+                            state = state.copy(
+                                anywhere = false,
+                                locationTarget = "country",
+                                countries = selectedCountries,
+                                country = if (selectedCountries.size == 1) selectedCountries.first() else ""
                             )
+                        },
+                        leadingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = {
+                            Text(
+                                text = if (selectedCountries.size == 1) selectedCountries.first()
+                                else if (selectedCountries.size > 1) "Country (${selectedCountries.size})"
+                                else "Country",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = locationMode == "nearby",
+                        onClick = {
+                            state = state.copy(anywhere = false, locationTarget = "location", country = "", countries = emptyList())
+                        },
+                        leadingIcon = { Icon(Icons.Filled.MyLocation, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("Nearby", maxLines = 1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                when (locationMode) {
+                    "global" -> {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Global discovery is active by default", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(
+                                    "Showing compatible people from every country worldwide. Select a specific country below if you want to narrow your feed.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        state = state.copy(anywhere = false, locationTarget = "country")
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Select a specific country", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    "nearby" -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Distance from GPS location", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${state.distance} km", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                            MeetzoSlider(
+                                value = state.distance.toFloat(),
+                                onValueChange = { state = state.copy(distance = it.toInt()) },
+                                valueRange = 5f..200f
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(listOf(10, 25, 50, 100, 200)) { km ->
+                                    FilterChip(
+                                        selected = state.distance == km,
+                                        onClick = { state = state.copy(distance = km) },
+                                        label = { Text("$km km", fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (normalizedUserCountry.isNotEmpty()) {
+                                    val isMine = normalizedUserCountry in selectedCountries
+                                    FilterChip(
+                                        selected = isMine,
+                                        onClick = {
+                                            val updated = if (isMine) selectedCountries - normalizedUserCountry else (selectedCountries + normalizedUserCountry).take(20)
+                                            state = state.copy(
+                                                countries = updated,
+                                                country = if (updated.size == 1) updated.first() else ""
+                                            )
+                                        },
+                                        leadingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                        label = { Text("My Country: $normalizedUserCountry", fontSize = 12.sp) }
+                                    )
+                                } else {
+                                    Text("Select one or more countries", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = {
+                                    state = state.copy(anywhere = true, locationTarget = "country", country = "", countries = emptyList())
+                                }) {
+                                    Text("Switch to Global", fontSize = 12.sp)
+                                }
+                            }
+
+                            if (selectedCountries.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    selectedCountries.forEach { selected ->
+                                        FilterChip(
+                                            selected = true,
+                                            onClick = {
+                                                val updated = selectedCountries - selected
+                                                state = state.copy(
+                                                    countries = updated,
+                                                    country = if (updated.size == 1) updated.first() else ""
+                                                )
+                                            },
+                                            label = { Text(selected, fontSize = 12.sp) },
+                                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Remove $selected", modifier = Modifier.size(14.dp)) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = countrySearch,
+                                onValueChange = { countrySearch = it },
+                                placeholder = { Text("Search country...") },
+                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                trailingIcon = if (countrySearch.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { countrySearch = "" }) {
+                                            Icon(Icons.Filled.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                } else null,
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp)
+                            ) {
+                                if (filteredCountries.isEmpty()) {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                        Text("No matching countries", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                } else {
+                                    LazyColumn {
+                                        items(filteredCountries, key = { it }) { country ->
+                                            val isSelected = country in selectedCountries
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        val updated = if (isSelected) selectedCountries - country else (selectedCountries + country).take(20)
+                                                        state = state.copy(
+                                                            countries = updated,
+                                                            country = if (updated.size == 1) updated.first() else ""
+                                                        )
+                                                    }
+                                                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else Color.Transparent)
+                                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = country,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (isSelected) {
+                                                    Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -784,11 +978,14 @@ fun GlobalFilterSheet(
             }
 
             Button(
-                onClick = { onApply(state) },
+                onClick = { onApply(state.normalized()) },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Apply Filters", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (activeCount > 0) "Apply Filters ($activeCount)" else "Apply Global Discovery",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             Spacer(Modifier.height(16.dp))
         }

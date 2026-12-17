@@ -1048,7 +1048,13 @@
     "politics": "政治",
     "smoking": "喫煙",
     "drinking": "飲酒",
-    "dealBreakersHint": "これらを絶対条件として使ってください：選択した各カテゴリが必須です。1カテゴリ内の複数選択は代替案です。優先順位が変わったら選択をクリアしてください。"
+    "dealBreakersHint": "これらを絶対条件として使ってください：選択した各カテゴリが必須です。1カテゴリ内の複数選択は代替案です。優先順位が変わったら選択をクリアしてください。",
+    "specificCountry": "特定の国",
+    "globalDefaultTitle": "グローバル検索が有効です",
+    "chooseSpecificCountry": "特定の国を選択",
+    "switchToGlobal": "グローバルに切り替え",
+    "selectCountriesHint": "1つ以上の国を選択するか、グローバルのままにします",
+    "noCountriesMatch": "一致する国がありません"
   },
   "report": {
     "report": "報告",

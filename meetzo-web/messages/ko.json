@@ -1048,7 +1048,13 @@
     "politics": "정치",
     "smoking": "흡연",
     "drinking": "음주",
-    "dealBreakersHint": "이것들을 결격 조건으로 사용하세요: 선택한 각 카테고리가 필수입니다. 한 카테고리 내의 여러 선택은 대안입니다. 우선순위가 바뀌면 선택을 해제하세요."
+    "dealBreakersHint": "이것들을 결격 조건으로 사용하세요: 선택한 각 카테고리가 필수입니다. 한 카테고리 내의 여러 선택은 대안입니다. 우선순위가 바뀌면 선택을 해제하세요.",
+    "specificCountry": "특정 국가",
+    "globalDefaultTitle": "글로벌 탐색이 활성화되어 있습니다",
+    "chooseSpecificCountry": "특정 국가 선택",
+    "switchToGlobal": "글로벌로 전환",
+    "selectCountriesHint": "하나 이상의 국가를 선택하거나 글로벌을 유지하세요",
+    "noCountriesMatch": "일치하는 국가가 없습니다"
   },
   "report": {
     "report": "신고",

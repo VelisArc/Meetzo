@@ -1048,7 +1048,13 @@
     "politics": "Politika",
     "smoking": "Sigara",
     "drinking": "Alkol",
-    "dealBreakersHint": "Bunları vazgeçilmezler olarak kullanın: seçilen her kategori zorunludur. Bir kategorideki birden çok seçim alternatiftir. Öncelikleriniz değiştiğinde bir seçimi temizleyin."
+    "dealBreakersHint": "Bunları vazgeçilmezler olarak kullanın: seçilen her kategori zorunludur. Bir kategorideki birden çok seçim alternatiftir. Öncelikleriniz değiştiğinde bir seçimi temizleyin.",
+    "specificCountry": "Belirli ülke",
+    "globalDefaultTitle": "Küresel keşif etkin",
+    "chooseSpecificCountry": "Belirli bir ülke seç",
+    "switchToGlobal": "Küresele geç",
+    "selectCountriesHint": "Bir veya daha fazla ülke seçin ya da küreselde kalın",
+    "noCountriesMatch": "Eşleşen ülke bulunamadı"
   },
   "report": {
     "report": "Şikayet Et",

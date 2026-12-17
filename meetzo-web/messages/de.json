@@ -1048,7 +1048,13 @@
     "politics": "Politik",
     "smoking": "Rauchen",
     "drinking": "Trinken",
-    "dealBreakersHint": "Nutzen Sie diese als Ausschlusskriterien: Jede gewählte Kategorie ist erforderlich. Mehrere Auswahlmöglichkeiten in einer Kategorie sind Alternativen. Löschen Sie eine Auswahl, wenn sich Ihre Prioritäten ändern."
+    "dealBreakersHint": "Nutzen Sie diese als Ausschlusskriterien: Jede gewählte Kategorie ist erforderlich. Mehrere Auswahlmöglichkeiten in einer Kategorie sind Alternativen. Löschen Sie eine Auswahl, wenn sich Ihre Prioritäten ändern.",
+    "specificCountry": "Bestimmtes Land",
+    "globalDefaultTitle": "Globale Entdeckung ist aktiv",
+    "chooseSpecificCountry": "Bestimmtes Land auswählen",
+    "switchToGlobal": "Zu Global wechseln",
+    "selectCountriesHint": "Wähle ein oder mehrere Länder oder bleibe global",
+    "noCountriesMatch": "Keine passenden Länder"
   },
   "report": {
     "report": "Melden",

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +33,9 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
@@ -44,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -190,6 +194,72 @@ fun DiscoveryScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp)) {
+        val activeFilters = (filterState ?: online.meetzo.app.utils.DiscoverFilterState()).normalized()
+        val selectedCountries = activeFilters.effectiveCountries()
+        val scopeLabel = when {
+            activeFilters.anywhere -> "Global"
+            activeFilters.locationTarget == "location" -> "Nearby · ${activeFilters.distance} km"
+            selectedCountries.size == 1 -> selectedCountries.first()
+            selectedCountries.size > 1 -> "${selectedCountries.first()} +${selectedCountries.size - 1}"
+            else -> "Global"
+        }
+        val activeCount = activeFilters.countActive()
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = !activeFilters.anywhere,
+                onClick = onOpenFilters,
+                leadingIcon = {
+                    Icon(
+                        imageVector = when {
+                            activeFilters.anywhere -> Icons.Filled.Public
+                            activeFilters.locationTarget == "location" -> Icons.Filled.MyLocation
+                            else -> Icons.Filled.LocationOn
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = if (activeCount > 0) "$scopeLabel · $activeCount" else scopeLabel,
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                }
+            )
+            Spacer(Modifier.width(8.dp))
+            if (activeFilters.anywhere) {
+                OutlinedButton(
+                    onClick = onOpenFilters,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Country", fontSize = 12.sp)
+                }
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        val globalState = online.meetzo.app.utils.DiscoverFilterState()
+                        viewModel.updateFilters(globalState, myProfile?.uid ?: myAuthUser?.uid)
+                        scope.launch { viewModel.getDiscover(limit = 20, filters = globalState) }
+                    },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Global", fontSize = 12.sp)
+                }
+            }
+        }
+
         feedbackBanner?.let { banner ->
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -245,6 +315,17 @@ fun DiscoveryScreen(
                                 Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Filters")
+                            }
+                            if (!activeFilters.anywhere) {
+                                OutlinedButton(onClick = {
+                                    val resetGlobal = activeFilters.copy(anywhere = true, locationTarget = "country", country = "", countries = emptyList())
+                                    viewModel.updateFilters(resetGlobal, myProfile?.uid ?: myAuthUser?.uid)
+                                    scope.launch { viewModel.getDiscover(limit = 20, filters = resetGlobal) }
+                                }) {
+                                    Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Global")
+                                }
                             }
                             Button(onClick = ::loadDeck) {
                                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))

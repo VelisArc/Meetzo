@@ -1128,7 +1128,13 @@
     "politics": "Politics",
     "smoking": "Smoking",
     "drinking": "Drinking",
-    "dealBreakersHint": "Use these as deal-breakers: each selected category is required. Multiple choices in one category are alternatives. Clear a choice whenever your priorities change."
+    "dealBreakersHint": "Use these as deal-breakers: each selected category is required. Multiple choices in one category are alternatives. Clear a choice whenever your priorities change.",
+    "specificCountry": "Specific country",
+    "globalDefaultTitle": "Global discovery is active",
+    "chooseSpecificCountry": "Select a specific country",
+    "switchToGlobal": "Switch to Global",
+    "selectCountriesHint": "Pick one or more countries, or stay Global",
+    "noCountriesMatch": "No matching countries"
   },
   "report": {
     "report": "Report",

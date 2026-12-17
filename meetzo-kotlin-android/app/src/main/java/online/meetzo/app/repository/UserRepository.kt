@@ -166,18 +166,20 @@ class UserRepository @Inject constructor() : BaseRepository() {
     ): Result<List<ProfileUserData>> {
         _isLoading.postValue(true)
         _errorMessage.postValue(null)
+        val normalized = filters.normalized()
+        val targetCountries = if (!normalized.anywhere && normalized.locationTarget == "country") normalized.effectiveCountries() else emptyList()
         val result = safeApiCall("Failed to load discovery deck") {
             userApi.getDiscover(
                 limit = limit,
-                country = if (!filters.anywhere && filters.locationTarget == "country" && filters.country.isNotBlank()) filters.country else null,
-                countries = if (!filters.anywhere && filters.locationTarget == "country" && filters.countries.isNotEmpty()) filters.countries.joinToString(",") else null,
-                verifiedOnly = if (filters.verifiedOnly) true else null,
-                activeRecently = if (filters.activeRecently) true else null,
-                heightMin = if (filters.heightMin > 140) filters.heightMin else null,
-                heightMax = if (filters.heightMax < 210) filters.heightMax else null,
-                interests = if (filters.interests.isNotEmpty()) filters.interests.joinToString(",") else null,
-                preferences = if (filters.preferences.isNotEmpty()) filters.preferences.joinToString(",") else null,
-                maxDistanceKm = if (!filters.anywhere && filters.locationTarget == "location") filters.distance else null
+                country = if (targetCountries.size == 1) targetCountries.first() else null,
+                countries = if (targetCountries.size > 1) targetCountries.joinToString(",") else null,
+                verifiedOnly = if (normalized.verifiedOnly) true else null,
+                activeRecently = if (normalized.activeRecently) true else null,
+                heightMin = if (normalized.heightMin > 140) normalized.heightMin else null,
+                heightMax = if (normalized.heightMax < 210) normalized.heightMax else null,
+                interests = if (normalized.interests.isNotEmpty()) normalized.interests.joinToString(",") else null,
+                preferences = if (normalized.preferences.isNotEmpty()) normalized.preferences.joinToString(",") else null,
+                maxDistanceKm = if (!normalized.anywhere && normalized.locationTarget == "location") normalized.distance else null
             )
         }.onSuccess { users ->
             _swipeDeck.postValue(users)
