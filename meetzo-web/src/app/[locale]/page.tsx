@@ -6,16 +6,15 @@ import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { useFiltersStore, defaultFilters, countActiveFilters, getSelectedCountries, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX } from "@/lib/filters";
+import { useFiltersStore, getSelectedCountries, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX } from "@/lib/filters";
 import { discoverProfiles, getLastDiscoverError, recordSwipe, rewindSwipe, getSwipeRewindState, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
 import { isPremiumActive } from "@/lib/plans";
 import { getApiUrl } from "@/lib/api";
-import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
-import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2, Users, RotateCcw, Globe, MapPin, Compass } from "lucide-react";
+import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2, Users, RotateCcw } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
 export default function DiscoverPage() {
@@ -24,12 +23,10 @@ export default function DiscoverPage() {
   const te = useTranslations("error");
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
-  const tf = useTranslations("filters");
   const tchat = useTranslations("chat");
-  const distanceUnit = useDistanceUnit();
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
-  const { filters, adoptSession, applyFilters } = useFiltersStore();
+  const { filters, adoptSession } = useFiltersStore();
   const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [lastPassedProfile, setLastPassedProfile] = useState<UserProfile | null>(null);
@@ -614,67 +611,8 @@ export default function DiscoverPage() {
 
   if (!user) return null;
 
-  const activeFilterCount = countActiveFilters(filters);
-  const activeCountryList = getSelectedCountries(filters);
-  const scopeLabel = filters.anywhere
-    ? tf("modeGlobal")
-    : filters.locationTarget === "location"
-      ? `${tf("modeNearby")} · ${formatDistance(filters.distance, distanceUnit)}`
-      : activeCountryList.length === 1
-        ? activeCountryList[0]
-        : activeCountryList.length > 1
-          ? `${activeCountryList[0]} +${activeCountryList.length - 1}`
-          : tf("modeGlobal");
-
   return (
     <div className="h-full w-full overflow-hidden flex flex-col justify-between select-none">
-      {/* Compact Scope & Filter Pill Bar */}
-      <div className="shrink-0 flex items-center justify-center gap-1.5 px-3 pt-1.5 pb-1 max-w-sm mx-auto w-full">
-        <button
-          type="button"
-          onClick={handleExpandSearch}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
-            filters.anywhere
-              ? "border-primary/12 bg-surface text-primary hover:bg-primary/5"
-              : "border-primary/25 bg-primary/8 text-primary hover:bg-primary/12"
-          }`}
-        >
-          {filters.anywhere ? (
-            <Globe size={12.5} className="text-primary/80" />
-          ) : filters.locationTarget === "location" ? (
-            <Compass size={12.5} className="text-primary" />
-          ) : (
-            <MapPin size={12.5} className="text-primary" />
-          )}
-          <span className="max-w-[160px] truncate">{scopeLabel}</span>
-          {activeFilterCount > 0 && (
-            <span className="ml-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-accent-foreground">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
-
-        {filters.anywhere ? (
-          <button
-            type="button"
-            onClick={handleExpandSearch}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-primary/20 px-2.5 py-1 text-[11px] font-medium text-primary-muted transition-colors hover:border-primary/40 hover:text-primary"
-          >
-            <SlidersHorizontal size={11} />
-            <span>{tf("country")}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => applyFilters(defaultFilters)}
-            className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-surface px-2.5 py-1 text-[11px] font-medium text-primary-muted transition-colors hover:border-primary/35 hover:text-primary"
-          >
-            <Globe size={11} />
-            <span>{tf("modeGlobal")}</span>
-          </button>
-        )}
-      </div>
-
       {/* Card Stack */}
       <div className="flex-1 min-h-0 px-3 sm:px-4 pt-1 pb-1 flex items-center justify-center">
         <div className="relative w-full max-w-sm h-full mx-auto" style={{ perspective: "1200px" }}>
@@ -702,17 +640,6 @@ export default function DiscoverPage() {
                 <SlidersHorizontal size={14} strokeWidth={2} />
                 <span>{tn("filters")}</span>
               </button>
-
-              {!filters.anywhere && (
-                <button
-                  type="button"
-                  onClick={() => applyFilters({ ...filters, anywhere: true, country: "", countries: [] })}
-                  className="mt-2.5 flex w-full max-w-[15rem] items-center justify-center gap-2 rounded-full border border-primary/20 px-5 py-2.5 text-[11.5px] font-semibold uppercase tracking-[0.1em] text-primary transition-colors hover:bg-primary/5"
-                >
-                  <Globe size={13.5} strokeWidth={2} />
-                  <span>{tf("switchToGlobal")}</span>
-                </button>
-              )}
 
               {/* Two quiet text actions instead of a second and third button:
                   a reload, and the profile, where the age range and

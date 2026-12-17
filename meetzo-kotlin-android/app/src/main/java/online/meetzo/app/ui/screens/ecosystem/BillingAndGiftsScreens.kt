@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -104,16 +105,16 @@ fun PremiumScreen(
                     stats = listOf(
                         HeroStat("Likes Left", if (profile?.isPremiumActive == true) "∞" else "${profile?.likesRemaining ?: 10}"),
                         HeroStat("Super Likes", "${profile?.superLikesRemaining ?: 0}"),
-                        HeroStat("Referral", "${program?.qualifiedCount ?: 0}/${program?.requiredInvites ?: 2}")
+                        HeroStat("Referral", "${program?.effectiveQualifiedCount ?: 0}/${program?.effectiveRequiredInvites ?: 2}")
                     ),
-                    actionContent = program?.takeIf { it.eligible }?.let { prog ->
+                    actionContent = program?.takeIf { it.isEligible }?.let { prog ->
                         {
                             OutlinedButton(
                                 onClick = { navController.navigate("referral") },
                                 border = BorderStroke(1.dp, MeetzoGoldLight),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MeetzoGoldLight)
                             ) {
-                                Text("Invite Friends · ${prog.trialDays}d Free Trial")
+                                Text("Invite Friends · ${prog.effectiveTrialDays}d Free Trial")
                             }
                         }
                     }
@@ -354,16 +355,25 @@ fun ReferralScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                val code = program?.referralCode ?: stats?.referralCode.orEmpty()
+                val code = program?.effectiveCode ?: stats?.effectiveCode.orEmpty()
+                val qualifiedCount = program?.effectiveQualifiedCount ?: stats?.effectiveQualified ?: 0
+                val threshold = program?.effectiveRequiredInvites ?: 2
+                val trialDays = program?.effectiveTrialDays ?: 7
+                val pendingCount = maxOf(program?.pending ?: 0, stats?.effectivePending ?: 0)
+                val trialActive = program?.isTrialActive == true
                 PremiumHeroBanner(
                     title = code.ifBlank { "Generating…" },
-                    subtitle = "Invite friends to Meetzo via Google Play and unlock Premium rewards together.",
-                    badgeText = "Your Invite Code",
+                    subtitle = if (trialActive) {
+                        "Your $trialDays-day Premium referral trial is active! Enjoy full access across Meetzo."
+                    } else {
+                        "Invite $threshold friends who are new to Meetzo. When both complete & verify their profiles, you unlock $trialDays days of Premium free."
+                    },
+                    badgeText = if (trialActive) "$trialDays-Day Trial Active" else "Invite $threshold -> $trialDays Days Free",
                     icon = Icons.Filled.CardGiftcard,
                     stats = listOf(
-                        HeroStat("Qualified", "${stats?.qualifiedInvites ?: 0}"),
-                        HeroStat("Pending", "${stats?.pendingInvites ?: 0}"),
-                        HeroStat("Trial", "${program?.trialDays ?: 7}d")
+                        HeroStat("Verified", "$qualifiedCount/$threshold"),
+                        HeroStat("Waiting", "$pendingCount"),
+                        HeroStat("Reward", "${trialDays}d VIP")
                     ),
                     actionContent = if (code.isNotBlank()) {
                         {
@@ -374,7 +384,7 @@ fun ReferralScreen(onBack: () -> Unit) {
                                             type = "text/plain"
                                             putExtra(
                                                 Intent.EXTRA_TEXT,
-                                                "Join me on Meetzo! Use my invite code $code and download the app: $PLAY_STORE_APP_URL"
+                                                "Join me on Meetzo! Open the app and enter my invite code $code — it helps me unlock a $trialDays-day Premium trial: $PLAY_STORE_APP_URL"
                                             )
                                         }
                                         context.startActivity(Intent.createChooser(share, "Share Invite"))
@@ -403,6 +413,34 @@ fun ReferralScreen(onBack: () -> Unit) {
                 )
             }
 
+            item {
+                val qualifiedCount = program?.effectiveQualifiedCount ?: stats?.effectiveQualified ?: 0
+                val threshold = (program?.effectiveRequiredInvites ?: 2).coerceAtLeast(1)
+                val trialDays = program?.effectiveTrialDays ?: 7
+                val expires = program?.effectiveTrialExpiresAt?.take(10)
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("2 Friends -> $trialDays-Day Premium Trial", fontWeight = FontWeight.Bold)
+                            Text("${qualifiedCount.coerceAtMost(threshold)}/$threshold verified", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MeetzoGoldDark)
+                        }
+                        LinearProgressIndicator(
+                            progress = { (qualifiedCount.toFloat() / threshold.toFloat()).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(8.dp)
+                        )
+                        Text(
+                            if (program?.isTrialActive == true && !expires.isNullOrBlank()) {
+                                "Reward unlocked! Premium features stay active until $expires."
+                            } else {
+                                "1. Share your code with 2 new friends.\n2. Both complete onboarding in the app.\n3. Get $trialDays full days of Meetzo Premium automatically (no card needed)."
+                            },
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             if (stats?.referredBy.isNullOrBlank()) {
                 item {
                     Card(Modifier.fillMaxWidth()) {
@@ -424,11 +462,31 @@ fun ReferralScreen(onBack: () -> Unit) {
 
             notice?.let { n -> item { Text(n, color = MaterialTheme.colorScheme.primary) } }
 
-            items(stats?.invites.orEmpty()) { inv ->
+            val inviteList = program?.invites.orEmpty().ifEmpty { stats?.invites.orEmpty() }
+            items(inviteList) { inv ->
+                val statusLabel = when (inv.status.lowercase()) {
+                    "qualified" -> "Verified"
+                    "pending" -> "Waiting profile"
+                    "review" -> "Under review"
+                    "rejected" -> "Not counted"
+                    else -> inv.status
+                }
+                val statusColor = when (inv.status.lowercase()) {
+                    "qualified" -> Color(0xFF059669)
+                    "rejected" -> MaterialTheme.colorScheme.error
+                    else -> MeetzoGoldDark
+                }
                 Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(inv.referredName ?: inv.referredUid ?: "Invited friend")
-                        Text(inv.status, color = MaterialTheme.colorScheme.primary)
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(inv.displayName, fontWeight = FontWeight.SemiBold)
+                            if (!inv.reason.isNullOrBlank()) {
+                                Text(inv.reason, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else if (inv.displayDate.isNotBlank()) {
+                                Text("Invited ${inv.displayDate.take(10)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Text(statusLabel, color = statusColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

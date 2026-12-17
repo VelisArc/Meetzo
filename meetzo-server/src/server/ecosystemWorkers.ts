@@ -12,6 +12,8 @@ import { processAlbumGrantExpiry, processSpotlightExpiry } from "./relationshipD
 import { processDueTimeCapsules } from "./timeCapsules.js";
 import { processDueDatingPauses } from "./datingPause.js";
 import { processExpiredLegalHolds, processDsarSlas, processRetentionPolicies } from "./dataGovernance.js";
+import { processDueAccountDeletions } from "./api.js";
+import { recordCapturedError } from "./errorTracker.js";
 
 const POLL_MS = 30_000;
 const STALE_LOCK_MS = 5 * 60_000;
@@ -286,6 +288,7 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
       processExpiredLegalHolds(now).catch(() => ({ count: 0, degraded: true })),
       processDsarSlas(now).catch(() => ({ count: 0, degraded: true })),
       processRetentionPolicies(now).catch(() => ({ count: 0, degraded: true })),
+      processDueAccountDeletions(now).catch(() => ({ count: 0, degraded: true })),
     ]);
     const processed =
       messages.count + checkins.count + scheduledCheckins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count + webhooks.count + spotlightExpiry.count + albumGrantExpiry.count + storyRetention.count + capsules.count + datingPauses.count + legalHolds.count + dsarSlas.count + retentionPolicies.count;
@@ -301,6 +304,13 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
     await db.prepare("UPDATE ecosystem_job_runs SET finished_at=?,status='failed',error_code=? WHERE id=?")
       .bind(nowIso(), code, id).run().catch(() => {});
     console.error("ecosystem worker sweep failed:", code);
+    void recordCapturedError({
+      level: "error",
+      source: "worker",
+      error,
+      httpPath: "ecosystemWorkers:sweep",
+      message: error instanceof Error ? error.message : String(error),
+    });
     return { processed: 0, status: "failed" };
   }
 }

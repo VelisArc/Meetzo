@@ -14,7 +14,30 @@ import { notifyNotificationsChanged } from "@/lib/notificationEvents";
 
 const CATEGORIES = ["social", "match", "message", "event", "meetup", "safety", "billing", "gamification", "system"] as const;
 type Category = (typeof CATEGORIES)[number];
-type Notification = { id: string; category: Category; kind: string; title: string; body: string; url: string; readAt: string | null; createdAt: string; priority: number };
+type Notification = {
+  id: string;
+  category: Category;
+  kind: string;
+  title: string;
+  body: string;
+  url: string;
+  readAt: string | null;
+  createdAt: string;
+  priority: number;
+  metadata?: Record<string, unknown>;
+  isOfficial?: boolean;
+};
+
+function isCompanyNotification(item: Notification): boolean {
+  const meta = item.metadata || {};
+  return Boolean(
+    item.isOfficial
+    || meta.official === true
+    || meta.highlight === true
+    || item.kind === "broadcast"
+    || item.kind.startsWith("company_")
+  );
+}
 type Channel = "inApp" | "push" | "email";
 type Preferences = { inApp: Record<Category, boolean>; push: Record<Category, boolean>; email: Record<Category, boolean>; digestFrequency: "off" | "daily" | "weekly"; digestHour: number; digestTimezone: string; updatedAt: string | null };
 type ListResponse = { items?: Notification[]; nextCursor?: string | null; unreadCount?: number };
@@ -57,6 +80,7 @@ export default function NotificationCenter() {
   const [tab, setTab] = useState<"inbox" | "preferences">("inbox");
   const [category, setCategory] = useState<"all" | Category>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [officialOnly, setOfficialOnly] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [items, setItems] = useState<Notification[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -489,6 +513,10 @@ export default function NotificationCenter() {
               <input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} className="h-3 w-3 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
               {t("unreadOnly")}
             </label>
+            <label className="flex min-h-8 cursor-pointer items-center gap-1.5 border border-[#d4af37]/50 bg-[#fffaf0] px-2 text-[11px] font-semibold text-[#80631e] transition-colors hover:bg-[#f9efd2]">
+              <input type="checkbox" checked={officialOnly} onChange={(event) => setOfficialOnly(event.target.checked)} className="h-3 w-3 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
+              <Shield size={11} aria-hidden="true" />{t("officialFilter")}
+            </label>
             <label className="flex min-h-8 cursor-pointer items-center gap-1.5 border border-[#dedad1] bg-white px-2 text-[11px] font-medium text-[#494641] transition-colors hover:bg-[#f7f6f2]">
               <input type="checkbox" checked={includeArchived} onChange={(event) => setIncludeArchived(event.target.checked)} className="h-3 w-3 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
               <Archive size={12} aria-hidden="true" />{t("showArchived")}
@@ -530,21 +558,35 @@ export default function NotificationCenter() {
             </div>
           ) : (
             <div>
-              {items.map((item) => {
+              {items.filter((item) => !officialOnly || isCompanyNotification(item)).map((item) => {
                 const CategoryIcon = CATEGORY_ICONS[item.category] || Bell;
                 const categoryTone = CATEGORY_TONES[item.category] || CATEGORY_TONES.system;
+                const official = isCompanyNotification(item);
                 const createdAt = new Date(item.createdAt);
                 const formattedDate = Number.isNaN(createdAt.getTime()) ? item.createdAt : dateFormatter.format(createdAt);
                 const rowBusy = busy === item.id || busy === "archive:" + item.id || busy === "delete:" + item.id || busy === "delete_selected" || busy === "delete_all";
                 const isSelected = selectedIds.has(item.id);
+                const cardClass = official
+                  ? "group grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2.5 border-b border-l-4 border-b-[#e9dec0] border-l-[#c49621] bg-gradient-to-r from-[#fffaf0] via-[#fffdf8] to-white px-3 py-4 last:border-b-0 sm:gap-x-3.5 sm:px-5 "
+                  : item.readAt
+                    ? "group grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2.5 border-b border-[#eeece7] px-3 py-4 last:border-b-0 sm:gap-x-3.5 sm:px-5 "
+                    : "group grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2.5 border-b border-l-2 border-b-[#eeece7] border-l-[#d4af37] bg-[#fcfbf8] px-3 py-4 last:border-b-0 sm:gap-x-3.5 sm:px-5 ";
                 return (
-                  <article key={item.id} className={(item.readAt ? "group grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2.5 border-b border-[#eeece7] px-3 py-4 last:border-b-0 sm:gap-x-3.5 sm:px-5 " : "group grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2.5 border-b border-l-2 border-b-[#eeece7] border-l-[#d4af37] bg-[#fcfbf8] px-3 py-4 last:border-b-0 sm:gap-x-3.5 sm:px-5 ") + (isSelected ? "bg-[#f8f3e3]" : "")}>
+                  <article key={item.id} className={cardClass + (isSelected ? "bg-[#f8f3e3]" : "")}>
                     <label className="mt-2.5 flex h-5 w-5 cursor-pointer items-center justify-center">
                       <input type="checkbox" checked={isSelected} onChange={() => toggleSelectItem(item.id)} disabled={Boolean(busy)} aria-label={item.title} className="h-3.5 w-3.5 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
                     </label>
-                    <span className={"mt-1 grid h-9 w-9 shrink-0 place-items-center " + (item.readAt ? "bg-[#f0eee9] text-[#77716a]" : "bg-[#f5eedb] text-[#80631e]")} aria-hidden="true"><CategoryIcon size={16} strokeWidth={1.8} /></span>
+                    <span className={"mt-1 grid h-9 w-9 shrink-0 place-items-center " + (official ? "bg-gradient-to-br from-[#d4af37] to-[#9a7824] text-white shadow-xs" : item.readAt ? "bg-[#f0eee9] text-[#77716a]" : "bg-[#f5eedb] text-[#80631e]")} aria-hidden="true">
+                      {official ? <Sparkles size={16} strokeWidth={2} /> : <CategoryIcon size={16} strokeWidth={1.8} />}
+                    </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                        {official && (
+                          <span className="inline-flex items-center gap-1 rounded-sm bg-[#9a7824] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white">
+                            <Shield size={10} aria-hidden="true" />
+                            {t("officialBadge")}
+                          </span>
+                        )}
                         <span className={"inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] " + categoryTone}><CategoryIcon size={10} aria-hidden="true" />{categoryName(item.category)}</span>
                         <time className="text-[11px] text-[#77716a]" dateTime={item.createdAt}>{formattedDate}</time>
                         {!item.readAt && <span className="h-1.5 w-1.5 bg-[#b18b32]" aria-label={t("unreadOnly")} title={t("unreadOnly")} />}

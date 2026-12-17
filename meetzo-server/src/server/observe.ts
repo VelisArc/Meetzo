@@ -19,6 +19,7 @@ import type { Context } from "hono";
 import { getDB, type D1DatabaseAdapter, checkRateLimit, clientIp as trustedClientIp } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { refreshProfileStatsQuietly } from "./stats.js";
+import { recordCapturedError } from "./errorTracker.js";
 import type { AppVariables } from "./env.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -303,14 +304,42 @@ export async function trafficLogger(c: AppContext, next: () => Promise<void>): P
   await next();
   const path = c.req.path;
   if (skipTraffic(path, c.req.method)) return;
+  const normalizedPath = normalizeTrafficPath(path);
+  const status = c.res.status;
   queueTraffic({
     method: c.req.method,
-    path: normalizeTrafficPath(path),
-    status: c.res.status,
+    path: normalizedPath,
+    status,
     country: country(c),
     ms: Date.now() - startedAt,
     created_at: nowIso(),
   });
+  if (status >= 500 && !c.get("errorCaptured" as never)) {
+    let errorDetail = `HTTP ${status} on ${c.req.method} ${normalizedPath}`;
+    try {
+      const cloned = c.res.clone();
+      const ct = cloned.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        const body = (await cloned.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
+        if (typeof body?.error === "string" && body.error.trim()) errorDetail = body.error.trim();
+        else if (typeof body?.message === "string" && body.message.trim()) errorDetail = body.message.trim();
+      }
+    } catch { /* ignore body read failures */ }
+    const user = c.get("user");
+    void recordCapturedError({
+      level: "error",
+      source: "server",
+      errorName: `HTTP_${status}`,
+      message: errorDetail,
+      httpMethod: c.req.method,
+      httpPath: normalizedPath,
+      httpStatus: status,
+      uid: user?.uid || null,
+      platform: c.req.header("x-meetzo-platform") || null,
+      appVersion: c.req.header("x-app-version") || null,
+      deviceInfo: deviceLabel(c),
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------

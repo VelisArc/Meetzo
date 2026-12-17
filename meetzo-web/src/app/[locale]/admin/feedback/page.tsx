@@ -1,15 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Eye, ImageIcon, Inbox, MessageSquare, Send, X } from "lucide-react";
+import { BadgeCheck, Bug, CheckCircle2, ExternalLink, Eye, ImageIcon, Inbox, MessageSquare, Send, Smartphone, Star, X } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { useConfirmAction } from "@/components/admin/confirm";
 import { getAdminFeedback, updateAdminFeedback } from "@/lib/adminApi";
 import type { FeedbackRow } from "@/components/admin/types";
 import {
+  Avatar,
   Btn,
+  Chip,
   ConfirmButton,
+  CopyButton,
   DataTable,
   Drawer,
   EmptyState,
@@ -24,16 +28,33 @@ import {
   Toolbar,
   fmtDateTime,
   relTime,
+  selectCls,
   textareaCls,
   type Column,
 } from "@/components/admin/ui";
 
 type Status = "all" | "open" | "replied" | "dismissed";
+type CategoryFilter = "all" | "general" | "bug" | "feature" | "safety" | "billing";
+
+function categoryTone(cat?: string | null): "danger" | "warn" | "violet" | "info" | "neutral" {
+  switch ((cat || "").toLowerCase()) {
+    case "bug": return "danger";
+    case "safety": return "warn";
+    case "billing": return "violet";
+    case "feature": return "info";
+    default: return "neutral";
+  }
+}
+
+function senderLabel(row: FeedbackRow): string {
+  return row.sender_display || row.sender_name || row.full_name || row.email || (row.uid ? `Member ${row.uid.slice(0, 8)}` : "Member");
+}
 
 export default function FeedbackPage() {
   const { can, overview, refreshOverview, toast, settings, prefs } = useAdmin();
   const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("open");
+  const [category, setCategory] = useState<CategoryFilter>("all");
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState("");
   const [rows, setRows] = useState<FeedbackRow[]>([]);
@@ -52,13 +73,18 @@ export default function FeedbackPage() {
     setLoading(true);
     setError(null);
     try {
-      setRows(await getAdminFeedback({ status, q: applied || undefined, limit: 200 }));
+      setRows(await getAdminFeedback({
+        status,
+        category: category === "all" ? undefined : category,
+        q: applied || undefined,
+        limit: 200,
+      }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load feedback");
     } finally {
       setLoading(false);
     }
-  }, [status, applied]);
+  }, [status, category, applied]);
 
   useEffect(() => { void load(); }, [load]);
   useAdminRefreshSignal(load);
@@ -83,32 +109,66 @@ export default function FeedbackPage() {
   const slaMs = slaHours * 3_600_000;
   const overdue = rows.filter((row) => row.status === "open" && Date.now() - new Date(row.created_at).getTime() > slaMs).length;
 
+  const bugCount = rows.filter((row) => (row.category || "").toLowerCase() === "bug" || (row.category || "").toLowerCase() === "safety").length;
+
   const columns: Column<FeedbackRow>[] = [
     {
       key: "member",
-      label: "From",
-      width: "20%",
-      render: (row) => (
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-primary">{row.full_name || row.email || row.uid?.slice(0, 8)}</p>
-          <p className="truncate text-[12px] text-primary-muted">{row.email || row.uid}</p>
-        </div>
-      ),
+      label: "Sender Identity",
+      width: "28%",
+      render: (row) => {
+        const display = senderLabel(row);
+        const avatar = row.sender_photos?.[0] || null;
+        return (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Avatar name={display} src={avatar} size="sm" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <p className="truncate text-[13px] font-semibold text-primary">{display}</p>
+                {row.sender_verified && <BadgeCheck size={13} className="shrink-0 text-sky-600" />}
+                {row.sender_plan_tier && row.sender_plan_tier !== "free" && (
+                  <Chip tone="violet">{row.sender_plan_tier.toUpperCase()}</Chip>
+                )}
+              </div>
+              <p className="truncate text-[11px] text-primary-muted">
+                {row.email || "No email"} · <span className="font-mono">{row.uid.slice(0, 10)}</span>
+                {typeof row.sender_total_feedback === "number" && row.sender_total_feedback > 1 && (
+                  <span className="ml-1 font-semibold text-amber-700">({row.sender_total_feedback} msgs)</span>
+                )}
+              </p>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: "message",
-      label: "Feedback",
-      width: "48%",
+      label: "Feedback & Diagnostics",
+      width: "38%",
       render: (row) => (
         <div className="min-w-0">
+          <div className="mb-0.5 flex flex-wrap items-center gap-1.5">
+            <Chip tone={categoryTone(row.category)}>{(row.category || "general").toUpperCase()}</Chip>
+            {typeof row.rating === "number" && row.rating > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-600">
+                <Star size={11} className="fill-amber-400 text-amber-500" />
+                {row.rating}/5
+              </span>
+            )}
+            {row.platform && (
+              <span className="text-[10px] font-mono uppercase text-primary-muted">
+                {row.platform}{row.app_version ? ` v${row.app_version}` : ""}
+              </span>
+            )}
+          </div>
           <p className="truncate text-[13px] font-semibold text-primary">{row.subject || "No subject"}</p>
           <p className="truncate text-[12px] text-primary-muted">{row.message}</p>
         </div>
       ),
     },
-    { key: "status", label: "Status", width: "100px", render: (row) => <StatusChip status={row.status} /> },
-    { key: "image", label: "", width: "40px", render: (row) => row.image_url ? <ImageIcon size={13} className="text-slate-400" /> : null },
-    { key: "age", label: "Received", width: "92px", render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{relTime(row.created_at)}</span> },
+    { key: "status", label: "Status", width: "96px", render: (row) => <StatusChip status={row.status} /> },
+    { key: "image", label: "", width: "36px", render: (row) => row.image_url ? <ImageIcon size={13} className="text-slate-400" /> : null },
+    { key: "age", label: "Received", width: "88px", render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{relTime(row.created_at)}</span> },
     {
       key: "actions",
       label: "",
@@ -126,13 +186,26 @@ export default function FeedbackPage() {
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Open" value={overview?.stats.openFeedback ?? rows.filter((r) => r.status === "open").length} icon={Inbox} tone="warn" hint="needs a reply" />
         <StatTile label="Past SLA" value={overdue} icon={MessageSquare} tone={overdue > 0 ? "danger" : "ok"} hint={`older than ${slaHours}h`} />
-        <StatTile label="In this view" value={rows.length} icon={Eye} tone="info" hint={status === "all" ? "every status" : status} />
+        <StatTile label="Bugs / Safety" value={bugCount} icon={Bug} tone={bugCount > 0 ? "danger" : "info"} hint="in active queue" />
         <StatTile label="Replied here" value={rows.filter((r) => r.status === "replied").length} icon={CheckCircle2} tone="ok" hint="answers sent" />
       </div>
 
       <Panel title="Feedback inbox" icon={MessageSquare} hint={loading ? "Loading…" : `${rows.length} messages`} bodyClassName="p-0">
         <Toolbar>
-          <SearchInput value={search} onChange={setSearch} placeholder="Subject, message, name, email or UID…" className="min-w-[220px] flex-1" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Subject, message, sender name, email or UID…" className="min-w-[220px] flex-1" />
+          <select
+            className={selectCls}
+            value={category}
+            onChange={(e) => setCategory(e.target.value as CategoryFilter)}
+            aria-label="Filter by category"
+          >
+            <option value="all">All categories</option>
+            <option value="bug">Bug reports</option>
+            <option value="safety">Safety</option>
+            <option value="billing">Billing &amp; VIP</option>
+            <option value="feature">Feature requests</option>
+            <option value="general">General</option>
+          </select>
           <Segmented
             value={status}
             onChange={setStatus}
@@ -211,6 +284,61 @@ export default function FeedbackPage() {
       >
         {active && (
           <div className="space-y-5">
+            {/* Full Sender Profile & Device Context */}
+            <div className="rounded-xl border border-slate-200 bg-surface-muted/40 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar name={senderLabel(active)} src={active.sender_photos?.[0] || null} size="lg" ring />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-sm font-bold text-primary truncate">{senderLabel(active)}</p>
+                      {active.sender_verified && <BadgeCheck size={15} className="text-sky-600 shrink-0" />}
+                      {active.sender_plan_tier && active.sender_plan_tier !== "free" && (
+                        <Chip tone="violet">{active.sender_plan_tier.toUpperCase()}</Chip>
+                      )}
+                      <Chip tone={categoryTone(active.category)}>{(active.category || "general").toUpperCase()}</Chip>
+                    </div>
+                    <p className="text-xs text-primary-muted truncate">{active.email || "Email unavailable"}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-primary-muted">
+                      <span className="font-mono">UID: {active.uid}</span>
+                      <CopyButton value={active.uid} label="Copy UID" />
+                      {active.email && <CopyButton value={active.email} label="Copy email" />}
+                    </div>
+                  </div>
+                </div>
+                <Link
+                  href={`/admin/users?q=${encodeURIComponent(active.uid)}`}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-slate-50"
+                >
+                  Inspect user
+                  <ExternalLink size={11} />
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 gap-2 border-t border-slate-200/70 pt-2.5 text-[11px] text-primary-muted">
+                <div>
+                  <span className="font-semibold text-primary">Profile:</span>{" "}
+                  {[active.sender_gender, active.sender_age ? `${active.sender_age}y` : null, active.sender_location].filter(Boolean).join(" · ") || "Not set"}
+                </div>
+                <div>
+                  <span className="font-semibold text-primary">History:</span>{" "}
+                  {active.sender_total_feedback ?? 1} submission(s)
+                  {active.sender_joined_at ? ` · joined ${relTime(active.sender_joined_at)}` : ""}
+                </div>
+                <div className="flex items-center gap-1">
+                  <Smartphone size={12} className="shrink-0" />
+                  <span>{active.platform || "unknown"}{active.app_version ? ` v${active.app_version}` : ""}</span>
+                  {active.source_screen ? ` · ${active.source_screen}` : ""}
+                </div>
+                <div>
+                  <span className="font-semibold text-primary">Rating:</span>{" "}
+                  {typeof active.rating === "number" && active.rating > 0 ? `${active.rating} / 5 stars` : "Not rated"}
+                </div>
+              </div>
+              {active.device_info && (
+                <p className="truncate font-mono text-[10px] text-primary-muted">Device: {active.device_info}</p>
+              )}
+            </div>
+
             <div className="rounded-lg border border-slate-200/70 bg-surface p-3.5">
               <p className={LABEL}>Message</p>
               <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-primary">{active.message}</p>
@@ -226,7 +354,7 @@ export default function FeedbackPage() {
               </div>
             )}
             <p className="text-[12px] text-primary-muted">
-              From {active.full_name || active.email || active.uid} · {active.email || active.uid}
+              From {senderLabel(active)} · {active.email || active.uid}
               {active.status === "open" && Date.now() - new Date(active.created_at).getTime() > slaMs && (
                 <span className="ml-1 font-semibold text-rose-600">· past the {slaHours}h reply target</span>
               )}

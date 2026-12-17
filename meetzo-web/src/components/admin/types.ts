@@ -303,6 +303,23 @@ export interface FeedbackRow {
   uid: string;
   full_name?: string | null;
   email?: string | null;
+  sender_name?: string | null;
+  sender_display?: string | null;
+  sender_photos?: string[];
+  sender_location?: string | null;
+  sender_plan_tier?: string | null;
+  sender_verified?: boolean;
+  sender_age?: number | null;
+  sender_gender?: string | null;
+  sender_joined_at?: string | null;
+  sender_total_feedback?: number;
+  category?: string | null;
+  rating?: number | null;
+  platform?: string | null;
+  app_version?: string | null;
+  device_info?: string | null;
+  source_screen?: string | null;
+  priority?: string | null;
   subject: string;
   message: string;
   image_url?: string | null;
@@ -310,6 +327,48 @@ export interface FeedbackRow {
   admin_reply?: string | null;
   created_at: string;
   updated_at?: string | null;
+}
+
+export interface ErrorEventRow {
+  id: string;
+  fingerprint: string;
+  level: "error" | "fatal" | "warn";
+  source: "server" | "web" | "android" | "worker";
+  error_name: string;
+  error_code?: string | null;
+  message: string;
+  stack?: string | null;
+  root_cause: string;
+  http_method?: string | null;
+  http_path?: string | null;
+  http_status?: number | null;
+  uid?: string | null;
+  user_name?: string | null;
+  user_email?: string | null;
+  platform?: string | null;
+  app_version?: string | null;
+  device_info?: string | null;
+  context?: Record<string, unknown> | null;
+  occurrences: number;
+  first_seen_at: string;
+  last_seen_at: string;
+  status: "open" | "investigating" | "resolved" | "ignored";
+  resolved_by?: string | null;
+  resolved_at?: string | null;
+  resolution_note?: string | null;
+}
+
+export interface AdminObservabilityErrorsPayload {
+  errors: ErrorEventRow[];
+  summary: {
+    totalIssues: number;
+    openIssues: number;
+    criticalOpen: number;
+    totalOccurrences: number;
+    affectedUsers: number;
+  };
+  bySource: Array<{ source: string; issues: number; occurrences: number }>;
+  topPaths: Array<{ path: string; issues: number; occurrences: number }>;
 }
 
 export interface ReferralRow {

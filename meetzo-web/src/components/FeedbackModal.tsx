@@ -11,6 +11,8 @@ export function FeedbackModal({ open, onClose }: { open: boolean; onClose: () =>
   const tc = useTranslations("common");
   const { user } = useAuth();
   const [subject, setSubject] = useState("");
+  const [category, setCategory] = useState<"general" | "bug" | "feature" | "safety" | "billing">("general");
+  const [rating, setRating] = useState<number>(0);
   const [message, setMessage] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -37,12 +39,21 @@ export function FeedbackModal({ open, onClose }: { open: boolean; onClose: () =>
       if (image) {
         imageUrl = (await uploadPhoto(user.uid, image)) || undefined;
       }
-      const ok = await submitFeedback({ subject: subject.trim(), message: message.trim(), imageUrl });
+      const ok = await submitFeedback({
+        subject: subject.trim() || category,
+        message: message.trim(),
+        imageUrl,
+        category,
+        ...(rating > 0 ? { rating } : {}),
+        sourceScreen: typeof window !== "undefined" ? window.location.pathname : undefined,
+      });
       if (!ok) throw new Error("submit failed");
       setSent(true);
       setTimeout(() => {
         setSent(false);
         setSubject("");
+        setCategory("general");
+        setRating(0);
         setMessage("");
         setImage(null);
         setImagePreview(null);
@@ -75,6 +86,33 @@ export function FeedbackModal({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         ) : (
           <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as typeof category)}
+                aria-label={t("categoryLabel")}
+                className="flex-1 rounded-xl border border-primary/20 bg-white px-3 py-2 text-sm text-primary focus:outline-none focus:border-primary"
+              >
+                <option value="general">{t("catGeneral")}</option>
+                <option value="bug">{t("catBug")}</option>
+                <option value="feature">{t("catFeature")}</option>
+                <option value="safety">{t("catSafety")}</option>
+                <option value="billing">{t("catBilling")}</option>
+              </select>
+              <div className="flex items-center gap-1 rounded-xl border border-primary/15 px-2.5 py-1.5" role="group" aria-label={t("ratingLabel")}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRating(rating === star ? 0 : star)}
+                    aria-label={`${star}`}
+                    className={`text-sm transition-transform hover:scale-110 ${star <= rating ? "text-amber-500" : "text-gray-300"}`}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+            </div>
             <input
               value={subject}
               onChange={(e) => setSubject(e.target.value)}

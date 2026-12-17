@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -1389,31 +1391,56 @@ fun NotificationsScreen(
                     }
                 }
             }
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !unreadOnly, onClick = { unreadOnly = false }, label = { Text("All") })
-                FilterChip(selected = unreadOnly, onClick = { unreadOnly = true }, label = { Text("Unread") })
+            var officialOnly by remember { mutableStateOf(false) }
+            val visibleNotifications = remember(notifications, officialOnly) {
+                if (officialOnly) notifications.filter { it.isOfficial } else notifications
             }
-            if (notifications.isEmpty()) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !unreadOnly && !officialOnly, onClick = { unreadOnly = false; officialOnly = false }, label = { Text("All") })
+                FilterChip(selected = unreadOnly, onClick = { unreadOnly = !unreadOnly }, label = { Text("Unread") })
+                FilterChip(selected = officialOnly, onClick = { officialOnly = !officialOnly }, label = { Text("Official") })
+            }
+            if (visibleNotifications.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("You're all caught up!", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(notifications, key = { it.id }) { n ->
+                    items(visibleNotifications, key = { it.id }) { n ->
+                        val official = n.isOfficial
+                        val cardBorder = if (official) BorderStroke(1.5.dp, Color(0xFFF59E0B)) else null
+                        val containerBg = when {
+                            official -> Color(0xFFFFFBEB)
+                            !n.isRead -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                            else -> MaterialTheme.colorScheme.surface
+                        }
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 scope.launch { vm.markAsRead(n.id) }
                                 n.url.takeIf { it.isNotBlank() }?.let { onOpenTarget(it) }
                             },
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (!n.isRead) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                else MaterialTheme.colorScheme.surface
-                            )
+                            border = cardBorder,
+                            colors = CardDefaults.cardColors(containerColor = containerBg)
                         ) {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(n.title, fontWeight = FontWeight.SemiBold)
-                                    Text(n.body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (official) {
+                                        Surface(
+                                            color = Color(0xFFFEF3C7),
+                                            shape = RoundedCornerShape(999.dp),
+                                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f))
+                                        ) {
+                                            Text(
+                                                "Meetzo Official",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF92400E),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(n.title, fontWeight = FontWeight.SemiBold, color = if (official) Color(0xFF1F2937) else MaterialTheme.colorScheme.onSurface)
+                                    Text(n.body, fontSize = 13.sp, color = if (official) Color(0xFF374151) else MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(n.createdAt, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 IconButton(onClick = { scope.launch { vm.delete(n.id) } }) {

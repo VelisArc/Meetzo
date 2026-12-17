@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.AdminCheckResponse
+import online.meetzo.app.networking.apis.AdminErrorMonitorResponse
+import online.meetzo.app.networking.apis.AdminFeedbackItem
 import online.meetzo.app.utils.QrCodeGenerator
 import online.meetzo.app.viewmodel.AdminViewModel
 import online.meetzo.app.viewmodel.SocialViewModel
@@ -32,6 +34,8 @@ fun AdminScreen(onBack: () -> Unit) {
     var ecoOverview by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
     var governance by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
     var spotlightStats by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
+    var errorMonitor by remember { mutableStateOf<AdminErrorMonitorResponse?>(null) }
+    var adminFeedback by remember { mutableStateOf<List<AdminFeedbackItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var adminError by remember { mutableStateOf<String?>(null) }
 
@@ -45,6 +49,8 @@ fun AdminScreen(onBack: () -> Unit) {
             vm.getEcosystemOverview().getOrNull()?.let { ecoOverview = it }
             vm.getGovernanceDashboard().getOrNull()?.let { governance = it }
             vm.getSpotlightStats().getOrNull()?.let { spotlightStats = it }
+            vm.getObservabilityErrors().getOrNull()?.let { errorMonitor = it }
+            vm.getAdminFeedback().getOrNull()?.let { adminFeedback = it }
         }
         loading = false
     }
@@ -144,6 +150,47 @@ fun AdminScreen(onBack: () -> Unit) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("Spotlight Performance", fontWeight = FontWeight.Bold)
                                 spotlightStats["totals"]?.let { Text("Totals: $it", fontSize = 12.sp) }
+                            }
+                        }
+                    }
+                }
+                errorMonitor?.let { mon ->
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Error Track Monitor (${mon.summary.openIssues} open · ${mon.summary.criticalOpen} critical)", fontWeight = FontWeight.Bold)
+                                if (mon.errors.isEmpty()) {
+                                    Text("No open runtime errors captured.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    mon.errors.take(10).forEach { err ->
+                                        HorizontalDivider()
+                                        Text("[${err.source.uppercase()}] ${err.errorName}${err.httpStatus?.let { " HTTP $it" } ?: ""} (×${err.occurrences})", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                        Text(err.message, fontSize = 12.sp)
+                                        Text("Why: ${err.rootCause}", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (adminFeedback.isNotEmpty()) {
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Member Feedback (${adminFeedback.size} open)", fontWeight = FontWeight.Bold)
+                                adminFeedback.take(10).forEach { fb ->
+                                    HorizontalDivider()
+                                    val who = fb.senderDisplay ?: fb.senderName ?: fb.fullName ?: fb.email ?: fb.uid
+                                    Text(
+                                        "$who · ${(fb.category ?: "general").uppercase()}${fb.rating?.let { " · ★$it/5" } ?: ""}",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
+                                    )
+                                    if (!fb.email.isNullOrBlank()) {
+                                        Text("${fb.email} · UID ${fb.uid.take(10)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(fb.message, fontSize = 12.sp)
+                                }
                             }
                         }
                     }

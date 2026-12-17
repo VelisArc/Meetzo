@@ -239,11 +239,11 @@ fun TrialCelebrationDialog(
     if (!open) return
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Meetzo Premium Trial Unlocked!") },
+        title = { Text("7-Day Premium Trial Unlocked!") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Your referral reward unlocked Meetzo Premium!", fontWeight = FontWeight.SemiBold)
-                Text("Enjoy Unlimited Likes, See Who Likes You, Global Filters, and Read Receipts.")
+                Text("2 verified friends unlocked 7 days of Meetzo Premium for you!", fontWeight = FontWeight.SemiBold)
+                Text("Enjoy Unlimited Likes, See Who Likes You, Country Filters, and Read Receipts for 7 days.")
                 if (!expiresAt.isNullOrBlank()) {
                     Text("Active until: ${expiresAt.take(10)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                 }

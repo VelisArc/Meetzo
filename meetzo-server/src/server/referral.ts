@@ -15,9 +15,10 @@ import {
   parseDbTimestamp,
   PREMIUM_WEEKLY_SUPER_LIKES,
 } from "../shared/common.js";
+import { createNotification } from "./notifications.js";
 
 /**
- * Referral trial — two verified friends unlock one month of Premium.
+ * Referral trial — two verified friends unlock 7 days of Premium.
  *
  * The offer is deliberately app-only: the program endpoint answers 404 unless
  * the request carries a native platform header, and only invites applied from
@@ -42,7 +43,7 @@ export const REFERRAL_THRESHOLD = 2;
 /** Welcome likes granted to BOTH sides when an invite sticks (the copy across
  *  the apps has always promised +5). Was a literal 3 — a real under-delivery. */
 export const WELCOME_BONUS_LIKES = 5;
-export const TRIAL_DAYS = 30;
+export const TRIAL_DAYS = 7;
 const REWARD_KIND = "trial_2_invites";
 const NEW_ACCOUNT_DAYS = 7;
 const INVITE_WINDOW_LIMIT = 8;
@@ -670,7 +671,53 @@ export async function maybeGrantReward(db: D1DatabaseAdapter, referrerUid: strin
   }
 
   const granted = await rewardRow(db, referrerUid);
+  if (granted) {
+    void createNotification({
+      uid: referrerUid,
+      category: "billing",
+      kind: "company_trial_unlocked",
+      title: `7-Day Meetzo Premium Unlocked!`,
+      body: `Two verified friends joined with your invite code. Enjoy ${TRIAL_DAYS} days of Unlimited Likes, Super Likes, and all Premium features free.`,
+      url: "/referral",
+      dedupeKey: `referral-trial-unlocked:${referrerUid}`,
+      priority: 5,
+      metadata: {
+        official: true,
+        highlight: true,
+        badge: "Meetzo Official",
+        accent: "emerald",
+        trialDays: TRIAL_DAYS,
+        expiresAt: granted.expires_at,
+      },
+    }).catch(() => {});
+  }
   return { reward: granted, granted: Boolean(granted) };
+}
+
+/**
+ * Sends a highlighted company welcome notification to every new member
+ * introducing the 7-day Free Premium Trial via 2 verified friend invites.
+ */
+export async function sendWelcomeTrialNotification(uid: string): Promise<void> {
+  if (!uid) return;
+  await createNotification({
+    uid,
+    category: "system",
+    kind: "company_trial_offer",
+    title: `Unlock a ${TRIAL_DAYS}-Day Free Premium Trial`,
+    body: `Welcome to Meetzo! Invite ${REFERRAL_THRESHOLD} friends in the app and once both complete their profiles, we unlock ${TRIAL_DAYS} days of Meetzo Premium completely free.`,
+    url: "/referral",
+    dedupeKey: `welcome-free-trial:${uid}`,
+    priority: 5,
+    metadata: {
+      official: true,
+      highlight: true,
+      badge: "Meetzo Official",
+      accent: "gold",
+      trialDays: TRIAL_DAYS,
+      requiredFriends: REFERRAL_THRESHOLD,
+    },
+  }).catch(() => {});
 }
 
 /**

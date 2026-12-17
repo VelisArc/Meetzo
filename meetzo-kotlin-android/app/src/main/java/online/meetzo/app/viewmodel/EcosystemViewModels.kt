@@ -278,4 +278,12 @@ class AdminViewModel @Inject constructor(
         val res = adminApi.getSpotlightStats()
         if (res.isSuccessful) res.body() else null
     }
+    suspend fun getAdminFeedback(status: String = "open") = runCatching {
+        val res = adminApi.getAdminFeedback(status = status)
+        if (res.isSuccessful) res.body().orEmpty() else emptyList()
+    }
+    suspend fun getObservabilityErrors(status: String = "open") = runCatching {
+        val res = adminApi.getObservabilityErrors(status = status)
+        if (res.isSuccessful) res.body() else null
+    }
 }

@@ -370,6 +370,7 @@ data class LeaderboardsResponse(
 @Serializable
 data class RewardDto(
     @SerialName("id") val id: String = "",
+    @SerialName("type") val type: String = "",
     @SerialName("title") val title: String = "",
     @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",

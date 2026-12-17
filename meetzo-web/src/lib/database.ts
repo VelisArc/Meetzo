@@ -1527,7 +1527,14 @@ export interface FeedbackRow {
   updated_at: string | null;
 }
 
-export async function submitFeedback(input: { subject: string; message: string; imageUrl?: string }): Promise<boolean> {
+export async function submitFeedback(input: {
+  subject: string;
+  message: string;
+  imageUrl?: string;
+  category?: string;
+  rating?: number;
+  sourceScreen?: string;
+}): Promise<boolean> {
   try {
     const res = await apiFetch("/api/feedback", {
       method: "POST",
@@ -1538,6 +1545,48 @@ export async function submitFeedback(input: { subject: string; message: string; 
     console.error("submitFeedback API failed:", e);
   }
   return false;
+}
+
+const recentErrorReports = new Map<string, number>();
+
+export function reportClientError(input: {
+  message: string;
+  errorName?: string;
+  stack?: string;
+  httpMethod?: string;
+  httpPath?: string;
+  screen?: string;
+  httpStatus?: number;
+  level?: "error" | "fatal" | "warn";
+  context?: Record<string, unknown>;
+}): void {
+  if (typeof window === "undefined") return;
+  const msg = String(input.message || "").trim();
+  if (!msg) return;
+  const fp = `${input.errorName || "ClientError"}:${input.httpPath || input.screen || ""}:${msg.slice(0, 80)}`;
+  const last = recentErrorReports.get(fp) || 0;
+  if (Date.now() - last < 30_000) return;
+  recentErrorReports.set(fp, Date.now());
+  if (recentErrorReports.size > 100) {
+    const first = recentErrorReports.keys().next().value;
+    if (first) recentErrorReports.delete(first);
+  }
+  void fetch(resolveApiRequestUrl("/api/errors/report"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-meetzo-platform": "web" },
+    credentials: "include",
+    body: JSON.stringify({
+      source: "web",
+      level: input.level || "error",
+      errorName: input.errorName || "ClientError",
+      message: msg.slice(0, 1200),
+      stack: input.stack?.slice(0, 4000),
+      httpMethod: input.httpMethod,
+      httpPath: input.httpPath || input.screen || window.location.pathname,
+      httpStatus: input.httpStatus,
+      context: input.context,
+    }),
+  }).catch(() => {});
 }
 
 export async function getFeedback(statusOrLimit?: string | number, limitOrOffset?: number, offset?: number): Promise<FeedbackRow[]> {

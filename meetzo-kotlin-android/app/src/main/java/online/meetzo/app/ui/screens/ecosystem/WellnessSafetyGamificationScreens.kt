@@ -878,7 +878,11 @@ fun GamificationScreen(onBack: () -> Unit) {
     var isError by remember { mutableStateOf(false) }
 
     suspend fun refreshShop() {
-        vm.getShop().onSuccess { shopItems = it.filter { item -> item.resolvedPriceCoins > 0 } }
+        vm.getShop().onSuccess {
+            shopItems = it.filter { item ->
+                item.resolvedPriceCoins > 0 && item.category != "premium_time" && item.key != "vip_pass_7d"
+            }
+        }
     }
 
     fun loadAll(period: String = leaderboardPeriod) {
@@ -889,7 +893,11 @@ fun GamificationScreen(onBack: () -> Unit) {
                     dashboard = d
                     if (d.challenges.isNotEmpty() && challenges.isEmpty()) challenges = d.challenges
                     if (d.achievements.isNotEmpty() && achievements.isEmpty()) achievements = d.achievements
-                    if (d.shopItems.isNotEmpty() && shopItems.isEmpty()) shopItems = d.shopItems.filter { it.resolvedPriceCoins > 0 }
+                    if (d.shopItems.isNotEmpty() && shopItems.isEmpty()) {
+                        shopItems = d.shopItems.filter {
+                            it.resolvedPriceCoins > 0 && it.category != "premium_time" && it.key != "vip_pass_7d"
+                        }
+                    }
                     if (period == "all_time" && d.leaderboard != null) {
                         leaderboardEntries = d.leaderboard.entries
                     }
@@ -902,7 +910,10 @@ fun GamificationScreen(onBack: () -> Unit) {
             vm.getAchievements().onSuccess { achievements = it }
             refreshShop()
             vm.getRewards()
-                .onSuccess { rewardsCatalog = it; catalogLoadFailed = false }
+                .onSuccess { list ->
+                    rewardsCatalog = list.filter { it.type != "premium_trial" && it.type != "subscription" }
+                    catalogLoadFailed = false
+                }
                 .onFailure { catalogLoadFailed = true }
             vm.getBadges().onSuccess { badgesCatalog = it }
             vm.getLeaderboards(period).onSuccess { res ->

@@ -18,7 +18,7 @@ type Challenge = {
 };
 type Achievement = { id: string; key: string; earnedAt: string | null; xpReward: number; coinReward: number };
 type RankedMember = { uid: string; full_name?: string | null; level?: number; score?: number; rank: number };
-type ShopItem = { id: string; key: string; name: string; description: string; coinPrice: number | null; maxPerUser: number | null; purchasedQuantity: number };
+type ShopItem = { id: string; key: string; category?: string; name: string; description: string; coinPrice: number | null; maxPerUser: number | null; purchasedQuantity: number };
 type Badge = { id: string; name: string; description?: string | null; icon?: string | null; category?: string; is_selectable?: number | boolean; owned: boolean; is_displayed?: number | boolean };
 type CatalogReward = { id: string; name: string; description?: string | null; type: string; cost_xp: number; cost_coins: number; claimed: boolean; claimedCount?: number; maxPerUser?: number | null; remainingStock?: number | null };
 type Leaderboard = { name: string; entries: RankedMember[]; userRank: { rank: number; score: number } | null };
@@ -277,7 +277,9 @@ export default function GamificationHub() {
         </div>
         {catalogFailed && <p role="status" className="mb-3 text-sm text-rose-700">{t("loadFailed")}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
-          {extras.rewards.map((reward) => {
+          {extras.rewards
+            .filter((reward) => reward.type !== "premium_trial" && reward.type !== "subscription")
+            .map((reward) => {
             const soldOut = reward.remainingStock === 0;
             return <article key={reward.id} className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-gray-100 bg-gray-50/60 p-4">
               <div className="flex gap-3">
@@ -304,10 +306,12 @@ export default function GamificationHub() {
         </div>
       </section>}
 
-      {data.shopItems.length > 0 && <section className={sectionClass}>
+      {data.shopItems.some((item) => item.category !== "premium_time" && item.key !== "vip_pass_7d") && <section className={sectionClass}>
         <div className="mb-4 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-700"><ShoppingBag size={19} /></div><div><h2 className="text-lg font-bold text-gray-900">{t("shop")}</h2><p className="text-xs text-gray-500">{t("shopDescription")}</p></div></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          {data.shopItems.map((item) => {
+          {data.shopItems
+            .filter((item) => item.category !== "premium_time" && item.key !== "vip_pass_7d")
+            .map((item) => {
             const name = item.key === "boost_2h" ? t("boostTwoHours") : item.key === "boost_6h" ? t("boostSixHours") : item.name;
             const description = item.key === "boost_2h" ? t("boostTwoHoursDescription") : item.key === "boost_6h" ? t("boostSixHoursDescription") : item.description;
             const price = item.coinPrice;

@@ -548,31 +548,73 @@ data class ReferralInviteRow(
     @SerialName("id") val id: String = "",
     @SerialName("referredUid") val referredUid: String? = null,
     @SerialName("referredName") val referredName: String? = null,
+    @SerialName("name") val name: String? = null,
     @SerialName("status") val status: String = "",
-    @SerialName("createdAt") val createdAt: String = ""
+    @SerialName("reason") val reason: String? = null,
+    @SerialName("createdAt") val createdAt: String = "",
+    @SerialName("invitedAt") val invitedAt: String? = null,
+    @SerialName("qualifiedAt") val qualifiedAt: String? = null
+) {
+    val displayName: String get() = referredName ?: name ?: referredUid ?: "Invited friend"
+    val displayDate: String get() = createdAt.ifBlank { invitedAt.orEmpty() }
+}
+
+@Serializable
+data class ReferralRewardDto(
+    @SerialName("granted") val granted: Boolean = false,
+    @SerialName("grantedAt") val grantedAt: String? = null,
+    @SerialName("expiresAt") val expiresAt: String? = null,
+    @SerialName("seen") val seen: Boolean = false,
+    @SerialName("active") val active: Boolean = false,
+    @SerialName("days") val days: Int = 7
 )
 
 @Serializable
 data class ReferralStatsResponse(
     @SerialName("referralCode") val referralCode: String? = null,
+    @SerialName("code") val code: String? = null,
     @SerialName("referredBy") val referredBy: String? = null,
     @SerialName("totalInvites") val totalInvites: Int = 0,
     @SerialName("qualifiedInvites") val qualifiedInvites: Int = 0,
+    @SerialName("qualified") val qualified: Int = 0,
     @SerialName("pendingInvites") val pendingInvites: Int = 0,
+    @SerialName("pending") val pending: Int = 0,
     @SerialName("invites") val invites: List<ReferralInviteRow> = emptyList()
-)
+) {
+    val effectiveCode: String? get() = referralCode ?: code
+    val effectiveQualified: Int get() = if (qualifiedInvites > 0) qualifiedInvites else qualified
+    val effectivePending: Int get() = if (pendingInvites > 0) pendingInvites else pending
+}
 
 @Serializable
 data class ReferralProgramResponse(
-    @SerialName("eligible") val eligible: Boolean = false,
+    @SerialName("enabled") val enabled: Boolean = true,
+    @SerialName("eligible") val eligible: Boolean = true,
+    @SerialName("code") val code: String? = null,
     @SerialName("referralCode") val referralCode: String? = null,
-    @SerialName("requiredInvites") val requiredInvites: Int = 3,
+    @SerialName("threshold") val threshold: Int = 2,
+    @SerialName("requiredInvites") val requiredInvites: Int = 2,
+    @SerialName("qualified") val qualified: Int = 0,
     @SerialName("qualifiedCount") val qualifiedCount: Int = 0,
+    @SerialName("pending") val pending: Int = 0,
+    @SerialName("review") val review: Int = 0,
+    @SerialName("remaining") val remaining: Int = 2,
+    @SerialName("invites") val invites: List<ReferralInviteRow> = emptyList(),
+    @SerialName("reward") val reward: ReferralRewardDto? = null,
     @SerialName("trialActive") val trialActive: Boolean = false,
     @SerialName("trialExpiresAt") val trialExpiresAt: String? = null,
     @SerialName("trialDays") val trialDays: Int = 7,
     @SerialName("needsCelebration") val needsCelebration: Boolean = false
-)
+) {
+    val isEligible: Boolean get() = enabled && eligible
+    val effectiveCode: String? get() = code ?: referralCode
+    val effectiveRequiredInvites: Int get() = if (threshold > 0) threshold else requiredInvites
+    val effectiveQualifiedCount: Int get() = maxOf(qualified, qualifiedCount)
+    val isTrialActive: Boolean get() = trialActive || reward?.active == true
+    val effectiveTrialExpiresAt: String? get() = trialExpiresAt ?: reward?.expiresAt
+    val effectiveTrialDays: Int get() = reward?.days?.takeIf { it > 0 } ?: trialDays
+    val shouldCelebrate: Boolean get() = needsCelebration || (reward?.granted == true && reward.active && !reward.seen)
+}
 
 @Serializable
 data class ApplyReferralRequest(

@@ -133,7 +133,7 @@ class SettingsViewModel @Inject constructor(
                 val delRes = userRepo.deleteAccountWithProof(proof)
                 delRes.onSuccess {
                     _accountDeleted.value = true
-                    _message.value = "Account deleted"
+                    _message.value = "Account scheduled for deletion (7-day grace window)"
                 }.onFailure {
                     _message.value = it.message ?: "Account deletion failed"
                 }

@@ -221,7 +221,7 @@ check("shared date and group children are removed before their parent plans", ()
 
 check("member and internal deletion share the fail-closed media purge", () => {
   const mediaPurge = accountMediaSource();
-  assert.match(body, /await deleteAccountMedia\(auth\.uid\)/);
+  assert.match(body, /await deleteAccountMedia\((?:auth\.)?uid\)/);
   assert.match(internalBody, /await deleteAccountMedia\(uid\)/);
   assert.match(mediaPurge, /if \(!nextCursor \|\| visitedCursors\.has\(nextCursor\)\)/);
 });

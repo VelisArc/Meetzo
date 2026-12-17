@@ -1819,6 +1819,8 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("UPDATE content_moderation_logs SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
     db.prepare("UPDATE ml_inference_logs SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
     db.prepare("UPDATE voice_command_logs SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
+    db.prepare("DELETE FROM account_deletion_requests WHERE uid = ?").bind(uid),
+    db.prepare("UPDATE error_events SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
     db.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
   ]);
 

@@ -648,7 +648,7 @@ export async function handleGetShopItems(c: Ctx): Promise<Response> {
 
   const category = c.req.query("category");
 
-  let sql = "SELECT * FROM shop_items WHERE is_active = 1 AND coin_price > 0";
+  let sql = "SELECT * FROM shop_items WHERE is_active = 1 AND coin_price > 0 AND category != 'premium_time' AND key != 'vip_pass_7d'";
   const params: unknown[] = [];
 
   if (category) { sql += " AND category = ?"; params.push(category); }
@@ -724,15 +724,15 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
 
     const effect = parseRewardData(item.effect_json);
     if (!effect) return err("This shop item is unavailable", 503);
+    if (effect.type === "premium_time" || effect.type === "premium_trial" || item.key === "vip_pass_7d") {
+      return err("Premium subscriptions cannot be purchased with coins.", 403);
+    }
     if (effect.type === "profile_boost") {
       const hours = Number(effect.duration_hours ?? 24);
       if (!Number.isSafeInteger(hours) || hours < 1 || hours * quantity > 168) return err("This shop item's boost duration is invalid", 503);
     } else if (effect.type === "super_likes") {
       const count = Number(effect.count ?? 1);
       if (!Number.isSafeInteger(count) || count < 1 || count > 100) return err("This shop item's super-like amount is invalid", 503);
-    } else if (effect.type === "premium_time") {
-      const days = Number(effect.days ?? 30);
-      if (!Number.isSafeInteger(days) || days < 1 || days * quantity > 365) return err("This shop item's premium duration is invalid", 503);
     } else if (effect.type != null) {
       return err("This shop item's effect is not configured", 503);
     }
@@ -748,10 +748,8 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
     const purchaseId = crypto.randomUUID();
     const stamp = nowIso();
     const durationDays = item.duration_days ?? 0;
-    let expiresAt = durationDays > 0 ? new Date(Date.parse(stamp) + durationDays * 86400000).toISOString() : null;
-    if (effect.type === "premium_time") {
-      expiresAt = extendPremium(uid, Number(effect.days ?? 30) * quantity, stamp);
-    } else if (effect.type) {
+    const expiresAt = durationDays > 0 ? new Date(Date.parse(stamp) + durationDays * 86400000).toISOString() : null;
+    if (effect.type) {
       applyItemEffect(uid, effect, quantity);
     }
 
@@ -906,7 +904,7 @@ export async function handleGetRewards(c: Ctx): Promise<Response> {
   if (!auth) return err("Unauthorized", 401);
   const rows = getDB().raw.prepare(`
     SELECT r.*, ${REWARD_COUNTS} FROM rewards_catalog r
-    WHERE r.is_active = 1 AND COALESCE(r.cost_gems, 0) = 0
+    WHERE r.is_active = 1 AND COALESCE(r.cost_gems, 0) = 0 AND r.type NOT IN ('premium_trial', 'subscription')
     ORDER BY r.type, r.cost_xp, r.cost_coins
   `).all(auth.uid) as RewardRow[];
 
@@ -940,6 +938,9 @@ export async function handleClaimReward(c: Ctx): Promise<Response> {
       WHERE r.id = ? AND r.is_active = 1 AND COALESCE(r.cost_gems, 0) = 0
     `).get(uid, rewardId) as RewardRow | undefined;
     if (!reward) return err("Reward not found", 404);
+    if (reward.type === "premium_trial" || reward.type === "subscription" || reward.id === "reward_vip_3d") {
+      return err("Premium subscriptions cannot be redeemed with coins or XP.", 403);
+    }
     if (!db.prepare("SELECT 1 FROM profiles WHERE uid = ?").get(uid)) return err("Profile not found", 404);
     const data = parseRewardData(reward.reward_data_json);
     if (!data) return err("This reward is unavailable", 503);

@@ -90,10 +90,12 @@ interface NotificationsApiService {
 data class NotificationDto(
     @SerialName("id") val id: String = "",
     @SerialName("category") val category: String = "system",
+    @SerialName("priority") val priority: Int = 0,
     @SerialName("title") val title: String = "",
     @SerialName("body") val body: String = "",
     @SerialName("url") val url: String = "/notifications",
     @SerialName("data") val data: Map<String, JsonElement> = emptyMap(),
+    @SerialName("isOfficial") val isOfficialFlag: Boolean = false,
     @SerialName("readAt") val readAt: String? = null,
     @SerialName("seenAt") val seenAt: String? = null,
     @SerialName("archivedAt") val archivedAt: String? = null,
@@ -101,6 +103,22 @@ data class NotificationDto(
 ) {
     val isRead: Boolean get() = !readAt.isNullOrBlank()
     val isArchived: Boolean get() = !archivedAt.isNullOrBlank()
+    val isOfficial: Boolean
+        get() = isOfficialFlag || priority >= 5 || category in OFFICIAL_NOTIFICATION_CATEGORIES ||
+            data["official"]?.toString()?.trim('"') == "true" ||
+            data["highlight"]?.toString()?.trim('"') == "true"
+
+    companion object {
+        private val OFFICIAL_NOTIFICATION_CATEGORIES = setOf(
+            "announcement",
+            "system_broadcast",
+            "company_trial_offer",
+            "company_trial_unlocked",
+            "company_deletion_scheduled",
+            "company_reactivated",
+            "feedback_reply"
+        )
+    }
 }
 
 @Serializable

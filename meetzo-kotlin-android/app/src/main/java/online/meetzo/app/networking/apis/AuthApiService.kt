@@ -50,6 +50,10 @@ interface AuthApiService {
     @Headers("Content-Type: application/json")
     suspend fun googleExchange(@Body request: GoogleExchangeRequest): Response<AuthResponse>
 
+    @POST("api/account/reactivate")
+    @Headers("Content-Type: application/json")
+    suspend fun reactivateAccount(@Body request: ReactivateAccountRequest): Response<AuthResponse>
+
     @POST("api/auth/signout")
     @Headers("Content-Type: application/json")
     suspend fun signOut(): Response<OkResponse>
@@ -160,6 +164,20 @@ data class AuthMeResponse(
 data class TwoFactorLoginRequest(
     @SerialName("challenge") val challenge: String,
     @SerialName("code") val code: String
+)
+
+@Serializable
+data class ReactivateAccountRequest(
+    @SerialName("reactivationToken") val reactivationToken: String
+)
+
+@Serializable
+data class PendingDeletionChallenge(
+    val reactivationToken: String,
+    val deletionRequestedAt: String? = null,
+    val deletionScheduledAt: String? = null,
+    val daysRemaining: Int = 7,
+    val email: String? = null
 )
 
 @Serializable

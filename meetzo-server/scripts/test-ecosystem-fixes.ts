@@ -179,57 +179,47 @@ shop.onError((error, c) => {
   return c.json({ error: "Test shop receipt failure" }, 500);
 });
 registerGamificationRoutes(shop);
-const trialId = "shop_vip_pass_7d";
+const boostId = "shop_boost_2h";
 const catalog = await (await shop.request("/api/gamification/shop")).json() as {
   items: { id: string; coin_price: number; gem_price: number | null; maxPerUser: number | null; purchasedQuantity: number }[];
 };
 assert.deepEqual(
   Object.fromEntries(catalog.items.map((item) => [item.id, item.coin_price])),
-  { shop_boost_2h: 500, shop_boost_6h: 1250, shop_super_likes_3: 900, shop_super_likes_10: 2500, shop_vip_pass_7d: 6000 },
+  { shop_boost_2h: 500, shop_boost_6h: 1250, shop_super_likes_3: 900, shop_super_likes_10: 2500 },
 );
-assert.equal(catalog.items.find((item) => item.id === trialId)?.gem_price, null);
-assert.equal(catalog.items.find((item) => item.id === trialId)?.maxPerUser, 1);
+assert.equal(catalog.items.find((item) => item.id === "shop_vip_pass_7d"), undefined, "coin-purchased premium subscriptions must not appear in shop");
 const seedWallet = db.raw.prepare(`INSERT INTO user_wallets (uid, coins_balance, gems_balance, updated_at) VALUES (?, 12000, 200, CURRENT_TIMESTAMP)
   ON CONFLICT(uid) DO UPDATE SET coins_balance = excluded.coins_balance, gems_balance = excluded.gems_balance`);
 seedWallet.run("user-loyalty-1");
 seedWallet.run("user-loyalty-2");
-const buyTrial = (currency: string, quantity = 1, uid = "user-loyalty-1") => shop.request("/api/gamification/shop/purchase", {
+const buyItem = (itemId: string, currency: string, quantity = 1, uid = "user-loyalty-1") => shop.request("/api/gamification/shop/purchase", {
   method: "POST",
   headers: { "Content-Type": "application/json", "X-Test-User": uid },
-  body: JSON.stringify({ itemId: trialId, currency, quantity }),
+  body: JSON.stringify({ itemId, currency, quantity }),
 });
-assert.equal((await buyTrial("coins", 2)).status, 400);
+assert.equal((await buyItem("shop_vip_pass_7d", "coins", 1)).status, 404);
 db.raw.exec(`CREATE TEMP TRIGGER fail_shop_purchase BEFORE INSERT ON user_purchases
   BEGIN SELECT RAISE(ABORT, 'Test shop receipt failure'); END`);
-assert.equal((await buyTrial("coins")).status, 500);
+assert.equal((await buyItem(boostId, "coins")).status, 500);
 db.raw.exec("DROP TRIGGER fail_shop_purchase");
 assert.deepEqual(db.raw.prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").get("user-loyalty-1"),
   { coins_balance: 12000, gems_balance: 200 });
 assert.equal(db.raw.prepare("SELECT premium_status FROM profiles WHERE uid = ?").pluck().get("user-loyalty-1"), "inactive");
 
-assert.equal((await buyTrial("gems")).status, 400);
-const attempts = await Promise.all([buyTrial("coins"), buyTrial("coins")]);
-assert.deepEqual(attempts.map((response) => response.status).sort(), [200, 400]);
-const profile = db.raw.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").get("user-loyalty-1") as
-  { plan_tier: string; premium_status: string; premium_expires_at: string };
-assert.equal(profile.plan_tier, "premium_weekly");
-assert.equal(profile.premium_status, "active");
-assert.ok(Math.abs(Date.parse(profile.premium_expires_at) - Date.now() - 7 * 86400000) < 30_000);
+assert.equal((await buyItem(boostId, "gems")).status, 400);
+assert.equal((await buyItem(boostId, "coins", 1, "user-loyalty-1")).status, 200);
+assert.equal((await buyItem(boostId, "coins", 1, "user-loyalty-2")).status, 200);
 assert.deepEqual(db.raw.prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").get("user-loyalty-1"),
-  { coins_balance: 6000, gems_balance: 200 });
+  { coins_balance: 11500, gems_balance: 200 });
 assert.equal(db.raw.prepare("SELECT COUNT(*) FROM wallet_transactions WHERE uid = ? AND reference_id = ?").pluck()
-  .get("user-loyalty-1", trialId), 1);
-
-db.raw.prepare("UPDATE user_purchases SET status = 'expired', expires_at = ? WHERE uid = ? AND shop_item_id = ?")
-  .run(yesterday, "user-loyalty-1", trialId);
-assert.equal((await buyTrial("coins")).status, 400);
+  .get("user-loyalty-1", boostId), 1);
 const history = await (await shop.request("/api/gamification/shop")).json() as typeof catalog;
-assert.equal(history.items.find((item) => item.id === trialId)?.purchasedQuantity, 1);
-assert.equal((await buyTrial("coins", 1, "user-loyalty-2")).status, 200);
+assert.equal(history.items.find((item) => item.id === boostId)?.purchasedQuantity, 1);
 
 const rewardCatalog = await (await shop.request("/api/gamification/rewards")).json() as {
   rewards: Array<{ id: string; cost_xp: number; cost_coins: number }>;
 };
+assert.equal(rewardCatalog.rewards.find((item: { id: string }) => item.id === "reward_vip_3d"), undefined, "premium trial rewards must not be claimable from catalog");
 assert.equal(rewardCatalog.rewards.find((item: { id: string }) => item.id === "reward_starter_coins").cost_xp, 1000);
 assert.equal(rewardCatalog.rewards.find((item: { id: string }) => item.id === "reward_super_like_pair").cost_coins, 6000);
 const lowXp = await shop.request("/api/gamification/rewards/reward_starter_coins/claim", { method: "POST" });
@@ -243,7 +233,7 @@ db.raw.prepare("INSERT INTO user_streaks (uid, total_xp, level, xp_to_next_level
   .run("user-loyalty-1", now);
 assert.equal((await shop.request("/api/gamification/rewards/reward_starter_coins/claim", { method: "POST" })).status, 200);
 assert.equal(db.raw.prepare("SELECT claim_count FROM user_claimed_rewards WHERE uid=? AND reward_id='reward_starter_coins'").pluck().get("user-loyalty-1"), 1);
-assert.equal(db.raw.prepare("SELECT coins_balance FROM user_wallets WHERE uid=?").pluck().get("user-loyalty-1"), 6200);
+assert.equal(db.raw.prepare("SELECT coins_balance FROM user_wallets WHERE uid=?").pluck().get("user-loyalty-1"), 11700);
 
 db.raw.exec("UPDATE rewards_catalog SET stock = 1 WHERE id = 'reward_super_like_pair'");
 const claims = await Promise.all(["user-loyalty-1", "user-loyalty-2"].map((uid) =>

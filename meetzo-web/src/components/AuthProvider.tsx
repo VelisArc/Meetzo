@@ -8,7 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { type UserProfile } from "@/types/profile";
 import type { Match } from "@/types";
 
-import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, decodeLegacyMessageContent, consumePendingReferral } from "@/lib/database";
+import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, decodeLegacyMessageContent, consumePendingReferral, reportClientError } from "@/lib/database";
 import { setSessionPassword, restoreLegacyChatKey } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications, resetPushRegistration, unregisterForPushNotifications } from "@/lib/push";
@@ -37,11 +37,29 @@ export interface AuthUser {
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
 }
 
+export interface PendingDeletionChallenge {
+  reactivationToken: string;
+  deletionRequestedAt?: string;
+  deletionScheduledAt?: string;
+  daysRemaining?: number;
+  email?: string;
+}
+
+export class AccountPendingDeletionError extends Error {
+  challenge: PendingDeletionChallenge;
+  constructor(message: string, challenge: PendingDeletionChallenge) {
+    super(message);
+    this.name = "AccountPendingDeletionError";
+    this.challenge = challenge;
+  }
+}
+
 /** Outcome of a password sign-in. `twoFactorRequired` means the server held
  *  the session back and wants a TOTP/backup code via verifyTwoFactorLogin. */
 export type PasswordSignInResult =
   | { status: "authenticated" }
-  | { status: "twoFactorRequired"; challenge: string; expiresInSeconds: number };
+  | { status: "twoFactorRequired"; challenge: string; expiresInSeconds: number }
+  | ({ status: "reactivationRequired" } & PendingDeletionChallenge);
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -51,6 +69,7 @@ interface AuthContextType {
   verifyEmailOTP: (email: string, code: string, password?: string, fullName?: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<PasswordSignInResult>;
   verifyTwoFactorLogin: (challenge: string, code: string) => Promise<void>;
+  reactivateAccount: (reactivationToken: string) => Promise<void>;
   resetPasswordWithOtp: (email: string, code: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -482,13 +501,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }),
       credentials: "include",
     });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || "Verification failed");
+      if (data?.requiresReactivation && typeof data.reactivationToken === "string") {
+        throw new AccountPendingDeletionError(data.error || "Account is pending deletion.", {
+          reactivationToken: data.reactivationToken,
+          deletionRequestedAt: data.deletionRequestedAt,
+          deletionScheduledAt: data.deletionScheduledAt,
+          daysRemaining: typeof data.daysRemaining === "number" ? data.daysRemaining : undefined,
+          email: typeof data.email === "string" ? data.email : undefined,
+        });
+      }
+      throw new Error(data.error || "Verification failed");
     }
     // Kept in memory only for read-only recovery of old encrypted chat history.
     if (password) setSessionPassword(password);
-    const data = await res.json();
     if (data.user) {
       setUser(wrapUser(data.user));
       setAuthenticated(true);
@@ -518,6 +545,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setSessionPassword(null);
+      if (data?.requiresReactivation && typeof data.reactivationToken === "string") {
+        return {
+          status: "reactivationRequired",
+          reactivationToken: data.reactivationToken,
+          deletionRequestedAt: data.deletionRequestedAt,
+          deletionScheduledAt: data.deletionScheduledAt,
+          daysRemaining: typeof data.daysRemaining === "number" ? data.daysRemaining : undefined,
+          email: typeof data.email === "string" ? data.email : undefined,
+        };
+      }
       throw new Error(data.error || "Invalid email or password.");
     }
     if (data?.twoFactorRequired && typeof data.challenge === "string") {
@@ -543,7 +580,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (data?.requiresReactivation && typeof data.reactivationToken === "string") {
+        throw new AccountPendingDeletionError(data.error || "Account is pending deletion.", {
+          reactivationToken: data.reactivationToken,
+          deletionRequestedAt: data.deletionRequestedAt,
+          deletionScheduledAt: data.deletionScheduledAt,
+          daysRemaining: typeof data.daysRemaining === "number" ? data.daysRemaining : undefined,
+          email: typeof data.email === "string" ? data.email : undefined,
+        });
+      }
       throw new Error(data.error || "Invalid authentication code.");
+    }
+    await completeLoginSession(data);
+  };
+
+  const reactivateAccount = async (reactivationToken: string) => {
+    const res = await fetch(getApiUrl("/api/account/reactivate"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reactivationToken }),
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || "Unable to reactivate account.");
     }
     await completeLoginSession(data);
   };
@@ -652,6 +712,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("meetzo:auth-expired", onAuthExpired);
   }, [reset, router, setAuthenticated]);
 
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => {
+      const msg = event.error instanceof Error ? event.error.message : event.message;
+      if (!msg) return;
+      reportClientError({
+        message: msg,
+        stack: event.error instanceof Error ? event.error.stack : undefined,
+        screen: typeof window !== "undefined" ? window.location.pathname : undefined,
+        level: "error",
+        context: { filename: event.filename, lineno: event.lineno, colno: event.colno },
+      });
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      const msg = reason instanceof Error ? reason.message : String(reason || "Unhandled rejection");
+      if (!msg || msg.includes("AbortError")) return;
+      reportClientError({
+        message: msg,
+        stack: reason instanceof Error ? reason.stack : undefined,
+        screen: typeof window !== "undefined" ? window.location.pathname : undefined,
+        level: "error",
+        context: { type: "unhandledrejection" },
+      });
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -662,6 +754,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyEmailOTP,
         signInWithPassword,
         verifyTwoFactorLogin,
+        reactivateAccount,
         resetPasswordWithOtp,
         signInWithGoogle,
         signOut: signOutUser,

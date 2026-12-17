@@ -207,6 +207,7 @@ export interface NotificationRow {
   entityId: string | null;
   priority: number;
   metadata: Record<string, unknown>;
+  isOfficial?: boolean;
   readAt: string | null;
   seenAt: string | null;
   archivedAt: string | null;
@@ -215,11 +216,19 @@ export interface NotificationRow {
 }
 
 function toNotification(row: Record<string, unknown>): NotificationRow {
+  const kind = String(row.kind);
+  const metadata = safeJson<Record<string, unknown>>(row.metadata_json, {});
+  const isOfficial = Boolean(
+    metadata.official === true
+    || metadata.highlight === true
+    || kind === "broadcast"
+    || kind.startsWith("company_")
+  );
   return {
     id: String(row.id),
     uid: String(row.uid),
     category: row.category as NotificationCategory,
-    kind: String(row.kind),
+    kind,
     title: String(row.title || ""),
     body: String(row.body || ""),
     url: String(row.url || ""),
@@ -228,7 +237,8 @@ function toNotification(row: Record<string, unknown>): NotificationRow {
     entityType: row.entity_type ? String(row.entity_type) : null,
     entityId: row.entity_id ? String(row.entity_id) : null,
     priority: Number(row.priority || 2),
-    metadata: safeJson<Record<string, unknown>>(row.metadata_json, {}),
+    metadata,
+    isOfficial,
     readAt: row.read_at ? String(row.read_at) : null,
     seenAt: row.seen_at ? String(row.seen_at) : null,
     archivedAt: row.archived_at ? String(row.archived_at) : null,
@@ -317,11 +327,12 @@ export async function createNotification(
   }
 
   const unreadCount = await unreadNotificationCount(uid);
+  const kind = cleanText(input.kind, 64) || "update";
   const notification: NotificationRow = {
     id,
     uid,
     category,
-    kind: cleanText(input.kind, 64) || "update",
+    kind,
     title,
     body: cleanText(input.body, 2000),
     url: cleanText(input.url, 500),
@@ -331,6 +342,7 @@ export async function createNotification(
     entityId: input.entityId ? cleanText(input.entityId, 128) : null,
     priority,
     metadata,
+    isOfficial: Boolean(metadata.official === true || metadata.highlight === true || kind === "broadcast" || kind.startsWith("company_")),
     readAt: null,
     seenAt: null,
     archivedAt: null,
@@ -785,15 +797,22 @@ export async function processNotificationBroadcasts(now = Date.now()): Promise<{
   let inserted = 0;
   const insertedUids: string[] = [];
   const statements: ReturnType<typeof db.prepare>[] = [];
+  const broadcastMetadata = JSON.stringify({
+    official: true,
+    highlight: true,
+    badge: "Meetzo Official",
+    accent: "gold",
+    broadcastId: broadcast.id,
+  });
   for (const row of recipients.results || []) {
     statements.push(
       db
         .prepare(
           `INSERT OR IGNORE INTO notifications
             (id,uid,category,kind,title,body,url,dedupe_key,priority,metadata_json,created_at)
-           VALUES(?,?,?,'broadcast',?,?,?,?,3,'{}',?)`,
+           VALUES(?,?,?,'broadcast',?,?,?,?,5,?,?)`,
         )
-        .bind(crypto.randomUUID(), row.uid, category, broadcast.title, broadcast.body, broadcast.url, dedupe, stamp),
+        .bind(crypto.randomUUID(), row.uid, category, broadcast.title, broadcast.body, broadcast.url, dedupe, broadcastMetadata, stamp),
     );
   }
   if (statements.length) {

@@ -71,6 +71,7 @@ fun AuthScreen(
     val errorMessage by viewModel.errorMessage.observeAsState()
     val statusMessage by viewModel.statusMessage.observeAsState()
     val twoFactorChallenge by viewModel.twoFactorChallenge.observeAsState()
+    val pendingDeletionChallenge by viewModel.pendingDeletionChallenge.observeAsState()
 
     var isSignUp by remember { mutableStateOf(false) }
     var useOtpLogin by remember { mutableStateOf(false) }
@@ -681,6 +682,52 @@ fun AuthScreen(
                         viewModel.clearTwoFactorChallenge()
                     }
                 ) { Text("Cancel") }
+            }
+        )
+    }
+
+    pendingDeletionChallenge?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { viewModel.clearPendingDeletionChallenge() },
+            title = { Text("Account Scheduled for Deletion") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pending.email?.takeIf { it.isNotBlank() }?.let { mail ->
+                        Text(mail, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                    Text(
+                        "You requested account deletion. Your profile is hidden and locked during the 7-day grace window.",
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        "${pending.daysRemaining} day(s) remaining before permanent erasure" +
+                            (pending.deletionScheduledAt?.take(10)?.let { " ($it)." } ?: "."),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        "Tap Activate Account to cancel your deletion request and restore profile access.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!errorMessage.isNullOrBlank()) {
+                        Text(
+                            text = errorMessage.orEmpty(),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.reactivateAccount() },
+                    enabled = !isLoading
+                ) { Text("Activate Account & Cancel Deletion") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.clearPendingDeletionChallenge() }) { Text("Cancel") }
             }
         )
     }

@@ -7,6 +7,8 @@ export type SessionAccount = {
   token_version: number | null;
   moderation_status: string | null;
   suspended_until: string | null;
+  deletion_requested_at: string | null;
+  deletion_scheduled_at: string | null;
   session_id: string | null;
   revoked_at: string | null;
   expires_at: string | null;
@@ -15,10 +17,15 @@ export type SessionAccount = {
 export function readSessionAccount(uid: string, sid?: string): SessionAccount | undefined {
   return getDB().raw.prepare(`
     SELECT p.uid, p.email, p.token_version, p.moderation_status, p.suspended_until,
+      p.deletion_requested_at, p.deletion_scheduled_at,
       s.id AS session_id, s.revoked_at, s.expires_at
     FROM profiles p LEFT JOIN user_sessions s ON s.uid = p.uid AND s.id = ?
     WHERE p.uid = ?
   `).get(sid ?? null, uid) as SessionAccount | undefined;
+}
+
+export function accountPendingDeletion(account: SessionAccount | undefined): boolean {
+  return Boolean(account?.deletion_scheduled_at && String(account.deletion_scheduled_at).trim().length > 0);
 }
 
 export function accountRestricted(account: SessionAccount | undefined): boolean {
@@ -29,7 +36,7 @@ export function accountRestricted(account: SessionAccount | undefined): boolean 
 }
 
 export function accountAllowsSession(account: SessionAccount | undefined, version: number, sid?: string): account is SessionAccount {
-  if (!account || accountRestricted(account) || Number(account.token_version ?? 0) !== version) return false;
+  if (!account || accountRestricted(account) || accountPendingDeletion(account) || Number(account.token_version ?? 0) !== version) return false;
   return !sid || (
     account.session_id === sid &&
     !account.revoked_at &&

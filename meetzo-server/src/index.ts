@@ -122,6 +122,7 @@ import { registerOfflineSyncRoutes } from "./server/offlineSync.js";
 import { registerTestingInfrastructureRoutes } from "./server/testingInfrastructure.js";
 import { registerDocumentationHubRoutes } from "./server/documentationHub.js";
 import { registerObservabilityRoutes } from "./server/observability.js";
+import { registerErrorTrackerRoutes, recordCapturedError } from "./server/errorTracker.js";
 import { registerFeatureFlagRoutes } from "./server/featureFlags.js";
 import { registerAdminEcosystemRoutes } from "./server/adminEcosystemRoutes.js";
 import { registerDataGovernanceRoutes } from "./server/dataGovernance.js";
@@ -147,6 +148,7 @@ import {
   handleGoogleNativeExchange,
   handleDeleteOtpSend,
   handleDeleteOtpVerify,
+  handleAccountReactivate,
   authAbuseGuard,
 } from "./server/auth.js";
 import { injectInternalSecret } from "./server/env.js";
@@ -419,6 +421,8 @@ const PUBLIC_API_PATHS = new Set([
   // so onboarding events and logged-out feedback were dropped entirely.
   "/api/events",
   "/api/feedback",
+  "/api/errors/report",
+  "/api/account/reactivate",
   // Public branding / announcement / feature switch for every client. Only
   // non-sensitive settings are returned by the handler.
   "/api/public/config",
@@ -495,6 +499,7 @@ app.post("/api/auth/signout", handleAuthSignout);
 // mailbox can request or consume the code.
 app.post("/api/otp/send", handleDeleteOtpSend);
 app.post("/api/otp/verify", handleDeleteOtpVerify);
+app.post("/api/account/reactivate", handleAccountReactivate);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
 // Android's native Credential Manager posts a Google-issued ID token here;
@@ -707,6 +712,7 @@ registerAdminEcosystemRoutes(app);
 // Data Governance & Compliance: consent history ledger, DSAR lifecycle,
 // retention policies, legal holds, processing register, compliance audit.
 registerDataGovernanceRoutes(app);
+registerErrorTrackerRoutes(app);
 
 // ---------------------------------------------------------------------------
 // 404 handler
@@ -716,6 +722,20 @@ app.notFound((c) => c.json({ error: "Not found" }, 404));
 
 app.onError((err, c) => {
   console.error("Unhandled error:", err);
+  c.set("errorCaptured" as never, true as never);
+  const auth = c.get("user");
+  void recordCapturedError({
+    level: "fatal",
+    source: "server",
+    error: err,
+    httpMethod: c.req.method,
+    httpPath: c.req.path,
+    httpStatus: 500,
+    uid: auth?.uid || null,
+    platform: c.req.header("x-meetzo-platform") || null,
+    appVersion: c.req.header("x-app-version") || null,
+    deviceInfo: c.req.header("x-device-info") || c.req.header("user-agent")?.slice(0, 180) || null,
+  });
   return c.json({ error: "Internal server error" }, 500);
 });
 
@@ -884,9 +904,23 @@ async function selfCheckInternalApiUrl(): Promise<void> {
 // drop every live chat connection. Log and keep serving.
 process.on("unhandledRejection", (reason) => {
   console.error("[unhandledRejection]", reason instanceof Error ? `${reason.message}\n${reason.stack ?? ""}` : String(reason));
+  void recordCapturedError({
+    level: "fatal",
+    source: "server",
+    error: reason,
+    errorName: "UnhandledRejection",
+    httpPath: "process:unhandledRejection",
+  });
 });
 process.on("uncaughtException", (err) => {
   console.error("[uncaughtException]", err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+  void recordCapturedError({
+    level: "fatal",
+    source: "server",
+    error: err,
+    errorName: "UncaughtException",
+    httpPath: "process:uncaughtException",
+  });
 });
 
 // Graceful shutdown

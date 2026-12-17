@@ -5,9 +5,12 @@ import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefresh
 import { getDB, corsHeaders, checkRateLimit, clientIp as trustedClientIp } from "./env.js";
 import { recordLogin } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
-import { accountAllowsSession, accountRestricted, readSessionAccount } from "./accountAccess.js";
+import { accountAllowsSession, accountPendingDeletion, accountRestricted, readSessionAccount } from "./accountAccess.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
+import { sendWelcomeTrialNotification } from "./referral.js";
+import { createNotification } from "./notifications.js";
+import { executePermanentAccountDeletion } from "./api.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 import { getSettingsSection, type BusinessSettings } from "./adminEcosystem.js";
@@ -253,6 +256,79 @@ function suspendedAccount(c: AppContext, status: 401 | 403): Response {
     status, corsHeaders(c.req.header("origin")));
 }
 
+function createReactivationToken(uid: string, ver: number): string {
+  const payload = Buffer.from(
+    JSON.stringify({ uid, ver, exp: Date.now() + 15 * 60_000, p: "reactivate" }),
+    "utf8",
+  ).toString("base64url");
+  const sig = crypto.createHmac("sha256", OTP_SECRET).update(`reactivate:${payload}`).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function verifyReactivationToken(token: string): { uid: string; ver: number } | null {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return null;
+  const expected = crypto.createHmac("sha256", OTP_SECRET).update(`reactivate:${payload}`).digest("base64url");
+  if (!safeEqual(sig, expected)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      uid?: unknown; ver?: unknown; exp?: unknown; p?: unknown;
+    };
+    if (data.p !== "reactivate" || typeof data.uid !== "string" || typeof data.exp !== "number") return null;
+    if (Date.now() > data.exp) return null;
+    return { uid: data.uid, ver: Number(data.ver ?? 0) };
+  } catch {
+    return null;
+  }
+}
+
+async function pendingDeletionGate(
+  c: AppContext,
+  account: ReturnType<typeof readSessionAccount>,
+  status: 401 | 403 | 410 = 403,
+): Promise<Response | null> {
+  if (!account || !accountPendingDeletion(account)) return null;
+  deleteCookie(c, "access_token", { path: "/" });
+  deleteCookie(c, "refresh_token", { path: "/" });
+  const origin = c.req.header("origin");
+  const scheduledMs = Date.parse(String(account.deletion_scheduled_at));
+  if (Number.isFinite(scheduledMs) && scheduledMs <= Date.now()) {
+    await executePermanentAccountDeletion(getDB(), account.uid).catch(() => {});
+    return c.json(
+      {
+        error: "This account was permanently deleted after the 7-day grace period.",
+        reason: "account_deleted",
+        user: null,
+        accessToken: null,
+      },
+      410,
+      corsHeaders(origin),
+    );
+  }
+  const daysRemaining = Number.isFinite(scheduledMs)
+    ? Math.max(1, Math.ceil((scheduledMs - Date.now()) / 86_400_000))
+    : 7;
+  const reactivationToken = createReactivationToken(account.uid, Number(account.token_version ?? 0));
+  return c.json(
+    {
+      error: "This account is scheduled for deletion. Activate your account within 7 days to restore profile access.",
+      reason: "account_pending_deletion",
+      requiresReactivation: true,
+      reactivationToken,
+      deletionRequestedAt: account.deletion_requested_at,
+      deletionScheduledAt: account.deletion_scheduled_at,
+      daysRemaining,
+      email: account.email,
+      user: null,
+      accessToken: null,
+    },
+    status,
+    corsHeaders(origin),
+  );
+}
+
 /** Sets the httpOnly session cookies and returns the API user payload. */
 async function issueSession(c: AppContext, profile: Record<string, any>): Promise<Response> {
   const origin = c.req.header("origin");
@@ -261,6 +337,8 @@ async function issueSession(c: AppContext, profile: Record<string, any>): Promis
   const provider = "email" as const;
   const account = readSessionAccount(uid);
   if (accountRestricted(account)) return suspendedAccount(c, 403);
+  const pendingGate = await pendingDeletionGate(c, account, 403);
+  if (pendingGate) return pendingGate;
   if (!account) return c.json({ error: "Account no longer exists" }, 401, corsHeaders(origin));
   const ver = Number(account.token_version ?? 0);
   const sid = await createOrTouchSession(c, uid);
@@ -329,6 +407,8 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
   if (payload) {
     const account = readSessionAccount(payload.uid, payload.sid);
     if (accountRestricted(account)) return suspendedAccount(c, 401);
+    const pendingGate = await pendingDeletionGate(c, account, 403);
+    if (pendingGate) return pendingGate;
     if (!accountAllowsSession(account, payload.ver, payload.sid)) return c.json({ error: "Unauthorized" }, 401);
     c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, sid: payload.sid });
     await next();
@@ -340,6 +420,8 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
   if (refreshed) {
     const account = readSessionAccount(refreshed.uid, refreshed.sid);
     if (accountRestricted(account)) return suspendedAccount(c, 401);
+    const pendingGate = await pendingDeletionGate(c, account, 403);
+    if (pendingGate) return pendingGate;
     if (accountAllowsSession(account, refreshed.ver, refreshed.sid)) {
       const sid = refreshed.sid ? await createOrTouchSession(c, account.uid, refreshed.sid) : undefined;
       const newAccessToken = createAccessToken({ uid: account.uid, email: account.email, ver: refreshed.ver, sid });
@@ -564,17 +646,11 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
       return c.json({ error: "New sign-ups are paused right now. Please try again later." }, 403, corsHeaders(origin));
     }
     const uid = crypto.randomUUID();
-    // Only a name the person actually typed at sign-up is stored. The old
-    // "New User" placeholder looked like a real profile in every list.
     const fullName = requestedName || null;
-    // Guarded insert: a second verification for the same mailbox (another
-    // device, or a double submit) must never create a parallel account.
+    let isNewUser = false;
     if (passwordHash) {
-      await db
+      const ins = await db
         .prepare(
-          // Quotas are listed explicitly: the table's `super_likes_remaining
-          // DEFAULT 1` handed every new account a free Super Like. The choice
-          // columns are listed as NULL for the same reason (see common.ts).
           `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified, password_hash, password_updated_at,
                                  likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
            SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?, ?, ?, ?, ${PROFILE_UNSET_CHOICE_VALUES}
@@ -582,8 +658,9 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
         )
         .bind(uid, email, fullName, now, now, passwordHash, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email)
         .run();
+      isNewUser = Number(ins.meta?.changes ?? 0) === 1;
     } else {
-      await db
+      const ins = await db
         .prepare(
           `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified,
                                  likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
@@ -592,11 +669,15 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
         )
         .bind(uid, email, fullName, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email)
         .run();
+      isNewUser = Number(ins.meta?.changes ?? 0) === 1;
     }
     profile = await db
       .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
       .bind(email)
       .first<Record<string, any>>();
+    if (isNewUser && profile?.uid) {
+      void sendWelcomeTrialNotification(String(profile.uid));
+    }
   } else if (passwordHash) {
     // Signing in with an OTP is also a trusted recovery channel: a user who
     // controls the mailbox may set or replace their password here.
@@ -938,6 +1019,9 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
   }
 
   if (accountRestricted(readSessionAccount(user.uid, user.sid))) return suspendedAccount(c, 401);
+  const meAccount = readSessionAccount(user.uid, user.sid);
+  const mePendingGate = await pendingDeletionGate(c, meAccount, 403);
+  if (mePendingGate) return mePendingGate;
   const db = getDB();
   const profile = await db.prepare("SELECT uid, email, full_name, photos, created_at, password_hash, token_version FROM profiles WHERE uid = ?").bind(user.uid).first<Record<string, any>>();
 
@@ -971,6 +1055,11 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
     } catch { /* ignored */ }
   }
 
+  const createdMs = Date.parse(String(profile?.created_at || ""));
+  if (Number.isFinite(createdMs) && Date.now() - createdMs < 7 * 86_400_000) {
+    void sendWelcomeTrialNotification(user.uid);
+  }
+
   return c.json(
     {
       user: {
@@ -997,6 +1086,8 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
   if (payload) {
     const account = readSessionAccount(payload.uid, payload.sid);
     if (accountRestricted(account)) return suspendedAccount(c, 401);
+    const pendingGate = await pendingDeletionGate(c, account, 403);
+    if (pendingGate) return pendingGate;
     if (accountAllowsSession(account, payload.ver, payload.sid)) accessToken = token;
   }
 
@@ -1018,6 +1109,8 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
         const db = getDB();
         const profile = readSessionAccount(refreshed.uid, refreshed.sid);
         if (accountRestricted(profile)) return suspendedAccount(c, 401);
+        const pendingGate = await pendingDeletionGate(c, profile, 403);
+        if (pendingGate) return pendingGate;
         if (accountAllowsSession(profile, refreshed.ver, refreshed.sid)) {
           const accountRate = await checkRateLimit(db, `auth-refresh-account:${profile.uid}`, 120, 60_000, true);
           if (!accountRate.allowed) {
@@ -1194,13 +1287,16 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     // adds them in the photo step.
     const name = (typeof body.fullName === "string" ? body.fullName : "").trim().slice(0, 80) || null;
     const photos = "[]";
-    await db.prepare(
+    const ins = await db.prepare(
       `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified,
                              likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
        SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified', ?, ?, ?, ${PROFILE_UNSET_CHOICE_VALUES}
        WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
     ).bind(uid, email, name, photos, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email).run();
     profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
+    if (Number(ins.meta?.changes ?? 0) === 1 && profile?.uid) {
+      void sendWelcomeTrialNotification(String(profile.uid));
+    }
   } else if (profile.provider !== "google") {
     // Link the existing email account to Google without changing its uid.
     await db.prepare("UPDATE profiles SET provider = 'google', updated_at = ? WHERE uid = ?").bind(now, profile.uid).run();
@@ -1213,6 +1309,8 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
 
   const googleAccount = readSessionAccount(String(profile.uid));
   if (accountRestricted(googleAccount)) return suspendedAccount(c, 403);
+  const pendingGate = await pendingDeletionGate(c, googleAccount, 403);
+  if (pendingGate) return pendingGate;
   if (!googleAccount) return c.json({ error: "Account no longer exists" }, 401, corsHeaders(origin));
   const googleVer = Number(googleAccount.token_version ?? 0);
   const sid = await createOrTouchSession(c, String(profile.uid));
@@ -1287,6 +1385,8 @@ export async function handleGoogleNativeExchange(c: AppContext): Promise<Respons
   if (!email) return c.json({ error: "Google account has no email address." }, 401, corsHeaders(origin));
   const googleAccount = readSessionAccount(handoff.uid);
   if (accountRestricted(googleAccount)) return suspendedAccount(c, 403);
+  const pendingGate = await pendingDeletionGate(c, googleAccount, 403);
+  if (pendingGate) return pendingGate;
   if (!googleAccount) return c.json({ error: "Account no longer exists" }, 401, corsHeaders(origin));
   const version = Number(googleAccount.token_version ?? 0);
   const sid = await createOrTouchSession(c, handoff.uid);
@@ -1539,7 +1639,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
       // Same rule as the token sign-in above: the Google display name and
       // avatar are identity-provider data, not answers to Meetzo's profile
       // questions, so the row starts empty and onboarding asks.
-      await db
+      const ins = await db
         .prepare(
           `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified,
                                  likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
@@ -1553,6 +1653,9 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
         .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
         .bind(googleEmail)
         .first<Record<string, any>>();
+      if (Number(ins.meta?.changes ?? 0) === 1 && profile?.uid) {
+        void sendWelcomeTrialNotification(String(profile.uid));
+      }
     }
 
     if (!profile?.uid) return fail("google_failed");
@@ -1560,6 +1663,19 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     const googleAccount = readSessionAccount(uid);
     if (accountRestricted(googleAccount)) return fail("account_suspended");
     if (!googleAccount) return fail("google_failed");
+    if (accountPendingDeletion(googleAccount)) {
+      const scheduledMs = Date.parse(String(googleAccount.deletion_scheduled_at));
+      if (Number.isFinite(scheduledMs) && scheduledMs <= Date.now()) {
+        await executePermanentAccountDeletion(db, uid).catch(() => {});
+        return fail("account_deleted");
+      }
+      if (!nativeHandoff) {
+        const reactToken = createReactivationToken(uid, Number(googleAccount.token_version ?? 0));
+        const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
+        const target = `${site}/en/auth?reactivate=${encodeURIComponent(reactToken)}&until=${encodeURIComponent(String(googleAccount.deletion_scheduled_at || ""))}&email=${encodeURIComponent(googleEmail)}`;
+        return c.redirect(target);
+      }
+    }
     const googleVer = Number(googleAccount.token_version ?? 0);
     const sid = nativeHandoff ? undefined : await createOrTouchSession(c, uid);
     const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google", ver: googleVer, ...(sid ? { sid } : {}) });
@@ -1844,4 +1960,79 @@ export async function handleRevokeOtherSessions(c: AppContext): Promise<Response
     revokedCount: Number(res.meta?.changes ?? 0),
   });
   return c.json({ ok: true, revokedCount: Number(res.meta?.changes ?? 0) }, 200, corsHeaders(origin));
+}
+
+/**
+ * Reactivates a pending-deletion account within its 7-day grace window,
+ * cancels the deletion request, and issues a fresh session.
+ */
+export async function handleAccountReactivate(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const body = (await c.req.json().catch(() => ({}))) as { reactivationToken?: unknown };
+  const token = typeof body.reactivationToken === "string" ? body.reactivationToken.trim() : "";
+  const verified = verifyReactivationToken(token);
+  if (!verified) {
+    return c.json(
+      { error: "Reactivation session expired. Sign in again to reactivate your account." },
+      401,
+      corsHeaders(origin),
+    );
+  }
+
+  const db = getDB();
+  const profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(verified.uid).first<Record<string, any>>();
+  if (!profile) {
+    return c.json({ error: "Account not found." }, 404, corsHeaders(origin));
+  }
+  if (Number(profile.token_version ?? 0) !== verified.ver) {
+    return c.json({ error: "Reactivation token is no longer valid. Please sign in again." }, 401, corsHeaders(origin));
+  }
+
+  const scheduledMs = profile.deletion_scheduled_at ? Date.parse(String(profile.deletion_scheduled_at)) : NaN;
+  if (Number.isFinite(scheduledMs) && scheduledMs <= Date.now()) {
+    await executePermanentAccountDeletion(db, verified.uid).catch(() => {});
+    return c.json(
+      { error: "The 7-day grace period has expired and your account has been permanently deleted." },
+      410,
+      corsHeaders(origin),
+    );
+  }
+
+  const now = nowIso();
+  await db.batch([
+    db.prepare(`
+      UPDATE profiles
+      SET deletion_requested_at = NULL,
+          deletion_scheduled_at = NULL,
+          updated_at = ?
+      WHERE uid = ?
+    `).bind(now, verified.uid),
+    db.prepare(`
+      UPDATE account_deletion_requests
+      SET status = 'cancelled',
+          cancelled_at = ?,
+          updated_at = ?
+      WHERE uid = ? AND status = 'pending'
+    `).bind(now, now, verified.uid),
+  ]);
+
+  void createNotification({
+    uid: verified.uid,
+    category: "safety",
+    kind: "company_account_reactivated",
+    title: "Account Reactivated — Deletion Cancelled",
+    body: "Welcome back! Your account deletion request was cancelled and your full Meetzo profile has been restored.",
+    url: "/profile",
+    dedupeKey: `account-reactivated:${verified.uid}:${now.slice(0, 16)}`,
+    priority: 5,
+    metadata: {
+      official: true,
+      highlight: true,
+      badge: "Meetzo Official",
+      accent: "emerald",
+    },
+  }).catch(() => {});
+
+  const refreshed = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(verified.uid).first<Record<string, any>>();
+  return issueSession(c, refreshed || profile);
 }

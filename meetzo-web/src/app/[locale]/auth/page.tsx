@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useAuth } from "@/components/AuthProvider";
+import { useAuth, AccountPendingDeletionError, type PendingDeletionChallenge } from "@/components/AuthProvider";
 import { Mail, Lock, User, Eye, EyeOff, Shield, Users, Loader2, Languages, Check, X, ArrowLeft } from "lucide-react";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
@@ -28,7 +28,7 @@ export default function AuthPage() {
   // namespace — the claim a visitor sees before signing in has to be the claim
   // they were given on /welcome, not a second copy that can drift from it.
   const tw = useTranslations("welcome");
-  const { verifyEmailOTP, signInWithPassword, verifyTwoFactorLogin, resetPasswordWithOtp, signInWithGoogle, resetPassword } = useAuth();
+  const { verifyEmailOTP, signInWithPassword, verifyTwoFactorLogin, reactivateAccount, resetPasswordWithOtp, signInWithGoogle, resetPassword } = useAuth();
   const searchParams = useSearchParams();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
@@ -68,6 +68,7 @@ export default function AuthPage() {
   // after a few minutes, so closing this screen simply restarts the flow.
   const [twoFactor, setTwoFactor] = useState<{ challenge: string; expiresInSeconds: number } | null>(null);
   const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [pendingDeletion, setPendingDeletion] = useState<PendingDeletionChallenge | null>(null);
   const [otpLoginMode, setOtpLoginMode] = useState(false);
   const [resetStep, setResetStep] = useState<"email" | "code">("email");
   const [resetCode, setResetCode] = useState<string[]>(["", "", "", "", "", ""]);
@@ -101,12 +102,31 @@ export default function AuthPage() {
   // sign-in. Nothing used to read it, so the page looked like the button had
   // done nothing at all.
   useEffect(() => {
+    const reactToken = searchParams.get("reactivate");
+    if (reactToken) {
+      const until = searchParams.get("until") || undefined;
+      const emailParam = searchParams.get("email") || undefined;
+      const scheduledMs = until ? Date.parse(until) : NaN;
+      const daysRemaining = Number.isFinite(scheduledMs)
+        ? Math.max(1, Math.ceil((scheduledMs - Date.now()) / (24 * 60 * 60 * 1000)))
+        : 7;
+      setPendingDeletion({
+        reactivationToken: reactToken,
+        deletionScheduledAt: until,
+        daysRemaining,
+        email: emailParam,
+      });
+      setError("");
+      return;
+    }
     const code = searchParams.get("error");
     if (!code) return;
     if (code === "signups_paused") {
       setError("New sign-ups are paused right now. Please try again later.");
     } else if (code === "account_suspended") {
       setError("This account is suspended. You can submit an appeal.");
+    } else if (code === "account_deleted") {
+      setError(t("accountPermanentlyDeleted"));
     } else if (code === "google_unverified") {
       setError("Google has not verified this email address, so it cannot be used to sign in.");
     } else if (code === "google_state") {
@@ -116,7 +136,7 @@ export default function AuthPage() {
     } else {
       setError("Sign-in could not be completed. Please try again.");
     }
-  }, [searchParams]);
+  }, [searchParams, t]);
 
   // Post-auth destination: honor ?returnUrl= (set by the discover page and the
   // public profile card for a shared-profile deep link) so signing in resumes
@@ -189,6 +209,17 @@ export default function AuthPage() {
       setLoading(true);
       try {
         const result = await signInWithPassword(cleanEmail, loginPassword);
+        if (result.status === "reactivationRequired") {
+          setPendingDeletion({
+            reactivationToken: result.reactivationToken,
+            deletionRequestedAt: result.deletionRequestedAt,
+            deletionScheduledAt: result.deletionScheduledAt,
+            daysRemaining: result.daysRemaining,
+            email: result.email || cleanEmail,
+          });
+          setError("");
+          return;
+        }
         if (result.status === "twoFactorRequired") {
           setTwoFactor({ challenge: result.challenge, expiresInSeconds: result.expiresInSeconds });
           setTwoFactorCode("");
@@ -267,6 +298,12 @@ export default function AuthPage() {
         router.push("/profile");
       }
     } catch (err: unknown) {
+      if (err instanceof AccountPendingDeletionError) {
+        setPendingDeletion(err.challenge);
+        setError("");
+        setLoading(false);
+        return;
+      }
       const message = err instanceof Error ? err.message : "Verification failed.";
       setError(message);
       setLoading(false);
@@ -376,7 +413,29 @@ export default function AuthPage() {
       setTwoFactorCode("");
       goAfterAuth();
     } catch (err: unknown) {
+      if (err instanceof AccountPendingDeletionError) {
+        setTwoFactor(null);
+        setTwoFactorCode("");
+        setPendingDeletion(err.challenge);
+        setError("");
+        return;
+      }
       setError(err instanceof Error ? err.message : "Invalid authentication code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleActivatePendingAccount = async () => {
+    if (!pendingDeletion) return;
+    setLoading(true);
+    setError("");
+    try {
+      await reactivateAccount(pendingDeletion.reactivationToken);
+      setPendingDeletion(null);
+      goAfterAuth();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("reactivationFailed"));
     } finally {
       setLoading(false);
     }
@@ -1092,6 +1151,57 @@ export default function AuthPage() {
                   Cancel and use another method
                 </button>
               </form>
+            </div>
+          )}
+
+          {/* Pending Deletion Reactivation Modal (7-day grace window) */}
+          {pendingDeletion && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t("pendingDeletionTitle")}>
+              <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-amber-200 p-6">
+                <div className="flex items-start gap-3 mb-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                    <Shield size={22} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-gray-900">{t("pendingDeletionTitle")}</h3>
+                    {pendingDeletion.email && (
+                      <p className="text-xs font-semibold text-gray-600 mt-0.5">{pendingDeletion.email}</p>
+                    )}
+                  </div>
+                </div>
+                <p className="text-xs leading-relaxed text-gray-600 mb-3">
+                  {t("pendingDeletionDesc")}
+                </p>
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-900 mb-4">
+                  {t("pendingDeletionDays", {
+                    days: pendingDeletion.daysRemaining ?? 7,
+                    date: pendingDeletion.deletionScheduledAt
+                      ? new Date(pendingDeletion.deletionScheduledAt).toLocaleDateString()
+                      : "",
+                  })}
+                </div>
+                {error && (
+                  <div className="mb-3 p-2.5 text-xs bg-red-50 text-red-600 border border-red-200 rounded-xl flex items-start gap-2" role="alert">
+                    <X size={14} className="shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleActivatePendingAccount}
+                  disabled={loading}
+                  className="w-full py-3 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:text-gray-500 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {loading ? <Loader2 size={16} className="animate-spin" /> : t("activateAccountBtn")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPendingDeletion(null); setError(""); }}
+                  className="mt-2 w-full py-2 text-xs font-medium text-gray-500 hover:text-gray-800 cursor-pointer"
+                >
+                  {t("cancelBackToLogin")}
+                </button>
+              </div>
             </div>
           )}
 

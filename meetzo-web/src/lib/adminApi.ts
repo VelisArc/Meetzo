@@ -11,9 +11,11 @@ import type {
   AdminUsersPayload,
   AccessibilityAudit,
   AccessibilityIssue,
+  AdminObservabilityErrorsPayload,
   AppealRow,
   AuditPayload,
   EmailTemplate,
+  ErrorEventRow,
   FeedbackRow,
   ReportRow,
 } from "@/components/admin/types";
@@ -236,7 +238,7 @@ export function updateAdminAppeal(
   });
 }
 
-export function getAdminFeedback(query: QueueQuery = {}): Promise<FeedbackRow[]> {
+export function getAdminFeedback(query: QueueQuery & { category?: string; uid?: string } = {}): Promise<FeedbackRow[]> {
   return request<FeedbackRow[]>(`/api/admin/feedback${qs(query as Record<string, string | number | undefined>)}`);
 }
 
@@ -1186,6 +1188,30 @@ export function getAdminObservabilityLogs(query: { level?: string; service?: str
 
 export function getAdminObservabilityMetrics(): Promise<{ metrics: Array<Record<string, unknown>> }> {
   return request("/api/observability/metrics?format=json");
+}
+
+export function getAdminObservabilityErrors(
+  query: { status?: string; source?: string; level?: string; q?: string; limit?: number } = {},
+): Promise<AdminObservabilityErrorsPayload> {
+  return request<AdminObservabilityErrorsPayload>(
+    `/api/observability/errors${qs({
+      status: query.status,
+      source: query.source,
+      level: query.level,
+      q: query.q,
+      limit: query.limit,
+    })}`,
+  );
+}
+
+export function updateAdminObservabilityError(
+  id: string,
+  body: { status: ErrorEventRow["status"]; resolutionNote?: string },
+): Promise<{ ok: boolean }> {
+  return request(`/api/observability/errors/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
 }
 
 /* ── Accessibility AT Tests & Training, Segment Members, Economy & Perf Extras */

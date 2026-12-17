@@ -132,8 +132,8 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
             val prefs = AppPreferences(context)
             if (!prefs.trialCelebrated) {
                 userViewModel.getReferralProgram().onSuccess { stats ->
-                    if (stats.trialActive) {
-                        trialExpiresAt = stats.trialExpiresAt
+                    if (stats.isTrialActive || stats.shouldCelebrate) {
+                        trialExpiresAt = stats.effectiveTrialExpiresAt
                         showTrialCelebration = true
                     }
                 }

@@ -416,13 +416,13 @@ fun SettingsScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete account permanently") },
+            title = { Text("Request Account Deletion") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (deleteStep == 1) {
-                        Text("This permanently deletes your profile, matches, photos, and messages. We'll send a verification code to your email first.")
+                        Text("Submitting this request hides your profile immediately and starts a 7-day grace period. Signing in within 7 days requires reactivating your account; otherwise all data is permanently deleted after 7 days. We'll send a verification code to your email.")
                     } else {
-                        Text("Enter the 6-digit verification code sent to your email to confirm deletion.")
+                        Text("Enter the 6-digit verification code sent to your email to schedule account deletion (7-day grace period).")
                         OutlinedTextField(
                             value = deleteOtp,
                             onValueChange = { deleteOtp = it.filter(Char::isDigit).take(6) },
@@ -451,7 +451,7 @@ fun SettingsScreen(
                             showDeleteDialog = false
                         },
                         enabled = deleteOtp.length == 6
-                    ) { Text("Delete Forever", color = MaterialTheme.colorScheme.error) }
+                    ) { Text("Request Deletion", color = MaterialTheme.colorScheme.error) }
                 }
             },
             dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }

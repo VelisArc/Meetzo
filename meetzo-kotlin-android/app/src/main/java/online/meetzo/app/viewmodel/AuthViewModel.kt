@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.BillingProvidersResponse
+import online.meetzo.app.networking.apis.PendingDeletionChallenge
 import online.meetzo.app.networking.apis.PublicConfigResponse
 import online.meetzo.app.repository.AuthRepository
 import online.meetzo.app.repository.AuthState
@@ -28,6 +29,7 @@ class AuthViewModel @Inject constructor(
     val userData: LiveData<UserData?> = repository.userData
     val publicConfig: LiveData<PublicConfigResponse?> = repository.publicConfig
     val twoFactorChallenge: LiveData<String?> = repository.twoFactorChallenge
+    val pendingDeletionChallenge: LiveData<PendingDeletionChallenge?> = repository.pendingDeletionChallenge
 
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
@@ -86,6 +88,22 @@ class AuthViewModel @Inject constructor(
 
     fun clearTwoFactorChallenge() {
         repository.clearTwoFactorChallenge()
+        clearError()
+    }
+
+    fun reactivateAccount() {
+        val token = repository.pendingDeletionChallenge.value?.reactivationToken
+        if (token.isNullOrBlank()) {
+            _errorMessage.value = "Reactivation session expired. Sign in again."
+            return
+        }
+        runAction("Account reactivated! Deletion request cancelled.") {
+            repository.reactivateAccount(token)
+        }
+    }
+
+    fun clearPendingDeletionChallenge() {
+        repository.clearPendingDeletionChallenge()
         clearError()
     }
 

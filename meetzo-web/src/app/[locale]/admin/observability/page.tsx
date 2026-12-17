@@ -5,36 +5,49 @@ export const dynamic = "force-static";
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   BellRing,
+  Bug,
   CheckCircle2,
+  EyeOff,
   Gauge,
   HeartPulse,
   Plus,
   RefreshCw,
   ScrollText,
+  Search,
+  ShieldAlert,
   Trash2,
 } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import type { AdminObservabilityErrorsPayload, ErrorEventRow } from "@/components/admin/types";
 import {
   Btn,
   Chip,
+  CopyButton,
+  Drawer,
   EmptyState,
   Field,
+  LABEL,
   Modal,
   Notice,
   PageHeader,
   Panel,
   Progress,
+  SearchInput,
+  Segmented,
   SkeletonPage,
   StatTile,
   StatusChip,
   Tabs,
+  Toolbar,
   fmtDateTime,
   fmtNum,
   inputCls,
   relTime,
   selectCls,
+  textareaCls,
 } from "@/components/admin/ui";
 import {
   acknowledgeAdminObservabilityAlert,
@@ -43,15 +56,17 @@ import {
   getAdminDetailedHealth,
   getAdminObservabilityAlertRules,
   getAdminObservabilityAlerts,
+  getAdminObservabilityErrors,
   getAdminObservabilityHealth,
   getAdminObservabilityLogs,
   getAdminObservabilitySLOs,
   getAdminObservabilityTraces,
   updateAdminAlertRule,
+  updateAdminObservabilityError,
 } from "@/lib/adminApi";
 
 type Row = Record<string, unknown>;
-type ObsTab = "health" | "alerts" | "rules" | "traces" | "logs";
+type ObsTab = "errors" | "health" | "alerts" | "rules" | "traces" | "logs";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : String(v));
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
@@ -60,10 +75,18 @@ export default function AdminObservabilityPage() {
   const { can, toast } = useAdmin();
   const canManage = can("observability.manage");
 
-  const [tab, setTab] = useState<ObsTab>("health");
+  const [tab, setTab] = useState<ObsTab>("errors");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [errPayload, setErrPayload] = useState<AdminObservabilityErrorsPayload | null>(null);
+  const [errStatus, setErrStatus] = useState<"all" | "open" | "investigating" | "resolved" | "ignored">("open");
+  const [errSource, setErrSource] = useState<string>("all");
+  const [errSearch, setErrSearch] = useState("");
+  const [errApplied, setErrApplied] = useState("");
+  const [selectedErr, setSelectedErr] = useState<ErrorEventRow | null>(null);
+  const [resolutionNote, setResolutionNote] = useState("");
 
   const [detailedHealth, setDetailedHealth] = useState<{ status: string; timestamp: string; checks: Row[] } | null>(null);
   const [checks, setChecks] = useState<Row[]>([]);
@@ -82,10 +105,30 @@ export default function AdminObservabilityPage() {
   const [ruleThreshold, setRuleThreshold] = useState("0.05");
   const [ruleSeverity, setRuleSeverity] = useState<"info" | "warning" | "critical">("warning");
 
+  useEffect(() => {
+    const timer = setTimeout(() => setErrApplied(errSearch.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [errSearch]);
+
+  const loadErrors = useCallback(async () => {
+    try {
+      const res = await getAdminObservabilityErrors({
+        status: errStatus,
+        source: errSource,
+        q: errApplied || undefined,
+        limit: 150,
+      });
+      setErrPayload(res);
+    } catch {
+      /* handled in overall load if unavailable */
+    }
+  }, [errStatus, errSource, errApplied]);
+
   const load = useCallback(async () => {
     setError("");
     try {
-      const [hDet, hObs, sloRes, alertRes, ruleRes, traceRes, logRes] = await Promise.allSettled([
+      const [errRes, hDet, hObs, sloRes, alertRes, ruleRes, traceRes, logRes] = await Promise.allSettled([
+        getAdminObservabilityErrors({ status: errStatus, source: errSource, q: errApplied || undefined, limit: 150 }),
         getAdminDetailedHealth(),
         getAdminObservabilityHealth(),
         getAdminObservabilitySLOs(),
@@ -94,6 +137,7 @@ export default function AdminObservabilityPage() {
         getAdminObservabilityTraces({ limit: 50 }),
         getAdminObservabilityLogs({ level: logLevel || undefined, limit: 100 }),
       ]);
+      if (errRes.status === "fulfilled") setErrPayload(errRes.value);
       if (hDet.status === "fulfilled") setDetailedHealth(hDet.value);
       if (hObs.status === "fulfilled") setChecks(hObs.value.checks || []);
       if (sloRes.status === "fulfilled") setSlos(sloRes.value.slos || []);
@@ -106,10 +150,27 @@ export default function AdminObservabilityPage() {
     } finally {
       setLoading(false);
     }
-  }, [logLevel]);
+  }, [errStatus, errSource, errApplied, logLevel]);
 
   useEffect(() => { void load(); }, [load]);
   useAdminRefreshSignal(load);
+
+  async function setErrorIssueStatus(item: ErrorEventRow, nextStatus: ErrorEventRow["status"]) {
+    setBusyId(item.id);
+    try {
+      await updateAdminObservabilityError(item.id, {
+        status: nextStatus,
+        resolutionNote: resolutionNote.trim() || undefined,
+      });
+      toast(`Marked ${nextStatus}`, "ok");
+      setSelectedErr((prev) => prev?.id === item.id ? { ...prev, status: nextStatus, resolution_note: resolutionNote.trim() || prev.resolution_note } : prev);
+      await loadErrors();
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Could not update error status", "danger");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function ackAlert(id: string) {
     setBusyId(id);
@@ -179,12 +240,14 @@ export default function AdminObservabilityPage() {
   const firingCount = alerts.filter((a) => str(a.status) === "firing").length;
   const breachedSlos = slos.filter((s) => str(s.status) === "breached").length;
   const effectiveChecks = detailedHealth?.checks?.length ? detailedHealth.checks : checks;
+  const errSummary = errPayload?.summary ?? { totalIssues: 0, openIssues: 0, criticalOpen: 0, totalOccurrences: 0, affectedUsers: 0 };
+  const errList = errPayload?.errors ?? [];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="SRE, observability &amp; SLOs"
-        description="Live service health probes, service-level objective error budgets, deterministic alert rules, distributed traces, and structured server logs."
+        title="Error Monitor, SRE &amp; Observability"
+        description="Real-time root-cause error tracking across Server, Web, Android, and background workers alongside live health probes, SLO error budgets, alerts, traces, and logs."
         actions={
           <Btn size="sm" variant="secondary" icon={<RefreshCw size={13} />} onClick={() => void load()}>
             Refresh
@@ -195,16 +258,17 @@ export default function AdminObservabilityPage() {
       {error && <Notice tone="danger" title="Telemetry degraded">{error}</Notice>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Service status" value={str(detailedHealth?.status || "healthy").toUpperCase()} icon={HeartPulse} tone={detailedHealth?.status === "unhealthy" ? "danger" : "ok"} hint={`${effectiveChecks.length} probes active`} />
-        <StatTile label="Firing alerts" value={fmtNum(firingCount)} icon={BellRing} tone={firingCount > 0 ? "danger" : "ok"} hint={`${alerts.length} total alert records`} />
-        <StatTile label="SLOs tracked" value={fmtNum(slos.length)} icon={Gauge} tone={breachedSlos > 0 ? "warn" : "info"} hint={`${breachedSlos} breached`} />
-        <StatTile label="Recent traces" value={fmtNum(traces.length)} icon={Activity} tone="violet" hint={`${logs.length} buffered log entries`} />
+        <StatTile label="Open Errors" value={fmtNum(errSummary.openIssues)} icon={Bug} tone={errSummary.openIssues > 0 ? "danger" : "ok"} hint={`${fmtNum(errSummary.totalOccurrences)} total hits`} />
+        <StatTile label="Critical / 5xx" value={fmtNum(errSummary.criticalOpen)} icon={ShieldAlert} tone={errSummary.criticalOpen > 0 ? "danger" : "ok"} hint={`${fmtNum(errSummary.affectedUsers)} affected users`} />
+        <StatTile label="Service status" value={str(detailedHealth?.status || "healthy").toUpperCase()} icon={HeartPulse} tone={detailedHealth?.status === "unhealthy" ? "danger" : "ok"} hint={`${effectiveChecks.length} probes · ${breachedSlos} SLO breached`} />
+        <StatTile label="Firing alerts" value={fmtNum(firingCount)} icon={BellRing} tone={firingCount > 0 ? "warn" : "info"} hint={`${traces.length} traces · ${logs.length} logs`} />
       </div>
 
       <Tabs
         value={tab}
         onChange={setTab}
         items={[
+          { id: "errors", label: "Error Tracker", count: errSummary.openIssues },
           { id: "health", label: "Health & SLOs", count: slos.length },
           { id: "alerts", label: "Active Alerts", count: firingCount },
           { id: "rules", label: "Alert Rules", count: rules.length },
@@ -212,6 +276,120 @@ export default function AdminObservabilityPage() {
           { id: "logs", label: "Structured Logs", count: logs.length },
         ]}
       />
+
+      {tab === "errors" && (
+        <div className="space-y-4">
+          {(errPayload?.bySource?.length || 0) > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {errPayload?.bySource.map((src) => (
+                <button
+                  key={src.source}
+                  type="button"
+                  onClick={() => setErrSource((cur) => cur === src.source ? "all" : src.source)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    errSource === src.source
+                      ? "border-rose-500 bg-rose-50 text-rose-800"
+                      : "border-border bg-surface text-primary hover:bg-surface-muted/60"
+                  }`}
+                >
+                  <span className="uppercase">{src.source}</span>
+                  <span className="rounded-md bg-slate-900/10 px-1.5 py-0.5 text-[11px]">{src.issues} issues · {src.occurrences}×</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <Panel title="Root-cause Error Monitor" icon={Bug} hint={`${errList.length} matching groups`} bodyClassName="p-0">
+            <Toolbar>
+              <SearchInput
+                value={errSearch}
+                onChange={setErrSearch}
+                placeholder="Search error message, root cause, API path, or user UID…"
+                className="min-w-[240px] flex-1"
+              />
+              <select
+                className={selectCls}
+                value={errSource}
+                onChange={(e) => setErrSource(e.target.value)}
+                aria-label="Filter by source"
+              >
+                <option value="all">All sources</option>
+                <option value="server">Server</option>
+                <option value="web">Web</option>
+                <option value="android">Android</option>
+                <option value="worker">Worker</option>
+              </select>
+              <Segmented
+                value={errStatus}
+                onChange={setErrStatus}
+                options={[
+                  { id: "open", label: "Open" },
+                  { id: "investigating", label: "Investigating" },
+                  { id: "resolved", label: "Resolved" },
+                  { id: "ignored", label: "Ignored" },
+                  { id: "all", label: "All" },
+                ]}
+              />
+            </Toolbar>
+
+            <div className="divide-y divide-border p-3.5 space-y-2.5">
+              {errList.length === 0 ? (
+                <EmptyState icon={<CheckCircle2 size={20} />} label="No errors match these filters" hint="Everything tracked in this view is clean." />
+              ) : (
+                errList.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => { setSelectedErr(item); setResolutionNote(item.resolution_note || ""); }}
+                    className="w-full text-left rounded-xl border border-border bg-surface p-3.5 transition-colors hover:border-rose-300 hover:bg-rose-50/20 cursor-pointer"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Chip tone={item.level === "fatal" ? "danger" : item.level === "error" ? "warn" : "info"}>
+                          {item.level.toUpperCase()}
+                        </Chip>
+                        <Chip tone="neutral">{item.source.toUpperCase()}</Chip>
+                        <StatusChip status={item.status} />
+                        <span className="font-mono text-xs font-bold text-primary">{item.error_name}</span>
+                        {item.http_status ? (
+                          <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-800">
+                            HTTP {item.http_status}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="rounded-lg bg-amber-100 px-2 py-0.5 font-bold text-amber-900">
+                          ×{item.occurrences}
+                        </span>
+                        <span className="text-primary-muted">{relTime(item.last_seen_at)}</span>
+                      </div>
+                    </div>
+
+                    <p className="mt-1.5 text-[13px] font-semibold text-primary break-words">{item.message}</p>
+
+                    <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                      <span className="font-bold">Why it happened: </span>
+                      <span>{item.root_cause}</span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-primary-muted">
+                      {(item.http_method || item.http_path) && (
+                        <span className="font-mono">{[item.http_method, item.http_path].filter(Boolean).join(" ")}</span>
+                      )}
+                      {(item.user_email || item.user_name || item.uid) && (
+                        <span>User: {item.user_name || item.user_email || item.uid}</span>
+                      )}
+                      {(item.platform || item.app_version) && (
+                        <span>Client: {[item.platform, item.app_version ? `v${item.app_version}` : null].filter(Boolean).join(" ")}</span>
+                      )}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </Panel>
+        </div>
+      )}
 
       {tab === "health" && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -393,6 +571,124 @@ export default function AdminObservabilityPage() {
           )}
         </Panel>
       )}
+
+      <Drawer
+        open={Boolean(selectedErr)}
+        onClose={() => setSelectedErr(null)}
+        width="max-w-2xl"
+        title={selectedErr ? `${selectedErr.error_name}${selectedErr.http_status ? ` (HTTP ${selectedErr.http_status})` : ""}` : "Error detail"}
+        subtitle={
+          selectedErr ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Chip tone={selectedErr.level === "fatal" ? "danger" : selectedErr.level === "error" ? "warn" : "info"}>{selectedErr.level.toUpperCase()}</Chip>
+              <Chip tone="neutral">{selectedErr.source.toUpperCase()}</Chip>
+              <StatusChip status={selectedErr.status} />
+              <span>×{selectedErr.occurrences} occurrences · last seen {fmtDateTime(selectedErr.last_seen_at)}</span>
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedErr && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+              <p className={LABEL}>Exact Error Message</p>
+              <p className="mt-1 font-mono text-xs text-rose-950 break-words">{selectedErr.message}</p>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                <AlertTriangle size={14} />
+                Root Cause Diagnosis (Why it occurred)
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-amber-950">{selectedErr.root_cause}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface-muted/40 p-3.5 text-xs">
+              <div>
+                <span className="font-semibold text-primary">Endpoint / Screen:</span>{" "}
+                <span className="font-mono">{[selectedErr.http_method, selectedErr.http_path].filter(Boolean).join(" ") || "N/A"}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-primary">Error Code:</span>{" "}
+                <span className="font-mono">{selectedErr.error_code || "none"}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-primary">First Seen:</span>{" "}
+                {fmtDateTime(selectedErr.first_seen_at)}
+              </div>
+              <div>
+                <span className="font-semibold text-primary">Last Seen:</span>{" "}
+                {fmtDateTime(selectedErr.last_seen_at)}
+              </div>
+              <div>
+                <span className="font-semibold text-primary">Member:</span>{" "}
+                {selectedErr.user_name || selectedErr.user_email || selectedErr.uid || "Anonymous"}
+              </div>
+              <div>
+                <span className="font-semibold text-primary">Client / Version:</span>{" "}
+                {[selectedErr.platform, selectedErr.app_version ? `v${selectedErr.app_version}` : null].filter(Boolean).join(" ") || "server"}
+              </div>
+              {selectedErr.device_info && (
+                <div className="col-span-2 truncate font-mono text-[11px] text-primary-muted">
+                  Device: {selectedErr.device_info}
+                </div>
+              )}
+            </div>
+
+            {selectedErr.stack && (
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <p className={LABEL}>Stack Trace</p>
+                  <CopyButton value={selectedErr.stack} label="Copy stack" />
+                </div>
+                <pre className="max-h-64 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-100 whitespace-pre-wrap break-words">
+                  {selectedErr.stack}
+                </pre>
+              </div>
+            )}
+
+            {selectedErr.context && (
+              <div>
+                <p className={`mb-1 ${LABEL}`}>Structured Context</p>
+                <pre className="max-h-48 overflow-auto rounded-xl border border-border bg-surface-muted/40 p-3 font-mono text-[11px] text-primary whitespace-pre-wrap break-words">
+                  {JSON.stringify(selectedErr.context, null, 2)}
+                </pre>
+              </div>
+            )}
+
+            {canManage && (
+              <div className="border-t border-border pt-3 space-y-3">
+                <div>
+                  <label className={`mb-1 block ${LABEL}`}>Resolution Note</label>
+                  <textarea
+                    value={resolutionNote}
+                    onChange={(e) => setResolutionNote(e.target.value)}
+                    rows={2}
+                    placeholder="Record what fixed this issue or why it is ignored…"
+                    className={textareaCls}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Btn size="xs" variant="secondary" icon={<Search size={12} />} disabled={busyId === selectedErr.id} onClick={() => void setErrorIssueStatus(selectedErr, "investigating")}>
+                    Investigating
+                  </Btn>
+                  <Btn size="xs" variant="primary" icon={<CheckCircle2 size={12} />} disabled={busyId === selectedErr.id} onClick={() => void setErrorIssueStatus(selectedErr, "resolved")}>
+                    Mark Resolved
+                  </Btn>
+                  <Btn size="xs" variant="ghost" icon={<EyeOff size={12} />} disabled={busyId === selectedErr.id} onClick={() => void setErrorIssueStatus(selectedErr, "ignored")}>
+                    Ignore
+                  </Btn>
+                  {selectedErr.status !== "open" && (
+                    <Btn size="xs" variant="danger" disabled={busyId === selectedErr.id} onClick={() => void setErrorIssueStatus(selectedErr, "open")}>
+                      Reopen
+                    </Btn>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Drawer>
 
       <Modal open={ruleOpen} onClose={() => setRuleOpen(false)} title="Create alert rule">
         <div className="space-y-3">
