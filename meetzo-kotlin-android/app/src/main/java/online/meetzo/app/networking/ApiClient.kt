@@ -52,6 +52,7 @@ import online.meetzo.app.networking.apis.MobileApiService
 import online.meetzo.app.networking.apis.SocialProofApiService
 import online.meetzo.app.networking.apis.UserApiService
 import online.meetzo.app.networking.apis.VirtualEventsApiService
+import online.meetzo.app.networking.apis.VoiceVideoApiService
 import online.meetzo.app.networking.apis.WellnessApiService
 import online.meetzo.app.utils.DeviceInfo
 import online.meetzo.app.utils.I18nManager

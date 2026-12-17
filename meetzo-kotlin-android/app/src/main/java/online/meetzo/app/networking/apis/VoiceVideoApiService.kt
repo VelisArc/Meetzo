@@ -1,6 +1,6 @@
 package online.meetzo.app.networking.apis
 
-import online.meetzo.app.networking.models.VoiceVideoModels.*
+import online.meetzo.app.networking.models.*
 import retrofit2.Response
 import retrofit2.http.*
 

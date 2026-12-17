@@ -23,7 +23,7 @@ import online.meetzo.app.data.entities.OutboxMessageEntity
 import online.meetzo.app.model.ChatMessage
 import online.meetzo.app.model.MessageDeliveryStatus
 import online.meetzo.app.networking.apis.*
-import online.meetzo.app.networking.models.VoiceVideoModels.*
+import online.meetzo.app.networking.models.*
 import online.meetzo.app.socket.ChatSocketManager
 import java.io.File
 import java.util.UUID
@@ -540,11 +540,23 @@ class ChatRepository @Inject constructor() : BaseRepository() {
         status = if (status == "failed") MessageDeliveryStatus.FAILED else MessageDeliveryStatus.SENDING,
         replyTo = replyTo
     )
-}
 
 // ==================== VOICE & VIDEO MESSAGE METHODS ====================
 
 private val voiceVideoApi: VoiceVideoApiService = apiClient.voiceVideoApi()
+
+private suspend fun <T> unwrapVoiceVideo(
+    fallbackError: String,
+    call: suspend () -> retrofit2.Response<ApiResponse<T>>
+): Result<T> = executeRequest {
+    val response = call()
+    val data = response.body()?.data
+    if (response.isSuccessful && data != null) {
+        Result.success(data)
+    } else {
+        Result.failure(Exception(parseErrorMessage(response, fallbackError)))
+    }
+}
 
 // Voice Message operations
 suspend fun sendVoiceMessage(
@@ -559,7 +571,7 @@ suspend fun sendVoiceMessage(
     isEphemeral: Boolean = false,
     ephemeralDuration: Int? = null
 ): Result<VoiceMessage> =
-    safeApiCall("Failed to send voice message") {
+    unwrapVoiceVideo("Failed to send voice message") {
         voiceVideoApi.sendVoiceMessage(
             SendVoiceMessageRequest(
                 matchId = matchId,
@@ -573,7 +585,7 @@ suspend fun sendVoiceMessage(
                 isEphemeral = isEphemeral,
                 ephemeralDuration = ephemeralDuration
             )
-        ).body()?.data ?: run { throw Exception("Empty response") }
+        )
     }
 
 suspend fun getVoiceMessages(
@@ -581,10 +593,9 @@ suspend fun getVoiceMessages(
     limit: Int = 50,
     before: String? = null
 ): Result<List<VoiceMessage>> =
-    safeApiCall("Failed to load voice messages") {
-        voiceVideoApi.getVoiceMessages(matchId, limit, before).body()?.data?.messages
-            ?: emptyList()
-    }
+    unwrapVoiceVideo("Failed to load voice messages") {
+        voiceVideoApi.getVoiceMessages(matchId, limit, before)
+    }.map { it.messages }
 
 suspend fun markVoiceMessageViewed(messageId: String): Result<Unit> =
     safeUnitCall("Failed to mark voice message viewed") {
@@ -607,7 +618,7 @@ suspend fun sendVideoMessage(
     isEphemeral: Boolean = false,
     ephemeralDuration: Int? = null
 ): Result<VideoMessage> =
-    safeApiCall("Failed to send video message") {
+    unwrapVoiceVideo("Failed to send video message") {
         voiceVideoApi.sendVideoMessage(
             SendVideoMessageRequest(
                 matchId = matchId,
@@ -624,7 +635,7 @@ suspend fun sendVideoMessage(
                 isEphemeral = isEphemeral,
                 ephemeralDuration = ephemeralDuration
             )
-        ).body()?.data ?: run { throw Exception("Empty response") }
+        )
     }
 
 suspend fun getVideoMessages(
@@ -632,10 +643,9 @@ suspend fun getVideoMessages(
     limit: Int = 50,
     before: String? = null
 ): Result<List<VideoMessage>> =
-    safeApiCall("Failed to load video messages") {
-        voiceVideoApi.getVideoMessages(matchId, limit, before).body()?.data?.messages
-            ?: emptyList()
-    }
+    unwrapVoiceVideo("Failed to load video messages") {
+        voiceVideoApi.getVideoMessages(matchId, limit, before)
+    }.map { it.messages }
 
 suspend fun markVideoMessageViewed(messageId: String): Result<Unit> =
     safeUnitCall("Failed to mark video message viewed") {
@@ -673,12 +683,12 @@ suspend fun replyToVoiceVideoMessage(
     messageType: String,
     content: String
 ): Result<String> =
-    safeApiCall("Failed to reply") {
+    unwrapVoiceVideo("Failed to reply") {
         voiceVideoApi.replyToMessage(
             messageId,
             ReplyRequest(messageType, content)
-        ).body()?.data?.replyId ?: ""
-    }
+        )
+    }.map { it.replyId }
 
 // ==================== CALL OPERATIONS ====================
 
@@ -688,16 +698,15 @@ suspend fun initiateCall(
     matchId: String? = null,
     groupId: String? = null
 ): Result<CallSession> =
-    safeApiCall("Failed to initiate call") {
+    unwrapVoiceVideo("Failed to initiate call") {
         voiceVideoApi.initiateCall(
             InitiateCallRequest(type, participantUids, matchId, groupId)
-        ).body()?.data ?: run { throw Exception("Failed to initiate call") }
+        )
     }
 
 suspend fun answerCall(sessionId: String, accepted: Boolean): Result<CallSession> =
-    safeApiCall("Failed to answer call") {
+    unwrapVoiceVideo("Failed to answer call") {
         voiceVideoApi.answerCall(sessionId, AnswerCallRequest(accepted))
-            .body()?.data?.session ?: run { throw Exception("Failed to answer call") }
     }
 
 suspend fun endCall(sessionId: String, reason: String? = null): Result<Unit> =
@@ -706,10 +715,8 @@ suspend fun endCall(sessionId: String, reason: String? = null): Result<Unit> =
     }
 
 suspend fun getCallSession(sessionId: String): Result<CallSessionResponse> =
-    safeApiCall("Failed to get call session") {
-        voiceVideoApi.getCallSession(sessionId).body()?.data ?: run {
-            throw Exception("Call session not found")
-        }
+    unwrapVoiceVideo("Failed to get call session") {
+        voiceVideoApi.getCallSession(sessionId)
     }
 
 suspend fun updateCallQuality(
@@ -731,11 +738,11 @@ suspend fun requestTranscription(
     messageType: String,
     language: String? = null
 ): Result<TranscriptionJob> =
-    safeApiCall("Failed to request transcription") {
+    unwrapVoiceVideo("Failed to request transcription") {
         voiceVideoApi.requestTranscription(
             messageId,
             TranscriptionRequest(messageType, language)
-        ).body()?.data ?: run { throw Exception("Failed to request transcription") }
+        )
     }
 
 // ==================== TRANSLATION ====================
@@ -745,19 +752,18 @@ suspend fun requestTranslation(
     messageType: String,
     targetLanguage: String = "en"
 ): Result<TranslationJob> =
-    safeApiCall("Failed to request translation") {
+    unwrapVoiceVideo("Failed to request translation") {
         voiceVideoApi.requestTranslation(
             messageId,
             TranslationRequest(messageType, null, targetLanguage)
-        ).body()?.data ?: run { throw Exception("Failed to request translation") }
+        )
     }
 
 // ==================== SETTINGS ====================
 
 suspend fun getVoiceVideoSettings(): Result<VoiceVideoSettings> =
-    safeApiCall("Failed to get settings") {
-        voiceVideoApi.getSettings().body()?.data?.settings
-            ?: VoiceVideoSettings(userId = "")
+    unwrapVoiceVideo("Failed to get settings") {
+        voiceVideoApi.getSettings()
     }
 
 suspend fun updateVoiceVideoSettings(
@@ -767,7 +773,7 @@ suspend fun updateVoiceVideoSettings(
     translationEnabled: Boolean? = null,
     quality: String? = null
 ): Result<VoiceVideoSettings> =
-    safeApiCall("Failed to update settings") {
+    unwrapVoiceVideo("Failed to update settings") {
         voiceVideoApi.updateSettings(
             UpdateSettingsRequest(
                 autoPlayVoice = autoPlayVoice,
@@ -776,6 +782,6 @@ suspend fun updateVoiceVideoSettings(
                 translationEnabled = translationEnabled,
                 quality = quality
             )
-        ).body()?.data?.settings ?: VoiceVideoSettings(userId = "")
+        )
     }
 }

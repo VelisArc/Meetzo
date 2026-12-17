@@ -45,16 +45,20 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import online.meetzo.app.MeetzoApplication
 import online.meetzo.app.networking.ApiClient
-import online.meetzo.app.networking.apis.UserApiService
+import online.meetzo.app.networking.apis.MarkMatchMessagesReadRequest
 import online.meetzo.app.networking.apis.MatchApiService
+import online.meetzo.app.networking.apis.PrivacyControlCenterUpdateRequest
 import online.meetzo.app.networking.apis.SettingsApiService
-import online.meetzo.app.networking.apis.UserApiService.SwipeRequest
-import online.meetzo.app.networking.apis.UserApiService.UpdateProfileRequest
-import online.meetzo.app.networking.apis.MatchApiService.MarkMatchMessagesReadRequest
-import online.meetzo.app.networking.apis.SettingsApiService.PrivacyControlCenterRequest
-import online.meetzo.app.networking.apis.SettingsApiService.UserPreferences
+import online.meetzo.app.networking.apis.SwipeRequest
+import online.meetzo.app.networking.apis.UpdateProfileRequest
+import online.meetzo.app.networking.apis.UserApiService
 import online.meetzo.app.socket.ChatSocketManager
 import online.meetzo.app.repository.AuthRepository
 import online.meetzo.app.repository.BaseRepository
@@ -638,29 +642,30 @@ class SyncEngine(
         return SyncResult(config.entityType, SyncDirection.UPLOAD, status, itemsProcessed, itemsSucceeded, itemsFailed, conflicts)
     }
 
+    private val offlineJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
     private suspend fun executeOperation(operation: PendingOperation): Boolean {
         return try {
             when (operation.entityType) {
                 EntityType.USER_PROFILE -> {
-                    val request = mobileJson.decodeFromString(operation.payload, UpdateProfileRequest.serializer())
+                    val request = offlineJson.decodeFromString(UpdateProfileRequest.serializer(), operation.payload)
                     val response = apiClient.userApi().updateProfile(request)
                     response.isSuccessful
                 }
                 EntityType.MESSAGES -> {
-                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
+                    val payload = offlineJson.decodeFromString(JsonElement.serializer(), operation.payload)
+                    val obj = payload.jsonObject
                     when (operation.operation) {
                         OperationType.CREATE -> {
                             // Send via WebSocket if authenticated; else requeue
-                            val matchId = payload.jsonObject.getString("matchId")
-                            val targetUid = payload.jsonObject.optString("targetUid").takeIf { it.isNotEmpty() }
-                            val content = payload.jsonObject.getString("content")
-                            val type = payload.jsonObject.getString("type")
-                            val mediaUrl = payload.jsonObject.optString("mediaUrl").takeIf { it.isNotEmpty() }
-                            val replyTo = payload.jsonObject.optString("replyTo").takeIf { it.isNotEmpty() }
-                            val clientMessageId = payload.jsonObject.optString("messageId").takeIf { it.isNotEmpty() }
+                            val matchId = obj["matchId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            val targetUid = obj["targetUid"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }
+                            val content = obj["content"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            val replyTo = obj["replyTo"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }
+                            val clientMessageId = obj["messageId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }
 
                             val socketManager = ChatSocketManager.getInstance()
-                            if (socketManager.isAuthenticated.value && socketManager.authenticatedUid != null) {
+                            if (socketManager.isAuthenticated.value && socketManager.authenticatedUid != null && matchId.isNotEmpty()) {
                                 val result = socketManager.sendMessage(
                                     matchId = matchId,
                                     targetUid = targetUid ?: "",
@@ -677,7 +682,7 @@ class SyncEngine(
                         }
                         OperationType.UPDATE -> {
                             // mark read via REST
-                            val matchId = payload.jsonObject.getString("matchId")
+                            val matchId = obj["matchId"]?.jsonPrimitive?.contentOrNull.orEmpty()
                             val response = apiClient.matchApi().markMessagesRead(MarkMatchMessagesReadRequest(matchId = matchId))
                             response.isSuccessful
                         }
@@ -685,52 +690,40 @@ class SyncEngine(
                     }
                 }
                 EntityType.SWIPES -> {
-                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
-                    val targetUid = payload.jsonObject.getString("targetUid")
-                    val action = payload.jsonObject.getString("action")
+                    val payload = offlineJson.decodeFromString(JsonElement.serializer(), operation.payload).jsonObject
+                    val targetUid = payload["targetUid"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val action = payload["action"]?.jsonPrimitive?.contentOrNull.orEmpty()
                     val response = apiClient.userApi().swipe(SwipeRequest(targetUid = targetUid, action = action))
                     response.isSuccessful
                 }
                 EntityType.LIKES -> {
-                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
-                    val toUid = payload.jsonObject.getString("toUid")
-                    val isSuperLike = payload.jsonObject.getBoolean("isSuperLike")
+                    val payload = offlineJson.decodeFromString(JsonElement.serializer(), operation.payload).jsonObject
+                    val toUid = payload["toUid"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val isSuperLike = payload["isSuperLike"]?.jsonPrimitive?.booleanOrNull == true
                     // Uses swipe endpoint with super_like action
                     val response = apiClient.userApi().swipe(SwipeRequest(targetUid = toUid, action = if (isSuperLike) "super_like" else "like"))
                     response.isSuccessful
                 }
-                EntityType.SETTINGS -> {
-                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
-                    // Each key in the payload is a setting to update
-                    var allOk = true
-                    for ((key, value) in payload.jsonObject) {
-                        val response = apiClient.settingsApi().updatePrivacyControlCenter(PrivacyControlCenterRequest(
-                            preferences = UserPreferences(
-                                isDiscoverable = if (key == "discoverable") value.jsonPrimitive.boolean else null,
-                                locationVisibility = if (key == "locationVisibility") value.jsonPrimitive.content else null,
-                                chatRetentionDays = if (key == "chatRetentionDays") value.jsonPrimitive.int else null
-                            )
-                        ))
-                        allOk = allOk && response.isSuccessful
-                    }
-                    allOk
-                }
-                EntityType.PREFERENCES -> {
-                    // Similar to SETTINGS but for preferences
-                    val payload = mobileJson.decodeFromString(operation.payload, JsonElement.serializer())
-                    var allOk = true
-                    for ((key, value) in payload.jsonObject) {
-                        // preferences endpoint uses updatePrivacyControlCenter
-                        val response = apiClient.settingsApi().updatePrivacyControlCenter(PrivacyControlCenterRequest(
-                            preferences = UserPreferences(
-                                isDiscoverable = if (key == "isDiscoverable") value.jsonPrimitive.boolean else null,
-                                locationVisibility = if (key == "locationVisibility") value.jsonPrimitive.content else null,
-                                chatRetentionDays = if (key == "chatRetentionDays") value.jsonPrimitive.int else null
-                            )
-                        ))
-                        allOk = allOk && response.isSuccessful
-                    }
-                    allOk
+                EntityType.SETTINGS, EntityType.PREFERENCES -> {
+                    val obj = offlineJson.decodeFromString(JsonElement.serializer(), operation.payload).jsonObject
+                    val current = apiClient.settingsApi().getPrivacyControlCenter().body()
+                    val discoverable = obj["isDiscoverable"]?.jsonPrimitive?.booleanOrNull
+                        ?: obj["discoverable"]?.jsonPrimitive?.booleanOrNull
+                        ?: (current?.preferences?.isDiscoverable ?: true)
+                    val locationVisibility = obj["locationVisibility"]?.jsonPrimitive?.contentOrNull
+                        ?: current?.preferences?.locationVisibility
+                        ?: "city"
+                    val chatRetentionDays = obj["chatRetentionDays"]?.jsonPrimitive?.intOrNull
+                        ?: current?.preferences?.chatRetentionDays
+                        ?: 30
+                    val response = apiClient.settingsApi().updatePrivacyControlCenter(
+                        PrivacyControlCenterUpdateRequest(
+                            discoverable = discoverable,
+                            locationVisibility = locationVisibility,
+                            chatRetentionDays = chatRetentionDays
+                        )
+                    )
+                    response.isSuccessful
                 }
                 EntityType.NOTIFICATIONS -> {
                     // Notification read is local-only, no server sync needed

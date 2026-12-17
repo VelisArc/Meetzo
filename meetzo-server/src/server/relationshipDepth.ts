@@ -760,11 +760,16 @@ async function handleSpotlightCancel(c: Ctx): Promise<Response> {
   const db = getDB();
   const stamp = nowIso();
   const active = await db.prepare("SELECT id,coins_spent,started_at,ends_at,duration_min FROM spotlight_sessions WHERE uid=? AND status='active' AND ends_at>? ORDER BY started_at DESC LIMIT 1")
-    .bind(auth.uid, stamp).first<{ id: string; coins_spent: number; ends_at: string; duration_min: number }>();
+    .bind(auth.uid, stamp).first<{ id: string; coins_spent: number; started_at: string; ends_at: string; duration_min: number }>();
   if (!active) return fail("There is no running spotlight to cancel.", 404);
 
-  const total = Number(active.duration_min) * 60_000;
-  const remaining = new Date(active.ends_at).getTime() - Date.now();
+  const nowMs = Date.now();
+  const total = Math.max(0, Number(active.duration_min) * 60_000);
+  const endsAtMs = new Date(active.ends_at).getTime();
+  const startedAtMs = new Date(active.started_at).getTime();
+  const byEnd = Number.isFinite(endsAtMs) ? Math.max(0, endsAtMs - nowMs) : total;
+  const byStart = Number.isFinite(startedAtMs) && total > 0 ? Math.max(0, total - Math.max(0, nowMs - startedAtMs)) : byEnd;
+  const remaining = Math.min(byEnd, byStart);
   const refund = total > 0 ? Math.floor((Number(active.coins_spent) || 0) * Math.max(0, Math.min(1, remaining / total))) : 0;
 
   try {
