@@ -780,7 +780,8 @@
     "relationshipHubLink": "Profilo, album privati e Spotlight",
     "setupBannerTitle": "Completa la configurazione del profilo",
     "setupBannerDesc": "Inserisci i tuoi dati principali e una foto per iniziare a fare swipe, mettere like e match.",
-    "completeSetupCta": "Imposta profilo"
+    "completeSetupCta": "Imposta profilo",
+    "replacePhoto": "Sostituisci"
   },
   "premium": {
     "title": "Passa a Premium",
@@ -6513,5 +6514,17 @@
     "linkMoments": "Momenti",
     "linkPremium": "Premium",
     "linkProfile": "Profilo"
+  },
+  "photoVerify": {
+    "invalid_file": "File non valido — scegli un'immagine JPG, PNG o WebP valida.",
+    "low_resolution": "Risoluzione troppo bassa — scegli una foto nitida di almeno 200×200 px.",
+    "no_face": "Foto errata — nessun volto umano nitido rilevato. Carica una foto solo tua.",
+    "multiple_faces": "Foto di gruppo rilevata — carica una foto singola con solo il tuo volto.",
+    "face_too_small": "Il tuo volto è troppo lontano o piccolo — carica un ritratto più vicino.",
+    "blurry": "Questa foto è troppo sfocata — carica una foto più nitida.",
+    "too_dark": "Questa foto è troppo scura — usa una foto ben illuminata.",
+    "too_bright": "Questa foto è sovraesposta — scegli una foto più nitida.",
+    "verification_unavailable": "Impossibile verificare questa foto ora. Prova un'altra foto.",
+    "verifying": "Verifica volto e nitidezza…"
   }
 }

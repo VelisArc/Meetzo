@@ -780,7 +780,8 @@
     "relationshipHubLink": "프로필, 비공개 앨범 및 Spotlight",
     "setupBannerTitle": "프로필 설정을 완료하세요",
     "setupBannerDesc": "회원들과 스와이프, 좋아요, 매치를 시작하려면 기본 정보와 사진을 추가하세요.",
-    "completeSetupCta": "프로필 설정하기"
+    "completeSetupCta": "프로필 설정하기",
+    "replacePhoto": "교체"
   },
   "premium": {
     "title": "프리미엄 이용하기",
@@ -6513,5 +6514,17 @@
     "linkMoments": "모멘트",
     "linkPremium": "프리미엄",
     "linkProfile": "프로필"
+  },
+  "photoVerify": {
+    "invalid_file": "잘못된 이미지 파일입니다 — 유효한 JPG, PNG 또는 WebP 사진을 선택하세요.",
+    "low_resolution": "해상도가 너무 낮습니다 — 최소 200×200 px의 선명한 사진을 선택하세요.",
+    "no_face": "잘못된 사진입니다 — 선명한 사람 얼굴이 감지되지 않았습니다. 본인의 얼굴이 잘 나온 사진을 올려주세요.",
+    "multiple_faces": "단체 사진이 감지되었습니다 — 본인만 나온 단독 사진을 업로드하세요.",
+    "face_too_small": "얼굴이 너무 멀거나 작습니다 — 더 가깝고 선명한 인물 사진을 올려주세요.",
+    "blurry": "사진이 너무 흐립니다 — 더 선명하고 초점이 맞은 사진을 업로드하세요.",
+    "too_dark": "사진이 너무 어둡습니다 — 밝은 곳에서 촬영한 선명한 사진을 사용하세요.",
+    "too_bright": "사진이 너무 밝거나 노출 과다입니다 — 더 선명한 사진을 선택하세요.",
+    "verification_unavailable": "지금 이 사진을 확인할 수 없습니다. 다른 사진을 시도해 주세요.",
+    "verifying": "얼굴 및 선명도 확인 중…"
   }
 }

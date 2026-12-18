@@ -36,6 +36,8 @@ import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.ProfileAvatar
 import online.meetzo.app.ui.components.ProfileUidRow
 import online.meetzo.app.utils.AudioRecorderPlayer
+import online.meetzo.app.utils.PhotoVerifier
+import online.meetzo.app.utils.PhotoVerifyResult
 import online.meetzo.app.utils.ProfileOptions
 import online.meetzo.app.viewmodel.AuthViewModel
 import online.meetzo.app.viewmodel.UserViewModel
@@ -60,6 +62,9 @@ fun ProfileScreen(navController: NavController) {
     var completeness by remember { mutableStateOf<CompletenessResponse?>(null) }
     var showPromptEditor by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var photoVerifyError by remember { mutableStateOf<String?>(null) }
+    var verifyingPhoto by remember { mutableStateOf(false) }
+    var replacePhotoIdx by remember { mutableStateOf<Int?>(null) }
 
     DisposableEffect(Unit) {
         onDispose { audioHelper.release() }
@@ -72,20 +77,42 @@ fun ProfileScreen(navController: NavController) {
     }
 
     val photoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        val p = myProfile ?: return@rememberLauncherForActivityResult
-        if (uri == null) return@rememberLauncherForActivityResult
+        val p = myProfile
+        val targetIdx = replacePhotoIdx
+        replacePhotoIdx = null
+        if (uri == null || p == null) return@rememberLauncherForActivityResult
         scope.launch {
-            runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching
-                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                val tmp = File(context.cacheDir, "prof_${System.currentTimeMillis()}.jpg")
-                tmp.writeBytes(bytes)
-                val up = userViewModel.uploadPhoto(tmp, mime)
-                tmp.delete()
-                val url = up.dataOrNull?.url ?: error("Upload failed")
-                userViewModel.updateProfile(UpdateProfileRequest(photos = p.photos + url))
-            }.onFailure {
-                statusMsg = it.message ?: "Photo upload failed"
+            photoVerifyError = null
+            verifyingPhoto = true
+            try {
+                when (val verify = PhotoVerifier.verifyUri(context, uri)) {
+                    is PhotoVerifyResult.Rejected -> {
+                        photoVerifyError = verify.reason
+                        return@launch
+                    }
+                    PhotoVerifyResult.Ok -> Unit
+                }
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    val tmp = File(context.cacheDir, "prof_${System.currentTimeMillis()}.jpg")
+                    tmp.writeBytes(bytes)
+                    val up = userViewModel.uploadPhoto(tmp, mime)
+                    tmp.delete()
+                    val url = up.dataOrNull?.url ?: error("Upload failed")
+                    val nextPhotos = if (targetIdx != null && targetIdx in p.photos.indices) {
+                        p.photos.toMutableList().also { it[targetIdx] = url }
+                    } else if (p.photos.size < 6) {
+                        p.photos + url
+                    } else {
+                        p.photos
+                    }
+                    userViewModel.updateProfile(UpdateProfileRequest(photos = nextPhotos))
+                }.onFailure {
+                    photoVerifyError = it.message ?: "Photo upload failed"
+                }
+            } finally {
+                verifyingPhoto = false
             }
         }
     }
@@ -248,57 +275,91 @@ fun ProfileScreen(navController: NavController) {
         // Photos section
         item {
             ProfileSection("Photos (${profile.photos.size}/6)") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(profile.photos) { url ->
-                        val isPrimary = profile.photos.firstOrNull() == url
-                        Box(modifier = Modifier.size(100.dp).clip(RoundedCornerShape(14.dp))) {
-                            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            if (!isPrimary) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(profile.photos.size) { index ->
+                            val url = profile.photos[index]
+                            val isPrimary = index == 0
+                            Box(modifier = Modifier.size(104.dp).clip(RoundedCornerShape(14.dp))) {
+                                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                if (!isPrimary) {
+                                    Surface(
+                                        onClick = {
+                                            scope.launch {
+                                                val reordered = listOf(url) + profile.photos.filterIndexed { i, _ -> i != index }
+                                                userViewModel.updateProfile(UpdateProfileRequest(photos = reordered))
+                                            }
+                                        },
+                                        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                                    ) {
+                                        Text("Make Main", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                    }
+                                } else {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                                    ) {
+                                        Text("Main", color = MaterialTheme.colorScheme.onPrimary, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                    }
+                                }
                                 Surface(
                                     onClick = {
-                                        scope.launch {
-                                            val reordered = listOf(url) + profile.photos.filterNot { it == url }
-                                            userViewModel.updateProfile(UpdateProfileRequest(photos = reordered))
-                                        }
+                                        replacePhotoIdx = index
+                                        photoLauncher.launch("image/*")
                                     },
                                     color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                                    modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
                                 ) {
-                                    Text("Make Main", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                    Text("Change", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                                 }
-                            } else {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
-                                ) {
-                                    Text("Main", color = MaterialTheme.colorScheme.onPrimary, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                if (profile.photos.size > 1) {
+                                    IconButton(
+                                        onClick = {
+                                            scope.launch {
+                                                userViewModel.deletePhoto(url)
+                                                userViewModel.updateProfile(UpdateProfileRequest(photos = profile.photos - url))
+                                            }
+                                        },
+                                        modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
+                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(13.dp))
+                                    ) { Icon(Icons.Filled.Close, null, modifier = Modifier.size(14.dp)) }
                                 }
                             }
-                            if (profile.photos.size > 1) {
-                                IconButton(
+                        }
+                        if (profile.photos.size < 6) {
+                            item {
+                                OutlinedCard(
                                     onClick = {
-                                        scope.launch {
-                                            userViewModel.deletePhoto(url)
-                                            userViewModel.updateProfile(UpdateProfileRequest(photos = profile.photos - url))
-                                        }
+                                        replacePhotoIdx = null
+                                        photoLauncher.launch("image/*")
                                     },
-                                    modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
-                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(13.dp))
-                                ) { Icon(Icons.Filled.Close, null, modifier = Modifier.size(14.dp)) }
+                                    modifier = Modifier.size(104.dp)
+                                ) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        if (verifyingPhoto) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                        else Icon(Icons.Filled.AddAPhoto, contentDescription = "Add Photo")
+                                    }
+                                }
                             }
                         }
                     }
-                    if (profile.photos.size < 6) {
-                        item {
-                            OutlinedCard(
-                                onClick = { photoLauncher.launch("image/*") },
-                                modifier = Modifier.size(100.dp)
+                    photoVerifyError?.let { errMsg ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.AddAPhoto, contentDescription = "Add Photo")
-                                }
+                                Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(18.dp))
+                                Text(errMsg, fontSize = 12.sp, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
                             }
                         }
                     }

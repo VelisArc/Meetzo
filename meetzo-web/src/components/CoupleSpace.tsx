@@ -657,21 +657,47 @@ export default function CoupleSpace() {
                   <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" />
                   <div className="absolute -bottom-12 -left-6 h-32 w-32 rounded-full bg-white/10" />
                   <div className="relative flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <ProfileImage
-                        src={selectedSpace.partner?.photo}
-                        alt=""
-                        width={56}
-                        height={56}
-                        className="h-14 w-14 shrink-0 rounded-full border-2 border-white/70 object-cover"
-                        fallbackText={selectedSpace.partner?.name || "Meetzo"}
-                        fallbackClassName="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/20 text-sm font-bold"
-                      />
-                      <div className="min-w-0">
-                        <h2 className="break-words text-xl font-black tracking-tight">{selectedSpace.title || selectedSpace.partner?.name || t("title")}</h2>
-                        {selectedSpace.title && selectedSpace.partner?.name && <p className="mt-1 truncate text-sm text-violet-50">{selectedSpace.partner.name}</p>}
+                    {selectedSpace.partner?.uid ? (
+                      <Link
+                        href={{ pathname: "/", query: { profile: selectedSpace.partner.uid } }}
+                        className="flex min-w-0 items-center gap-3 group"
+                      >
+                        <ProfileImage
+                          src={selectedSpace.partner?.photo}
+                          alt={selectedSpace.partner.name}
+                          width={56}
+                          height={56}
+                          className="h-14 w-14 shrink-0 rounded-full border-2 border-white/70 object-cover transition-transform group-hover:scale-105"
+                          fallbackText={selectedSpace.partner?.name || "Meetzo"}
+                          fallbackClassName="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/20 text-sm font-bold"
+                        />
+                        <div className="min-w-0">
+                          <h2 className="break-words text-xl font-black tracking-tight">{selectedSpace.title || selectedSpace.partner?.name || t("title")}</h2>
+                          {selectedSpace.partner?.name && (
+                            <p className="mt-1 truncate text-sm text-violet-50 underline-offset-2 group-hover:underline">
+                              {selectedSpace.partner.name}
+                              {selectedSpace.partner.city ? ` · ${selectedSpace.partner.city}` : ""}
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                    ) : (
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ProfileImage
+                          src={selectedSpace.partner?.photo}
+                          alt=""
+                          width={56}
+                          height={56}
+                          className="h-14 w-14 shrink-0 rounded-full border-2 border-white/70 object-cover"
+                          fallbackText={selectedSpace.partner?.name || "Meetzo"}
+                          fallbackClassName="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/20 text-sm font-bold"
+                        />
+                        <div className="min-w-0">
+                          <h2 className="break-words text-xl font-black tracking-tight">{selectedSpace.title || selectedSpace.partner?.name || t("title")}</h2>
+                          {selectedSpace.title && selectedSpace.partner?.name && <p className="mt-1 truncate text-sm text-violet-50">{selectedSpace.partner.name}</p>}
+                        </div>
                       </div>
-                    </div>
+                    )}
                     <span className="shrink-0 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">{statusLabel(selectedSpace.status)}</span>
                   </div>
                   <div className="relative mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/25 pt-4 text-xs">

@@ -780,7 +780,8 @@
     "relationshipHubLink": "Profil, özel albümler ve Spotlight",
     "setupBannerTitle": "Profil kurulumunu tamamla",
     "setupBannerDesc": "Üyelerle kaydırmaya, beğenmeye ve eşleşmeye başlamak için temel bilgilerini ve fotoğrafını ekle.",
-    "completeSetupCta": "Profili Kur"
+    "completeSetupCta": "Profili Kur",
+    "replacePhoto": "Değiştir"
   },
   "premium": {
     "title": "Premium'a Geç",
@@ -6513,5 +6514,17 @@
     "linkMoments": "Anlar",
     "linkPremium": "Premium",
     "linkProfile": "Profil"
+  },
+  "photoVerify": {
+    "invalid_file": "Geçersiz görsel dosyası — lütfen geçerli bir JPG, PNG veya WebP seçin.",
+    "low_resolution": "Çözünürlük çok düşük — en az 200×200 px net bir fotoğraf seçin.",
+    "no_face": "Yanlış fotoğraf — net bir insan yüzü algılanamadı. Yüzünüzün net göründüğü solo bir fotoğraf yükleyin.",
+    "multiple_faces": "Grup fotoğrafı algılandı — yalnızca sizin göründüğünüz solo bir fotoğraf yükleyin.",
+    "face_too_small": "Yüzünüz çok küçük veya uzakta — daha yakın bir portre yükleyin.",
+    "blurry": "Bu fotoğraf çok bulanık — lütfen daha net bir fotoğraf yükleyin.",
+    "too_dark": "Bu fotoğraf çok karanlık — lütfen iyi aydınlatılmış bir fotoğraf kullanın.",
+    "too_bright": "Bu fotoğraf aşırı pozlanmış — lütfen daha net bir fotoğraf seçin.",
+    "verification_unavailable": "Bu fotoğraf şu anda doğrulanamadı. Başka bir fotoğraf deneyin.",
+    "verifying": "Yüz ve fotoğraf netliği doğrulanıyor…"
   }
 }

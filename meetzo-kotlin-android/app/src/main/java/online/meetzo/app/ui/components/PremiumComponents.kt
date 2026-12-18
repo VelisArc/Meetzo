@@ -14,6 +14,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import online.meetzo.app.BuildConfig
 import online.meetzo.app.ui.theme.*
 
 data class HeroStat(val label: String, val value: String)
@@ -54,6 +58,17 @@ fun MeetzoUserAvatar(
     onClick: (() -> Unit)? = null
 ) {
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    val normalizedUrl = remember(photoUrl) {
+        val raw = photoUrl?.trim().orEmpty()
+        when {
+            raw.isBlank() -> null
+            raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true) -> raw
+            raw.startsWith("/") -> BuildConfig.API_URL.trimEnd('/') + raw
+            else -> null
+        }
+    }
+    var loadFailed by remember(normalizedUrl) { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .size(size)
@@ -63,19 +78,19 @@ fun MeetzoUserAvatar(
             .let { mod -> if (onClick != null) mod.clickable(onClick = onClick) else mod },
         contentAlignment = Alignment.Center
     ) {
-        if (!photoUrl.isNullOrBlank()) {
+        Text(
+            text = initial,
+            fontWeight = FontWeight.Bold,
+            fontSize = (size.value * 0.38f).sp,
+            color = MeetzoRoseDark
+        )
+        if (!normalizedUrl.isNullOrBlank() && !loadFailed) {
             AsyncImage(
-                model = photoUrl,
+                model = normalizedUrl,
                 contentDescription = name,
                 contentScale = ContentScale.Crop,
+                onError = { loadFailed = true },
                 modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Text(
-                text = initial,
-                fontWeight = FontWeight.Bold,
-                fontSize = (size.value * 0.38f).sp,
-                color = MeetzoRoseDark
             )
         }
     }

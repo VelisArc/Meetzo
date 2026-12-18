@@ -780,7 +780,8 @@
     "relationshipHubLink": "Profile depth, private albums & Spotlight",
     "setupBannerTitle": "Finish your profile setup",
     "setupBannerDesc": "Complete your basic details and photo to start swiping, liking, and matching with members.",
-    "completeSetupCta": "Set Up Profile"
+    "completeSetupCta": "Set Up Profile",
+    "replacePhoto": "Replace"
   },
   "relationship": {
     "tabs": {
@@ -6506,5 +6507,17 @@
     "linkMoments": "Moments",
     "linkPremium": "Premium",
     "linkProfile": "Profile"
+  },
+  "photoVerify": {
+    "invalid_file": "Wrong image file — please choose a valid JPG, PNG, or WebP photo.",
+    "low_resolution": "Image resolution is too small — choose a clear photo at least 200×200 px.",
+    "no_face": "Wrong photo — no clear human face detected. Upload a clear solo photo showing your face.",
+    "multiple_faces": "Group photo detected — upload a solo photo showing only your face.",
+    "face_too_small": "Your face is too far away or small — upload a closer, clearer portrait.",
+    "blurry": "This photo is too blurry — please upload a sharper, focused photo.",
+    "too_dark": "This photo is too dark — please use a well-lit photo so your face is clearly visible.",
+    "too_bright": "This photo is overexposed or washed out — please choose a clearer photo.",
+    "verification_unavailable": "Could not verify this photo right now. Please try another photo.",
+    "verifying": "Verifying face & photo clarity…"
   }
 }

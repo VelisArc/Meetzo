@@ -934,6 +934,15 @@ export function photoUrlFor(key: string): string {
   return `${photoBaseUrl()}/photos/${key}`;
 }
 
+export function resolvePublicMediaUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) return trimmed.slice(0, 1000);
+  if (trimmed.startsWith("/")) return `${photoBaseUrl()}${trimmed}`.slice(0, 1000);
+  return null;
+}
+
 /**
  * Storage key behind a photo URL (or a bare key).
  *

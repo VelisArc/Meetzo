@@ -96,6 +96,8 @@ import online.meetzo.app.utils.I18nManager
 import online.meetzo.app.ui.components.MeetzoRangeSlider
 import online.meetzo.app.ui.components.MeetzoSlider
 import online.meetzo.app.utils.ImageCompressor
+import online.meetzo.app.utils.PhotoVerifier
+import online.meetzo.app.utils.PhotoVerifyResult
 import online.meetzo.app.utils.ProfileCatalog
 import online.meetzo.app.utils.ProfileOptions
 import online.meetzo.app.viewmodel.AuthViewModel
@@ -232,6 +234,14 @@ fun OnboardingScreen(
         scope.launch {
             uploadingPhoto = true
             errorMessage = null
+            when (val verify = PhotoVerifier.verifyUri(context, uri)) {
+                is PhotoVerifyResult.Rejected -> {
+                    errorMessage = verify.reason
+                    uploadingPhoto = false
+                    return@launch
+                }
+                PhotoVerifyResult.Ok -> Unit
+            }
             val bytes = ImageCompressor.compressUriToJpegBytes(context, uri)
             if (bytes == null) {
                 errorMessage = "Could not read selected photo."

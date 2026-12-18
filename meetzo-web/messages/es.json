@@ -780,7 +780,8 @@
     "relationshipHubLink": "Perfil, álbumes privados y Spotlight",
     "setupBannerTitle": "Finaliza la configuración de tu perfil",
     "setupBannerDesc": "Completa tus datos básicos y foto para empezar a deslizar, dar me gusta y hacer match.",
-    "completeSetupCta": "Configurar perfil"
+    "completeSetupCta": "Configurar perfil",
+    "replacePhoto": "Reemplazar"
   },
   "premium": {
     "title": "Hazte Premium",
@@ -6513,5 +6514,17 @@
     "linkMoments": "Momentos",
     "linkPremium": "Premium",
     "linkProfile": "Perfil"
+  },
+  "photoVerify": {
+    "invalid_file": "Archivo incorrecto — elige una foto JPG, PNG o WebP válida.",
+    "low_resolution": "La resolución es muy baja — elige una foto clara de al menos 200×200 px.",
+    "no_face": "Foto incorrecta — no se detectó un rostro humano claro. Sube una foto solo tuya mostrando tu rostro.",
+    "multiple_faces": "Foto grupal detectada — sube una foto individual solo con tu rostro.",
+    "face_too_small": "Tu rostro está muy lejos o pequeño — sube un retrato más cercano y claro.",
+    "blurry": "Esta foto está demasiado borrosa — sube una foto más nítida.",
+    "too_dark": "Esta foto está muy oscura — usa una foto bien iluminada donde se vea tu rostro.",
+    "too_bright": "Esta foto está sobreexpuesta — elige una foto más clara.",
+    "verification_unavailable": "No pudimos verificar esta foto ahora. Prueba con otra.",
+    "verifying": "Verificando rostro y nitidez…"
   }
 }

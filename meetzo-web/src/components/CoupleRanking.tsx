@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { apiFetch } from "@/lib/database";
+import { getApiUrl } from "@/lib/api";
 
 type Period = "week" | "month" | "year";
 type CoupleProfile = {
@@ -35,11 +36,19 @@ type Ranking = {
 };
 
 function PartnerAvatar({ profile, sizeCls = "h-10 w-10" }: { profile?: CoupleProfile; sizeCls?: string }) {
+  const [broken, setBroken] = useState(false);
+  const rawPhoto = profile?.photo?.trim() || "";
+  const resolved = rawPhoto ? (rawPhoto.startsWith("/") ? getApiUrl(rawPhoto) : rawPhoto) : "";
   return (
     <div className={`${sizeCls} overflow-hidden rounded-full border-2 border-white bg-violet-100 shadow-sm shrink-0 flex items-center justify-center`}>
-      {profile?.photo ? (
+      {resolved && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={profile.photo} alt={profile.name || "Partner"} className="h-full w-full object-cover" />
+        <img
+          src={resolved}
+          alt={profile?.name || "Partner"}
+          onError={() => setBroken(true)}
+          className="h-full w-full object-cover"
+        />
       ) : (
         <span className="text-xs font-black text-violet-800">
           {(profile?.name || "?").trim().charAt(0).toUpperCase()}

@@ -780,7 +780,8 @@
     "relationshipHubLink": "资料、私密相册和 Spotlight",
     "setupBannerTitle": "完成您的个人资料设置",
     "setupBannerDesc": "添加您的基本信息和照片，即可开始滑动、点赞并与会员配对。",
-    "completeSetupCta": "设置个人资料"
+    "completeSetupCta": "设置个人资料",
+    "replacePhoto": "替换"
   },
   "premium": {
     "title": "升级会员",
@@ -6513,5 +6514,17 @@
     "linkMoments": "动态",
     "linkPremium": "会员",
     "linkProfile": "个人资料"
+  },
+  "photoVerify": {
+    "invalid_file": "无效的图片文件 — 请选择有效的 JPG、PNG 或 WebP 照片。",
+    "low_resolution": "分辨率过低 — 请选择至少 200×200 像素的清晰照片。",
+    "no_face": "照片不符合要求 — 未检测到清晰人脸。请上传清晰展示本人面部的单人照片。",
+    "multiple_faces": "检测到多人合照 — 请上传仅包含您本人的单人照片。",
+    "face_too_small": "您的面部过小或过远 — 请上传更近更清晰的正面照片。",
+    "blurry": "照片过于模糊 — 请上传更清晰、对焦准确的照片。",
+    "too_dark": "照片过暗 — 请使用光线充足且面部清晰的照片。",
+    "too_bright": "照片过曝 — 请选择更清晰的照片。",
+    "verification_unavailable": "暂时无法验证此照片，请更换其他照片重试。",
+    "verifying": "正在验证人脸与清晰度…"
   }
 }

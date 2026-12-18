@@ -780,7 +780,8 @@
     "relationshipHubLink": "Hồ sơ, album riêng tư và Spotlight",
     "setupBannerTitle": "Hoàn tất thiết lập hồ sơ",
     "setupBannerDesc": "Thêm thông tin cơ bản và ảnh của bạn để bắt đầu lướt, thích và ghép đôi với các thành viên.",
-    "completeSetupCta": "Thiết lập hồ sơ"
+    "completeSetupCta": "Thiết lập hồ sơ",
+    "replacePhoto": "Thay thế"
   },
   "premium": {
     "title": "Nâng Cấp Premium",
@@ -6513,5 +6514,17 @@
     "linkMoments": "Khoảnh khắc",
     "linkPremium": "Premium",
     "linkProfile": "Hồ sơ"
+  },
+  "photoVerify": {
+    "invalid_file": "Tệp ảnh không hợp lệ — vui lòng chọn ảnh JPG, PNG hoặc WebP.",
+    "low_resolution": "Độ phân giải quá thấp — hãy chọn ảnh rõ ít nhất 200×200 px.",
+    "no_face": "Ảnh không hợp lệ — không phát hiện khuôn mặt người rõ ràng. Vui lòng tải ảnh đơn rõ mặt bạn.",
+    "multiple_faces": "Phát hiện ảnh nhóm — vui lòng chỉ tải ảnh cá nhân của riêng bạn.",
+    "face_too_small": "Khuôn mặt quá xa hoặc nhỏ — hãy tải ảnh chân dung gần và rõ hơn.",
+    "blurry": "Ảnh này quá mờ — vui lòng tải ảnh sắc nét hơn.",
+    "too_dark": "Ảnh này quá tối — vui lòng dùng ảnh đủ sáng để thấy rõ khuôn mặt.",
+    "too_bright": "Ảnh này bị cháy sáng — vui lòng chọn ảnh rõ nét hơn.",
+    "verification_unavailable": "Hiện không thể xác minh ảnh này. Vui lòng thử ảnh khác.",
+    "verifying": "Đang xác minh khuôn mặt & độ nét…"
   }
 }

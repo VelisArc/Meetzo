@@ -10,6 +10,7 @@
 // alone never grants access.
 
 import { handleCoupleRanking, handleCoupleRankingConsent } from "./coupleRanking.js";
+import { resolvePublicMediaUrl } from "./api.js";
 import crypto from "node:crypto";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -265,7 +266,7 @@ async function profileSummaries(uids: string[]): Promise<Map<string, { name: str
     const photos = safeJson<string[]>(row.photos, []);
     map.set(row.uid, {
       name: cleanText(row.full_name, 120) || "Meetzo member",
-      photo: safeHttpsUrl(photos[0], 1000),
+      photo: resolvePublicMediaUrl(photos[0]),
       city: cleanText(row.city, 120),
     });
   }

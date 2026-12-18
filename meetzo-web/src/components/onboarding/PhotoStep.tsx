@@ -6,20 +6,24 @@ import Image from "next/image";
 import { useOnboarding } from "./OnboardingContext";
 import { useAuth } from "@/components/AuthProvider";
 import { uploadPhoto } from "@/lib/database";
-import { ArrowRight, ArrowLeft, Camera, X, Loader2 } from "lucide-react";
+import { verifyProfilePhoto } from "@/lib/photoVerification";
+import { ArrowRight, ArrowLeft, Camera, X, Loader2, AlertTriangle } from "lucide-react";
 
 const MAX_PHOTOS = 6;
 
 export default function PhotoStep() {
   const t = useTranslations("onboarding");
+  const tv = useTranslations("photoVerify");
   const { user } = useAuth();
   const { data, updateData, nextStep, prevStep } = useOnboarding();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const processFiles = async (files: FileList | File[]) => {
     if (!files || files.length === 0) return;
+    setVerifyError(null);
     const currentPhotos = [...data.photos];
     const availableSlots = MAX_PHOTOS - currentPhotos.length;
     const toUpload = Array.from(files).filter(f => f.type.startsWith("image/")).slice(0, availableSlots);
@@ -29,7 +33,13 @@ export default function PhotoStep() {
 
     for (const file of toUpload) {
       try {
-        // Step 1: Read immediately as Data URL so image is always visible and available
+        const verification = await verifyProfilePhoto(file);
+        if (!verification.ok) {
+          setVerifyError(tv(verification.reason || "no_face"));
+          continue;
+        }
+
+        // Step 1: Read verified photo immediately as Data URL so image is visible right away
         const localDataUrl = await new Promise<string>((resolve) => {
           const reader = new FileReader();
           reader.onloadend = () => resolve((reader.result as string) || "");
@@ -63,6 +73,7 @@ export default function PhotoStep() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       void processFiles(e.target.files);
+      e.target.value = "";
     }
   };
 
@@ -138,6 +149,13 @@ export default function PhotoStep() {
       />
 
       {/* Info */}
+      {verifyError && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-50 px-3.5 py-2.5 text-left text-xs text-rose-700">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-rose-600" />
+          <span>{verifyError}</span>
+        </div>
+      )}
+
       <div className="text-center">
         <p className="text-xs text-primary-muted">
           {data.photos.length === 0

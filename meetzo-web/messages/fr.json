@@ -780,7 +780,8 @@
     "relationshipHubLink": "Profil, albums privés et Spotlight",
     "setupBannerTitle": "Terminez la configuration de votre profil",
     "setupBannerDesc": "Ajoutez vos informations essentielles et une photo pour commencer à swiper, aimer et matcher.",
-    "completeSetupCta": "Configurer le profil"
+    "completeSetupCta": "Configurer le profil",
+    "replacePhoto": "Remplacer"
   },
   "premium": {
     "title": "Passer Premium",
@@ -6513,5 +6514,17 @@
     "linkMoments": "Moments",
     "linkPremium": "Premium",
     "linkProfile": "Profil"
+  },
+  "photoVerify": {
+    "invalid_file": "Fichier invalide — choisissez une image JPG, PNG ou WebP valide.",
+    "low_resolution": "Résolution trop faible — choisissez une photo d'au moins 200×200 px.",
+    "no_face": "Mauvaise photo — aucun visage humain clair détecté. Importez une photo solo montrant votre visage.",
+    "multiple_faces": "Photo de groupe détectée — importez une photo solo avec uniquement votre visage.",
+    "face_too_small": "Votre visage est trop éloigné ou petit — importez un portrait plus proche.",
+    "blurry": "Cette photo est trop floue — importez une photo plus nette.",
+    "too_dark": "Cette photo est trop sombre — utilisez une photo bien éclairée.",
+    "too_bright": "Cette photo est surexposée — choisissez une photo plus claire.",
+    "verification_unavailable": "Impossible de vérifier cette photo maintenant. Essayez-en une autre.",
+    "verifying": "Vérification du visage et de la netteté…"
   }
 }

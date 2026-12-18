@@ -780,7 +780,8 @@
     "relationshipHubLink": "Profil, album privat dan Spotlight",
     "setupBannerTitle": "Selesaikan pengaturan profil Anda",
     "setupBannerDesc": "Tambahkan detail dasar dan foto Anda untuk mulai menggeser, menyukai, dan cocok dengan anggota lain.",
-    "completeSetupCta": "Atur Profil"
+    "completeSetupCta": "Atur Profil",
+    "replacePhoto": "Ganti"
   },
   "premium": {
     "title": "Jadi Premium",
@@ -6513,5 +6514,17 @@
     "linkMoments": "Momen",
     "linkPremium": "Premium",
     "linkProfile": "Profil"
+  },
+  "photoVerify": {
+    "invalid_file": "File gambar salah — pilih foto JPG, PNG, atau WebP yang valid.",
+    "low_resolution": "Resolusi terlalu rendah — pilih foto jelas minimal 200×200 px.",
+    "no_face": "Foto salah — tidak ada wajah manusia yang jelas. Unggah foto solo wajah Anda.",
+    "multiple_faces": "Foto grup terdeteksi — unggah foto solo yang hanya menampilkan wajah Anda.",
+    "face_too_small": "Wajah terlalu jauh atau kecil — unggah potret yang lebih dekat dan jelas.",
+    "blurry": "Foto ini terlalu buram — silakan unggah foto yang lebih tajam.",
+    "too_dark": "Foto ini terlalu gelap — gunakan foto dengan pencahayaan yang baik.",
+    "too_bright": "Foto ini terlalu terang — pilih foto yang lebih jelas.",
+    "verification_unavailable": "Tidak dapat memverifikasi foto ini sekarang. Coba foto lain.",
+    "verifying": "Memverifikasi wajah & kejernihan foto…"
   }
 }

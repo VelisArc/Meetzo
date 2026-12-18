@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -261,6 +262,46 @@ fun CoupleSpaceScreen(
                 LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (tab) {
                         0 -> {
+                            space.partner?.let { partner ->
+                                item {
+                                    ElevatedCard(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .let { mod ->
+                                                if (partner.uid.isNotBlank()) mod.clickable { navController.navigate("profile/view/${Uri.encode(partner.uid)}") } else mod
+                                            },
+                                        shape = RoundedCornerShape(18.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            MeetzoUserAvatar(
+                                                photoUrl = partner.photo,
+                                                name = partner.name,
+                                                size = 52.dp,
+                                                onClick = partner.uid.takeIf { it.isNotBlank() }?.let { uid -> { navController.navigate("profile/view/${Uri.encode(uid)}") } }
+                                            )
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("Connected Partner", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                                                Text(partner.name.ifBlank { "Meetzo Member" }, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                if (partner.city.isNotBlank()) {
+                                                    Text(partner.city, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                                }
+                                            }
+                                            if (partner.uid.isNotBlank()) {
+                                                OutlinedButton(
+                                                    onClick = { navController.navigate("profile/view/${Uri.encode(partner.uid)}") },
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text("Profile", fontSize = 12.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             item {
                                 PremiumHeroBanner(
                                     title = space.title.ifBlank { "Our Couple Space" },
@@ -1323,22 +1364,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Couple Rankings", fontWeight = FontWeight.Bold)
-                        ownEntry?.let { mine ->
-                            Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
-                                Text(
-                                    "#${mine.rank} · ${mine.score}pts",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MeetzoGoldDark,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                },
+                title = { Text("Couple Rankings", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { showRulesDialog = true }) {
@@ -1351,8 +1377,8 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             error?.let { err ->
                 item { PremiumNoticeBanner(message = err, isError = true, onDismiss = { error = null }) }
@@ -1362,28 +1388,65 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    activeSpace.title.ifBlank { "Your Couple Space" },
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    if (joined) (if (sharing) "Ranked · Profiles public" else "Ranked · Anonymous") else "Opted out of rankings",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                val ownP1 = ownEntry?.profiles?.getOrNull(0)
+                                val ownP2 = ownEntry?.profiles?.getOrNull(1)
+                                if (ownP1 != null || ownP2 != null) {
+                                    Box(Modifier.width(52.dp), contentAlignment = Alignment.CenterStart) {
+                                        Box(Modifier.align(Alignment.CenterStart)) {
+                                            MeetzoUserAvatar(photoUrl = ownP1?.photo, name = ownP1?.name ?: activeSpace.title, size = 32.dp)
+                                        }
+                                        if (ownP2 != null) {
+                                            Box(Modifier.align(Alignment.CenterEnd)) {
+                                                MeetzoUserAvatar(photoUrl = ownP2.photo, name = ownP2.name, size = 32.dp)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    MeetzoUserAvatar(photoUrl = activeSpace.partner?.photo, name = activeSpace.partner?.name ?: activeSpace.title, size = 36.dp)
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        activeSpace.title.ifBlank { activeSpace.partner?.name ?: "Your Couple Space" },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        if (joined) (if (sharing) "Ranked · Profiles public" else "Ranked · Anonymous") else "Opted out of rankings",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                ownEntry?.let { mine ->
+                                    Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
+                                        Text(
+                                            "#${mine.rank} · ${mine.score} pts",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MeetzoGoldDark,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 if (joined) {
                                     FilterChip(
                                         selected = sharing,
@@ -1394,7 +1457,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
                                                     .onFailure { error = it.message ?: "Failed to update sharing" }
                                             }
                                         },
-                                        label = { Text(if (sharing) "Public" else "Private", fontSize = 11.sp) }
+                                        label = { Text(if (sharing) "Public Profile" else "Private (Anonymous)", fontSize = 12.sp) }
                                     )
                                 }
                                 FilterChip(
@@ -1406,7 +1469,7 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
                                                 .onFailure { error = it.message ?: "Failed to update opt-in" }
                                         }
                                     },
-                                    label = { Text(if (joined) "Joined" else "Join", fontSize = 11.sp) }
+                                    label = { Text(if (joined) "Joined Leaderboard" else "Join Leaderboard", fontSize = 12.sp) }
                                 )
                             }
                         }

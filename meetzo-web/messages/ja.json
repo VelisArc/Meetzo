@@ -780,7 +780,8 @@
     "relationshipHubLink": "プロフィール、プライベートアルバム、Spotlight",
     "setupBannerTitle": "プロフィール設定を完了しましょう",
     "setupBannerDesc": "基本情報と写真を追加すると、スワイプ・いいね・マッチングが利用できるようになります。",
-    "completeSetupCta": "プロフィールを設定"
+    "completeSetupCta": "プロフィールを設定",
+    "replacePhoto": "変更"
   },
   "premium": {
     "title": "プレミアムにアップグレード",
@@ -6513,5 +6514,17 @@
     "linkMoments": "モーメント",
     "linkPremium": "プレミアム",
     "linkProfile": "プロフィール"
+  },
+  "photoVerify": {
+    "invalid_file": "無効な画像ファイルです — 有効なJPG・PNG・WebP写真を選択してください。",
+    "low_resolution": "解像度が低すぎます — 200×200 px以上の鮮明な写真を選択してください。",
+    "no_face": "不適切な写真です — 明確な人間の顔が検出されませんでした。顔がはっきり写った写真を選択してください。",
+    "multiple_faces": "複数人が写っています — ご自身のみが写ったソロ写真をアップロードしてください。",
+    "face_too_small": "顔が小さすぎるか遠すぎます — 顔が大きくはっきり写った写真を選択してください。",
+    "blurry": "写真がぼやけています — より鮮明でピントの合った写真をアップロードしてください。",
+    "too_dark": "写真が暗すぎます — 明るい場所で撮影された鮮明な写真をご使用ください。",
+    "too_bright": "写真が明るすぎます — より鮮明な写真を選択してください。",
+    "verification_unavailable": "現在この写真を検証できません。別の写真をお試しください。",
+    "verifying": "顔と画質を確認中…"
   }
 }

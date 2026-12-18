@@ -11,6 +11,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useOnboarding } from "@/components/onboarding";
 import { useAppStore } from "@/lib/store";
 import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, applyReferral, getReferralStats } from "@/lib/database";
+import { verifyProfilePhoto } from "@/lib/photoVerification";
 import {
   Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette,
   Heart, CheckCircle, Crown, Edit3, X, Check, Dumbbell,
@@ -59,6 +60,7 @@ function ProfileContent() {
   const tl = useTranslations("labels");
   const tc = useTranslations("common");
   const td = useTranslations("profileDetail");
+  const tv = useTranslations("photoVerify");
   const locale = useLocale();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const { openOnboarding } = useOnboarding();
@@ -86,6 +88,8 @@ function ProfileContent() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [form, setForm] = useState<Partial<UserProfile>>({});
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const replacePhotoIndexRef = useRef<number | null>(null);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [countrySearch, setCountrySearch] = useState("");
@@ -244,19 +248,33 @@ function ProfileContent() {
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file || !user) return;
+    const replaceIdx = replacePhotoIndexRef.current;
+    replacePhotoIndexRef.current = null;
+    setPhotoError(null);
     setUploadingPhoto(true);
     try {
+      const check = await verifyProfilePhoto(file);
+      if (!check.ok) {
+        setPhotoError(tv(check.reason || "no_face"));
+        return;
+      }
       const url = await uploadPhoto(user.uid, file);
       if (url) {
-        const currentPhotos = form.photos || [];
-        const updatedPhotos = [...currentPhotos, url];
-        setForm({ ...form, photos: updatedPhotos });
+        const currentPhotos = [...(form.photos || [])];
+        if (replaceIdx != null && replaceIdx >= 0 && replaceIdx < currentPhotos.length) {
+          currentPhotos[replaceIdx] = url;
+        } else if (currentPhotos.length < 6) {
+          currentPhotos.push(url);
+        }
+        setForm({ ...form, photos: currentPhotos });
       }
     } catch (err) {
       console.error("Photo upload failed:", err);
+    } finally {
+      setUploadingPhoto(false);
     }
-    setUploadingPhoto(false);
   };
 
   const handleRemovePhoto = (index: number) => {
@@ -266,17 +284,25 @@ function ProfileContent() {
 
   const handleVerificationUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file || !user) return;
+    setPhotoError(null);
     setUploadingVerification(true);
     try {
+      const check = await verifyProfilePhoto(file);
+      if (!check.ok) {
+        setPhotoError(tv(check.reason || "no_face"));
+        return;
+      }
       const url = await uploadPhoto(user.uid, file);
       if (!url) throw new Error("Upload failed");
       await updateProfile(user.uid, { verifiedPhotoUrl: url, verified: "pending" });
       updateStore({ verifiedPhotoUrl: url, verified: "pending" });
     } catch (err) {
       console.error("Verification upload failed:", err);
+    } finally {
+      setUploadingVerification(false);
     }
-    setUploadingVerification(false);
   };
 
   const toggleInterest = (interest: string) => {
@@ -525,7 +551,10 @@ function ProfileContent() {
 
                 {editing && (
                   <button
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => {
+                      replacePhotoIndexRef.current = (form.photos?.length ?? 0) > 0 ? 0 : null;
+                      fileInputRef.current?.click();
+                    }}
                     className="absolute inset-0 bg-black/40 flex items-center justify-center backdrop-blur-[2px] transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
                   >
                     <div className="bg-surface/20 backdrop-blur-md border border-white/30 rounded-2xl p-4 text-white flex flex-col items-center">
@@ -534,7 +563,7 @@ function ProfileContent() {
                       ) : (
                         <Camera size={32} className="mb-2" />
                       )}
-                      <span className="font-semibold text-[13px]">{uploadingPhoto ? tc("uploading") : t("changePhoto")}</span>
+                      <span className="font-semibold text-[13px]">{uploadingPhoto ? tv("verifying") : t("changePhoto")}</span>
                     </div>
                   </button>
                 )}
@@ -562,29 +591,49 @@ function ProfileContent() {
                         >
                           <Trash2 size={10} />
                         </button>
-                        <button
-                          onClick={() => {
-                            const current = [...(form.photos || [])];
-                            const [selected] = current.splice(idx + 1, 1);
-                            current.unshift(selected);
-                            setForm({ ...form, photos: current });
-                          }}
-                          className="w-full rounded-md bg-surface/90 py-1 text-[10px] font-semibold text-primary shadow-sm hover:bg-surface"
-                        >
-                          Make main
-                        </button>
+                        <div className="flex flex-col gap-1">
+                          <button
+                            onClick={() => {
+                              replacePhotoIndexRef.current = idx + 1;
+                              fileInputRef.current?.click();
+                            }}
+                            className="w-full rounded-md bg-surface/90 py-1 text-[10px] font-semibold text-primary shadow-sm hover:bg-surface"
+                          >
+                            {t("replacePhoto")}
+                          </button>
+                          <button
+                            onClick={() => {
+                              const current = [...(form.photos || [])];
+                              const [selected] = current.splice(idx + 1, 1);
+                              current.unshift(selected);
+                              setForm({ ...form, photos: current });
+                            }}
+                            className="w-full rounded-md bg-surface/90 py-1 text-[10px] font-semibold text-primary shadow-sm hover:bg-surface"
+                          >
+                            Make main
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
                   {(form.photos || []).length < 6 && (
                     <button
-                      onClick={() => fileInputRef.current?.click()}
+                      onClick={() => {
+                        replacePhotoIndexRef.current = null;
+                        fileInputRef.current?.click();
+                      }}
                       className="flex aspect-square flex-col items-center justify-center rounded-xl border border-dashed border-black/[0.14] text-primary/40 transition-colors hover:border-black/25 hover:text-primary/70"
                     >
                       <ImagePlus size={20} />
                       <span className="text-[10.5px] mt-1">{tc("add")}</span>
                     </button>
                   )}
+                </div>
+              )}
+
+              {photoError && (
+                <div role="alert" className="rounded-xl border border-rose-500/25 bg-rose-50 px-3.5 py-2.5 text-[12px] font-medium text-rose-700">
+                  {photoError}
                 </div>
               )}
 

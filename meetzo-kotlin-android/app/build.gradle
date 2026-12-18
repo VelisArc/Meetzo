@@ -49,8 +49,8 @@ android {
         applicationId "online.meetzo.app"
         minSdk 26
         targetSdk 36
-        versionCode 23602
-        versionName "2.36.2"
+        versionCode 23603
+        versionName "2.36.3"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -214,6 +214,9 @@ dependencies {
 
     // Location (GPS + hardware settings check)
     implementation 'com.google.android.gms:play-services-location:21.3.0'
+
+    // Face verification (Unbundled Play Services ML Kit ~800 KB APK impact)
+    implementation 'com.google.android.gms:play-services-mlkit-face-detection:17.1.0'
 
     // QR Code (Event Check-in)
     implementation 'com.google.zxing:core:3.5.3'

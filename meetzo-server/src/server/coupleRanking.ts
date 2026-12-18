@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { countryFromLocation } from "../shared/common.js";
 import { checkRateLimit, getDB, json, err, type AppVariables } from "./env.js";
+import { resolvePublicMediaUrl } from "./api.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const periods = { week: 7, month: 30, year: 365 } as const;
@@ -22,11 +23,14 @@ function firstPhotoUrl(raw: string | null | undefined): string | null {
   try {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      const hit = parsed.find((x): x is string => typeof x === "string" && x.trim().length > 0);
-      return hit ? hit.trim() : null;
+      for (const item of parsed) {
+        const resolved = resolvePublicMediaUrl(item);
+        if (resolved) return resolved;
+      }
+      return null;
     }
   } catch { /* fallback if plain url */ }
-  return raw.startsWith("http") || raw.startsWith("/") ? raw : null;
+  return resolvePublicMediaUrl(raw);
 }
 
 function coupleTier(rank: number, score: number): string {
@@ -128,7 +132,7 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
     "SELECT space_id, share_profile FROM couple_ranking_opt_in WHERE uid = ?",
   ).bind(user.uid).all<{ space_id: string; share_profile: number }>();
   const entries = (rows.results || []).map((row, idx) => {
-    const visible = row.sharing && row.first_visible && row.second_visible;
+    const visible = Boolean(row.own) || Boolean(row.sharing && row.first_visible && row.second_visible);
     const locations = visible
       ? [row.first_hidden !== "hidden" ? countryFromLocation(row.first_location) : "",
          row.second_hidden !== "hidden" ? countryFromLocation(row.second_location) : ""].filter(Boolean)

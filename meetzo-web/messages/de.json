@@ -780,7 +780,8 @@
     "relationshipHubLink": "Profil, private Alben und Spotlight",
     "setupBannerTitle": "Profileinrichtung abschließen",
     "setupBannerDesc": "Ergänze deine Basisdaten und ein Foto, um mit Mitgliedern zu swipen, zu liken und zu matchen.",
-    "completeSetupCta": "Profil einrichten"
+    "completeSetupCta": "Profil einrichten",
+    "replacePhoto": "Ersetzen"
   },
   "premium": {
     "title": "Premium sichern",
@@ -6513,5 +6514,17 @@
     "linkMoments": "Momente",
     "linkPremium": "Premium",
     "linkProfile": "Profil"
+  },
+  "photoVerify": {
+    "invalid_file": "Ungültige Bilddatei — bitte wähle ein gültiges JPG, PNG oder WebP.",
+    "low_resolution": "Bildauflösung zu niedrig — wähle ein klares Foto mit mindestens 200×200 px.",
+    "no_face": "Falsches Foto — kein klares menschliches Gesicht erkannt. Lade ein klares Solofoto hoch.",
+    "multiple_faces": "Gruppenfoto erkannt — lade ein Solofoto hoch, auf dem nur du zu sehen bist.",
+    "face_too_small": "Dein Gesicht ist zu klein oder weit entfernt — wähle ein näheres Porträt.",
+    "blurry": "Dieses Foto ist zu unscharf — bitte lade ein schärferes Foto hoch.",
+    "too_dark": "Dieses Foto ist zu dunkel — bitte nutze ein gut beleuchtetes Foto.",
+    "too_bright": "Dieses Foto ist überbelichtet — bitte wähle ein klareres Foto.",
+    "verification_unavailable": "Foto konnte gerade nicht geprüft werden. Bitte versuche ein anderes.",
+    "verifying": "Gesicht & Bildschärfe werden geprüft…"
   }
 }

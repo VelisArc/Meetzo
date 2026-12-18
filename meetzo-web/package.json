@@ -1,6 +1,6 @@
 {
   "name": "meetzo-web",
-  "version": "2.36.2",
+  "version": "2.36.3",
   "private": true,
   "description": "Meetzo web app (Next.js static export)",
   "overrides": {
@@ -26,8 +26,11 @@
     "lint": "node --max-old-space-size=8192 ./node_modules/eslint/bin/eslint.js"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "@tailwindcss/postcss": "^4.3.0",
+    "@tanstack/react-query": "^5.56.0",
     "@vercel/analytics": "^2.0.1",
+    "date-fns": "^3.6.0",
     "framer-motion": "^12.38.0",
     "jose": "^5.10.0",
     "lucide-react": "^1.39.0",
@@ -41,9 +44,7 @@
     "sharp": "^0.35.5",
     "tailwindcss": "^4.3.0",
     "web-push": "^3.6.7",
-    "zustand": "^5.0.12",
-    "@tanstack/react-query": "^5.56.0",
-    "date-fns": "^3.6.0"
+    "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@types/node": "^20",
