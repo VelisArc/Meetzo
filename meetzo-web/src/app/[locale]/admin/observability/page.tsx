@@ -16,7 +16,6 @@ import {
   RefreshCw,
   ScrollText,
   Search,
-  ShieldAlert,
   Trash2,
 } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";

@@ -246,6 +246,14 @@ gifts.use("*", async (c, next) => { c.set("user", { uid: "user-loyalty-1" }); aw
 registerVirtualGiftsRoutes(gifts);
 db.raw.prepare("INSERT INTO friend_connections (id, requester_uid, addressee_uid, status, initiated_at) VALUES (?, ?, ?, 'accepted', ?)")
   .run("gift-test-connection", "user-loyalty-1", "user-loyalty-2", now);
+const blockedIncompleteGift = await gifts.request("/api/gifts/send", {
+  method: "POST", headers: { "content-type": "application/json" },
+  body: JSON.stringify({ toUid: "user-loyalty-2", giftId: "gift_heart", message: "Incomplete profile test" }),
+});
+assert.equal(blockedIncompleteGift.status, 403);
+assert.equal((await blockedIncompleteGift.json() as { code: string }).code, "profile_incomplete");
+db.raw.prepare("UPDATE profiles SET age = 25, gender = 'man', location = 'India', photos = ? WHERE uid IN ('user-loyalty-1', 'user-loyalty-2')")
+  .run(JSON.stringify(["https://meetzo.online/test-photo.jpg"]));
 const recipients = await (await gifts.request("/api/gifts/recipients")).json() as { recipients: Array<{ uid: string }> };
 assert.ok(recipients.recipients.some((recipient: { uid: string }) => recipient.uid === "user-loyalty-2"));
 const giftCatalog = await (await gifts.request("/api/gifts/catalog")).json() as { gifts: Array<{ id: string; price: number }> };
