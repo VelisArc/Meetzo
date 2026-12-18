@@ -115,6 +115,8 @@ export interface UserProfile {
   telegramId?: string | null;
   telegramUsername?: string | null;
   telegramVisible?: boolean;
+  deletionRequestedAt?: string | null;
+  deletionScheduledAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

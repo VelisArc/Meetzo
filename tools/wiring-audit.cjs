@@ -82,7 +82,7 @@ const BROWSER_EVENTS = new Set(
 //  - sessionId: WebSocket room id for the realtime collaboration socket.
 const EXTERNAL_PARAMS = new Set([
   "code", "state", "error", "error_description", "scope", "iss", "aud", "v", "ext",
-  "reset", "email", "kind", "matchId", "requesterUid",
+  "reset", "reactivate", "until", "email", "kind", "matchId", "requesterUid",
   "clientId", "since", "entityTypes", "sessionId",
 ]);
 

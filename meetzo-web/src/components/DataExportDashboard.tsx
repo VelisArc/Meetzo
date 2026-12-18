@@ -146,11 +146,11 @@ export function DataExportDashboard() {
         body: JSON.stringify({ requestType: dsarType, jurisdiction: dsarJurisdiction, format: "json" }),
       });
       const body = await res.json().catch(() => ({})) as { error?: string; slaDays?: number };
-      if (!res.ok) throw new Error(body.error || "Could not submit request");
-      setDsarNotice(`Submitted ${dsarType} request (${body.slaDays ?? 30}-day SLA).`);
+      if (!res.ok) throw new Error(body.error || t("dsarSubmitFailed"));
+      setDsarNotice(t("dsarSubmitted", { type: dsarType, days: String(body.slaDays ?? 30) }));
       await loadPrivacyGovernance();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not submit DSAR request");
+      setActionError(err instanceof Error ? err.message : t("dsarSubmitFailed"));
     } finally {
       setDsarBusy(false);
     }
@@ -337,8 +337,8 @@ export function DataExportDashboard() {
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-slate-700" />
             <div>
-              <h4 className="text-base font-semibold text-slate-900">Data Subject Rights (GDPR / CCPA)</h4>
-              <p className="text-xs text-slate-500">Submit formal access, portability, rectification, or erasure requests with SLA tracking.</p>
+              <h4 className="text-base font-semibold text-slate-900">{t("dsarTitle")}</h4>
+              <p className="text-xs text-slate-500">{t("dsarDesc")}</p>
             </div>
           </div>
         </div>
@@ -349,12 +349,12 @@ export function DataExportDashboard() {
             onChange={(e) => setDsarType(e.target.value as typeof dsarType)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
           >
-            <option value="access">Access (Art. 15)</option>
-            <option value="portability">Portability (Art. 20)</option>
-            <option value="rectification">Rectification (Art. 16)</option>
-            <option value="erasure">Erasure (Art. 17)</option>
-            <option value="restriction">Restriction (Art. 18)</option>
-            <option value="objection">Objection (Art. 21)</option>
+            <option value="access">{t("dsarAccess")}</option>
+            <option value="portability">{t("dsarPortability")}</option>
+            <option value="rectification">{t("dsarRectification")}</option>
+            <option value="erasure">{t("dsarErasure")}</option>
+            <option value="restriction">{t("dsarRestriction")}</option>
+            <option value="objection">{t("dsarObjection")}</option>
           </select>
           <select
             value={dsarJurisdiction}
@@ -363,7 +363,7 @@ export function DataExportDashboard() {
           >
             <option value="GDPR">GDPR (EU/EEA)</option>
             <option value="CCPA">CCPA / CPRA</option>
-            <option value="DPDP">DPDP (India)</option>
+            <option value="DPDP">{t("dsarDpdpIndia")}</option>
             <option value="LGPD">LGPD</option>
           </select>
           <button
@@ -372,7 +372,7 @@ export function DataExportDashboard() {
             onClick={() => void handleSubmitDsar()}
             className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            {dsarBusy ? "Submitting…" : "Submit DSAR"}
+            {dsarBusy ? t("dsarSubmitting") : t("dsarSubmit")}
           </button>
         </div>
 
@@ -382,7 +382,7 @@ export function DataExportDashboard() {
 
         {dsars.length > 0 && (
           <div className="space-y-2 border-t border-slate-100 pt-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Your DSAR Requests</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{t("dsarYourRequests")}</p>
             {dsars.map((req) => (
               <div key={req.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
                 <div>
@@ -390,7 +390,7 @@ export function DataExportDashboard() {
                   <span className="mx-1.5 text-slate-400">·</span>
                   <span className="uppercase text-slate-600">{req.jurisdiction || "GDPR"}</span>
                   <span className="mx-1.5 text-slate-400">·</span>
-                  <span className="text-slate-600">Status: <strong>{req.status}</strong></span>
+                  <span className="text-slate-600"><strong>{req.status}</strong></span>
                   <span className="mx-1.5 text-slate-400">·</span>
                   <span className="text-slate-500">SLA {new Date(req.sla_deadline).toLocaleDateString()}</span>
                 </div>
@@ -401,7 +401,7 @@ export function DataExportDashboard() {
                     onClick={() => void handleWithdrawDsar(req.id)}
                     className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
-                    Withdraw
+                    {t("dsarWithdraw")}
                   </button>
                 )}
               </div>
@@ -411,7 +411,7 @@ export function DataExportDashboard() {
 
         {consentHistory.length > 0 && (
           <div className="space-y-1.5 border-t border-slate-100 pt-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Recent Consent Audit Trail</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{t("dsarConsentTrail")}</p>
             {consentHistory.slice(0, 5).map((entry) => (
               <div key={entry.id} className="flex items-center justify-between rounded bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
                 <span>{entry.consent_type.replace(/_/g, " ")} → <strong>{entry.new_status}</strong></span>

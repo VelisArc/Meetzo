@@ -62,16 +62,6 @@ export default function OnboardingTrigger() {
     }
   }, [loading, needsOnboarding, isOpen, user, pathname, openOnboarding]);
 
-  useEffect(() => {
-    const onOpenProfileSetup = () => {
-      if (!loading && user && needsOnboarding && !isOpen) {
-        openOnboarding();
-      }
-    };
-    window.addEventListener("open-profile-setup", onOpenProfileSetup);
-    return () => window.removeEventListener("open-profile-setup", onOpenProfileSetup);
-  }, [loading, user, needsOnboarding, isOpen, openOnboarding]);
-
   // Register completion handler immediately and on every data/user change
   useEffect(() => {
     if (!user) return;

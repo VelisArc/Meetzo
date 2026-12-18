@@ -86,6 +86,8 @@ const SERVER_OWNED = new Map(Object.entries({
   razorpay_order_id: "billing verification payload, posted to /api/billing/verify",
   razorpay_payment_id: "billing verification payload, posted to /api/billing/verify",
   razorpay_signature: "billing verification payload, posted to /api/billing/verify",
+  deletionRequestedAt: "server-owned deletion grace-window timestamp",
+  deletionScheduledAt: "server-owned deletion scheduled erasure timestamp",
   // A derived field the mapper emits, not a profile column. Prompt answers are
   // written through PUT /api/profile/prompts (which owns its own validation,
   // limits and moderation), so a profile save that carries the old cached list

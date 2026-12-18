@@ -5595,19 +5595,22 @@ export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
       SET deletion_requested_at = ?, deletion_scheduled_at = ?, token_version = COALESCE(token_version, 0) + 1, updated_at = ?
       WHERE uid = ?
     `).bind(requestedAt, scheduledAt, requestedAt, uid).run();
-    await db.prepare("DELETE FROM sessions WHERE uid = ?").bind(uid).run();
+    await db.prepare("UPDATE user_sessions SET revoked_at = ? WHERE uid = ? AND revoked_at IS NULL").bind(requestedAt, uid).run();
+    const requestId = `del_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
     await db.prepare(`
-      INSERT INTO account_deletion_requests (uid, status, reason, requested_at, scheduled_for, reactivated_at, completed_at, updated_at)
-      VALUES (?, 'pending', ?, ?, ?, NULL, NULL, ?)
+      INSERT INTO account_deletion_requests
+        (id, uid, email, reason, status, requested_at, scheduled_for, cancelled_at, executed_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'pending', ?, ?, NULL, NULL, ?, ?)
       ON CONFLICT(uid) DO UPDATE SET
+        email = COALESCE(excluded.email, account_deletion_requests.email),
+        reason = COALESCE(excluded.reason, account_deletion_requests.reason),
         status = 'pending',
-        reason = excluded.reason,
         requested_at = excluded.requested_at,
         scheduled_for = excluded.scheduled_for,
-        reactivated_at = NULL,
-        completed_at = NULL,
+        cancelled_at = NULL,
+        executed_at = NULL,
         updated_at = excluded.updated_at
-    `).bind(uid, reason, requestedAt, scheduledAt, requestedAt).run();
+    `).bind(requestId, uid, target.email || null, reason, requestedAt, scheduledAt, requestedAt, requestedAt).run();
     await createNotification({
       uid,
       category: "safety",
@@ -5639,7 +5642,7 @@ export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
     `).bind(now, uid).run();
     await db.prepare(`
       UPDATE account_deletion_requests
-      SET status = 'cancelled', reactivated_at = ?, updated_at = ?
+      SET status = 'cancelled', cancelled_at = ?, updated_at = ?
       WHERE uid = ? AND status = 'pending'
     `).bind(now, now, uid).run();
     await createNotification({

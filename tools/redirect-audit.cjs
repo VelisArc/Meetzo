@@ -72,21 +72,42 @@ function normalizeTarget(target) {
   return pathname.replace(/\/+$/, "") || "/";
 }
 
+function findLocaleDirs(appDir) {
+  const out = [];
+  const direct = path.join(appDir, "[locale]");
+  if (fs.existsSync(direct)) out.push(direct);
+  for (const entry of fs.readdirSync(appDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !entry.name.startsWith("(")) continue;
+    const grouped = path.join(appDir, entry.name, "[locale]");
+    if (fs.existsSync(grouped)) out.push(grouped);
+  }
+  return out;
+}
+
 let issues = 0;
 
 for (const project of PROJECTS) {
   const root = path.join(process.cwd(), project);
-  const localeDir = path.join(root, "src", "app", "[locale]");
+  const appDir = path.join(root, "src", "app");
+  const localeDirs = fs.existsSync(appDir) ? findLocaleDirs(appDir) : [];
   const redirectsFile = path.join(root, "public", "_redirects");
 
   console.log(`\n=== ${project} ===`);
 
-  if (!fs.existsSync(localeDir)) {
-    console.log(`  skip — ${path.relative(process.cwd(), localeDir)} not found`);
+  if (!localeDirs.length) {
+    console.log(`  skip — ${path.relative(process.cwd(), path.join(appDir, "[locale]"))} not found`);
     continue;
   }
 
-  const routes = walkRoutes(localeDir);
+  const routes = new Map();
+  for (const dir of localeDirs) {
+    if (PAGE_FILES.some((file) => fs.existsSync(path.join(dir, file)))) {
+      routes.set("/", dir);
+    }
+    for (const [route, child] of walkRoutes(dir).entries()) {
+      routes.set(route, child);
+    }
+  }
   const rules = parseRedirects(redirectsFile);
 
   if (!fs.existsSync(redirectsFile)) {
@@ -130,10 +151,10 @@ for (const project of PROJECTS) {
       console.log(`  line ${rule.line}: ${rule.source} -> ${rule.target} (empty target)`);
       continue;
     }
-    const pageDir = path.join(localeDir, ...segments.slice(1));
-    const exists = segments.length === 1
-      ? PAGE_FILES.some((file) => fs.existsSync(path.join(localeDir, file)))
-      : PAGE_FILES.some((file) => fs.existsSync(path.join(pageDir, file)));
+    const exists = localeDirs.some((dir) => {
+      const targetDir = segments.length === 1 ? dir : path.join(dir, ...segments.slice(1));
+      return PAGE_FILES.some((file) => fs.existsSync(path.join(targetDir, file)));
+    });
     if (!exists) {
       dangling++;
       console.log(`  line ${rule.line}: ${rule.source} -> ${rule.target} (no page for ${destination})`);
