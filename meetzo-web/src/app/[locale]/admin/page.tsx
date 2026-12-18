@@ -194,7 +194,13 @@ function ActivityChart() {
               <span className="admin-stat-value text-[26px] font-semibold leading-none tracking-tight">{format.number(requests)}</span>
               <span className="text-[12px] font-medium text-primary-muted">requests</span>
             </div>
-            <span className="text-[12px] text-primary-muted">{format.number(errors)} errors in this period</span>
+            <Link
+              href="/admin/observability"
+              className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[12px] font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
+            >
+              {format.number(errors)} errors in this period
+              <ArrowUpRight size={12} />
+            </Link>
           </div>
           <div className="admin-chart-canvas" role="img" aria-label={`Daily API requests over the last ${range} days. ${format.number(requests)} requests`} dir="ltr">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>

@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "এই সময়ে কোনো যোগ্য জুটি নেই।",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "নিয়মাবলি",
+    "couplesCountLabel": "জুড়ি"
   },
   "storyEditor": {
     "playPreview": "Play preview",

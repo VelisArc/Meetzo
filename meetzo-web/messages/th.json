@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "ยังไม่มีคู่ที่เข้าเกณฑ์ในช่วงนี้",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "กติกาคะแนน",
+    "couplesCountLabel": "คู่"
   },
   "storyEditor": {
     "playPreview": "Play preview",

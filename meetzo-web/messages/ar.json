@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "لا توجد أزواج مؤهلة في هذه الفترة.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "قواعد النقاط",
+    "couplesCountLabel": "ثنائي"
   },
   "storyEditor": {
     "playPreview": "Play preview",

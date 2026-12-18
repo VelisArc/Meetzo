@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1292,6 +1293,8 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
     var loadingJob by remember { mutableStateOf<Job?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showRulesDialog by remember { mutableStateOf(false) }
+    var selectedCoupleForProfile by remember { mutableStateOf<CoupleRankingEntryDto?>(null) }
 
     fun load(p: String = period, c: String = selectedCountry, nextPage: Int = page) {
         loadingJob?.cancel()
@@ -1313,72 +1316,98 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
     val joined = activeSpace != null && (ranking?.joined?.contains(activeSpace.id) == true || ranking?.optedIn == true)
     val sharing = activeSpace != null && ranking?.sharing?.contains(activeSpace.id) == true
     val entries = ranking?.allEntries.orEmpty()
+    val ownEntry = entries.firstOrNull { it.own }
+    val podiumEntries = if (page == 1 && entries.size >= 2) entries.take(3) else emptyList()
+    val listEntries = if (podiumEntries.isNotEmpty()) entries.drop(3) else entries
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Couple Rankings") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Couple Rankings", fontWeight = FontWeight.Bold)
+                        ownEntry?.let { mine ->
+                            Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
+                                Text(
+                                    "#${mine.rank} · ${mine.score}pts",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MeetzoGoldDark,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                actions = { IconButton(onClick = { load() }) { Icon(Icons.Filled.Refresh, "Refresh") } }
+                actions = {
+                    IconButton(onClick = { showRulesDialog = true }) {
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, "How points work")
+                    }
+                    IconButton(onClick = { load() }) { Icon(Icons.Filled.Refresh, "Refresh") }
+                }
             )
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item {
-                PremiumHeroBanner(
-                    title = "Global Couple Leaderboard",
-                    subtitle = "Both partners opt in. Start with 10 points for your Couple Space match, gain 1 on days you both chat, and lose points for new matches, accepted friend links, or chat outside your Couple Space. Only Meetzo activity counts.",
-                    badgeText = "${period.replaceFirstChar { it.uppercase() }} Standings",
-                    icon = Icons.Filled.Favorite,
-                    stats = listOf(
-                        HeroStat("Couples", "${ranking?.total ?: entries.size}"),
-                        HeroStat("Status", if (joined) "Joined" else "Not Joined")
-                    )
-                )
-            }
-
             error?.let { err ->
                 item { PremiumNoticeBanner(message = err, isError = true, onDismiss = { error = null }) }
             }
 
             if (activeSpace != null) {
                 item {
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Participate in Leaderboard", fontWeight = FontWeight.Bold)
-                                    Text("Space: ${activeSpace.title.ifBlank { "Your Couple Space" }}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Switch(
-                                    checked = joined,
-                                    onCheckedChange = { optIn ->
-                                        scope.launch {
-                                            vm.updateRankingOptIn(activeSpace.id, optIn, sharing)
-                                                .onSuccess { load() }
-                                                .onFailure { error = it.message ?: "Failed to update leaderboard status" }
-                                        }
-                                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    activeSpace.title.ifBlank { "Your Couple Space" },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    if (joined) (if (sharing) "Ranked · Profiles public" else "Ranked · Anonymous") else "Opted out of rankings",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (joined) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Show partner names publicly", fontSize = 13.sp)
-                                    Switch(
-                                        checked = sharing,
-                                        onCheckedChange = { nextShare ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (joined) {
+                                    FilterChip(
+                                        selected = sharing,
+                                        onClick = {
                                             scope.launch {
-                                                vm.updateRankingOptIn(activeSpace.id, true, nextShare)
+                                                vm.updateRankingOptIn(activeSpace.id, true, !sharing)
                                                     .onSuccess { load() }
-                                                    .onFailure { error = it.message ?: "Failed to update sharing preference" }
+                                                    .onFailure { error = it.message ?: "Failed to update sharing" }
                                             }
-                                        }
+                                        },
+                                        label = { Text(if (sharing) "Public" else "Private", fontSize = 11.sp) }
                                     )
                                 }
+                                FilterChip(
+                                    selected = joined,
+                                    onClick = {
+                                        scope.launch {
+                                            vm.updateRankingOptIn(activeSpace.id, !joined, sharing)
+                                                .onSuccess { load() }
+                                                .onFailure { error = it.message ?: "Failed to update opt-in" }
+                                        }
+                                    },
+                                    label = { Text(if (joined) "Joined" else "Join", fontSize = 11.sp) }
+                                )
                             }
                         }
                     }
@@ -1386,12 +1415,16 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
             }
 
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("week" to "This Week", "month" to "This Month", "year" to "This Year").forEach { (key, label) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("week" to "7d", "month" to "30d", "year" to "1y").forEach { (key, label) ->
                         FilterChip(
                             selected = period == key,
                             onClick = { period = key; load(key, selectedCountry, 1) },
-                            label = { Text(label) }
+                            label = { Text(label, fontSize = 12.sp) }
                         )
                     }
                     ranking?.countries.orEmpty().take(5).forEach { country ->
@@ -1402,9 +1435,16 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
                                 selectedCountry = next
                                 load(period, next, 1)
                             },
-                            label = { Text(country) }
+                            label = { Text(country, fontSize = 12.sp) }
                         )
                     }
+                    Text(
+                        "· ${ranking?.total ?: entries.size} couples",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
                 }
             }
 
@@ -1419,41 +1459,113 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
                     )
                 }
             } else {
-                if (page == 1) item {
-                    MetallicLeaderboardPodium(
-                        entries = entries.take(3).map { e ->
-                            PodiumEntry(
-                                rank = e.rank.coerceAtLeast(1),
-                                title = e.displayTitle,
-                                subtitle = e.countries.firstOrNull().orEmpty(),
-                                metric = "${e.score} pts",
-                                isOwn = e.own
-                            )
-                        }
-                    )
+                if (podiumEntries.isNotEmpty()) {
+                    item {
+                        MetallicLeaderboardPodium(
+                            entries = podiumEntries.map { e ->
+                                val p1 = e.profiles.getOrNull(0)
+                                val p2 = e.profiles.getOrNull(1)
+                                PodiumEntry(
+                                    rank = e.rank.coerceAtLeast(1),
+                                    title = e.displayTitle,
+                                    subtitle = if (e.daysTogether > 0) "${e.daysTogether}d together" else e.countries.firstOrNull().orEmpty(),
+                                    metric = "${e.score} pts",
+                                    isOwn = e.own,
+                                    uid = p1?.uid.orEmpty(),
+                                    avatarUrl = p1?.photo,
+                                    secondaryUid = p2?.uid.orEmpty(),
+                                    secondaryAvatarUrl = p2?.photo,
+                                    tier = e.tier
+                                )
+                            },
+                            onEntryClick = { pod ->
+                                val clicked = podiumEntries.firstOrNull { it.rank == pod.rank }
+                                if (clicked != null && clicked.profiles.isNotEmpty()) {
+                                    if (clicked.profiles.size == 1) onOpenProfile(clicked.profiles.first().uid)
+                                    else selectedCoupleForProfile = clicked
+                                }
+                            }
+                        )
+                    }
                 }
-                items(entries, key = { "${it.rank}_${it.alias}_${it.title}" }) { entry ->
-                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            MetallicRankBadge(entry.rank)
-                            Column(Modifier.weight(1f)) {
-                                Text(entry.displayTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                val sub = buildList {
-                                    if (entry.own) add("You")
-                                    if (entry.countries.isNotEmpty()) add(entry.countries.joinToString(", "))
-                                    if (entry.daysTogether > 0) add("${entry.daysTogether}d together")
-                                }.joinToString(" · ")
-                                if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                entry.profiles.filter { it.uid.isNotBlank() }.forEach { member ->
-                                    TextButton(onClick = { onOpenProfile(member.uid) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                                        Icon(Icons.Filled.PersonOutline, null, modifier = Modifier.size(15.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(member.name.ifBlank { "View profile" })
+                items(listEntries, key = { "${it.rank}_${it.alias}_${it.title}" }) { entry ->
+                    val p1 = entry.profiles.getOrNull(0)
+                    val p2 = entry.profiles.getOrNull(1)
+                    ElevatedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .let { mod ->
+                                if (entry.profiles.isNotEmpty()) {
+                                    mod.clickable {
+                                        if (entry.profiles.size == 1) onOpenProfile(entry.profiles.first().uid)
+                                        else selectedCoupleForProfile = entry
                                     }
+                                } else mod
+                            },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            MetallicRankBadge(entry.rank, size = 30.dp)
+                            if (p1 != null || p2 != null) {
+                                Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterStart) {
+                                    Box(Modifier.align(Alignment.CenterStart)) {
+                                        MeetzoUserAvatar(
+                                            photoUrl = p1?.photo,
+                                            name = p1?.name ?: entry.displayTitle,
+                                            size = 34.dp,
+                                            onClick = p1?.uid?.takeIf { it.isNotBlank() }?.let { uid -> { onOpenProfile(uid) } }
+                                        )
+                                    }
+                                    if (p2 != null) {
+                                        Box(Modifier.align(Alignment.CenterEnd)) {
+                                            MeetzoUserAvatar(
+                                                photoUrl = p2.photo,
+                                                name = p2.name,
+                                                size = 34.dp,
+                                                onClick = p2.uid.takeIf { it.isNotBlank() }?.let { uid -> { onOpenProfile(uid) } }
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                MeetzoUserAvatar(photoUrl = null, name = entry.displayTitle, size = 34.dp)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        entry.displayTitle,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (entry.profiles.any { it.verified }) {
+                                        Icon(Icons.Filled.Verified, contentDescription = "Verified", tint = Color(0xFF0284C7), modifier = Modifier.size(14.dp))
+                                    }
+                                }
+                                val meta = buildList {
+                                    if (entry.tier.isNotBlank()) add(entry.tier)
+                                    if (entry.own) add("You")
+                                    if (entry.daysTogether > 0) add("🔥 ${entry.daysTogether}d")
+                                    if (entry.loyaltyIndex > 0) add("${entry.loyaltyIndex}%")
+                                    if (entry.countries.isNotEmpty()) add(entry.countries.joinToString(", "))
+                                }.joinToString(" · ")
+                                if (meta.isNotBlank()) {
+                                    Text(meta, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                             }
                             Surface(color = MeetzoGoldLight, shape = RoundedCornerShape(999.dp)) {
-                                Text("${entry.score} pts", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = MeetzoGoldDark, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                                Text(
+                                    "${entry.score} pts",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp,
+                                    color = MeetzoGoldDark,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
                             }
                         }
                     }
@@ -1468,6 +1580,51 @@ fun CoupleRankingsScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit) {
                 }
             }
         }
+    }
+
+    if (showRulesDialog) {
+        AlertDialog(
+            onDismissRequest = { showRulesDialog = false },
+            title = { Text("How Couple Ranking Works") },
+            text = {
+                Text(
+                    "Both partners opt in. Your Couple Space starts at 10 points, gains +1 on days you both chat in your Couple Space, and deducts points for outside matches, new friend links, or outside chats. Only on-Meetzo activity counts.",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = { TextButton(onClick = { showRulesDialog = false }) { Text("Got it") } }
+        )
+    }
+
+    selectedCoupleForProfile?.let { couple ->
+        AlertDialog(
+            onDismissRequest = { selectedCoupleForProfile = null },
+            title = { Text("View Partner Profile") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    couple.profiles.filter { it.uid.isNotBlank() }.forEach { member ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedCoupleForProfile = null
+                                onOpenProfile(member.uid)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ) {
+                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                MeetzoUserAvatar(photoUrl = member.photo, name = member.name, size = 38.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(member.name.ifBlank { "Meetzo Member" }, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("Tap to open profile", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.Filled.ChevronRight, null)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedCoupleForProfile = null }) { Text("Close") } }
+        )
     }
 }
 

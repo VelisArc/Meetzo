@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "اس مدت میں ابھی کوئی اہل جوڑا نہیں ہے۔",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "قوانین",
+    "couplesCountLabel": "جوڑے"
   },
   "storyEditor": {
     "playPreview": "Play preview",

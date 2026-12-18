@@ -350,7 +350,7 @@ export function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean)
 
   for (const field of PROFILE_JSON_FIELDS) base[field] = parseJsonArray(row[field]);
   base.photos = ((base.photos as string[]) || []).map(upgradeGoogleAvatar);
-  for (const field of ["email", "fcmToken", "pushSubscription", "telegramId", "telegramUsername", "telegramVisible"] as const) {
+  for (const field of ["email", "fcmToken", "pushSubscription", "telegramId", "telegramUsername", "telegramVisible", "deletionRequestedAt", "deletionScheduledAt"] as const) {
     if (isOwnerOrAdmin) base[field] = row[field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)] ?? null;
   }
   if (isOwnerOrAdmin) base.telegramVisible = Boolean(row.telegram_visible ?? 1);
@@ -5545,6 +5545,132 @@ export async function handleAdminUserUpdate(c: AppContext): Promise<Response> {
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
+export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+
+  const db = getDB();
+  if (!(await hasPermission(db, result.role, "users.moderate"))) {
+    return c.json({ error: "Insufficient permissions", permission: "users.moderate" }, 403, corsHeaders(origin));
+  }
+
+  const uid = (c.req.param("uid") || "").trim();
+  if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
+  if (OWNER_UIDS.has(uid)) {
+    return c.json({ error: "Owner accounts configured via ADMIN_UIDS cannot be deleted." }, 403, corsHeaders(origin));
+  }
+  if (uid === result.uid) {
+    return c.json({ error: "You cannot delete your own active admin account from the console." }, 400, corsHeaders(origin));
+  }
+
+  const target = await db
+    .prepare("SELECT uid, email, full_name, deletion_scheduled_at FROM profiles WHERE uid = ?")
+    .bind(uid)
+    .first<{ uid: string; email: string | null; full_name: string | null; deletion_scheduled_at: string | null }>();
+  if (!target) {
+    return c.json({ error: "Account not found" }, 404, corsHeaders(origin));
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as { mode?: string; reason?: string };
+  const modeParam = (new URL(c.req.url).searchParams.get("mode") || body.mode || "permanent").trim();
+  const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 240) : "admin_manual_action";
+
+  if (modeParam === "schedule_7d") {
+    const requestedAt = nowIso();
+    const scheduledAt = new Date(Date.now() + ACCOUNT_DELETION_GRACE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    revokeLiveSessions([uid], "account_deletion_scheduled");
+    await db.prepare(`
+      UPDATE profiles
+      SET deletion_requested_at = ?, deletion_scheduled_at = ?, token_version = COALESCE(token_version, 0) + 1, updated_at = ?
+      WHERE uid = ?
+    `).bind(requestedAt, scheduledAt, requestedAt, uid).run();
+    await db.prepare("DELETE FROM sessions WHERE uid = ?").bind(uid).run();
+    await db.prepare(`
+      INSERT INTO account_deletion_requests (uid, status, reason, requested_at, scheduled_for, reactivated_at, completed_at, updated_at)
+      VALUES (?, 'pending', ?, ?, ?, NULL, NULL, ?)
+      ON CONFLICT(uid) DO UPDATE SET
+        status = 'pending',
+        reason = excluded.reason,
+        requested_at = excluded.requested_at,
+        scheduled_for = excluded.scheduled_for,
+        reactivated_at = NULL,
+        completed_at = NULL,
+        updated_at = excluded.updated_at
+    `).bind(uid, reason, requestedAt, scheduledAt, requestedAt).run();
+    await createNotification({
+      uid,
+      category: "safety",
+      kind: "company_deletion_scheduled",
+      title: "Account Deletion Scheduled (7-Day Grace Window)",
+      body: "An administrator scheduled your account for deletion. You can reactivate within 7 days by signing in before permanent erasure.",
+      url: "/auth",
+      dedupeKey: `deletion-scheduled:${uid}:${requestedAt}`,
+      priority: 5,
+      metadata: { official: true, highlight: true, badge: "Meetzo Official", accent: "amber", scheduledAt },
+    }).catch(() => {});
+    await recordAudit(db, {
+      actorUid: result.uid,
+      actorRole: result.role,
+      action: "user.delete_scheduled",
+      targetType: "profile",
+      targetId: uid,
+      detail: `Scheduled 7d deletion (${target.email || target.full_name || uid}) · ${reason}`,
+    });
+    return c.json({ ok: true, mode: "schedule_7d", scheduledAt }, 200, corsHeaders(origin));
+  }
+
+  if (modeParam === "cancel_deletion") {
+    const now = nowIso();
+    await db.prepare(`
+      UPDATE profiles
+      SET deletion_requested_at = NULL, deletion_scheduled_at = NULL, updated_at = ?
+      WHERE uid = ?
+    `).bind(now, uid).run();
+    await db.prepare(`
+      UPDATE account_deletion_requests
+      SET status = 'cancelled', reactivated_at = ?, updated_at = ?
+      WHERE uid = ? AND status = 'pending'
+    `).bind(now, now, uid).run();
+    await createNotification({
+      uid,
+      category: "system",
+      kind: "company_reactivated",
+      title: "Account Reactivated",
+      body: "Your pending deletion request has been cancelled and profile access is restored.",
+      url: "/settings",
+      dedupeKey: `account-reactivated:${uid}:${now}`,
+      priority: 5,
+      metadata: { official: true, highlight: true, badge: "Meetzo Official", accent: "emerald" },
+    }).catch(() => {});
+    await recordAudit(db, {
+      actorUid: result.uid,
+      actorRole: result.role,
+      action: "user.delete_cancelled",
+      targetType: "profile",
+      targetId: uid,
+      detail: `Cancelled scheduled deletion for ${target.email || target.full_name || uid}`,
+    });
+    return c.json({ ok: true, mode: "cancel_deletion" }, 200, corsHeaders(origin));
+  }
+
+  revokeLiveSessions([uid], "account_deleted");
+  const purged = await executePermanentAccountDeletion(db, uid);
+  if (!purged.ok) {
+    const errStatus = (purged.status === 503 ? 503 : 500) as 500 | 503;
+    return c.json({ error: purged.error || "Could not permanently delete account" }, errStatus, corsHeaders(origin));
+  }
+  await recordAudit(db, {
+    actorUid: result.uid,
+    actorRole: result.role,
+    action: "user.delete_permanent",
+    targetType: "profile",
+    targetId: uid,
+    detail: `Permanently deleted ${target.email || target.full_name || uid} · erasedObjects=${purged.erasedObjects} · ${reason}`,
+  });
+  return c.json({ ok: true, mode: "permanent", erasedObjects: purged.erasedObjects }, 200, corsHeaders(origin));
+}
+
 export async function handleAdminTeam(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const result = await requireAdmin(c);
@@ -6919,6 +7045,7 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/admin/email-log", handleAdminEmailLog);
   app.patch("/api/admin/report/:id", handleAdminReportUpdate);
   app.patch("/api/admin/user/:uid", handleAdminUserUpdate);
+  app.delete("/api/admin/user/:uid", handleAdminUserDelete);
   app.get("/api/admin/team", handleAdminTeam);
   app.put("/api/admin/team", handleAdminTeam);
   app.delete("/api/admin/team", handleAdminTeam);

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import online.meetzo.app.BuildConfig
 import online.meetzo.app.ads.AdsConsentManager
 import online.meetzo.app.offline.OfflineDatabase
+import online.meetzo.app.ui.components.MeetzoUserAvatar
 import online.meetzo.app.ui.components.TwoStepConfirmationDialog
 import online.meetzo.app.ui.theme.ThemeState
 import online.meetzo.app.utils.AppPreferences
@@ -207,11 +208,19 @@ fun SettingsScreen(
                     SettingsCard(title = "Blocked users", icon = Icons.Filled.Block) {
                         blockedUsers.forEach { user ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { navController.navigate("profile/view/${Uri.encode(user.uid)}") }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(user.fullName.ifBlank { user.uid }, fontSize = 15.sp)
+                                MeetzoUserAvatar(
+                                    photoUrl = user.photo,
+                                    name = user.fullName.ifBlank { user.uid },
+                                    size = 36.dp
+                                )
+                                Text(user.fullName.ifBlank { user.uid }, fontSize = 15.sp, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { viewModel.unblockUser(user.uid) }) {
                                     Text("Unblock")
                                 }

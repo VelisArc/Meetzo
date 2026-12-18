@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "Non ci sono ancora coppie idonee in questo periodo.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "Regolamento",
+    "couplesCountLabel": "coppie"
   },
   "storyEditor": {
     "playPreview": "Play preview",

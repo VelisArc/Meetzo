@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "Ainda não há casais elegíveis neste período.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "Como funciona",
+    "couplesCountLabel": "casais"
   },
   "storyEditor": {
     "playPreview": "Play preview",

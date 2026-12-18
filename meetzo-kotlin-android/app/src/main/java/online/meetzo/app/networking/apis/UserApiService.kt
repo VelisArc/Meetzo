@@ -549,6 +549,7 @@ data class ReferralInviteRow(
     @SerialName("referredUid") val referredUid: String? = null,
     @SerialName("referredName") val referredName: String? = null,
     @SerialName("name") val name: String? = null,
+    @SerialName("photo") val photo: String? = null,
     @SerialName("status") val status: String = "",
     @SerialName("reason") val reason: String? = null,
     @SerialName("createdAt") val createdAt: String = "",

@@ -36,6 +36,10 @@ fun AdminScreen(onBack: () -> Unit) {
     var spotlightStats by remember { mutableStateOf<Map<String, kotlinx.serialization.json.JsonElement>>(emptyMap()) }
     var errorMonitor by remember { mutableStateOf<AdminErrorMonitorResponse?>(null) }
     var adminFeedback by remember { mutableStateOf<List<AdminFeedbackItem>>(emptyList()) }
+    var deleteUidInput by remember { mutableStateOf("") }
+    var deleteConfirmOpen by remember { mutableStateOf(false) }
+    var deleteNotice by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var adminError by remember { mutableStateOf<String?>(null) }
 
@@ -158,17 +162,50 @@ fun AdminScreen(onBack: () -> Unit) {
                     item {
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Error Track Monitor (${mon.summary.openIssues} open · ${mon.summary.criticalOpen} critical)", fontWeight = FontWeight.Bold)
-                                if (mon.errors.isEmpty()) {
-                                    Text("No open runtime errors captured.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else {
-                                    mon.errors.take(10).forEach { err ->
+                                Text(
+                                    "HTTP Errors (${mon.trafficSummary.days}d): ${mon.trafficSummary.totalErrors} (${mon.trafficSummary.errors4xx} 4xx · ${mon.trafficSummary.errors5xx} 5xx)",
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Runtime Captures: ${mon.summary.openIssues} open · ${mon.summary.criticalOpen} critical",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                mon.trafficErrors.take(12).forEach { terr ->
+                                    HorizontalDivider()
+                                    Text("[HTTP ${terr.status}] ${terr.method} ${terr.path} (×${terr.hits})", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    Text("Why: ${terr.rootCause}", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                                }
+                                if (mon.errors.isNotEmpty()) {
+                                    mon.errors.take(8).forEach { err ->
                                         HorizontalDivider()
                                         Text("[${err.source.uppercase()}] ${err.errorName}${err.httpStatus?.let { " HTTP $it" } ?: ""} (×${err.occurrences})", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                         Text(err.message, fontSize = 12.sp)
                                         Text("Why: ${err.rootCause}", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Manual Account Deletion", fontWeight = FontWeight.Bold)
+                            OutlinedTextField(
+                                value = deleteUidInput,
+                                onValueChange = { deleteUidInput = it },
+                                label = { Text("Target User UID") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            deleteNotice?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
+                            Button(
+                                onClick = { deleteConfirmOpen = true },
+                                enabled = deleteUidInput.trim().isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Text("Delete Account Permanently")
                             }
                         }
                     }
@@ -197,6 +234,27 @@ fun AdminScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+    if (deleteConfirmOpen) {
+        val targetUid = deleteUidInput.trim()
+        AlertDialog(
+            onDismissRequest = { deleteConfirmOpen = false },
+            title = { Text("Permanently delete account?") },
+            text = { Text("This immediately erases profile, media, matches, and messages for UID: $targetUid. Cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteConfirmOpen = false
+                    scope.launch {
+                        vm.deleteAdminUser(targetUid, "permanent")
+                            .onSuccess { deleteNotice = "Permanently deleted $targetUid"; deleteUidInput = "" }
+                            .onFailure { deleteNotice = it.message ?: "Delete failed" }
+                    }
+                }) { Text("Delete Permanently", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirmOpen = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

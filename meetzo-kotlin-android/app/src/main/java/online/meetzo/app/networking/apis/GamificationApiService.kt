@@ -3,6 +3,7 @@ package online.meetzo.app.networking.apis
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonObject
@@ -355,11 +356,29 @@ data class LeaderboardEntryDto(
     @SerialName("rank") val rank: Int = 0,
     @SerialName("uid") val uid: String = "",
     @SerialName("full_name") val fullName: String = "",
+    @SerialName("avatarUrl") val avatarUrlField: String? = null,
+    @SerialName("photos") val photosRaw: JsonElement? = null,
     @SerialName("score") val score: Int = 0,
     @SerialName("level") val level: Int = 0,
     @SerialName("total_xp") val totalXp: Int = 0,
     @SerialName("verified") val verified: String? = null
-)
+) {
+    val avatarUrl: String?
+        get() {
+            if (!avatarUrlField.isNullOrBlank()) return avatarUrlField
+            return when (val el = photosRaw) {
+                is JsonArray -> (el.firstOrNull() as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+                is JsonPrimitive -> {
+                    val raw = el.content.trim()
+                    if (raw.startsWith("[")) {
+                        val match = Regex("\"([^\"]+)\"").find(raw)
+                        match?.groupValues?.getOrNull(1)
+                    } else raw.takeIf { it.startsWith("http") || it.startsWith("/") }
+                }
+                else -> null
+            }
+        }
+}
 
 @Serializable
 data class LeaderboardsResponse(

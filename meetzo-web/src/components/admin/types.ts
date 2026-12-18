@@ -358,6 +358,18 @@ export interface ErrorEventRow {
   resolution_note?: string | null;
 }
 
+export interface TrafficErrorRow {
+  method: string;
+  path: string;
+  status: number;
+  hits: number;
+  avgMs: number;
+  maxMs: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  rootCause: string;
+}
+
 export interface AdminObservabilityErrorsPayload {
   errors: ErrorEventRow[];
   summary: {
@@ -369,6 +381,15 @@ export interface AdminObservabilityErrorsPayload {
   };
   bySource: Array<{ source: string; issues: number; occurrences: number }>;
   topPaths: Array<{ path: string; issues: number; occurrences: number }>;
+  trafficSummary?: {
+    days: number;
+    totalErrors: number;
+    errors4xx: number;
+    errors5xx: number;
+    uniqueEndpoints: number;
+  };
+  trafficByStatus?: Array<{ status: number; hits: number }>;
+  trafficErrors?: TrafficErrorRow[];
 }
 
 export interface ReferralRow {

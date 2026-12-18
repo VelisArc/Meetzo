@@ -20,6 +20,7 @@ import { getDB, type D1DatabaseAdapter, checkRateLimit, clientIp as trustedClien
 import { nowIso } from "../shared/common.js";
 import { refreshProfileStatsQuietly } from "./stats.js";
 import { recordCapturedError } from "./errorTracker.js";
+import { renderMeetzoEmailHtml } from "./emailTemplate.js";
 import type { AppVariables } from "./env.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -196,9 +197,25 @@ async function sendNewDeviceAlert(email: string, locale: string, meta: RequestMe
   const subject = NEW_DEVICE_SUBJECTS[locale] || "New device sign-in — Meetzo";
   const resetLink = escapeHtml(`${appUrl}/${safeLocale}/auth?reset=1&email=${encodeURIComponent(email)}`);
 
-  const deviceLine = meta.device ? `<p><strong>Device:</strong> ${escapeHtml(meta.device)}</p>` : "";
-  const ipLine = meta.ip ? `<p><strong>IP:</strong> ${escapeHtml(meta.ip)}</p>` : "";
-  const countryLine = meta.country ? `<p><strong>Country:</strong> ${escapeHtml(meta.country)}</p>` : "";
+  const deviceLine = meta.device ? `<tr><td style="padding:6px 0;color:#64748b;width:88px"><strong>Device</strong></td><td style="padding:6px 0;color:#0f172a">${escapeHtml(meta.device)}</td></tr>` : "";
+  const ipLine = meta.ip ? `<tr><td style="padding:6px 0;color:#64748b"><strong>IP</strong></td><td style="padding:6px 0;color:#0f172a">${escapeHtml(meta.ip)}</td></tr>` : "";
+  const countryLine = meta.country ? `<tr><td style="padding:6px 0;color:#64748b"><strong>Country</strong></td><td style="padding:6px 0;color:#0f172a">${escapeHtml(meta.country)}</td></tr>` : "";
+  const timeLine = `<tr><td style="padding:6px 0;color:#64748b"><strong>Time</strong></td><td style="padding:6px 0;color:#0f172a">${nowIso()}</td></tr>`;
+
+  const html = renderMeetzoEmailHtml({
+    title: subject,
+    subtitle: "Account security notification",
+    bodyHtml: `
+      <p style="margin:0 0 12px">We noticed a new sign-in to your Meetzo account.</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;font-size:13px">
+        ${deviceLine}${ipLine}${countryLine}${timeLine}
+      </table>
+      <p style="margin:14px 0 0">If this was you, no action is needed. If you do not recognize this sign-in, reset your password right away.</p>
+    `,
+    ctaLabel: "Reset Password",
+    ctaUrl: resetLink,
+    footerNote: "Meetzo Security Alert · Keep your account safe.",
+  });
 
   await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -208,7 +225,7 @@ async function sendNewDeviceAlert(email: string, locale: string, meta: RequestMe
       from,
       to: [email],
       subject,
-      html: `<p>We noticed a new sign-in to your Meetzo account.</p>${deviceLine}${ipLine}${countryLine}<p><strong>Time:</strong> ${nowIso()}</p><p>If this was you, you can ignore this email. If not, <a href="${resetLink}">reset your password</a> and contact support.</p>`,
+      html,
     }),
   }).catch((err) => {
     console.warn("[observe] new-device alert failed:", err instanceof Error ? err.message : err);
@@ -314,7 +331,7 @@ export async function trafficLogger(c: AppContext, next: () => Promise<void>): P
     ms: Date.now() - startedAt,
     created_at: nowIso(),
   });
-  if (status >= 500 && !c.get("errorCaptured" as never)) {
+  if (status >= 400 && !c.get("errorCaptured" as never)) {
     let errorDetail = `HTTP ${status} on ${c.req.method} ${normalizedPath}`;
     try {
       const cloned = c.res.clone();
@@ -327,7 +344,7 @@ export async function trafficLogger(c: AppContext, next: () => Promise<void>): P
     } catch { /* ignore body read failures */ }
     const user = c.get("user");
     void recordCapturedError({
-      level: "error",
+      level: status >= 500 ? "error" : "warn",
       source: "server",
       errorName: `HTTP_${status}`,
       message: errorDetail,

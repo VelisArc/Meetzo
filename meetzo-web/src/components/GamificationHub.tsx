@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Award, CalendarDays, Check, Coins, Flame, Gift, Heart, Loader2, MessageCircle, RefreshCw, ShoppingBag, Sparkles, Star, Target, Trophy } from "lucide-react";
+import { Award, CalendarDays, Check, Coins, Flame, Gift, Heart, Loader2, MessageCircle, RefreshCw, ShieldCheck, ShoppingBag, Sparkles, Star, Target, Trophy, User } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
 import MessageDialog from "@/components/MessageDialog";
@@ -17,7 +18,20 @@ type Challenge = {
   progress: { progress?: number; completions?: number };
 };
 type Achievement = { id: string; key: string; earnedAt: string | null; xpReward: number; coinReward: number };
-type RankedMember = { uid: string; full_name?: string | null; level?: number; score?: number; rank: number };
+type RankedMember = { uid: string; full_name?: string | null; avatarUrl?: string | null; photos?: string | string[] | null; verified?: string | null; level?: number; score?: number; rank: number };
+
+function memberAvatar(member: RankedMember): string | null {
+  if (member.avatarUrl) return member.avatarUrl;
+  if (Array.isArray(member.photos) && typeof member.photos[0] === "string") return member.photos[0];
+  if (typeof member.photos === "string" && member.photos.trim()) {
+    try {
+      const parsed = JSON.parse(member.photos);
+      if (Array.isArray(parsed) && typeof parsed[0] === "string") return parsed[0];
+    } catch { /* plain url */ }
+    return member.photos.startsWith("http") || member.photos.startsWith("/") ? member.photos : null;
+  }
+  return null;
+}
 type ShopItem = { id: string; key: string; category?: string; name: string; description: string; coinPrice: number | null; maxPerUser: number | null; purchasedQuantity: number };
 type Badge = { id: string; name: string; description?: string | null; icon?: string | null; category?: string; is_selectable?: number | boolean; owned: boolean; is_displayed?: number | boolean };
 type CatalogReward = { id: string; name: string; description?: string | null; type: string; cost_xp: number; cost_coins: number; claimed: boolean; claimedCount?: number; maxPerUser?: number | null; remainingStock?: number | null };
@@ -370,14 +384,31 @@ export default function GamificationHub() {
           {(() => { const board = extras.leaderboards[0] || (leaderboardPeriod === "all_time" ? data.leaderboard : null); return !board || board.entries.length === 0 ? <p className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">{t("noLeaderboard")}</p> : <>
             <ol className="space-y-2">{board.entries.slice(0, 10).map((member) => {
               const rankBg = member.rank === 1 ? "bg-amber-400 text-amber-950" : member.rank === 2 ? "bg-slate-300 text-slate-900" : member.rank === 3 ? "bg-amber-700 text-white" : "bg-white text-primary";
-              return <li key={member.uid} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${member.rank <= 3 ? "border border-amber-200/70 bg-amber-50/40" : "bg-gray-50"}`}>
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${rankBg}`}>{member.rank}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800">{member.full_name || tc("unknown")}</span>
-                <span className="text-xs font-bold text-primary">
-                  {leaderboardPeriod === "all_time" || member.score == null
-                    ? `${t("level")} ${member.level ?? 1}`
-                    : `${Number(member.score).toLocaleString()} pts`}
-                </span>
+              const photo = memberAvatar(member);
+              return <li key={member.uid}>
+                <Link
+                  href={{ pathname: "/", query: { profile: member.uid } }}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-rose-50/70 ${member.rank <= 3 ? "border border-amber-200/70 bg-amber-50/40" : "bg-gray-50"}`}
+                >
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${rankBg}`}>{member.rank}</span>
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-rose-200 bg-white flex items-center justify-center">
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo} alt={member.full_name || "Member"} className="h-full w-full object-cover" />
+                    ) : (
+                      <User size={16} className="text-primary/50" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold text-gray-800">{member.full_name || tc("unknown")}</span>
+                    {member.verified === "verified" && <ShieldCheck size={14} className="shrink-0 text-sky-600" />}
+                  </div>
+                  <span className="shrink-0 text-xs font-bold text-primary">
+                    {leaderboardPeriod === "all_time" || member.score == null
+                      ? `${t("level")} ${member.level ?? 1}`
+                      : `${Number(member.score).toLocaleString()} pts`}
+                  </span>
+                </Link>
               </li>;
             })}</ol>
             {board.userRank && <p className="mt-3 border-t border-gray-100 pt-3 text-xs font-semibold text-gray-500">{t("yourRank", { rank: board.userRank.rank })}</p>}

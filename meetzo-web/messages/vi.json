@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "Chưa có cặp đôi đủ điều kiện trong giai đoạn này.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "Cách tính điểm",
+    "couplesCountLabel": "cặp đôi"
   },
   "storyEditor": {
     "playPreview": "Play preview",

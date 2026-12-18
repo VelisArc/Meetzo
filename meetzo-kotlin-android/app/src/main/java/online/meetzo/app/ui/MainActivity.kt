@@ -449,7 +449,12 @@ class MainActivity : ComponentActivity() {
                         // Ecosystem & Social
                         composable("premium") { PremiumScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("purchases") { PurchasesScreen(onBack = { navController.popBackStack() }) }
-                        composable("referral") { ReferralScreen(onBack = { navController.popBackStack() }) }
+                        composable("referral") {
+                            ReferralScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") }
+                            )
+                        }
                         composable(
                             route = "gifts?toUid={toUid}&matchId={matchId}",
                             arguments = listOf(
@@ -521,7 +526,12 @@ class MainActivity : ComponentActivity() {
                                 onBack = { navController.popBackStack() }
                             )
                         }
-                        composable("gamification") { GamificationScreen(onBack = { navController.popBackStack() }) }
+                        composable("gamification") {
+                            GamificationScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") }
+                            )
+                        }
                         composable("virtual-events") { VirtualEventsScreen(navController = navController) }
                         composable("social-proof") { SocialProofScreen(navController = navController) }
                         composable("marketplace") { MarketplaceScreen(navController = navController) }

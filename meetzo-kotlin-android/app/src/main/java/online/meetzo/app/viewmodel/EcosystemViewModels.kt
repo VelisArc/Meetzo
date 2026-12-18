@@ -282,8 +282,17 @@ class AdminViewModel @Inject constructor(
         val res = adminApi.getAdminFeedback(status = status)
         if (res.isSuccessful) res.body().orEmpty() else emptyList()
     }
-    suspend fun getObservabilityErrors(status: String = "open") = runCatching {
-        val res = adminApi.getObservabilityErrors(status = status)
+    suspend fun getObservabilityErrors(status: String = "open", days: Int = 7) = runCatching {
+        val res = adminApi.getObservabilityErrors(status = status, days = days)
         if (res.isSuccessful) res.body() else null
+    }
+    suspend fun deleteAdminUser(uid: String, mode: String = "permanent"): Result<Unit> {
+        return try {
+            val res = adminApi.deleteAdminUser(uid.trim(), mode)
+            if (res.isSuccessful) Result.success(Unit)
+            else Result.failure(Exception(res.errorBody()?.string()?.take(200) ?: "Failed (${res.code()})"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }

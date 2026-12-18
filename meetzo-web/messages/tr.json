@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "Bu dönemde henüz uygun çift yok.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "Puan kuralları",
+    "couplesCountLabel": "çift"
   },
   "storyEditor": {
     "playPreview": "Play preview",

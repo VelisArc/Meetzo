@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "ఈ వ్యవధిలో ఇంకా అర్హత ఉన్న జంటలు లేవు.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "నియమాలు",
+    "couplesCountLabel": "జంటలు"
   },
   "storyEditor": {
     "playPreview": "Play preview",

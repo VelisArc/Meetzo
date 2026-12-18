@@ -14,6 +14,7 @@ import { executePermanentAccountDeletion } from "./api.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 import { getSettingsSection, type BusinessSettings } from "./adminEcosystem.js";
+import { renderMeetzoEmailHtml } from "./emailTemplate.js";
 import {
   consumeTwoFactorChallenge,
   createTwoFactorChallenge,
@@ -550,12 +551,12 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
           from: OTP_FROM_EMAIL,
           to: [email],
           subject: isReset ? "Reset your Meetzo password" : "Your Meetzo verification code",
-          html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px">
-            <h2 style="margin:0 0 12px">${isReset ? "Reset your Meetzo password" : "Your Meetzo verification code"}</h2>
-            <p style="color:#555">${isReset ? "Use this code to choose a new password. It expires in 10 minutes." : "Use this code to sign in to Meetzo. It expires in 10 minutes."}</p>
-            <div style="font-size:32px;font-weight:700;letter-spacing:8px;background:#f5f5f5;border-radius:12px;padding:16px;text-align:center">${code}</div>
-            <p style="color:#999;font-size:12px;margin-top:16px">If you didn't request this, you can safely ignore this email.</p>
-          </div>`,
+          html: renderMeetzoEmailHtml({
+            title: isReset ? "Reset your Meetzo password" : "Your Meetzo verification code",
+            subtitle: isReset ? "Use this code to choose a new password. It expires in 10 minutes." : "Use this code to sign in to Meetzo. It expires in 10 minutes.",
+            bodyHtml: `<div style="font-size:32px;font-weight:800;letter-spacing:8px;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;border-radius:14px;padding:18px;text-align:center">${code}</div><p style="color:#64748b;font-size:13px;margin-top:16px">If you didn't request this, you can safely ignore this email.</p>`,
+            footerNote: "Meetzo Account Verification · Never share this 6-digit code.",
+          }),
         }),
       });
 
@@ -1790,13 +1791,13 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
         body: JSON.stringify({
           from: OTP_FROM_EMAIL,
           to: [email],
-          subject: "Confirm deleting your Meetzo account",
-          html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px">
-            <h2 style="margin:0 0 12px">Confirm account deletion</h2>
-            <p style="color:#555">Enter this code to delete your Meetzo account and everything in it. It expires in 10 minutes.</p>
-            <div style="font-size:32px;font-weight:700;letter-spacing:8px;background:#f5f5f5;border-radius:12px;padding:16px;text-align:center">${code}</div>
-            <p style="color:#999;font-size:12px;margin-top:16px">If you didn't request this, nothing happens — just don't enter the code anywhere.</p>
-          </div>`,
+          subject: "Confirm scheduling your Meetzo account deletion",
+          html: renderMeetzoEmailHtml({
+            title: "Confirm account deletion request",
+            subtitle: "Enter this 6-digit code to schedule your account for deletion (7-day grace period).",
+            bodyHtml: `<div style="font-size:32px;font-weight:800;letter-spacing:8px;background:#fffbeb;color:#92400e;border:1px solid #fde68a;border-radius:14px;padding:18px;text-align:center">${code}</div><p style="color:#64748b;font-size:13px;margin-top:16px">Your profile will be hidden right away, and you can sign back in within 7 days to reactivate. After 7 days, all data is permanently deleted. If you didn't request this, do not share or enter this code.</p>`,
+            footerNote: "Meetzo Account Security · 7-day grace protection enabled.",
+          }),
         }),
       });
       if (!res.ok) {

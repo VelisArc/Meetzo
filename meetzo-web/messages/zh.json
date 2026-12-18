@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "此时段内暂无符合条件的情侣。",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "计分规则",
+    "couplesCountLabel": "对情侣"
   },
   "storyEditor": {
     "playPreview": "Play preview",

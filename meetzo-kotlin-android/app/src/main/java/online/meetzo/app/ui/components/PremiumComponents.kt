@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,12 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import online.meetzo.app.ui.theme.*
 
 data class HeroStat(val label: String, val value: String)
@@ -34,8 +37,49 @@ data class PodiumEntry(
     val title: String,
     val subtitle: String,
     val metric: String,
-    val isOwn: Boolean = false
+    val isOwn: Boolean = false,
+    val uid: String = "",
+    val avatarUrl: String? = null,
+    val secondaryUid: String = "",
+    val secondaryAvatarUrl: String? = null,
+    val tier: String = ""
 )
+
+@Composable
+fun MeetzoUserAvatar(
+    photoUrl: String?,
+    name: String,
+    size: Dp = 40.dp,
+    borderColor: Color = Color.White,
+    onClick: (() -> Unit)? = null
+) {
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MeetzoRoseSoft)
+            .border(1.5.dp, borderColor, CircleShape)
+            .let { mod -> if (onClick != null) mod.clickable(onClick = onClick) else mod },
+        contentAlignment = Alignment.Center
+    ) {
+        if (!photoUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = photoUrl,
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Text(
+                text = initial,
+                fontWeight = FontWeight.Bold,
+                fontSize = (size.value * 0.38f).sp,
+                color = MeetzoRoseDark
+            )
+        }
+    }
+}
 
 @Composable
 fun PremiumHeroBanner(
@@ -233,7 +277,8 @@ fun MetallicRankBadge(rank: Int, size: Dp = 36.dp) {
 @Composable
 fun MetallicLeaderboardPodium(
     entries: List<PodiumEntry>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEntryClick: ((PodiumEntry) -> Unit)? = null
 ) {
     if (entries.isEmpty()) return
     val top3 = entries.take(3)
@@ -245,7 +290,7 @@ fun MetallicLeaderboardPodium(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -253,8 +298,8 @@ fun MetallicLeaderboardPodium(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             ordered.forEach { entry ->
@@ -271,32 +316,61 @@ fun MetallicLeaderboardPodium(
                     else -> MeetzoBronze.copy(alpha = 0.7f)
                 }
                 Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .let { mod ->
+                            if (onEntryClick != null && (entry.uid.isNotBlank() || entry.secondaryUid.isNotBlank())) {
+                                mod.clickable { onEntryClick(entry) }
+                            } else mod
+                        },
+                    shape = RoundedCornerShape(16.dp),
                     color = highlightBg,
                     border = BorderStroke(if (entry.isOwn) 1.5.dp else 1.dp, strokeColor)
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = if (isFirst) 16.dp else 11.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = if (isFirst) 12.dp else 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (isFirst) {
-                            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MeetzoGold, modifier = Modifier.size(22.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (isFirst) {
+                                Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MeetzoGold, modifier = Modifier.size(16.dp))
+                            }
+                            MetallicRankBadge(entry.rank, size = if (isFirst) 26.dp else 22.dp)
                         }
-                        MetallicRankBadge(entry.rank, size = if (isFirst) 40.dp else 32.dp)
+                        if (!entry.secondaryAvatarUrl.isNullOrBlank() || entry.secondaryUid.isNotBlank()) {
+                            Box(Modifier.width(if (isFirst) 68.dp else 56.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.align(Alignment.CenterStart)) {
+                                    MeetzoUserAvatar(entry.avatarUrl, entry.title, size = if (isFirst) 38.dp else 32.dp)
+                                }
+                                Box(Modifier.align(Alignment.CenterEnd)) {
+                                    MeetzoUserAvatar(entry.secondaryAvatarUrl, entry.title, size = if (isFirst) 38.dp else 32.dp)
+                                }
+                            }
+                        } else {
+                            MeetzoUserAvatar(entry.avatarUrl, entry.title, size = if (isFirst) 44.dp else 36.dp)
+                        }
                         Text(
                             text = entry.title,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
-                        if (entry.subtitle.isNotBlank()) {
+                        if (entry.tier.isNotBlank()) {
+                            Text(
+                                text = entry.tier,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else if (entry.subtitle.isNotBlank()) {
                             Text(
                                 text = entry.subtitle,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -306,7 +380,7 @@ fun MetallicLeaderboardPodium(
                         Text(
                             text = entry.metric,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             color = if (entry.rank == 1) MeetzoGoldDark else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1
                         )

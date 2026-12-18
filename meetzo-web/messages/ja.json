@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "この期間に対象となるカップルはまだいません。",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "ルールを見る",
+    "couplesCountLabel": "組"
   },
   "storyEditor": {
     "playPreview": "Play preview",

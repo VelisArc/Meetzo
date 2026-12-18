@@ -9,6 +9,7 @@ import {
   Download,
   RotateCcw,
   Save,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -17,7 +18,7 @@ import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { useConfirmAction } from "@/components/admin/confirm";
 import { UserDrawer } from "@/components/admin/UserDrawer";
 import { countries as ALL_COUNTRIES } from "@/lib/countries";
-import { getAdminUsers, updateAdminUser } from "@/lib/adminApi";
+import { deleteAdminUser, getAdminUsers, updateAdminUser } from "@/lib/adminApi";
 import { formatProfileLocation } from "@/lib/profileLocation";
 import type { UserProfile } from "@/types/profile";
 import {
@@ -349,28 +350,53 @@ function UsersInner() {
       render: (row) => {
         const banned = row.moderationStatus === "banned";
         return (
-          <ConfirmButton
-            variant={banned ? "successSoft" : "dangerSoft"}
-            icon={<Ban size={11} />}
-            onConfirm={async () => {
-              try {
-                await updateAdminUser(row.uid, { moderationStatus: banned ? "clear" : "banned" });
-                toast(banned ? "Account unbanned" : "Account banned", "ok");
-                await load();
-                await refreshOverview();
-              } catch (err) {
-                toast(err instanceof Error ? err.message : "Action failed", "danger");
-              }
-            }}
-            confirmTitle={banned ? "Unban this account?" : "Ban this account?"}
-            confirmDescription={banned ? "The member regains access to the app immediately." : "The member is signed out and cannot use the app until unbanned."}
-            confirmDetails={[
-              { label: "Member", value: row.fullName || row.email || row.uid },
-              { label: "New state", value: banned ? "clear" : "banned" },
-            ]}
-          >
-            {banned ? "Unban" : "Ban"}
-          </ConfirmButton>
+          <div className="inline-flex items-center gap-1.5">
+            <ConfirmButton
+              variant={banned ? "successSoft" : "dangerSoft"}
+              icon={<Ban size={11} />}
+              onConfirm={async () => {
+                try {
+                  await updateAdminUser(row.uid, { moderationStatus: banned ? "clear" : "banned" });
+                  toast(banned ? "Account unbanned" : "Account banned", "ok");
+                  await load();
+                  await refreshOverview();
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : "Action failed", "danger");
+                }
+              }}
+              confirmTitle={banned ? "Unban this account?" : "Ban this account?"}
+              confirmDescription={banned ? "The member regains access to the app immediately." : "The member is signed out and cannot use the app until unbanned."}
+              confirmDetails={[
+                { label: "Member", value: row.fullName || row.email || row.uid },
+                { label: "New state", value: banned ? "clear" : "banned" },
+              ]}
+            >
+              {banned ? "Unban" : "Ban"}
+            </ConfirmButton>
+            <ConfirmButton
+              variant="danger"
+              icon={<Trash2 size={11} />}
+              onConfirm={async () => {
+                try {
+                  await deleteAdminUser(row.uid, "permanent", "admin_directory_manual_delete");
+                  toast("Account permanently deleted", "ok");
+                  await load();
+                  await refreshOverview();
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : "Delete failed", "danger");
+                }
+              }}
+              confirmTitle="Permanently delete this account?"
+              confirmDescription="Immediately erases profile, photos, matches, messages, and sessions. Cannot be undone."
+              confirmDetails={[
+                { label: "Member", value: row.fullName || row.email || row.uid },
+                { label: "UID", value: row.uid },
+              ]}
+              confirmLabel="Delete permanently"
+            >
+              Delete
+            </ConfirmButton>
+          </div>
         );
       },
     });
@@ -491,6 +517,36 @@ function UsersInner() {
                   >
                     Unban selected
                   </Btn>
+                  <ConfirmButton
+                    variant="danger"
+                    icon={<Trash2 size={11} />}
+                    disabled={bulkBusy}
+                    onConfirm={async () => {
+                      const uids = [...selected];
+                      setBulkBusy(true);
+                      try {
+                        let okCount = 0;
+                        for (const targetUid of uids) {
+                          await deleteAdminUser(targetUid, "permanent", "admin_bulk_manual_delete");
+                          okCount++;
+                        }
+                        toast(`Permanently deleted ${okCount} account(s)`, "ok");
+                        setSelected(new Set());
+                        await load();
+                        await refreshOverview();
+                      } catch (err) {
+                        toast(err instanceof Error ? err.message : "Bulk delete failed", "danger");
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                    confirmTitle={`Permanently delete ${selected.size} account(s)?`}
+                    confirmDescription="Immediately erases every selected member profile, media, matches, messages, and sessions. This cannot be undone."
+                    confirmDetails={[{ label: "Selected", value: `${selected.size} accounts` }]}
+                    confirmLabel="Yes, delete permanently"
+                  >
+                    Delete selected
+                  </ConfirmButton>
                 </>
               )}
             </SelectionBar>

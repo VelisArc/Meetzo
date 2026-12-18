@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "இந்தக் காலக்கட்டத்தில் தகுதியான ஜோடிகள் இன்னும் இல்லை.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "விதிகள்",
+    "couplesCountLabel": "ஜோடிகள்"
   },
   "storyEditor": {
     "playPreview": "Play preview",

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { useRouter, usePathname } from "@/i18n/navigation";
+import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { routing } from "@/i18n/routing";
@@ -612,8 +612,21 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                 <div className="pb-2 space-y-1.5">
                   {blocked.map((b) => (
                     <div key={b.uid} className="flex items-center gap-3 px-2 py-2 bg-gray-50 rounded-xl">
-                      <div className="w-8 h-8 rounded-full bg-primary/5 flex items-center justify-center text-primary/40 text-xs font-semibold shrink-0">{b.fullName?.[0] || "?"}</div>
-                      <span className="flex-1 min-w-0 text-xs font-medium text-primary truncate">{b.fullName}</span>
+                      <Link
+                        href={{ pathname: "/", query: { profile: b.uid } }}
+                        onClick={onClose}
+                        className="flex flex-1 min-w-0 items-center gap-3 hover:opacity-80 transition-opacity"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-primary/5 overflow-hidden flex items-center justify-center text-primary/40 text-xs font-semibold shrink-0">
+                          {b.photo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={b.photo} alt={b.fullName || "?"} className="w-full h-full object-cover" />
+                          ) : (
+                            b.fullName?.[0] || "?"
+                          )}
+                        </div>
+                        <span className="flex-1 min-w-0 text-xs font-medium text-primary truncate hover:underline">{b.fullName}</span>
+                      </Link>
                       <button
                         onClick={() => void handleUnblock(b.uid)}
                         disabled={unblockingId === b.uid}

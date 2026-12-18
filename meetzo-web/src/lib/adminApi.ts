@@ -179,6 +179,17 @@ export function updateAdminUser(
   });
 }
 
+export function deleteAdminUser(
+  uid: string,
+  mode: "permanent" | "schedule_7d" | "cancel_deletion" = "permanent",
+  reason?: string,
+): Promise<{ ok: boolean; mode?: string; scheduledAt?: string; erasedObjects?: number }> {
+  return request(`/api/admin/user/${encodeURIComponent(uid)}${qs({ mode })}`, {
+    method: "DELETE",
+    body: JSON.stringify({ mode, reason }),
+  });
+}
+
 /* ── Referral ledger ──────────────────────────────────────────────────────── */
 // The invite ledger earns a member a month of Premium at two qualified
 // invites, so a held invite is money waiting on a decision. It shares the
@@ -1191,7 +1202,7 @@ export function getAdminObservabilityMetrics(): Promise<{ metrics: Array<Record<
 }
 
 export function getAdminObservabilityErrors(
-  query: { status?: string; source?: string; level?: string; q?: string; limit?: number } = {},
+  query: { status?: string; source?: string; level?: string; q?: string; days?: number; limit?: number } = {},
 ): Promise<AdminObservabilityErrorsPayload> {
   return request<AdminObservabilityErrorsPayload>(
     `/api/observability/errors${qs({
@@ -1199,6 +1210,7 @@ export function getAdminObservabilityErrors(
       source: query.source,
       level: query.level,
       q: query.q,
+      days: query.days,
       limit: query.limit,
     })}`,
   );

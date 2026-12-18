@@ -2,6 +2,7 @@ package online.meetzo.app.ui.screens.ecosystem
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -858,7 +859,10 @@ fun TrustedContactsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun GamificationScreen(onBack: () -> Unit) {
+fun GamificationScreen(
+    onBack: () -> Unit,
+    onOpenProfile: (String) -> Unit = {}
+) {
     val vm: WellnessSafetyViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     var activeTab by remember { mutableIntStateOf(0) } // 0: Overview, 1: Quests, 2: Leaderboard, 3: Shop & Badges
@@ -1124,24 +1128,43 @@ fun GamificationScreen(onBack: () -> Unit) {
                                                 rank = e.rank.coerceAtLeast(1),
                                                 title = e.fullName.ifBlank { "Member" },
                                                 subtitle = "Level ${e.level.coerceAtLeast(1)}",
-                                                metric = if (e.score > 0) "${e.score} pts" else "Lv ${e.level.coerceAtLeast(1)}"
+                                                metric = if (e.score > 0) "${e.score} pts" else "Lv ${e.level.coerceAtLeast(1)}",
+                                                uid = e.uid,
+                                                avatarUrl = e.avatarUrl
                                             )
-                                        }
+                                        },
+                                        onEntryClick = { pod -> if (pod.uid.isNotBlank()) onOpenProfile(pod.uid) }
                                     )
                                 }
                                 items(leaderboardEntries.drop(3), key = { "${it.rank}_${it.uid}" }) { member ->
-                                    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            MetallicRankBadge(member.rank)
+                                    ElevatedCard(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .let { mod -> if (member.uid.isNotBlank()) mod.clickable { onOpenProfile(member.uid) } else mod },
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            MetallicRankBadge(member.rank, size = 30.dp)
+                                            MeetzoUserAvatar(
+                                                photoUrl = member.avatarUrl,
+                                                name = member.fullName.ifBlank { "Meetzo Member" },
+                                                size = 40.dp
+                                            )
                                             Column(Modifier.weight(1f)) {
-                                                Text(member.fullName.ifBlank { "Meetzo Member" }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                                Text("Level ${member.level.coerceAtLeast(1)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(member.fullName.ifBlank { "Meetzo Member" }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+                                                    if (member.verified == "verified") {
+                                                        Icon(Icons.Filled.Verified, contentDescription = "Verified", tint = Color(0xFF0284C7), modifier = Modifier.size(14.dp))
+                                                    }
+                                                }
+                                                Text("Level ${member.level.coerceAtLeast(1)} · Tap to view profile", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             Text(
                                                 if (member.score > 0) "${member.score} pts" else "${member.totalXp} XP",
                                                 fontWeight = FontWeight.Bold,
                                                 color = MeetzoGoldDark
                                             )
+                                            Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }

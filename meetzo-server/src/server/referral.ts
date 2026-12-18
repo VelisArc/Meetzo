@@ -786,10 +786,10 @@ async function programPayload(db: D1DatabaseAdapter, uid: string): Promise<Recor
   const reward = await rewardRow(db, uid);
   const [rows, aggregate] = await Promise.all([
     db.prepare(
-      `SELECT r.*, p.full_name
+      `SELECT r.*, p.full_name, p.photos
        FROM referrals r LEFT JOIN profiles p ON p.uid = r.referred_uid
        WHERE r.referrer_uid = ? ORDER BY r.created_at DESC LIMIT 50`
-    ).bind(uid).all<ReferralRow & { full_name: string | null }>(),
+    ).bind(uid).all<ReferralRow & { full_name: string | null; photos: string | null }>(),
     db.prepare(
       "SELECT status, COUNT(*) AS c FROM referrals WHERE referrer_uid = ? GROUP BY status"
     ).bind(uid).all<{ status: string; c: number }>(),
@@ -798,7 +798,9 @@ async function programPayload(db: D1DatabaseAdapter, uid: string): Promise<Recor
 
   const invites = (rows.results || []).map((row) => ({
     id: row.id,
+    referredUid: row.referred_uid,
     name: maskName(row.full_name),
+    photo: parsePhotos(row.photos)[0] || null,
     status: inviteStatus(row),
     reason: row.status === "rejected" || row.status === "review" ? publicReason(row.reason) : null,
     risk: row.risk_score > 0 ? row.risk_score : 0,

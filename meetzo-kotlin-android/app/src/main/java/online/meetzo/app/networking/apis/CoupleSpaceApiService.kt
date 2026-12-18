@@ -494,7 +494,10 @@ data class CoupleCalendarTokenResponse(
 @Serializable
 data class CoupleRankingProfileDto(
     @SerialName("uid") val uid: String = "",
-    @SerialName("name") val name: String = ""
+    @SerialName("name") val name: String = "",
+    @SerialName("photo") val photo: String? = null,
+    @SerialName("verified") val verified: Boolean = false,
+    @SerialName("age") val age: Int? = null
 )
 
 @Serializable
@@ -506,7 +509,9 @@ data class CoupleRankingEntryDto(
     @SerialName("own") val own: Boolean = false,
     @SerialName("countries") val countries: List<String> = emptyList(),
     @SerialName("profiles") val profiles: List<CoupleRankingProfileDto> = emptyList(),
-    @SerialName("daysTogether") val daysTogether: Int = 0
+    @SerialName("daysTogether") val daysTogether: Int = 0,
+    @SerialName("loyaltyIndex") val loyaltyIndex: Int = 0,
+    @SerialName("tier") val tier: String = ""
 ) {
     val displayTitle: String
         get() = when {

@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "Aucun couple admissible pour cette période.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "Règlement",
+    "couplesCountLabel": "couples"
   },
   "storyEditor": {
     "playPreview": "Play preview",

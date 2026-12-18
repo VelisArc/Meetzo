@@ -96,7 +96,12 @@ data class GiftInventoryResponse(
 )
 
 @Serializable
-data class GiftRecipientDto(val uid: String, val name: String? = null, val matchId: String? = null)
+data class GiftRecipientDto(
+    val uid: String,
+    val name: String? = null,
+    val matchId: String? = null,
+    val photo: String? = null
+)
 
 @Serializable
 data class GiftRecipientsResponse(val recipients: List<GiftRecipientDto> = emptyList())

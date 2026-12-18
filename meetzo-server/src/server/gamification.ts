@@ -9,6 +9,23 @@ type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
 const SHOP_PURCHASE_HISTORY = "('completed', 'expired', 'refunded')";
 type ActivityAction = "like_sent" | "message_sent" | "match_made" | "event_checkin" | "gift_sent" | "post_created" | "story_created";
+function firstPhotoFromField(raw: unknown): string | null {
+  if (Array.isArray(raw)) {
+    const hit = raw.find((x): x is string => typeof x === "string" && x.trim().length > 0);
+    return hit ? hit.trim() : null;
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const hit = parsed.find((x): x is string => typeof x === "string" && x.trim().length > 0);
+        return hit ? hit.trim() : null;
+      }
+    } catch { /* plain url */ }
+    return raw.startsWith("http") || raw.startsWith("/") ? raw : null;
+  }
+  return null;
+}
 const safeObject = (value: unknown): Record<string, unknown> => {
   try {
     const parsed: unknown = JSON.parse(String(value || "{}"));
@@ -213,7 +230,12 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
       id: definition.id,
       name: definition.name,
       description: definition.description,
-      entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.level || 0) })),
+      entries: rows.map((row, index) => ({
+        ...row,
+        avatarUrl: firstPhotoFromField(row.photos),
+        rank: index + 1,
+        score: Number(row.level || 0),
+      })),
       userRank: rankRow ? { rank: Number(rankRow.rank), score: Number(streaks?.level || 1) } : null,
     };
   }
@@ -795,7 +817,7 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
       const userEntry = await getDB().prepare("SELECT rank, score FROM leaderboard_entries WHERE leaderboard_id = ? AND uid = ?").bind(lb.id, auth.uid).first<{ rank: number; score: number }>();
       results.push({
         ...lb,
-        entries: entries.results || [],
+        entries: (entries.results || []).map((row) => ({ ...row, avatarUrl: firstPhotoFromField(row.photos) })),
         userRank: userEntry || null
       });
       continue;
@@ -818,7 +840,12 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
           const myIdx = rows.findIndex((r) => String(r.uid) === auth.uid);
           results.push({
             ...lb,
-            entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.total_xp || row.level || 0) })),
+            entries: rows.map((row, index) => ({
+              ...row,
+              avatarUrl: firstPhotoFromField(row.photos),
+              rank: index + 1,
+              score: Number(row.total_xp || row.level || 0),
+            })),
             userRank: myIdx >= 0 ? { rank: myIdx + 1, score: Number(rows[myIdx].total_xp || rows[myIdx].level || 0) } : null,
           });
           continue;
@@ -841,7 +868,12 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
       `).bind(own.level, own.level, own.total_xp, own.total_xp, auth.uid).first<{ rank: number }>() : null;
       results.push({
         ...lb,
-        entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.total_xp || row.level || 0) })),
+        entries: rows.map((row, index) => ({
+          ...row,
+          avatarUrl: firstPhotoFromField(row.photos),
+          rank: index + 1,
+          score: Number(row.total_xp || row.level || 0),
+        })),
         userRank: userRank ? { rank: Number(userRank.rank), score: Number(own?.total_xp || own?.level || 1) } : null,
       });
       continue;

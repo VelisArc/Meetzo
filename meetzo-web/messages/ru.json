@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "За этот период пока нет подходящих пар.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "Правила",
+    "couplesCountLabel": "пар"
   },
   "storyEditor": {
     "playPreview": "Play preview",

@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Check, CheckCircle2, Coins, ShieldAlert, Sparkles, X } from "lucide-react";
+import { Ban, Check, CheckCircle2, Clock, Coins, ShieldAlert, Sparkles, Trash2, X } from "lucide-react";
 import {
   adjustAdminCurrencyBalance,
+  deleteAdminUser,
   getAdminUser360,
   getAdminUserDetail,
   grantAdminSpotlight,
@@ -189,6 +190,94 @@ export function UserDrawer({
               Grant Spotlight
             </ConfirmButton>
           )}
+          {profile && canModerate && (() => {
+            const deletionScheduledAt = (profile as unknown as { deletionScheduledAt?: string | null }).deletionScheduledAt;
+            return (
+              <>
+                {deletionScheduledAt ? (
+                  <ConfirmButton
+                    variant="successSoft"
+                    icon={<Clock size={11} />}
+                    disabled={busy}
+                    onConfirm={async () => {
+                      if (!uid) return;
+                      setBusy(true);
+                      try {
+                        await deleteAdminUser(uid, "cancel_deletion");
+                        toast("Pending deletion cancelled", "ok");
+                        await load(uid);
+                        onChanged?.();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not cancel deletion");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    confirmTitle="Cancel scheduled deletion?"
+                    confirmDescription="Clears the 7-day deletion countdown and lets this member sign back in."
+                    confirmDetails={[{ label: "Member", value: profile.fullName || profile.email || profile.uid }]}
+                    confirmLabel="Yes, cancel deletion"
+                  >
+                    Cancel 7d deletion
+                  </ConfirmButton>
+                ) : (
+                  <ConfirmButton
+                    variant="secondary"
+                    icon={<Clock size={11} />}
+                    disabled={busy}
+                    onConfirm={async () => {
+                      if (!uid) return;
+                      setBusy(true);
+                      try {
+                        await deleteAdminUser(uid, "schedule_7d", "admin_scheduled_deletion");
+                        toast("Scheduled 7-day deletion", "ok");
+                        await load(uid);
+                        onChanged?.();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not schedule deletion");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    confirmTitle="Schedule 7-day deletion?"
+                    confirmDescription="Hides the profile right away, revokes active sessions, and erases everything after 7 days unless reactivated."
+                    confirmDetails={[{ label: "Member", value: profile.fullName || profile.email || profile.uid }]}
+                    confirmLabel="Schedule 7d deletion"
+                  >
+                    Schedule deletion (7d)
+                  </ConfirmButton>
+                )}
+                <ConfirmButton
+                  variant="danger"
+                  icon={<Trash2 size={11} />}
+                  disabled={busy}
+                  onConfirm={async () => {
+                    if (!uid) return;
+                    setBusy(true);
+                    try {
+                      await deleteAdminUser(uid, "permanent", "admin_manual_permanent_delete");
+                      toast("Account permanently deleted", "ok");
+                      onChanged?.();
+                      onClose();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not delete account");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  confirmTitle="Permanently delete this account NOW?"
+                  confirmDescription="This immediately erases the member's profile, photos/media, matches, messages, and sessions. Cannot be undone."
+                  confirmDetails={[
+                    { label: "Member", value: profile.fullName || profile.email || profile.uid },
+                    { label: "UID", value: profile.uid },
+                  ]}
+                  confirmLabel="Yes, delete permanently"
+                >
+                  Delete permanently
+                </ConfirmButton>
+              </>
+            );
+          })()}
         </div>
       }
     >
@@ -269,6 +358,12 @@ export function UserDrawer({
               <Field label="Likes left" value={profile.likesRemaining != null ? String(profile.likesRemaining) : null} />
               <Field label="Boost" value={profile.boostActive ? fmtDateTime(profile.boostExpiresAt) : "off"} />
               <Field label="Incognito" value={profile.incognito ? "on" : "off"} />
+              {(profile as unknown as { deletionScheduledAt?: string | null }).deletionScheduledAt && (
+                <Field
+                  label="Deletion scheduled"
+                  value={fmtDateTime((profile as unknown as { deletionScheduledAt?: string | null }).deletionScheduledAt)}
+                />
+              )}
               <Field label="Last seen" value={fmtDateTime(profile.lastSeenAt)} />
               <Field label="Joined" value={fmtDateTime(profile.createdAt)} />
               <Field label="Updated" value={fmtDateTime(profile.updatedAt)} />

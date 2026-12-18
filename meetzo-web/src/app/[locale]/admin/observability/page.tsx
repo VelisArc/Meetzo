@@ -85,6 +85,9 @@ export default function AdminObservabilityPage() {
   const [errSource, setErrSource] = useState<string>("all");
   const [errSearch, setErrSearch] = useState("");
   const [errApplied, setErrApplied] = useState("");
+  const [errDays, setErrDays] = useState<7 | 30>(7);
+  const [errView, setErrView] = useState<"http" | "runtime">("http");
+  const [statusCodeFilter, setStatusCodeFilter] = useState<number | null>(null);
   const [selectedErr, setSelectedErr] = useState<ErrorEventRow | null>(null);
   const [resolutionNote, setResolutionNote] = useState("");
 
@@ -116,19 +119,20 @@ export default function AdminObservabilityPage() {
         status: errStatus,
         source: errSource,
         q: errApplied || undefined,
+        days: errDays,
         limit: 150,
       });
       setErrPayload(res);
     } catch {
       /* handled in overall load if unavailable */
     }
-  }, [errStatus, errSource, errApplied]);
+  }, [errStatus, errSource, errApplied, errDays]);
 
   const load = useCallback(async () => {
     setError("");
     try {
       const [errRes, hDet, hObs, sloRes, alertRes, ruleRes, traceRes, logRes] = await Promise.allSettled([
-        getAdminObservabilityErrors({ status: errStatus, source: errSource, q: errApplied || undefined, limit: 150 }),
+        getAdminObservabilityErrors({ status: errStatus, source: errSource, q: errApplied || undefined, days: errDays, limit: 150 }),
         getAdminDetailedHealth(),
         getAdminObservabilityHealth(),
         getAdminObservabilitySLOs(),
@@ -150,7 +154,7 @@ export default function AdminObservabilityPage() {
     } finally {
       setLoading(false);
     }
-  }, [errStatus, errSource, errApplied, logLevel]);
+  }, [errStatus, errSource, errApplied, errDays, logLevel]);
 
   useEffect(() => { void load(); }, [load]);
   useAdminRefreshSignal(load);
@@ -242,12 +246,15 @@ export default function AdminObservabilityPage() {
   const effectiveChecks = detailedHealth?.checks?.length ? detailedHealth.checks : checks;
   const errSummary = errPayload?.summary ?? { totalIssues: 0, openIssues: 0, criticalOpen: 0, totalOccurrences: 0, affectedUsers: 0 };
   const errList = errPayload?.errors ?? [];
+  const trafficSummary = errPayload?.trafficSummary ?? { days: errDays, totalErrors: 0, errors4xx: 0, errors5xx: 0, uniqueEndpoints: 0 };
+  const trafficByStatus = errPayload?.trafficByStatus ?? [];
+  const trafficErrors = (errPayload?.trafficErrors ?? []).filter((item) => statusCodeFilter == null || item.status === statusCodeFilter);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Error Monitor, SRE &amp; Observability"
-        description="Real-time root-cause error tracking across Server, Web, Android, and background workers alongside live health probes, SLO error budgets, alerts, traces, and logs."
+        description="Complete visibility into every HTTP 4xx/5xx error (matching Overview error totals), runtime exceptions, client crashes, health probes, SLO error budgets, alerts, traces, and logs."
         actions={
           <Btn size="sm" variant="secondary" icon={<RefreshCw size={13} />} onClick={() => void load()}>
             Refresh
@@ -258,8 +265,8 @@ export default function AdminObservabilityPage() {
       {error && <Notice tone="danger" title="Telemetry degraded">{error}</Notice>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Open Errors" value={fmtNum(errSummary.openIssues)} icon={Bug} tone={errSummary.openIssues > 0 ? "danger" : "ok"} hint={`${fmtNum(errSummary.totalOccurrences)} total hits`} />
-        <StatTile label="Critical / 5xx" value={fmtNum(errSummary.criticalOpen)} icon={ShieldAlert} tone={errSummary.criticalOpen > 0 ? "danger" : "ok"} hint={`${fmtNum(errSummary.affectedUsers)} affected users`} />
+        <StatTile label={`HTTP Errors (${trafficSummary.days}d)`} value={fmtNum(trafficSummary.totalErrors)} icon={AlertTriangle} tone={trafficSummary.totalErrors > 0 ? "warn" : "ok"} hint={`${fmtNum(trafficSummary.errors4xx)} 4xx · ${fmtNum(trafficSummary.errors5xx)} 5xx`} />
+        <StatTile label="Open Runtime Issues" value={fmtNum(errSummary.openIssues)} icon={Bug} tone={errSummary.openIssues > 0 ? "danger" : "ok"} hint={`${fmtNum(errSummary.criticalOpen)} critical · ${fmtNum(errSummary.totalOccurrences)} hits`} />
         <StatTile label="Service status" value={str(detailedHealth?.status || "healthy").toUpperCase()} icon={HeartPulse} tone={detailedHealth?.status === "unhealthy" ? "danger" : "ok"} hint={`${effectiveChecks.length} probes · ${breachedSlos} SLO breached`} />
         <StatTile label="Firing alerts" value={fmtNum(firingCount)} icon={BellRing} tone={firingCount > 0 ? "warn" : "info"} hint={`${traces.length} traces · ${logs.length} logs`} />
       </div>
@@ -268,7 +275,7 @@ export default function AdminObservabilityPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { id: "errors", label: "Error Tracker", count: errSummary.openIssues },
+          { id: "errors", label: "Error Tracker", count: trafficSummary.totalErrors || errSummary.openIssues },
           { id: "health", label: "Health & SLOs", count: slos.length },
           { id: "alerts", label: "Active Alerts", count: firingCount },
           { id: "rules", label: "Alert Rules", count: rules.length },
@@ -279,115 +286,225 @@ export default function AdminObservabilityPage() {
 
       {tab === "errors" && (
         <div className="space-y-4">
-          {(errPayload?.bySource?.length || 0) > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {errPayload?.bySource.map((src) => (
-                <button
-                  key={src.source}
-                  type="button"
-                  onClick={() => setErrSource((cur) => cur === src.source ? "all" : src.source)}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    errSource === src.source
-                      ? "border-rose-500 bg-rose-50 text-rose-800"
-                      : "border-border bg-surface text-primary hover:bg-surface-muted/60"
-                  }`}
-                >
-                  <span className="uppercase">{src.source}</span>
-                  <span className="rounded-md bg-slate-900/10 px-1.5 py-0.5 text-[11px]">{src.issues} issues · {src.occurrences}×</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <Panel title="Root-cause Error Monitor" icon={Bug} hint={`${errList.length} matching groups`} bodyClassName="p-0">
-            <Toolbar>
-              <SearchInput
-                value={errSearch}
-                onChange={setErrSearch}
-                placeholder="Search error message, root cause, API path, or user UID…"
-                className="min-w-[240px] flex-1"
-              />
-              <select
-                className={selectCls}
-                value={errSource}
-                onChange={(e) => setErrSource(e.target.value)}
-                aria-label="Filter by source"
-              >
-                <option value="all">All sources</option>
-                <option value="server">Server</option>
-                <option value="web">Web</option>
-                <option value="android">Android</option>
-                <option value="worker">Worker</option>
-              </select>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Segmented
+              value={errView}
+              onChange={setErrView}
+              options={[
+                { id: "http", label: `All Period HTTP Errors (${fmtNum(trafficSummary.totalErrors)})` },
+                { id: "runtime", label: `Runtime & Client Exceptions (${fmtNum(errSummary.openIssues)})` },
+              ]}
+            />
+            {errView === "http" && (
               <Segmented
-                value={errStatus}
-                onChange={setErrStatus}
+                value={String(errDays) as "7" | "30"}
+                onChange={(v) => setErrDays(v === "30" ? 30 : 7)}
                 options={[
-                  { id: "open", label: "Open" },
-                  { id: "investigating", label: "Investigating" },
-                  { id: "resolved", label: "Resolved" },
-                  { id: "ignored", label: "Ignored" },
-                  { id: "all", label: "All" },
+                  { id: "7", label: "Last 7 days" },
+                  { id: "30", label: "Last 30 days" },
                 ]}
               />
-            </Toolbar>
+            )}
+          </div>
 
-            <div className="divide-y divide-border p-3.5 space-y-2.5">
-              {errList.length === 0 ? (
-                <EmptyState icon={<CheckCircle2 size={20} />} label="No errors match these filters" hint="Everything tracked in this view is clean." />
-              ) : (
-                errList.map((item) => (
+          {errView === "http" && (
+            <>
+              {trafficByStatus.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => { setSelectedErr(item); setResolutionNote(item.resolution_note || ""); }}
-                    className="w-full text-left rounded-xl border border-border bg-surface p-3.5 transition-colors hover:border-rose-300 hover:bg-rose-50/20 cursor-pointer"
+                    onClick={() => setStatusCodeFilter(null)}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                      statusCodeFilter == null
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-border bg-surface text-primary hover:bg-surface-muted/60"
+                    }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Chip tone={item.level === "fatal" ? "danger" : item.level === "error" ? "warn" : "info"}>
-                          {item.level.toUpperCase()}
-                        </Chip>
-                        <Chip tone="neutral">{item.source.toUpperCase()}</Chip>
-                        <StatusChip status={item.status} />
-                        <span className="font-mono text-xs font-bold text-primary">{item.error_name}</span>
-                        {item.http_status ? (
-                          <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-800">
-                            HTTP {item.http_status}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="rounded-lg bg-amber-100 px-2 py-0.5 font-bold text-amber-900">
-                          ×{item.occurrences}
-                        </span>
-                        <span className="text-primary-muted">{relTime(item.last_seen_at)}</span>
-                      </div>
-                    </div>
-
-                    <p className="mt-1.5 text-[13px] font-semibold text-primary break-words">{item.message}</p>
-
-                    <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
-                      <span className="font-bold">Why it happened: </span>
-                      <span>{item.root_cause}</span>
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-primary-muted">
-                      {(item.http_method || item.http_path) && (
-                        <span className="font-mono">{[item.http_method, item.http_path].filter(Boolean).join(" ")}</span>
-                      )}
-                      {(item.user_email || item.user_name || item.uid) && (
-                        <span>User: {item.user_name || item.user_email || item.uid}</span>
-                      )}
-                      {(item.platform || item.app_version) && (
-                        <span>Client: {[item.platform, item.app_version ? `v${item.app_version}` : null].filter(Boolean).join(" ")}</span>
-                      )}
-                    </div>
+                    All Codes ({fmtNum(trafficSummary.totalErrors)})
                   </button>
-                ))
+                  {trafficByStatus.map((bucket) => (
+                    <button
+                      key={bucket.status}
+                      type="button"
+                      onClick={() => setStatusCodeFilter((cur) => cur === bucket.status ? null : bucket.status)}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        statusCodeFilter === bucket.status
+                          ? "border-rose-500 bg-rose-50 text-rose-800"
+                          : "border-border bg-surface text-primary hover:bg-surface-muted/60"
+                      }`}
+                    >
+                      <span className={bucket.status >= 500 ? "text-rose-700 font-bold" : "text-amber-800 font-bold"}>
+                        HTTP {bucket.status}
+                      </span>
+                      <span className="rounded-md bg-slate-900/10 px-1.5 py-0.5 text-[11px]">{fmtNum(bucket.hits)}×</span>
+                    </button>
+                  ))}
+                </div>
               )}
-            </div>
-          </Panel>
+
+              <Panel
+                title={`HTTP Traffic Error Log (4xx & 5xx · ${errDays} days)`}
+                icon={AlertTriangle}
+                hint={`${trafficErrors.length} failing endpoints · ${fmtNum(trafficSummary.totalErrors)} total responses`}
+                bodyClassName="p-0"
+              >
+                <Toolbar>
+                  <SearchInput
+                    value={errSearch}
+                    onChange={setErrSearch}
+                    placeholder="Filter by API path, HTTP method, or status code (e.g. 401, 404, 500)…"
+                    className="min-w-[240px] flex-1"
+                  />
+                </Toolbar>
+                <div className="divide-y divide-border p-3.5 space-y-2">
+                  {trafficErrors.length === 0 ? (
+                    <EmptyState icon={<CheckCircle2 size={20} />} label="No HTTP errors recorded in this period" />
+                  ) : (
+                    trafficErrors.map((row, idx) => (
+                      <div key={`${row.method}:${row.path}:${row.status}:${idx}`} className="rounded-xl border border-border bg-surface p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Chip tone={row.status >= 500 ? "danger" : row.status === 401 || row.status === 403 ? "warn" : "info"}>
+                              HTTP {row.status}
+                            </Chip>
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-800">
+                              {row.method}
+                            </span>
+                            <span className="font-mono text-[13px] font-semibold text-primary break-all">{row.path}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="rounded-lg bg-rose-100 px-2 py-0.5 font-bold text-rose-900">
+                              {fmtNum(row.hits)}× hits
+                            </span>
+                            <span className="text-primary-muted">avg {row.avgMs} ms</span>
+                            <span className="text-primary-muted">{relTime(row.lastSeenAt)}</span>
+                          </div>
+                        </div>
+                        <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                          <span className="font-bold">Why it happened: </span>
+                          <span>{row.rootCause}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </Panel>
+            </>
+          )}
+
+          {errView === "runtime" && (
+            <>
+              {(errPayload?.bySource?.length || 0) > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {errPayload?.bySource.map((src) => (
+                    <button
+                      key={src.source}
+                      type="button"
+                      onClick={() => setErrSource((cur) => cur === src.source ? "all" : src.source)}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        errSource === src.source
+                          ? "border-rose-500 bg-rose-50 text-rose-800"
+                          : "border-border bg-surface text-primary hover:bg-surface-muted/60"
+                      }`}
+                    >
+                      <span className="uppercase">{src.source}</span>
+                      <span className="rounded-md bg-slate-900/10 px-1.5 py-0.5 text-[11px]">{src.issues} issues · {src.occurrences}×</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <Panel title="Root-cause Error Monitor (Exceptions &amp; Detailed Captures)" icon={Bug} hint={`${errList.length} matching groups`} bodyClassName="p-0">
+                <Toolbar>
+                  <SearchInput
+                    value={errSearch}
+                    onChange={setErrSearch}
+                    placeholder="Search error message, root cause, API path, or user UID…"
+                    className="min-w-[240px] flex-1"
+                  />
+                  <select
+                    className={selectCls}
+                    value={errSource}
+                    onChange={(e) => setErrSource(e.target.value)}
+                    aria-label="Filter by source"
+                  >
+                    <option value="all">All sources</option>
+                    <option value="server">Server</option>
+                    <option value="web">Web</option>
+                    <option value="android">Android</option>
+                    <option value="worker">Worker</option>
+                  </select>
+                  <Segmented
+                    value={errStatus}
+                    onChange={setErrStatus}
+                    options={[
+                      { id: "open", label: "Open" },
+                      { id: "investigating", label: "Investigating" },
+                      { id: "resolved", label: "Resolved" },
+                      { id: "ignored", label: "Ignored" },
+                      { id: "all", label: "All" },
+                    ]}
+                  />
+                </Toolbar>
+
+                <div className="divide-y divide-border p-3.5 space-y-2.5">
+                  {errList.length === 0 ? (
+                    <EmptyState icon={<CheckCircle2 size={20} />} label="No runtime error captures match these filters" hint="Also inspect All Period HTTP Errors for aggregated 4xx/5xx telemetry." />
+                  ) : (
+                    errList.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => { setSelectedErr(item); setResolutionNote(item.resolution_note || ""); }}
+                        className="w-full text-left rounded-xl border border-border bg-surface p-3.5 transition-colors hover:border-rose-300 hover:bg-rose-50/20 cursor-pointer"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Chip tone={item.level === "fatal" ? "danger" : item.level === "error" ? "warn" : "info"}>
+                              {item.level.toUpperCase()}
+                            </Chip>
+                            <Chip tone="neutral">{item.source.toUpperCase()}</Chip>
+                            <StatusChip status={item.status} />
+                            <span className="font-mono text-xs font-bold text-primary">{item.error_name}</span>
+                            {item.http_status ? (
+                              <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-800">
+                                HTTP {item.http_status}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="rounded-lg bg-amber-100 px-2 py-0.5 font-bold text-amber-900">
+                              ×{item.occurrences}
+                            </span>
+                            <span className="text-primary-muted">{relTime(item.last_seen_at)}</span>
+                          </div>
+                        </div>
+
+                        <p className="mt-1.5 text-[13px] font-semibold text-primary break-words">{item.message}</p>
+
+                        <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+                          <span className="font-bold">Why it happened: </span>
+                          <span>{item.root_cause}</span>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-primary-muted">
+                          {(item.http_method || item.http_path) && (
+                            <span className="font-mono">{[item.http_method, item.http_path].filter(Boolean).join(" ")}</span>
+                          )}
+                          {(item.user_email || item.user_name || item.uid) && (
+                            <span>User: {item.user_name || item.user_email || item.uid}</span>
+                          )}
+                          {(item.platform || item.app_version) && (
+                            <span>Client: {[item.platform, item.app_version ? `v${item.app_version}` : null].filter(Boolean).join(" ")}</span>
+                          )}
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </Panel>
+            </>
+          )}
         </div>
       )}
 

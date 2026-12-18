@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "이 기간에 아직 순위에 오른 커플이 없습니다.",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "점수 규칙",
+    "couplesCountLabel": "커플"
   },
   "storyEditor": {
     "playPreview": "Play preview",

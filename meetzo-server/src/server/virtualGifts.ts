@@ -506,7 +506,7 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
         UNION ALL
         SELECT requester_uid, NULL FROM friend_connections WHERE addressee_uid = ? AND status = 'accepted'
       )
-      SELECT p.uid, p.full_name AS name, MAX(connected.match_id) AS matchId
+      SELECT p.uid, p.full_name AS name, p.photos, MAX(connected.match_id) AS matchId
       FROM connected JOIN profiles p ON p.uid = connected.uid
       WHERE p.uid != ? AND COALESCE(p.incognito, 0) = 0 AND COALESCE(p.moderation_status, 'clear') != 'banned'
         AND NOT EXISTS (
@@ -514,8 +514,16 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
                                       OR (b.blocker_uid = p.uid AND b.blocked_uid = ?)
         )
       GROUP BY p.uid ORDER BY p.full_name COLLATE NOCASE, p.uid
-    `).bind(uid, uid, uid, uid, uid, uid).all<{ uid: string; name: string | null; matchId: string | null }>();
-    return json(c, { recipients: rows.results ?? [] });
+    `).bind(uid, uid, uid, uid, uid, uid).all<{ uid: string; name: string | null; photos: string | null; matchId: string | null }>();
+    const recipients = (rows.results ?? []).map((r) => {
+      let photo: string | null = null;
+      try {
+        const arr = JSON.parse(r.photos || "[]");
+        if (Array.isArray(arr) && typeof arr[0] === "string") photo = arr[0];
+      } catch { /* ignore */ }
+      return { uid: r.uid, name: r.name, matchId: r.matchId, photo };
+    });
+    return json(c, { recipients });
   });
 
   // Get gift inventory

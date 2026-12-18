@@ -3,6 +3,7 @@ package online.meetzo.app.ui.screens.ecosystem
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -27,6 +28,7 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.HeroStat
+import online.meetzo.app.ui.components.MeetzoUserAvatar
 import online.meetzo.app.ui.components.PremiumHeroBanner
 import online.meetzo.app.ui.components.PremiumNoticeBanner
 import online.meetzo.app.ui.theme.*
@@ -323,7 +325,7 @@ fun PurchasesScreen(onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReferralScreen(onBack: () -> Unit) {
+fun ReferralScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
     val vm: BillingGiftsViewModel = hiltViewModel()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -476,8 +478,16 @@ fun ReferralScreen(onBack: () -> Unit) {
                     "rejected" -> MaterialTheme.colorScheme.error
                     else -> MeetzoGoldDark
                 }
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .let { mod ->
+                            val uid = inv.referredUid?.takeIf { it.isNotBlank() }
+                            if (uid != null) mod.clickable { onOpenProfile(uid) } else mod
+                        }
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MeetzoUserAvatar(photoUrl = inv.photo, name = inv.displayName, size = 38.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(inv.displayName, fontWeight = FontWeight.SemiBold)
                             if (!inv.reason.isNullOrBlank()) {
@@ -647,6 +657,9 @@ fun GiftsScreen(
                                 FilterChip(
                                     selected = target == member.uid,
                                     onClick = { recipientUid = member.uid; sendError = null },
+                                    leadingIcon = {
+                                        MeetzoUserAvatar(photoUrl = member.photo, name = member.name ?: member.uid, size = 24.dp)
+                                    },
                                     label = { Text(member.name?.takeIf { it.isNotBlank() } ?: member.uid) },
                                     enabled = !sending,
                                     modifier = Modifier.fillMaxWidth()

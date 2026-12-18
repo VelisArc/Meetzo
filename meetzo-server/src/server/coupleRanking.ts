@@ -7,11 +7,35 @@ type Ctx = Context<{ Variables: AppVariables }>;
 const periods = { week: 7, month: 30, year: 365 } as const;
 type Rank = {
   id: string; score: number; own: number; sharing: number; shared_days: number;
+  other_matches: number; other_friends: number;
   first_uid: string; second_uid: string; first_name: string; second_name: string;
+  first_photos: string | null; second_photos: string | null;
+  first_verified: string | null; second_verified: string | null;
+  first_age: number | null; second_age: number | null;
   first_location: string | null; second_location: string | null;
   first_hidden: string | null; second_hidden: string | null;
   first_visible: number; second_visible: number;
 };
+
+function firstPhotoUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const hit = parsed.find((x): x is string => typeof x === "string" && x.trim().length > 0);
+      return hit ? hit.trim() : null;
+    }
+  } catch { /* fallback if plain url */ }
+  return raw.startsWith("http") || raw.startsWith("/") ? raw : null;
+}
+
+function coupleTier(rank: number, score: number): string {
+  if (rank === 1 || score >= 50) return "Royal Crown";
+  if (score >= 30) return "Diamond Duo";
+  if (score >= 18) return "Gold Flame";
+  if (score >= 10) return "Silver Spark";
+  return "Rising Couple";
+}
 
 export async function handleCoupleRanking(c: Ctx): Promise<Response> {
   const user = c.get("user");
@@ -79,8 +103,11 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
         )) AS other_chat_days
       FROM windows w
     )
-    SELECT m.id, m.own, m.sharing, m.first_uid, m.second_uid, m.shared_days,
+    SELECT m.id, m.own, m.sharing, m.first_uid, m.second_uid, m.shared_days, m.other_matches, m.other_friends,
       a.full_name AS first_name, b.full_name AS second_name,
+      a.photos AS first_photos, b.photos AS second_photos,
+      a.verified AS first_verified, b.verified AS second_verified,
+      a.age AS first_age, b.age AS second_age,
       a.location AS first_location, b.location AS second_location,
       pa.location_visibility AS first_hidden, pb.location_visibility AS second_hidden,
       (a.incognito = 0 AND a.moderation_status = 'clear') AS first_visible,
@@ -100,16 +127,40 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
   const memberships = await db.prepare(
     "SELECT space_id, share_profile FROM couple_ranking_opt_in WHERE uid = ?",
   ).bind(user.uid).all<{ space_id: string; share_profile: number }>();
-  const entries = (rows.results || []).map((row) => {
+  const entries = (rows.results || []).map((row, idx) => {
     const visible = row.sharing && row.first_visible && row.second_visible;
     const locations = visible
       ? [row.first_hidden !== "hidden" ? countryFromLocation(row.first_location) : "",
          row.second_hidden !== "hidden" ? countryFromLocation(row.second_location) : ""].filter(Boolean)
       : [];
+    const sharedDays = Number(row.shared_days || 0);
+    const loyaltyIndex = Math.min(100, Math.max(0, 60 + sharedDays * 5 - Number(row.other_matches || 0) * 15 - Number(row.other_friends || 0) * 10));
     return {
       alias: createHash("sha256").update(row.id).digest("hex").slice(0, 8).toUpperCase(),
-      score: row.score, own: Boolean(row.own), countries: [...new Set(locations)], daysTogether: Number(row.shared_days || 0),
-      profiles: visible ? [{ uid: row.first_uid, name: row.first_name }, { uid: row.second_uid, name: row.second_name }] : [],
+      score: row.score,
+      own: Boolean(row.own),
+      countries: [...new Set(locations)],
+      daysTogether: sharedDays,
+      loyaltyIndex,
+      tierHint: coupleTier(idx + 1, row.score),
+      profiles: visible
+        ? [
+            {
+              uid: row.first_uid,
+              name: row.first_name,
+              photo: firstPhotoUrl(row.first_photos),
+              verified: row.first_verified === "verified",
+              age: row.first_age ?? null,
+            },
+            {
+              uid: row.second_uid,
+              name: row.second_name,
+              photo: firstPhotoUrl(row.second_photos),
+              verified: row.second_verified === "verified",
+              age: row.second_age ?? null,
+            },
+          ]
+        : [],
     };
   });
   const countries = [...new Set(entries.flatMap((row) => row.countries))].sort();
@@ -119,7 +170,10 @@ export async function handleCoupleRanking(c: Ctx): Promise<Response> {
     joined: (memberships.results || []).map((row) => row.space_id),
     sharing: (memberships.results || []).filter((row) => row.share_profile).map((row) => row.space_id),
     countries, total: filtered.length,
-    entries: filtered.slice(offset, offset + 25).map((entry, index) => ({ ...entry, rank: offset + index + 1 })),
+    entries: filtered.slice(offset, offset + 25).map((entry, index) => {
+      const rank = offset + index + 1;
+      return { ...entry, rank, tier: coupleTier(rank, entry.score) };
+    }),
   });
 }
 

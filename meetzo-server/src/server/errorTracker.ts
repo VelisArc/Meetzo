@@ -68,8 +68,26 @@ export function inferRootCause(opts: {
   if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|AbortError/i.test(msg) || code === "ECONNREFUSED") {
     return `Upstream network or service dependency unreachable/timed out (${code || opts.errorName}).${loc}`;
   }
+  if (opts.httpStatus === 400 || opts.httpStatus === 422) {
+    return `Validation or malformed request parameters on ${opts.httpPath || "endpoint"}: ${msg.slice(0, 140)}${loc}`;
+  }
   if (/JWT|token|signature|Unauthorized/i.test(msg) || opts.httpStatus === 401) {
-    return `Authentication/session token validation failed or expired.${loc}`;
+    return `Unauthenticated or expired session/JWT token calling ${opts.httpPath || "protected endpoint"}.${loc}`;
+  }
+  if (opts.httpStatus === 403) {
+    return `Access denied (insufficient permission, suspended/pending-deletion account, or tier/feature gate) on ${opts.httpPath || "endpoint"}.${loc}`;
+  }
+  if (opts.httpStatus === 404) {
+    return `Missing endpoint route or requested record not found on ${opts.httpPath || "endpoint"}.${loc}`;
+  }
+  if (opts.httpStatus === 409) {
+    return `Conflict with existing state/duplicate entry on ${opts.httpPath || "endpoint"}: ${msg.slice(0, 120)}${loc}`;
+  }
+  if (opts.httpStatus === 413) {
+    return `Uploaded file or request payload exceeded server size limit on ${opts.httpPath || "endpoint"}.${loc}`;
+  }
+  if (opts.httpStatus === 429) {
+    return `Rate limit or daily/quota limit reached on ${opts.httpPath || "endpoint"}.${loc}`;
   }
   if (/RAZORPAY|FIREBASE|RESEND|INTERNAL_SECRET|JWT_SECRET/i.test(msg)) {
     return `Required external provider credential or environment configuration error.${loc}`;
@@ -232,6 +250,8 @@ export async function handleAdminGetErrors(c: AppContext): Promise<Response> {
   const level = (url.searchParams.get("level") || "all").trim();
   const q = (url.searchParams.get("q") || "").trim();
   const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit")) || 100));
+  const days = url.searchParams.get("days") === "30" ? 30 : 7;
+  const daysMod = `-${days} day`;
 
   const clauses: string[] = [];
   const params: unknown[] = [];
@@ -244,7 +264,15 @@ export async function handleAdminGetErrors(c: AppContext): Promise<Response> {
   }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
 
-  const [rowsRes, summaryRes, bySourceRes, topPathsRes] = await Promise.all([
+  const trafficClauses: string[] = ["status >= 400", "datetime(created_at) >= datetime('now', ?)"];
+  const trafficParams: unknown[] = [daysMod];
+  if (q) {
+    trafficClauses.push("(path LIKE ? OR method LIKE ? OR CAST(status AS TEXT) = ?)");
+    trafficParams.push(`%${q}%`, `%${q.toUpperCase()}%`, q);
+  }
+  const trafficWhere = `WHERE ${trafficClauses.join(" AND ")}`;
+
+  const [rowsRes, summaryRes, bySourceRes, topPathsRes, trafficSumRes, trafficByStatusRes, trafficRowsRes] = await Promise.all([
     db.prepare(`
       SELECT e.*, p.full_name AS user_name, p.email AS user_email
       FROM error_events e
@@ -277,7 +305,61 @@ export async function handleAdminGetErrors(c: AppContext): Promise<Response> {
       ORDER BY occurrences DESC
       LIMIT 10
     `).all<Record<string, unknown>>(),
+    db.prepare(`
+      SELECT
+        COUNT(*) AS totalErrors,
+        COALESCE(SUM(CASE WHEN status >= 400 AND status < 500 THEN 1 ELSE 0 END), 0) AS errors4xx,
+        COALESCE(SUM(CASE WHEN status >= 500 THEN 1 ELSE 0 END), 0) AS errors5xx
+      FROM traffic_log
+      WHERE status >= 400 AND datetime(created_at) >= datetime('now', ?)
+    `).bind(daysMod).first<Record<string, unknown>>().catch(() => null),
+    db.prepare(`
+      SELECT status, COUNT(*) AS hits
+      FROM traffic_log
+      WHERE status >= 400 AND datetime(created_at) >= datetime('now', ?)
+      GROUP BY status
+      ORDER BY hits DESC
+      LIMIT 20
+    `).bind(daysMod).all<Record<string, unknown>>().catch(() => ({ results: [] })),
+    db.prepare(`
+      SELECT
+        method,
+        path,
+        status,
+        COUNT(*) AS hits,
+        ROUND(COALESCE(AVG(ms), 0), 1) AS avgMs,
+        MAX(ms) AS maxMs,
+        MIN(created_at) AS firstSeenAt,
+        MAX(created_at) AS lastSeenAt
+      FROM traffic_log
+      ${trafficWhere}
+      GROUP BY method, path, status
+      ORDER BY hits DESC, datetime(MAX(created_at)) DESC
+      LIMIT 200
+    `).bind(...trafficParams).all<Record<string, unknown>>().catch(() => ({ results: [] })),
   ]);
+
+  const trafficErrors = (trafficRowsRes.results || []).map((row) => {
+    const httpStatus = Number(row.status) || 500;
+    const httpMethod = String(row.method || "GET");
+    const httpPath = String(row.path || "/");
+    return {
+      method: httpMethod,
+      path: httpPath,
+      status: httpStatus,
+      hits: Number(row.hits || 0),
+      avgMs: Number(row.avgMs || 0),
+      maxMs: Number(row.maxMs || 0),
+      firstSeenAt: String(row.firstSeenAt || ""),
+      lastSeenAt: String(row.lastSeenAt || ""),
+      rootCause: inferRootCause({
+        message: `HTTP ${httpStatus} returned by ${httpMethod} ${httpPath}`,
+        errorName: `HTTP_${httpStatus}`,
+        httpStatus,
+        httpPath,
+      }),
+    };
+  });
 
   return c.json({
     errors: (rowsRes.results || []).map((row) => ({
@@ -295,6 +377,18 @@ export async function handleAdminGetErrors(c: AppContext): Promise<Response> {
     },
     bySource: bySourceRes.results || [],
     topPaths: topPathsRes.results || [],
+    trafficSummary: {
+      days,
+      totalErrors: Number(trafficSumRes?.totalErrors || 0),
+      errors4xx: Number(trafficSumRes?.errors4xx || 0),
+      errors5xx: Number(trafficSumRes?.errors5xx || 0),
+      uniqueEndpoints: trafficErrors.length,
+    },
+    trafficByStatus: (trafficByStatusRes.results || []).map((r) => ({
+      status: Number(r.status || 0),
+      hits: Number(r.hits || 0),
+    })),
+    trafficErrors,
   }, 200, corsHeaders(origin));
 }
 

@@ -22,7 +22,9 @@
     "loading": "Loading rankings…",
     "empty": "इस अवधि में अभी कोई योग्य जोड़ी नहीं है।",
     "you": "Your couple",
-    "alias": "Couple {code}"
+    "alias": "Couple {code}",
+    "scoringGuideBtn": "रैंकिंग नियम",
+    "couplesCountLabel": "जोड़े"
   },
   "storyEditor": {
     "playPreview": "Play preview",

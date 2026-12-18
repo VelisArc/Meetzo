@@ -1641,19 +1641,36 @@ interface MemberRowProps {
 }
 
 function MemberRow({ member, currentUserMember, isAdmin, isOwner, groupId: _groupId }: MemberRowProps) {
+  const router = useRouter();
   const roleInfo = ROLE_BADGES[member.role];
   const RoleIcon = roleInfo.icon;
   const isCurrentUser = member.uid === currentUserMember?.uid;
   const canManage = isAdmin && member.role !== "owner" && (isOwner || ROLE_BADGES[currentUserMember?.role || "member"].color !== ROLE_BADGES.member.color);
+  const meta = member as unknown as { photo?: string | null; fullName?: string | null };
 
   return (
     <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-primary/10">
-      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-        <User className="h-5 w-5 text-primary" />
-      </div>
+      <button
+        type="button"
+        onClick={() => router.push({ pathname: "/", query: { profile: member.uid } })}
+        className="w-10 h-10 rounded-full bg-primary/10 overflow-hidden flex items-center justify-center flex-shrink-0 hover:ring-2 hover:ring-primary/30 cursor-pointer"
+      >
+        {meta.photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={meta.photo} alt={meta.fullName || member.uid} className="w-full h-full object-cover" />
+        ) : (
+          <User className="h-5 w-5 text-primary" />
+        )}
+      </button>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-medium text-primary truncate">User {member.uid.slice(0, 8)}</span>
+          <button
+            type="button"
+            onClick={() => router.push({ pathname: "/", query: { profile: member.uid } })}
+            className="font-medium text-primary truncate hover:underline cursor-pointer"
+          >
+            {meta.fullName || `User ${member.uid.slice(0, 8)}`}
+          </button>
           <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${roleInfo.color}`}>
             <RoleIcon className="h-3 w-3" />
             {roleInfo.label}

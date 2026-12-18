@@ -7,8 +7,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
 import retrofit2.Response
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Headers
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -39,8 +41,16 @@ interface AdminApiService {
     @Headers("Content-Type: application/json")
     suspend fun getObservabilityErrors(
         @Query("status") status: String = "open",
+        @Query("days") days: Int = 7,
         @Query("limit") limit: Int = 30
     ): Response<AdminErrorMonitorResponse>
+
+    @DELETE("api/admin/user/{uid}")
+    @Headers("Content-Type: application/json")
+    suspend fun deleteAdminUser(
+        @Path("uid") uid: String,
+        @Query("mode") mode: String = "permanent"
+    ): Response<OkResponse>
 
     @GET("api/admin/ecosystem/overview")
     @Headers("Content-Type: application/json")
@@ -117,7 +127,29 @@ data class AdminErrorEventItem(
 )
 
 @Serializable
+data class AdminTrafficErrorSummary(
+    @SerialName("days") val days: Int = 7,
+    @SerialName("totalErrors") val totalErrors: Int = 0,
+    @SerialName("errors4xx") val errors4xx: Int = 0,
+    @SerialName("errors5xx") val errors5xx: Int = 0,
+    @SerialName("uniqueEndpoints") val uniqueEndpoints: Int = 0
+)
+
+@Serializable
+data class AdminTrafficErrorItem(
+    @SerialName("method") val method: String = "GET",
+    @SerialName("path") val path: String = "",
+    @SerialName("status") val status: Int = 500,
+    @SerialName("hits") val hits: Int = 0,
+    @SerialName("avgMs") val avgMs: Double = 0.0,
+    @SerialName("lastSeenAt") val lastSeenAt: String = "",
+    @SerialName("rootCause") val rootCause: String = ""
+)
+
+@Serializable
 data class AdminErrorMonitorResponse(
     @SerialName("errors") val errors: List<AdminErrorEventItem> = emptyList(),
-    @SerialName("summary") val summary: AdminErrorSummary = AdminErrorSummary()
+    @SerialName("summary") val summary: AdminErrorSummary = AdminErrorSummary(),
+    @SerialName("trafficSummary") val trafficSummary: AdminTrafficErrorSummary = AdminTrafficErrorSummary(),
+    @SerialName("trafficErrors") val trafficErrors: List<AdminTrafficErrorItem> = emptyList()
 )
