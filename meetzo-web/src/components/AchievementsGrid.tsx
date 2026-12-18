@@ -6,6 +6,7 @@ import { Award, CheckCircle, Clock as _Clock, User, Heart, MessageCircle, Star, 
 
 interface AchievementsGridProps {
   claimedIds?: string[];
+  disabled?: boolean;
   onClaim?: (achievement: string) => Promise<{ claimed?: boolean; points?: number; reason?: string } | void> | void;
 }
 
@@ -62,7 +63,7 @@ const ACHIEVEMENTS = [
   },
 ];
 
-export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridProps) {
+export function AchievementsGrid({ claimedIds = [], disabled = false, onClaim }: AchievementsGridProps) {
   const t = useTranslations("gamification");
   const [claiming, setClaiming] = useState<string | null>(null);
   const [localClaimed, setLocalClaimed] = useState<string[]>([]);
@@ -132,7 +133,7 @@ export function AchievementsGrid({ claimedIds = [], onClaim }: AchievementsGridP
                     </span>
                     <button
                       onClick={() => void handleClaim(achievement.id)}
-                      disabled={isClaiming || isClaimed}
+                      disabled={disabled || isClaiming || isClaimed}
                       className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors ${
                         isClaiming
                           ? "bg-gray-100 text-gray-400 cursor-not-allowed"

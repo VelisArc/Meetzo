@@ -8,13 +8,14 @@ import { revokeLiveSessions } from "./chat.js";
 import { accountAllowsSession, accountPendingDeletion, accountRestricted, readSessionAccount } from "./accountAccess.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
-import { sendWelcomeTrialNotification } from "./referral.js";
 import { createNotification } from "./notifications.js";
 import { executePermanentAccountDeletion } from "./api.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 import { getSettingsSection, type BusinessSettings } from "./adminEcosystem.js";
 import { renderMeetzoEmailHtml } from "./emailTemplate.js";
+import { runWithAdminApiKey } from "./adminKeyContext.js";
+import { authenticateAdminApiKeyRequest, recordAdminApiKeyRequest } from "./adminApiKeys.js";
 import {
   consumeTwoFactorChallenge,
   createTwoFactorChallenge,
@@ -403,6 +404,33 @@ async function issueSession(c: AppContext, profile: Record<string, any>): Promis
 
 /** Verify a JWT bearer token or cookie for routes that require authentication. */
 export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
+  // A route-level `requireUser` nested behind the global one must not
+  // re-authenticate (or re-record usage for) an already-authenticated admin key.
+  if (c.get("adminApiKey")) {
+    await next();
+    return;
+  }
+
+  // Admin console API keys (`mz_adm_...`) authenticate via Authorization bearer
+  // or `X-API-Key` and take precedence over any session credential on the
+  // request. The key's effective role is visible to every admin guard through
+  // AsyncLocalStorage for the duration of the downstream chain.
+  const adminKeyResult = await authenticateAdminApiKeyRequest(c);
+  if (adminKeyResult instanceof Response) return adminKeyResult;
+  if (adminKeyResult) {
+    const { context } = adminKeyResult;
+    c.set("user", { uid: context.ownerUid, email: context.ownerEmail, provider: "admin_api_key" });
+    c.set("adminApiKey", context);
+    try {
+      await runWithAdminApiKey(context, async () => {
+        await next();
+      });
+    } finally {
+      await recordAdminApiKeyRequest(c, context);
+    }
+    return;
+  }
+
   const token = sessionToken(c);
   const payload = token && token.length <= 8192 ? await verifyAccessToken(token) : null;
   if (payload) {
@@ -676,9 +704,7 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
       .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
       .bind(email)
       .first<Record<string, any>>();
-    if (isNewUser && profile?.uid) {
-      void sendWelcomeTrialNotification(String(profile.uid));
-    }
+    void isNewUser;
   } else if (passwordHash) {
     // Signing in with an OTP is also a trusted recovery channel: a user who
     // controls the mailbox may set or replace their password here.
@@ -1056,11 +1082,6 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
     } catch { /* ignored */ }
   }
 
-  const createdMs = Date.parse(String(profile?.created_at || ""));
-  if (Number.isFinite(createdMs) && Date.now() - createdMs < 7 * 86_400_000) {
-    void sendWelcomeTrialNotification(user.uid);
-  }
-
   return c.json(
     {
       user: {
@@ -1295,9 +1316,7 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
        WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
     ).bind(uid, email, name, photos, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email).run();
     profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
-    if (Number(ins.meta?.changes ?? 0) === 1 && profile?.uid) {
-      void sendWelcomeTrialNotification(String(profile.uid));
-    }
+    void ins;
   } else if (profile.provider !== "google") {
     // Link the existing email account to Google without changing its uid.
     await db.prepare("UPDATE profiles SET provider = 'google', updated_at = ? WHERE uid = ?").bind(now, profile.uid).run();
@@ -1654,9 +1673,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
         .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
         .bind(googleEmail)
         .first<Record<string, any>>();
-      if (Number(ins.meta?.changes ?? 0) === 1 && profile?.uid) {
-        void sendWelcomeTrialNotification(String(profile.uid));
-      }
+      void ins;
     }
 
     if (!profile?.uid) return fail("google_failed");

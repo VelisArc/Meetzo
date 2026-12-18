@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,7 @@ import online.meetzo.app.ui.theme.*
 import online.meetzo.app.utils.GeoLocationResult
 import online.meetzo.app.utils.LocationHelper
 import online.meetzo.app.viewmodel.MatchViewModel
+import online.meetzo.app.viewmodel.UserViewModel
 import online.meetzo.app.viewmodel.WellnessSafetyViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -861,9 +863,13 @@ fun TrustedContactsScreen(
 @Composable
 fun GamificationScreen(
     onBack: () -> Unit,
-    onOpenProfile: (String) -> Unit = {}
+    onOpenProfile: (String) -> Unit = {},
+    onCompleteSetup: () -> Unit = {}
 ) {
     val vm: WellnessSafetyViewModel = hiltViewModel()
+    val userViewModel: UserViewModel = hiltViewModel()
+    val myProfile by userViewModel.myProfile.observeAsState()
+    val isBrowseOnly = myProfile != null && myProfile?.hasCompletedOnboarding != true
     val scope = rememberCoroutineScope()
     var activeTab by remember { mutableIntStateOf(0) } // 0: Overview, 1: Quests, 2: Leaderboard, 3: Shop & Badges
     var dashboard by remember { mutableStateOf<GamificationDashboardResponse?>(null) }
@@ -928,7 +934,10 @@ fun GamificationScreen(
         }
     }
 
-    LaunchedEffect(Unit) { loadAll() }
+    LaunchedEffect(Unit) {
+        userViewModel.loadMyProfile()
+        loadAll()
+    }
 
     Scaffold(
         topBar = {
@@ -956,6 +965,10 @@ fun GamificationScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (isBrowseOnly) {
+                        item { BrowseOnlySetupBanner(onCompleteSetup = onCompleteSetup) }
+                    }
+
                     notice?.let { msg ->
                         item { PremiumNoticeBanner(message = msg, isError = isError, onDismiss = { notice = null }) }
                     }
@@ -980,6 +993,10 @@ fun GamificationScreen(
                                         AnimatedXpBar(label = "Level XP Progress", current = xp, target = nextXp)
                                         Button(
                                             onClick = {
+                                                if (isBrowseOnly) {
+                                                    onCompleteSetup()
+                                                    return@Button
+                                                }
                                                 scope.launch {
                                                     vm.claimDailyBonus().onSuccess {
                                                         isError = false
@@ -991,7 +1008,7 @@ fun GamificationScreen(
                                                     }
                                                 }
                                             },
-                                            enabled = !d.effectiveDailyClaimed,
+                                            enabled = !isBrowseOnly && !d.effectiveDailyClaimed,
                                             modifier = Modifier.fillMaxWidth(),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
@@ -1030,9 +1047,12 @@ fun GamificationScreen(
                                                 rank = e.rank.coerceAtLeast(1),
                                                 title = e.fullName.ifBlank { "Member" },
                                                 subtitle = "Level ${e.level.coerceAtLeast(1)}",
-                                                metric = if (e.score > 0) "${e.score} pts" else "Lv ${e.level.coerceAtLeast(1)}"
+                                                metric = if (e.score > 0) "${e.score} pts" else "Lv ${e.level.coerceAtLeast(1)}",
+                                                uid = e.uid,
+                                                avatarUrl = e.avatarUrl
                                             )
-                                        }
+                                        },
+                                        onEntryClick = { pod -> if (pod.uid.isNotBlank()) onOpenProfile(pod.uid) }
                                     )
                                 }
                             }
@@ -1044,6 +1064,10 @@ fun GamificationScreen(
                             }
                             items(challenges.take(3), key = { it.id }) { ch ->
                                 QuestRowCard(ch, onClaim = {
+                                    if (isBrowseOnly) {
+                                        onCompleteSetup()
+                                        return@QuestRowCard
+                                    }
                                     scope.launch {
                                         vm.claimChallenge(ch.id)
                                             .onSuccess { isError = false; notice = "Claimed +${ch.resolvedCoinReward} coins!"; loadAll() }
@@ -1066,6 +1090,10 @@ fun GamificationScreen(
                             } else {
                                 items(challenges, key = { it.id }) { ch ->
                                     QuestRowCard(ch, onClaim = {
+                                        if (isBrowseOnly) {
+                                            onCompleteSetup()
+                                            return@QuestRowCard
+                                        }
                                         scope.launch {
                                             vm.claimChallenge(ch.id)
                                                 .onSuccess { isError = false; notice = "Claimed +${ch.resolvedCoinReward} coins!"; loadAll() }
@@ -1201,8 +1229,12 @@ fun GamificationScreen(
                                                 }
                                             }
                                             Button(
-                                                enabled = !limitReached && pendingPurchase == null && cPrice > 0,
+                                                enabled = !isBrowseOnly && !limitReached && pendingPurchase == null && cPrice > 0,
                                                 onClick = {
+                                                    if (isBrowseOnly) {
+                                                        onCompleteSetup()
+                                                        return@Button
+                                                    }
                                                     pendingPurchase = item.id
                                                     scope.launch {
                                                         try {
@@ -1269,8 +1301,12 @@ fun GamificationScreen(
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Text(costs.ifBlank { "Free" }, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = MeetzoGoldDark)
                                             Button(
-                                                enabled = !reward.claimed && !soldOut && pendingPurchase == null,
+                                                enabled = !isBrowseOnly && !reward.claimed && !soldOut && pendingPurchase == null,
                                                 onClick = {
+                                                    if (isBrowseOnly) {
+                                                        onCompleteSetup()
+                                                        return@Button
+                                                    }
                                                     pendingPurchase = reward.id
                                                     scope.launch {
                                                         try {
@@ -1394,8 +1430,11 @@ private fun QuestRowCard(ch: ChallengeDto, onClaim: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun LoyaltyScreen(onBack: () -> Unit) {
+fun LoyaltyScreen(onBack: () -> Unit, onCompleteSetup: () -> Unit = {}) {
     val vm: WellnessSafetyViewModel = hiltViewModel()
+    val userViewModel: UserViewModel = hiltViewModel()
+    val myProfile by userViewModel.myProfile.observeAsState()
+    val isBrowseOnly = myProfile != null && myProfile?.hasCompletedOnboarding != true
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<LoyaltyStatusResponse?>(null) }
     var transactions by remember { mutableStateOf<List<LoyaltyTransactionDto>>(emptyList()) }
@@ -1415,7 +1454,10 @@ fun LoyaltyScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) { loadAll() }
+    LaunchedEffect(Unit) {
+        userViewModel.loadMyProfile()
+        loadAll()
+    }
 
     Scaffold(
         topBar = {
@@ -1434,6 +1476,10 @@ fun LoyaltyScreen(onBack: () -> Unit) {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (isBrowseOnly) {
+                    item { BrowseOnlySetupBanner(onCompleteSetup = onCompleteSetup) }
+                }
+
                 notice?.let { msg -> item { PremiumNoticeBanner(message = msg, isError = isError, onDismiss = { notice = null }) } }
 
                 status?.let { st ->
@@ -1489,11 +1535,12 @@ fun LoyaltyScreen(onBack: () -> Unit) {
                                                     }
                                                 }
                                             },
-                                            enabled = !claimingDailyLogin && !st.dailyLoginClaimed,
+                                            enabled = !isBrowseOnly && !claimingDailyLogin && !st.dailyLoginClaimed,
                                             modifier = Modifier.weight(1f),
                                             colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
                                         ) { Text("Daily Check-in", fontWeight = FontWeight.Bold) }
                                         OutlinedButton(
+                                            enabled = !isBrowseOnly,
                                             onClick = {
                                                 scope.launch {
                                                     vm.claimAnniversaryGift()

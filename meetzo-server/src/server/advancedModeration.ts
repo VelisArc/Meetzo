@@ -8,6 +8,7 @@
 import crypto from "node:crypto";
 import { Hono, type Context } from "hono";
 import { getDB, json, err, requireInternal, type AppVariables } from "./env.js";
+import { getAdminRole } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
 import { revokeLiveSessions } from "./chat.js";
 
@@ -165,8 +166,8 @@ export async function handleModerationAction(c: AppContext): Promise<Response> {
 
   // Check if user is admin/moderator
   const db = getDB();
-  const roleRow = await db.prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(admin.uid).first<{ role: string }>();
-  const isAdmin = roleRow?.role === "owner" || roleRow?.role === "admin";
+  const role = await getAdminRole(admin.uid);
+  const isAdmin = role === "owner" || role === "admin";
 
   if (!isAdmin) return err("Admin/Moderator access required", 403);
 
@@ -268,8 +269,8 @@ export async function handleGetModerationActions(c: AppContext): Promise<Respons
   if (!admin) return err("Unauthorized", 401);
 
   const db = getDB();
-  const roleRow = await db.prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(admin.uid).first<{ role: string }>();
-  const isAdmin = roleRow?.role === "owner" || roleRow?.role === "admin" || roleRow?.role === "moderator";
+  const role = await getAdminRole(admin.uid);
+  const isAdmin = role === "owner" || role === "admin" || role === "moderator";
 
   if (!isAdmin) return err("Admin/Moderator access required", 403);
 

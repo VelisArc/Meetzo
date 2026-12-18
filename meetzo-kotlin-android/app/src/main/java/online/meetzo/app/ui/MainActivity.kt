@@ -461,7 +461,8 @@ class MainActivity : ComponentActivity() {
                         composable("referral") {
                             ReferralScreen(
                                 onBack = { navController.popBackStack() },
-                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") }
+                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") },
+                                onCompleteSetup = { navController.navigate("onboarding") }
                             )
                         }
                         composable(
@@ -538,14 +539,20 @@ class MainActivity : ComponentActivity() {
                         composable("gamification") {
                             GamificationScreen(
                                 onBack = { navController.popBackStack() },
-                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") }
+                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") },
+                                onCompleteSetup = { navController.navigate("onboarding") }
                             )
                         }
                         composable("virtual-events") { VirtualEventsScreen(navController = navController) }
                         composable("social-proof") { SocialProofScreen(navController = navController) }
                         composable("marketplace") { MarketplaceScreen(navController = navController) }
                         composable("ai-coach") { AiCoachScreen(navController = navController) }
-                        composable("loyalty") { LoyaltyScreen(onBack = { navController.popBackStack() }) }
+                        composable("loyalty") {
+                            LoyaltyScreen(
+                                onBack = { navController.popBackStack() },
+                                onCompleteSetup = { navController.navigate("onboarding") }
+                            )
+                        }
                         composable("privacy/controls") { PrivacyControlCenterScreen(onBack = { navController.popBackStack() }) }
                         composable("settings/data-export") { DataExportScreen(onBack = { navController.popBackStack() }) }
                         composable("settings/activity-log") { ActivityLogScreen(onBack = { navController.popBackStack() }) }

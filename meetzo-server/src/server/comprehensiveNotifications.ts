@@ -22,6 +22,7 @@
 import crypto from "node:crypto";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { getAdminRole } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
 import { dispatchPush } from "./pushDispatch.js";
 import { sendTransactionalEmail } from "./mailer.js";
@@ -1049,11 +1050,7 @@ function isTimeInRange(current: string, start: string, end: string): boolean {
 }
 
 async function checkAdmin(uid: string): Promise<boolean> {
-  const db = getDB();
-  const owners = new Set((process.env.ADMIN_UIDS || "").split(",").map(x => x.trim()).filter(Boolean));
-  if (owners.has(uid)) return true;
-  const row = await db.prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(uid).first<{ role: string }>();
-  return !!row;
+  return (await getAdminRole(uid)) !== null;
 }
 
 async function getUserEmail(uid: string): Promise<string> {

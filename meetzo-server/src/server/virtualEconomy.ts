@@ -14,6 +14,7 @@
 import { Context } from "hono";
 import { getDB, json, err, requireInternal } from "./env.js";
 import { requireAdminAccess } from "./adminAccess.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { nowIso } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
@@ -2015,6 +2016,7 @@ export function registerVirtualEconomyRoutes(app: {
   app.post("/api/economy/transfer", async (c) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+    if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
     
     const body = await c.req.json().catch(() => ({}));
     const { toUid, currencyId, amount, description, metadata } = body;
@@ -2033,6 +2035,7 @@ export function registerVirtualEconomyRoutes(app: {
   app.post("/api/economy/convert", async (c) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+    if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
     
     const body = await c.req.json().catch(() => ({}));
     const { fromCurrencyId, toCurrencyId, amount } = body;
@@ -2087,6 +2090,7 @@ export function registerVirtualEconomyRoutes(app: {
   app.post("/api/economy/gifts/:giftId/open", async (c) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+    if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
     
     const giftId = c.req.param("giftId");
     const result = await openGift(auth.uid, giftId);

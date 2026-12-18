@@ -48,6 +48,9 @@ export const PERMISSION_DEFINITIONS = [
   { key: "team.manage", label: "Grant / revoke access", group: "Access" },
   { key: "permissions.manage", label: "Change permission matrix", group: "Access" },
   { key: "audit.view", label: "View audit log", group: "Access" },
+  { key: "apiKeys.view", label: "View admin API keys", group: "Access" },
+  { key: "apiKeys.manage", label: "Create, rotate & revoke admin API keys", group: "Access" },
+  { key: "apiKeys.fullAccess", label: "Mint complete-access admin API keys", group: "Access" },
 
   { key: "governance.view", label: "View data governance & DSARs", group: "Governance" },
   { key: "governance.manage", label: "Manage DSARs, retention & legal holds", group: "Governance" },
@@ -73,7 +76,9 @@ function allPermissions(allowed: boolean): Record<string, boolean> {
 /** Built-in matrix. The owner is always full-access and is never overridable. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = {
   owner: allPermissions(true),
-  admin: allPermissions(true),
+  // Admins run every console surface except minting complete-access keys:
+  // those are owner-only so a delegated admin can never escalate to owner.
+  admin: { ...allPermissions(true), "apiKeys.fullAccess": false },
   manager: {
     ...allPermissions(false),
     "overview.view": true,

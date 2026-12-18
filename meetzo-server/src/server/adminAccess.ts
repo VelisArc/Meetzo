@@ -7,6 +7,7 @@
 import type { Context } from "hono";
 import { getDB } from "./env.js";
 import type { AppVariables } from "./env.js";
+import { getAdminApiKeyContextForUid } from "./adminKeyContext.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -94,27 +95,46 @@ const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
 };
 
 /**
- * Get the current user's admin role from session or database
+ * Uids configured through ADMIN_UIDS (or the public mirror) are console owners.
+ * Read on each call so tests and rotated deployments do not pin stale env.
  */
-export async function getAdminRole(uid: string): Promise<AdminRole | null> {
+export function configuredOwnerUids(): Set<string> {
+  return new Set(
+    (process.env.ADMIN_UIDS || process.env.NEXT_PUBLIC_ADMIN_UIDS || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+}
+
+/**
+ * The account's live admin role: env-configured owners first, then the
+ * `admin_roles` grant table. Returns null when the account holds no role.
+ */
+export async function getLiveAdminRole(uid: string): Promise<AdminRole | null> {
+  if (configuredOwnerUids().has(uid)) return "owner";
+
   const db = getDB();
-  
-  // Check admin_roles table first
   const roleRow = await db.prepare("SELECT role FROM admin_roles WHERE uid = ?")
     .bind(uid).first<{ role: string }>();
-  
-  if (roleRow) {
-    const role = roleRow.role as AdminRole;
-    if (Object.keys(ROLE_HIERARCHY).includes(role)) {
-      return role;
-    }
+  if (roleRow && Object.prototype.hasOwnProperty.call(ROLE_HIERARCHY, roleRow.role)) {
+    return roleRow.role as AdminRole;
   }
-  
-  // Check owner UIDS
-  const owners = new Set((process.env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean));
-  if (owners.has(uid)) return "owner";
-
   return null;
+}
+
+/**
+ * Get the current user's effective admin role for this request.
+ *
+ * Requests authenticated by an admin API key run inside the key's
+ * AsyncLocalStorage context, which caps the role to the key's effective role
+ * (min of the owner's live role and the key's declared role). Every other
+ * caller resolves the account's live role.
+ */
+export async function getAdminRole(uid: string): Promise<AdminRole | null> {
+  const keyContext = getAdminApiKeyContextForUid(uid);
+  if (keyContext) return keyContext.effectiveRole;
+  return getLiveAdminRole(uid);
 }
 
 /**

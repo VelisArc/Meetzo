@@ -479,3 +479,42 @@ fun PremiumEmptyState(
         }
     }
 }
+
+@Composable
+fun BrowseOnlySetupBanner(
+    modifier: Modifier = Modifier,
+    message: String = "View-only mode · Finish your profile setup to unlock rewards, claims & interactive actions.",
+    actionLabel: String = "Complete Setup",
+    onCompleteSetup: () -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFFFFBEB),
+        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(18.dp))
+            Text(
+                text = message,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF78350F),
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = onCompleteSetup,
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.height(32.dp)
+            ) {
+                Text(actionLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}

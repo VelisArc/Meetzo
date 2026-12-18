@@ -11,6 +11,7 @@ import {
   Gift,
   HeartPulse,
   Images,
+  KeyRound,
   LayoutDashboard,
   Lock,
   Mail,
@@ -86,6 +87,9 @@ export type PermissionKey =
   | "team.manage"
   | "permissions.manage"
   | "audit.view"
+  | "apiKeys.view"
+  | "apiKeys.manage"
+  | "apiKeys.fullAccess"
   | "governance.view"
   | "governance.manage"
   | "content.view"
@@ -116,6 +120,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": true, "payments.refund": true, "email.send": true, "email.templates": true,
     "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
     "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
+    "apiKeys.view": true, "apiKeys.manage": true, "apiKeys.fullAccess": true,
     "governance.view": true, "governance.manage": true, "content.view": true, "content.moderate": true,
     "observability.view": true, "observability.manage": true, "economy.view": true, "economy.manage": true,
     "ecosystem.view": true, "ecosystem.manage": true, "safety.manage": true,
@@ -127,6 +132,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": true, "payments.refund": true, "email.send": true, "email.templates": true,
     "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
     "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
+    "apiKeys.view": true, "apiKeys.manage": true, "apiKeys.fullAccess": false,
     "governance.view": true, "governance.manage": true, "content.view": true, "content.moderate": true,
     "observability.view": true, "observability.manage": true, "economy.view": true, "economy.manage": true,
     "ecosystem.view": true, "ecosystem.manage": true, "safety.manage": true,
@@ -138,6 +144,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": false, "payments.refund": false, "email.send": false, "email.templates": false,
     "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
     "team.view": true, "team.manage": false, "permissions.manage": false, "audit.view": false,
+    "apiKeys.view": false, "apiKeys.manage": false, "apiKeys.fullAccess": false,
     "governance.view": true, "governance.manage": false, "content.view": true, "content.moderate": true,
     "observability.view": true, "observability.manage": false, "economy.view": true, "economy.manage": false,
     "ecosystem.view": true, "ecosystem.manage": false, "safety.manage": true,
@@ -149,6 +156,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "payments.view": true, "payments.export": false, "payments.refund": false, "email.send": false, "email.templates": false,
     "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
     "team.view": false, "team.manage": false, "permissions.manage": false, "audit.view": false,
+    "apiKeys.view": false, "apiKeys.manage": false, "apiKeys.fullAccess": false,
     "governance.view": true, "governance.manage": false, "content.view": true, "content.moderate": false,
     "observability.view": true, "observability.manage": false, "economy.view": true, "economy.manage": false,
     "ecosystem.view": true, "ecosystem.manage": false, "safety.manage": false,
@@ -628,6 +636,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "audit", label: "Audit log", href: "/admin/audit", icon: ScrollText, permission: "audit.view", blurb: "Every action taken inside this console.", group: "Operations" },
   { id: "settings", label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.view", blurb: "Business rules, branding, plans and coupons.", group: "Configuration" },
   { id: "team", label: "Team & access", href: "/admin/team", icon: UserCog, permission: "team.view", blurb: "Who can open this console and what they can do.", group: "Configuration" },
+  { id: "api-keys", label: "API keys", href: "/admin/api-keys", icon: KeyRound, permission: "apiKeys.view", blurb: "Mint scoped or complete-access admin API keys, rotate, revoke and review usage.", group: "Configuration" },
   { id: "performance", label: "Performance", href: "/admin/analytics/performance-optimizer", icon: Gauge, permission: "analytics.view", blurb: "Cache, slow queries, jobs, budgets and capacity for the API.", group: "Operations" },
   { id: "moderation-metrics", label: "Moderation metrics", href: "/admin/analytics/moderation-dashboard", icon: ShieldAlert, permission: "reports.view", blurb: "Queue health: 30-day volume, SLA, severity mix and worker runs.", group: "Moderation" },
   { id: "experiments", label: "Experiments & flags", href: "/admin/analytics/ecosystem-hub", icon: Beaker, permission: "analytics.view", blurb: "Experiment results, flag evaluation and staged-rollout analytics.", group: "Overview" },

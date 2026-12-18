@@ -9,7 +9,8 @@ import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
 import { configuredFirebaseProjects } from "./firebase/firebaseAdmin.js";
-import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, getDB, type AppVariables } from "./server/env.js";
+import { initEnv, closeDB, requireInternal, isOriginAllowed, corsHeaders, ALLOWED_HEADERS, ALLOWED_METHODS, getDB, type AppVariables } from "./server/env.js";
+import { isProfileSetupComplete, profileIncompletePayload, isIncompleteProfileMutationAllowed } from "./server/accountAccess.js";
 import { refreshProfileStatsQuietly } from "./server/stats.js";
 import { trafficLogger, startMaintenance, stopMaintenance } from "./server/observe.js";
 import { startDateSafetyReminders, stopDateSafetyReminders } from "./server/dateSafetyReminders.js";
@@ -125,6 +126,7 @@ import { registerObservabilityRoutes } from "./server/observability.js";
 import { registerErrorTrackerRoutes, recordCapturedError } from "./server/errorTracker.js";
 import { registerFeatureFlagRoutes } from "./server/featureFlags.js";
 import { registerAdminEcosystemRoutes } from "./server/adminEcosystemRoutes.js";
+import { registerAdminApiKeysRoutes } from "./server/adminApiKeys.js";
 import { registerDataGovernanceRoutes } from "./server/dataGovernance.js";
 
 import {
@@ -475,6 +477,22 @@ app.use("/api/*", async (c, next) => {
   return requireUser(c, next);
 });
 
+// Enforce browse-only mode for members who signed up (e.g. via Gmail) without
+// finishing profile setup: safe reads & setup/account routes work, while all
+// rewards claims, economy, chat, swipes, and interactive mutations return 403.
+app.use("/api/*", async (c, next) => {
+  const auth = c.get("user");
+  if (
+    auth?.uid &&
+    !c.get("adminApiKey") &&
+    !isIncompleteProfileMutationAllowed(c.req.method, c.req.path) &&
+    !(await isProfileSetupComplete(auth.uid))
+  ) {
+    return c.json(profileIncompletePayload(), 403, corsHeaders(c.req.header("origin")));
+  }
+  return next();
+});
+
 // Auth routes
 app.post("/api/auth/email/send", handleEmailSend);
 app.post("/api/auth/email/verify", handleEmailVerify);
@@ -708,6 +726,7 @@ registerPresenceRoutes(app);
 // is owned by api.ts handleProfileCompleteness.
 registerFeatureFlagRoutes(app);
 registerAdminEcosystemRoutes(app);
+registerAdminApiKeysRoutes(app);
 
 // Data Governance & Compliance: consent history ledger, DSAR lifecycle,
 // retention policies, legal holds, processing register, compliance audit.

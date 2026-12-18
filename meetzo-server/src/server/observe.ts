@@ -406,6 +406,9 @@ export async function runRetentionSweep(db: D1DatabaseAdapter = getDB()): Promis
     db.prepare("DELETE FROM rate_limits WHERE CAST(window_start AS INTEGER) + window_seconds * 1000 < ?")
       .bind(Date.now()).run(),
   ]);
+  // Enforce the 90-day retention window on admin API key daily aggregates without
+  // failing minimal test schemas that have not migrated table 0152.
+  await db.prepare("DELETE FROM admin_api_key_usage_daily WHERE usage_date < date('now', '-90 days')").run().catch(() => {});
   const [traffic, logins, events, emails, rateLimits] = results;
   void emails;
   return {

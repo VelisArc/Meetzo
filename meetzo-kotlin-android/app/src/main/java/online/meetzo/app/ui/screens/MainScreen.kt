@@ -66,6 +66,7 @@ import online.meetzo.app.ads.AdsConsentManager
 import online.meetzo.app.ads.FreeUserBannerAd
 import online.meetzo.app.ui.components.AnnouncementBanner
 import online.meetzo.app.ui.components.AppFeaturesDrawer
+import online.meetzo.app.ui.components.BrowseOnlySetupBanner
 import online.meetzo.app.ui.components.FeedbackModalDialog
 import online.meetzo.app.ui.components.GlobalFilterSheet
 import online.meetzo.app.ui.components.MeetzoTopBar
@@ -129,6 +130,11 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
             ChatSocketManager.getInstance().connect(uid) {
                 SecureStorage.getInstanceOrNull()?.getAccessToken().orEmpty()
             }
+        }
+    }
+
+    LaunchedEffect(authUser?.uid, myProfile?.hasCompletedOnboarding) {
+        if (!authUser?.uid.isNullOrBlank() && myProfile?.hasCompletedOnboarding == true) {
             val prefs = AppPreferences(context)
             if (!prefs.trialCelebrated) {
                 userViewModel.getReferralProgram().onSuccess { stats ->
@@ -291,20 +297,28 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
                 }
             }
         ) { innerPadding ->
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (selectedTab) {
-                    0 -> DiscoveryScreen(
-                        navController = navController,
-                        onOpenFilters = { filterSheetOpen = true }
+                if (needsProfileSetup && selectedTab in 1..3) {
+                    BrowseOnlySetupBanner(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        onCompleteSetup = { navController.navigate("onboarding") }
                     )
-                    1 -> ActivityScreen(navController = navController)
-                    2 -> MomentsScreen(navController = navController)
-                    3 -> ChatListScreen(navController = navController)
-                    else -> ProfileScreen(navController = navController)
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (selectedTab) {
+                        0 -> DiscoveryScreen(
+                            navController = navController,
+                            onOpenFilters = { filterSheetOpen = true }
+                        )
+                        1 -> ActivityScreen(navController = navController)
+                        2 -> MomentsScreen(navController = navController)
+                        3 -> ChatListScreen(navController = navController)
+                        else -> ProfileScreen(navController = navController)
+                    }
                 }
             }
         }

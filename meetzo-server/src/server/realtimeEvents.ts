@@ -14,6 +14,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { createHash, randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { isAdminUser, requireAdminAccess } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -713,8 +714,7 @@ async function validateRoomAccess(uid: string, roomId: string, roomType: string)
       
     case "broadcast":
       // Admin broadcasts - check if user is admin
-      const admin = await db.prepare("SELECT 1 FROM admin_roles WHERE uid = ?").bind(uid).first();
-      return !!admin;
+      return isAdminUser(uid);
       
     case "support":
       // Support chat - allow all authenticated users
@@ -828,10 +828,8 @@ export function registerRealTimeEventRoutes(app: any): void {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     
-    // Admin only
-    const db = getDB();
-    const admin = await db.prepare("SELECT 1 FROM admin_roles WHERE uid = ?").bind(auth.uid).first();
-    if (!admin) return err("Admin access required", 403);
+    // Admin/manager only — read-only viewer sessions/keys cannot broadcast.
+    if (!(await requireAdminAccess(c, "admin"))) return err("Admin access required", 403);
     
     const body = await c.req.json();
     const { eventType, payload, roomId, targetUids } = body;

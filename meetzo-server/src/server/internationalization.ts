@@ -24,6 +24,7 @@
 import crypto from "node:crypto";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { getAdminRole } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
@@ -37,10 +38,9 @@ const safeJson = <T>(value: unknown, fallback: T): T => {
 };
 
 const adminRole = async (uid: string): Promise<"owner" | "admin" | "manager" | "viewer" | null> => {
-  const owners = new Set((process.env.ADMIN_UIDS || "").split(",").map(x => x.trim()).filter(Boolean));
-  if (owners.has(uid)) return "owner";
-  const row = await getDB().prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(uid).first<{ role: string }>();
-  return row?.role as "owner" | "admin" | "manager" | "viewer" | null;
+  const role = await getAdminRole(uid);
+  if (!role) return null;
+  return role === "moderator" ? "viewer" : role;
 };
 
 async function requireAdmin(c: Ctx, minRole: "owner" | "admin" | "manager" | "viewer" = "viewer"): Promise<{ uid: string; role: string } | null> {

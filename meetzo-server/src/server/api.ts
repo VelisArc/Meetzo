@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp, type D1DatabaseAdapter } from "./env.js";
+import { getAdminRole, configuredOwnerUids } from "./adminAccess.js";
 import { handleAccountExport } from "./accountExport.js";
 import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { deleteAccountMedia } from "./accountMedia.js";
@@ -20,6 +21,7 @@ import {
   maybeQualifyReferralsForUser,
   decideReferral,
   retainFraudSignalsOnDelete,
+  sendWelcomeTrialNotification,
 } from "./referral.js";
 import { rankCandidates, dataFloorAlpha, boostIsActive, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
 import { loadProfileStats, type ProfileStats } from "./stats.js";
@@ -762,6 +764,9 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     // referrer's month) without waiting for either side to reopen the card.
     if (bodyKeys.some((k) => ["full_name", "age", "gender", "photos"].includes(k))) {
       await maybeQualifyReferralsForUser(db, auth.uid);
+      if (await isProfileSetupComplete(auth.uid)) {
+        void sendWelcomeTrialNotification(auth.uid);
+      }
     }
     return saved ? json(mapProfileRow(saved, true), 200, origin) : err("Could not save profile", 500, origin);
   }
@@ -3936,6 +3941,9 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM safety_pattern_alerts WHERE target_uid = ? OR source_uid = ? OR assigned_moderator_uid = ?").bind(uid, uid, uid),
       db.prepare("DELETE FROM video_verifications WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM api_keys WHERE uid = ? OR user_id = ?").bind(uid, uid),
+      db.prepare("DELETE FROM admin_api_keys WHERE owner_uid = ?").bind(uid),
+      db.prepare("UPDATE admin_api_keys SET created_by = ? WHERE created_by = ?").bind(erasedUid, uid),
+      db.prepare("UPDATE admin_api_keys SET revoked_by = ? WHERE revoked_by = ?").bind(erasedUid, uid),
       db.prepare("DELETE FROM webhook_deliveries WHERE subscription_id IN (SELECT id FROM webhook_subscriptions WHERE uid = ?)").bind(uid),
       db.prepare("DELETE FROM webhook_subscriptions WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM third_party_integrations WHERE uid = ?").bind(uid),
@@ -4148,29 +4156,20 @@ export async function processDueAccountDeletions(nowMs = Date.now()): Promise<{ 
 // /api/admin/* (admin-only routes)
 // ---------------------------------------------------------------------------
 /**
- * Uids configured through ADMIN_UIDS are the console owners. The web client and
- * the Next.js admin probes already treat them as `owner`; the API used to
- * ignore the allowlist entirely, so the configured owner received 403 from
- * every `/api/admin/*` route.
+ * Uids configured through ADMIN_UIDS are the console owners. Read dynamically
+ * via `configuredOwnerUids()` from `adminAccess.ts` so rotated env/tests sync.
  */
-const OWNER_UIDS = new Set(
-  (process.env.ADMIN_UIDS || process.env.NEXT_PUBLIC_ADMIN_UIDS || "")
-    .split(",")
-    .map((uid) => uid.trim())
-    .filter(Boolean),
-);
 
 async function requireAdmin(c: AppContext): Promise<{ uid: string; role: string } | Response> {
   const auth = getAuthUser(c);
   if (!auth) return c.json({ error: "Unauthorized" }, 401);
 
-  if (OWNER_UIDS.has(auth.uid)) return { uid: auth.uid, role: "owner" };
+  // Resolves the live role for sessions and the key's effective role (live
+  // role capped by the key's declared role) for admin API key requests.
+  const role = await getAdminRole(auth.uid);
+  if (!role) return c.json({ error: "Forbidden" }, 403);
 
-  const db = getDB();
-  const adminRow = await db.prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(auth.uid).first<{ role: string }>();
-  if (!adminRow) return c.json({ error: "Forbidden" }, 403);
-
-  return { uid: auth.uid, role: adminRow.role };
+  return { uid: auth.uid, role };
 }
 
 /**
@@ -5576,7 +5575,7 @@ export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
 
   const uid = (c.req.param("uid") || "").trim();
   if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
-  if (OWNER_UIDS.has(uid)) {
+  if (configuredOwnerUids().has(uid)) {
     return c.json({ error: "Owner accounts configured via ADMIN_UIDS cannot be deleted." }, 403, corsHeaders(origin));
   }
   if (uid === result.uid) {
@@ -5712,7 +5711,7 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
       SELECT uid, role, email, granted_by, granted_at, updated_at
       FROM admin_roles ORDER BY granted_at
     `).all();
-    return c.json({ owners: [...OWNER_UIDS], members: rows.results || [] }, 200, corsHeaders(origin));
+    return c.json({ owners: [...configuredOwnerUids()], members: rows.results || [] }, 200, corsHeaders(origin));
   }
 
   if (method === "PUT") {
@@ -5722,7 +5721,7 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
     if (!uid || !["admin", "manager", "viewer"].includes(role)) {
       return c.json({ error: "uid and a valid role are required" }, 400, corsHeaders(origin));
     }
-    if (OWNER_UIDS.has(uid)) {
+    if (configuredOwnerUids().has(uid)) {
       return c.json({ error: "Owners are configured through ADMIN_UIDS" }, 400, corsHeaders(origin));
     }
     const account = await db.prepare("SELECT uid FROM profiles WHERE uid = ?").bind(uid).first();
@@ -5748,7 +5747,7 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
     const url = new URL(c.req.url);
     const uid = (url.searchParams.get("uid") || c.req.param("uid") || "").trim();
     if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
-    if (OWNER_UIDS.has(uid)) return c.json({ error: "Cannot remove an owner" }, 400, corsHeaders(origin));
+    if (configuredOwnerUids().has(uid)) return c.json({ error: "Cannot remove an owner" }, 400, corsHeaders(origin));
     await db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(uid).run();
     await recordAudit(db, {
       actorUid: result.uid, actorRole: result.role, action: "team.revoke",

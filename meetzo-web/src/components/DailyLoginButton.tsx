@@ -9,10 +9,11 @@ interface DailyLoginButtonProps {
   streak?: number;
   reward?: number;
   claimedToday?: boolean;
+  disabled?: boolean;
   onClaim: () => Promise<DailyLoginResponse>;
 }
 
-export function DailyLoginButton({ streak = 0, reward = 10, claimedToday = false, onClaim }: DailyLoginButtonProps) {
+export function DailyLoginButton({ streak = 0, reward = 10, claimedToday = false, disabled = false, onClaim }: DailyLoginButtonProps) {
   const t = useTranslations("gamification");
   const [isClaiming, setIsClaiming] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export function DailyLoginButton({ streak = 0, reward = 10, claimedToday = false
         {/* Claim Button */}
         <button
           onClick={() => void handleClaim()}
-          disabled={isClaiming || claimedToday}
+          disabled={disabled || isClaiming || claimedToday}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
             claimedToday
               ? "bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-300 cursor-default"

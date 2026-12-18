@@ -55,6 +55,7 @@ fun MomentsScreen(
     val ownUid = remember { SecureStorage.getInstanceOrNull()?.getUserId().orEmpty() }
     val ownProfile by userViewModel.myProfile.observeAsState()
     val isPremium = ownProfile?.isPremiumActive == true
+    val isBrowseOnly = ownProfile != null && ownProfile?.hasCompletedOnboarding != true
 
     val stories by viewModel.stories.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -143,6 +144,10 @@ fun MomentsScreen(
 
                     OutlinedButton(
                         onClick = {
+                            if (isBrowseOnly) {
+                                navController.navigate("onboarding")
+                                return@OutlinedButton
+                            }
                             scope.launch {
                                 viewModel.getCloseFriends().onSuccess { resp ->
                                     closeFriendCandidates = resp.candidates
@@ -163,7 +168,13 @@ fun MomentsScreen(
                     }
 
                     Button(
-                        onClick = { showStudio = true },
+                        onClick = {
+                            if (isBrowseOnly) {
+                                navController.navigate("onboarding")
+                            } else {
+                                showStudio = true
+                            }
+                        },
                         modifier = Modifier.height(34.dp),
                         shape = RoundedCornerShape(999.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)

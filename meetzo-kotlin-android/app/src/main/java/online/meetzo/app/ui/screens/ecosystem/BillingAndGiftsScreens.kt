@@ -27,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
+import online.meetzo.app.ui.components.BrowseOnlySetupBanner
 import online.meetzo.app.ui.components.HeroStat
 import online.meetzo.app.ui.components.MeetzoUserAvatar
 import online.meetzo.app.ui.components.PremiumHeroBanner
@@ -325,8 +326,15 @@ fun PurchasesScreen(onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReferralScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
+fun ReferralScreen(
+    onBack: () -> Unit,
+    onOpenProfile: (String) -> Unit = {},
+    onCompleteSetup: () -> Unit = {}
+) {
     val vm: BillingGiftsViewModel = hiltViewModel()
+    val userViewModel: UserViewModel = hiltViewModel()
+    val myProfile by userViewModel.myProfile.observeAsState()
+    val isBrowseOnly = myProfile != null && myProfile?.hasCompletedOnboarding != true
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var stats by remember { mutableStateOf<ReferralStatsResponse?>(null) }
@@ -341,7 +349,10 @@ fun ReferralScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
         }
     }
 
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(Unit) {
+        userViewModel.loadMyProfile()
+        reload()
+    }
 
     Scaffold(
         topBar = {
@@ -356,6 +367,9 @@ fun ReferralScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (isBrowseOnly) {
+                item { BrowseOnlySetupBanner(onCompleteSetup = onCompleteSetup) }
+            }
             item {
                 val code = program?.effectiveCode ?: stats?.effectiveCode.orEmpty()
                 val qualifiedCount = program?.effectiveQualifiedCount ?: stats?.effectiveQualified ?: 0
@@ -364,7 +378,7 @@ fun ReferralScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
                 val pendingCount = maxOf(program?.pending ?: 0, stats?.effectivePending ?: 0)
                 val trialActive = program?.isTrialActive == true
                 PremiumHeroBanner(
-                    title = code.ifBlank { "Generating…" },
+                    title = code.ifBlank { if (isBrowseOnly) "Complete Setup" else "Generating…" },
                     subtitle = if (trialActive) {
                         "Your $trialDays-day Premium referral trial is active! Enjoy full access across Meetzo."
                     } else {
@@ -381,6 +395,7 @@ fun ReferralScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
                         {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                 Button(
+                                    enabled = !isBrowseOnly,
                                     onClick = {
                                         val share = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"
@@ -456,7 +471,7 @@ fun ReferralScreen(onBack: () -> Unit, onOpenProfile: (String) -> Unit = {}) {
                                         reload()
                                     }.onFailure { notice = it.message ?: "Failed to apply code" }
                                 }
-                            }, enabled = applyCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Apply Code") }
+                            }, enabled = !isBrowseOnly && applyCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Apply Code") }
                         }
                     }
                 }

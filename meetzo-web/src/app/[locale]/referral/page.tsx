@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { useOnboarding } from "@/components/onboarding/OnboardingContext";
 import { useAppStore } from "@/lib/store";
 import {
   ArrowLeft, Check, Copy, Crown, Share2, ShieldCheck, Sparkles, UserPlus,
@@ -70,8 +71,10 @@ export default function ReferralPage() {
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("trial");
+  const td = useTranslations("discover");
   const tc = useTranslations("common");
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, needsOnboarding } = useAuth();
+  const { openOnboarding } = useOnboarding();
   const { profile, updateProfile } = useAppStore();
   const [program, setProgram] = useState<ReferralProgram | null>(null);
   const [loading, setLoading] = useState(true);
@@ -126,6 +129,7 @@ export default function ReferralPage() {
     : "";
 
   const share = async () => {
+    if (needsOnboarding) { openOnboarding(); return; }
     if (!code) return;
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
     const inviteUrl = new URL(`${siteUrl}/${locale}/referral`);
@@ -156,6 +160,7 @@ export default function ReferralPage() {
   };
 
   const apply = async () => {
+    if (needsOnboarding) { openOnboarding(); return; }
     if (!user || !applyInput.trim()) return;
     setApplyBusy(true);
     setApplyMsg(null);
@@ -206,6 +211,19 @@ export default function ReferralPage() {
           <ArrowLeft size={14} />
           {t("back")}
         </button>
+
+        {needsOnboarding && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-50 px-4 py-3 text-amber-950">
+            <p className="text-xs font-semibold">{td("browseOnlyBanner")}</p>
+            <button
+              type="button"
+              onClick={openOnboarding}
+              className="shrink-0 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
+            >
+              {td("completeProfileCta")}
+            </button>
+          </div>
+        )}
 
         {/* Hero */}
         <div className="relative overflow-hidden rounded-3xl bg-primary px-5 py-6 text-white">
@@ -280,7 +298,7 @@ export default function ReferralPage() {
           </div>
           <button
             onClick={() => void share()}
-            disabled={!code}
+            disabled={!code || needsOnboarding}
             className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-primary/90 disabled:opacity-40"
           >
             <Share2 size={15} />
@@ -312,7 +330,7 @@ export default function ReferralPage() {
               />
               <button
                 onClick={() => void apply()}
-                disabled={applyBusy || !applyInput.trim()}
+                disabled={applyBusy || !applyInput.trim() || needsOnboarding}
                 className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-40"
               >
                 {applyBusy ? tc("processing") : t("applyCode")}

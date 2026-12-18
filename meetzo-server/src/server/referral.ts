@@ -16,6 +16,7 @@ import {
   PREMIUM_WEEKLY_SUPER_LIKES,
 } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 
 /**
  * Referral trial — two verified friends unlock 7 days of Premium.
@@ -890,10 +891,13 @@ export async function handleReferralProgram(c: AppContext): Promise<Response> {
   if (!limited.allowed) return err("Too many requests. Please slow down.", 429, origin);
 
   await recordSignals(db, uid, c);
-  try {
-    await reconcileReferrer(db, uid);
-  } catch (error) {
-    console.warn("[referral] program reconcile failed:", error instanceof Error ? error.message : error);
+  const profileComplete = await isProfileSetupComplete(uid);
+  if (profileComplete) {
+    try {
+      await reconcileReferrer(db, uid);
+    } catch (error) {
+      console.warn("[referral] program reconcile failed:", error instanceof Error ? error.message : error);
+    }
   }
 
   const profile = await db.prepare(
@@ -901,9 +905,10 @@ export async function handleReferralProgram(c: AppContext): Promise<Response> {
   ).bind(uid).first<{ referral_code: string | null; plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
   if (!profile) return err("Profile not found", 404, origin);
 
-  const code = await ensuredReferralCode(db, uid, profile.referral_code);
+  const code = profileComplete ? await ensuredReferralCode(db, uid, profile.referral_code) : (profile.referral_code || null);
   const payload = await programPayload(db, uid);
   payload.code = code;
+  payload.profileComplete = profileComplete;
   // The premium page also needs to know whether the member is Premium for a
   // reason other than this trial (a paid term or an admin grant).
   payload.membership = {
@@ -920,6 +925,7 @@ export async function handleReferralTrialAck(c: AppContext): Promise<Response> {
   const uid = currentUid(c);
   if (!uid) return err("Unauthorized", 401, origin);
   if (!isAppRequest(c)) return err("Not found", 404, origin);
+  if (!(await isProfileSetupComplete(uid))) return c.json(profileIncompletePayload(), 403, corsHeaders(origin));
 
   const db = getDB();
   const limited = await checkRateLimit(db, `referral-ack:${uid}`, 20, 3600_000);
@@ -984,6 +990,7 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const uid = currentUid(c);
   if (!uid) return err("Unauthorized", 401, origin);
+  if (!(await isProfileSetupComplete(uid))) return c.json(profileIncompletePayload(), 403, corsHeaders(origin));
 
   const body = await c.req.json().catch(() => ({})) as { code?: string };
   const code = String(body.code || "").trim().toUpperCase();

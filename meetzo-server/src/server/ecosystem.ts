@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, err, type AppVariables } from "./env.js";
+import { getAdminRole } from "./adminAccess.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { sendTransactionalEmail } from "./mailer.js";
 import { notifyMessageRetentionChanged, revokeLiveSessions } from "./chat.js";
 import { countryFromLocation, nowIso } from "../shared/common.js";
@@ -52,10 +54,9 @@ async function featureEnabled(key: string, uid: string): Promise<boolean> {
 }
 
 async function adminRole(uid: string): Promise<Role | null> {
-  const owners = new Set((process.env.ADMIN_UIDS || process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((x) => x.trim()).filter(Boolean));
-  if (owners.has(uid)) return "owner";
-  const row = await getDB().prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(uid).first<{ role: Role }>();
-  return row?.role || null;
+  const role = await getAdminRole(uid);
+  if (!role) return null;
+  return role === "moderator" ? "viewer" : role;
 }
 
 async function requireAdmin(c: Ctx, mutate = false): Promise<{ uid: string; role: Role } | null> {
@@ -1542,6 +1543,7 @@ async function handleLoyaltyTransactions(c: Ctx): Promise<Response> {
 async function handleDailyLogin(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
   const result = await processDailyLogin(auth.uid);
   return json(c, result);
 }
@@ -1549,6 +1551,7 @@ async function handleDailyLogin(c: Ctx): Promise<Response> {
 async function handleClaimAchievement(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
   const body = await c.req.json().catch(() => ({})) as { achievement?: string };
   if (typeof body?.achievement !== "string" || !body.achievement) return err("achievement is required", 400);
   const result = await claimAchievementBonus(auth.uid, body.achievement);
@@ -1558,6 +1561,7 @@ async function handleClaimAchievement(c: Ctx): Promise<Response> {
 async function handleAnniversaryGift(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
   const result = await processAnniversaryGift(auth.uid);
   if (!result) return err("No anniversary gift available.", 404);
   return json(c, result);
@@ -1570,6 +1574,7 @@ async function handleAnniversaryGift(c: Ctx): Promise<Response> {
 async function handleMoodCheckin(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
   const db = getDB();
   const rl = await checkRateLimit(db, `mood:${auth.uid}`, 3, 3600);
   if (!rl.allowed) return err("Too many checkins. Try again later.", 429);

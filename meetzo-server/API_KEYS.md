@@ -1,5 +1,7 @@
 # Developer API keys
 
+> Admin console keys (`mz_adm_...`) are a separate platform for staff-only administration. See [ADMIN_API_KEYS.md](ADMIN_API_KEYS.md). The two key types never authenticate each other's routes.
+
 Members can create and revoke developer keys from **App features → Integrations → API keys**. Keys expire after one year by default and are shown only once. Select only the access the integration needs:
 
 - `profile:read` — the member's limited profile view.

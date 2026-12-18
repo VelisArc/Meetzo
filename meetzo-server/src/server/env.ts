@@ -5,6 +5,7 @@ import { createD1Database, type D1DatabaseAdapter } from "../db/d1.js";
 import { createR2Bucket } from "../storage/r2.js";
 import { config, ensureDataDirs } from "../config.js";
 import { safeEqual } from "../shared/common.js";
+import type { AdminApiKeyContext } from "./adminKeyContext.js";
 
 export type { D1DatabaseAdapter };
 
@@ -16,6 +17,8 @@ export interface AppVariables {
   INTERNAL_SECRET?: string;
   /** Set by the developer-platform API-key middleware. */
   apiKey?: APIKey | DeveloperApiKeyContext;
+  /** Set by `requireUser` when the request authenticated with an admin API key. */
+  adminApiKey?: AdminApiKeyContext;
   rateLimit?: RateLimitInfo;
 }
 
@@ -199,6 +202,8 @@ export const ALLOWED_HEADERS = [
   // their own; the server also checks account, mailbox and device history.
   "x-meetzo-platform",
   "x-meetzo-device-id",
+  // Admin console API keys (`mz_adm_...`); also accepted as a Bearer token.
+  "X-API-Key",
 ];
 
 export const ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];

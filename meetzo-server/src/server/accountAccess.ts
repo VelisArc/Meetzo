@@ -66,3 +66,60 @@ export function profileIncompletePayload() {
     requiresProfileSetup: true,
   };
 }
+
+const SAFE_READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
+  "/api/profile",
+  "/api/photo",
+  "/api/profile/voice-intro",
+  "/api/profile/verification",
+  "/api/account",
+  "/api/account/delete",
+  "/api/account/reactivate",
+  "/api/account/export",
+  "/api/privacy/control-center",
+  "/api/privacy/exports",
+  "/api/push/devices",
+  "/api/events",
+  "/api/errors/report",
+  "/api/login-log",
+  "/api/analytics/track",
+  "/api/analytics/events/batch",
+  "/api/appeal",
+  "/api/billing/webhook",
+  "/api/billing/revenuecat/webhook",
+  "/api/billing/validate-coupon",
+  "/api/telegram/webhook",
+  "/api/safety/trusted-contact/accept",
+  "/api/notifications/read-all",
+  "/api/notifications/delete-selected",
+  "/api/notifications/delete-all",
+]);
+
+const INCOMPLETE_PROFILE_ALLOWED_PREFIXES = [
+  "/api/auth/",
+  "/api/otp/",
+  "/api/account/export/",
+  "/api/governance/",
+  "/api/accessibility/",
+  "/api/push/devices/",
+  "/api/admin/",
+  "/api/internal/",
+  "/api/v1/",
+];
+
+/**
+ * While a signed-in member has not finished profile setup (browse-only mode),
+ * only safe reads, authentication/account-deletion lifecycle, onboarding setup,
+ * accessibility/privacy rights, notification read-marks, and telemetry are allowed.
+ * Every interactive feature, reward claim, coin/wallet action, referral bonus,
+ * purchase, chat write, community action, and match action is blocked fail-closed.
+ */
+export function isIncompleteProfileMutationAllowed(method: string, pathname: string): boolean {
+  if (SAFE_READ_METHODS.has(method.toUpperCase())) return true;
+  if (INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS.has(pathname)) return true;
+  if (/^\/api\/notifications\/[^/]+\/(read|seen|archive|dismiss)$/.test(pathname)) return true;
+  if (pathname === "/api/notifications/preferences") return false;
+  return INCOMPLETE_PROFILE_ALLOWED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}

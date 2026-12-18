@@ -29,6 +29,7 @@ const { registerVideoProfilesRoutes } = await import("../src/server/videoProfile
 const { handleAdminUserUpdate, handlePhotoServe } = await import("../src/server/api.js");
 const { optionalUser, requireUser, handleAuthMe, handleAuthToken, handlePasswordLogin } = await import("../src/server/auth.js");
 const { hashPassword } = await import("../src/server/passwords.js");
+const { isIncompleteProfileMutationAllowed } = await import("../src/server/accountAccess.js");
 const { createChatServer } = await import("../src/server/chat.js");
 const {
   awardLoyaltyPoints,
@@ -53,6 +54,9 @@ await db.prepare(
 await db.prepare(
   "INSERT INTO profiles (uid, email, full_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
 ).bind("user-loyalty-2", "loyalty2@example.com", "Loyalty Two", now, now).run();
+await db.prepare(
+  "INSERT INTO profiles (uid, email, full_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+).bind("user-incomplete", "incomplete@example.com", "New User", now, now).run();
 
 // 1. Loyalty awardLoyaltyPoints (previously crashed with RangeError: Too many parameter values)
 const firstAward = await awardLoyaltyPoints("user-loyalty-1", "bonus", 60, "Welcome bonus");
@@ -139,11 +143,25 @@ assert.equal((await getLoyaltyTransactions("user-loyalty-1", 6)).hasMore, true);
 assert.equal((await getLoyaltyTransactions("user-loyalty-1", 7)).hasMore, false);
 
 const loyaltyApi = new Hono<{ Variables: AppVariables }>();
-loyaltyApi.use("/api/loyalty/*", async (c, next) => {
-  c.set("user", { uid: "user-loyalty-1" });
+loyaltyApi.use("/api/*", async (c, next) => {
+  c.set("user", { uid: c.req.header("X-Test-User") || "user-loyalty-1" });
   await next();
 });
 registerEcosystemRoutes(loyaltyApi);
+assert.equal((await loyaltyApi.request("/api/loyalty/daily-login", {
+  method: "POST", headers: { "X-Test-User": "user-incomplete" },
+})).status, 403, "incomplete profiles must not claim daily login rewards");
+assert.equal((await loyaltyApi.request("/api/loyalty/achievements", {
+  method: "POST", headers: { "X-Test-User": "user-incomplete", "content-type": "application/json" },
+  body: JSON.stringify({ achievement: "profile_complete" }),
+})).status, 403, "incomplete profiles must not claim loyalty achievements");
+assert.equal(isIncompleteProfileMutationAllowed("GET", "/api/gamification/dashboard"), true);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/profile"), true);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/gamification/wallet/daily-bonus"), false);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/couple/spaces"), false);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/messages"), false);
+db.raw.prepare("UPDATE profiles SET age = 25, gender = 'man', location = 'India', photos = ? WHERE uid IN ('user-loyalty-1', 'user-loyalty-2')")
+  .run(JSON.stringify(["https://meetzo.online/test-photo.jpg"]));
 const statusResponse = await loyaltyApi.request("/api/loyalty/status");
 assert.equal(statusResponse.status, 200);
 const statusPayload = await statusResponse.json() as Awaited<ReturnType<typeof getLoyaltyStatus>>;
@@ -179,6 +197,17 @@ shop.onError((error, c) => {
   return c.json({ error: "Test shop receipt failure" }, 500);
 });
 registerGamificationRoutes(shop);
+assert.equal((await shop.request("/api/gamification/wallet/daily-bonus", {
+  method: "POST", headers: { "X-Test-User": "user-incomplete" },
+})).status, 403, "incomplete profiles must not claim daily bonus");
+assert.equal((await shop.request("/api/gamification/rewards/reward_starter_coins/claim", {
+  method: "POST", headers: { "X-Test-User": "user-incomplete" },
+})).status, 403, "incomplete profiles must not claim rewards");
+assert.equal((await shop.request("/api/gamification/shop/purchase", {
+  method: "POST", headers: { "Content-Type": "application/json", "X-Test-User": "user-incomplete" },
+  body: JSON.stringify({ itemId: "shop_boost_2h", currency: "coins", quantity: 1 }),
+})).status, 403, "incomplete profiles must not buy shop items");
+assert.equal(db.raw.prepare("SELECT coins_balance FROM user_wallets WHERE uid = ?").pluck().get("user-incomplete"), undefined);
 const boostId = "shop_boost_2h";
 const catalog = await (await shop.request("/api/gamification/shop")).json() as {
   items: { id: string; coin_price: number; gem_price: number | null; maxPerUser: number | null; purchasedQuantity: number }[];
@@ -242,18 +271,18 @@ assert.deepEqual(claims.map((response) => response.status).sort(), [200, 409]);
 assert.equal(db.raw.prepare("SELECT SUM(claim_count) FROM user_claimed_rewards WHERE reward_id='reward_super_like_pair'").pluck().get(), 1);
 
 const gifts = new Hono<{ Variables: AppVariables }>();
-gifts.use("*", async (c, next) => { c.set("user", { uid: "user-loyalty-1" }); await next(); });
+gifts.use("*", async (c, next) => { c.set("user", { uid: c.req.header("X-Test-User") || "user-loyalty-1" }); await next(); });
 registerVirtualGiftsRoutes(gifts);
 db.raw.prepare("INSERT INTO friend_connections (id, requester_uid, addressee_uid, status, initiated_at) VALUES (?, ?, ?, 'accepted', ?)")
   .run("gift-test-connection", "user-loyalty-1", "user-loyalty-2", now);
+db.raw.prepare("INSERT INTO friend_connections (id, requester_uid, addressee_uid, status, initiated_at) VALUES (?, ?, ?, 'accepted', ?)")
+  .run("gift-test-incomplete", "user-incomplete", "user-loyalty-2", now);
 const blockedIncompleteGift = await gifts.request("/api/gifts/send", {
-  method: "POST", headers: { "content-type": "application/json" },
+  method: "POST", headers: { "content-type": "application/json", "X-Test-User": "user-incomplete" },
   body: JSON.stringify({ toUid: "user-loyalty-2", giftId: "gift_heart", message: "Incomplete profile test" }),
 });
 assert.equal(blockedIncompleteGift.status, 403);
 assert.equal((await blockedIncompleteGift.json() as { code: string }).code, "profile_incomplete");
-db.raw.prepare("UPDATE profiles SET age = 25, gender = 'man', location = 'India', photos = ? WHERE uid IN ('user-loyalty-1', 'user-loyalty-2')")
-  .run(JSON.stringify(["https://meetzo.online/test-photo.jpg"]));
 const recipients = await (await gifts.request("/api/gifts/recipients")).json() as { recipients: Array<{ uid: string }> };
 assert.ok(recipients.recipients.some((recipient: { uid: string }) => recipient.uid === "user-loyalty-2"));
 const giftCatalog = await (await gifts.request("/api/gifts/catalog")).json() as { gifts: Array<{ id: string; price: number }> };

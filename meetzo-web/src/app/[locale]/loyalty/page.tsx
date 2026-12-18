@@ -9,6 +9,7 @@ import { TransactionHistory } from "@/components/TransactionHistory";
 import { DailyLoginButton } from "@/components/DailyLoginButton";
 import { AchievementsGrid } from "@/components/AchievementsGrid";
 import { useAuth } from "@/components/AuthProvider";
+import { useOnboarding } from "@/components/onboarding/OnboardingContext";
 import { Loader2, Award, History as _History, LogIn as _LogIn } from "lucide-react";
 
 const TIERS = [
@@ -21,7 +22,9 @@ const TIERS = [
 
 export default function LoyaltyPage() {
   const t = useTranslations("loyalty");
-  const { user } = useAuth();
+  const td = useTranslations("discover");
+  const { user, needsOnboarding } = useAuth();
+  const { openOnboarding } = useOnboarding();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"status" | "transactions" | "achievements" | "daily">("status");
 
@@ -65,6 +68,18 @@ export default function LoyaltyPage() {
 
   return (
     <div className="space-y-6">
+      {needsOnboarding && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-50 px-4 py-3 text-amber-950">
+          <p className="text-xs font-semibold">{td("browseOnlyBanner")}</p>
+          <button
+            type="button"
+            onClick={openOnboarding}
+            className="shrink-0 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
+          >
+            {td("completeProfileCta")}
+          </button>
+        </div>
+      )}
       {/* Tier Progress Card */}
       {isLoadingStatus ? (
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 flex justify-center">
@@ -130,6 +145,7 @@ export default function LoyaltyPage() {
             streak={status?.anniversaryStreak}
             reward={status?.nextDailyLoginReward}
             claimedToday={status?.dailyLoginClaimed}
+            disabled={needsOnboarding}
             onClaim={handleDailyLogin}
           />
           
@@ -158,13 +174,15 @@ export default function LoyaltyPage() {
           streak={status?.anniversaryStreak}
           reward={status?.nextDailyLoginReward}
           claimedToday={status?.dailyLoginClaimed}
+          disabled={needsOnboarding}
           onClaim={handleDailyLogin}
         />
       )}
 
       {/* Achievements Tab */}
       {activeTab === "achievements" && (
-        <AchievementsGrid 
+        <AchievementsGrid
+          disabled={needsOnboarding}
           onClaim={handleClaimAchievement}
         />
       )}

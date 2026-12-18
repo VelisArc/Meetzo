@@ -35,6 +35,7 @@
 /admin/governance /en/admin/governance 302
 /admin/observability /en/admin/observability 302
 /admin/analytics /en/admin/analytics 302
+/admin/api-keys /en/admin/api-keys 302
 /admin/appeals /en/admin/appeals 302
 /admin/audit /en/admin/audit 302
 /admin/email /en/admin/email 302

@@ -3,6 +3,7 @@
 
 import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { isPremiumActive, nowIso, parseDbTimestamp, PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
@@ -156,7 +157,10 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
   const db = getDB();
   const now = nowIso();
   const today = now.slice(0, 10);
-  await Promise.all([ensureUserWallet(auth.uid), ensureUserStreaks(auth.uid)]);
+  const profileComplete = await isProfileSetupComplete(auth.uid);
+  if (profileComplete) {
+    await Promise.all([ensureUserWallet(auth.uid), ensureUserStreaks(auth.uid)]);
+  }
 
   const [wallet, streaks, challengeRows, achievementRows, transactionRows, giftRows, seasonRow, leaderboardRows, shopRows] = await Promise.all([
     db.prepare("SELECT * FROM user_wallets WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>(),
@@ -257,6 +261,7 @@ export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
   }
 
   return json({
+    profileComplete,
     wallet: {
       coins: Number(wallet?.coins_balance || 0),
       dailyBonusStreak: Number(wallet?.daily_bonus_streak || 0),
@@ -379,6 +384,7 @@ export async function handleGetChallenges(c: Ctx): Promise<Response> {
 export async function handleClaimChallengeReward(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const challengeId = c.req.param("challengeId");
 
@@ -448,11 +454,12 @@ export async function handleGetStreaks(c: Ctx): Promise<Response> {
   const streaks = await getDB().prepare("SELECT * FROM user_streaks WHERE uid = ?").bind(targetUid).first<Record<string, unknown>>();
 
   if (!streaks) {
-    // Initialize streaks
-    await getDB().prepare(`
-      INSERT INTO user_streaks (uid, login_streak, login_streak_best, swipe_streak, swipe_streak_best, chat_streak, chat_streak_best, match_streak, match_streak_best, event_streak, event_streak_best, total_xp, level, xp_to_next_level, updated_at)
-      VALUES (?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1000, ?)
-    `).bind(targetUid, nowIso()).run();
+    if (await isProfileSetupComplete(targetUid)) {
+      await getDB().prepare(`
+        INSERT INTO user_streaks (uid, login_streak, login_streak_best, swipe_streak, swipe_streak_best, chat_streak, chat_streak_best, match_streak, match_streak_best, event_streak, event_streak_best, total_xp, level, xp_to_next_level, updated_at)
+        VALUES (?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1000, ?)
+      `).bind(targetUid, nowIso()).run();
+    }
 
     return json({ streaks: { login_streak: 0, login_streak_best: 0, swipe_streak: 0, swipe_streak_best: 0, chat_streak: 0, chat_streak_best: 0, match_streak: 0, match_streak_best: 0, event_streak: 0, event_streak_best: 0, total_xp: 0, level: 1, xp_to_next_level: 1000 } });
   }
@@ -463,6 +470,7 @@ export async function handleGetStreaks(c: Ctx): Promise<Response> {
 export async function handleUpdateStreak(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const body = await c.req.json().catch(() => ({})) as { type: 'login' | 'swipe' | 'chat' | 'match' | 'event' };
   const { type } = body;
@@ -559,6 +567,7 @@ export async function handleGetBadges(c: Ctx): Promise<Response> {
 export async function handleSetDisplayedBadges(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const body = await c.req.json().catch(() => ({})) as { badgeIds: string[] };
   const { badgeIds } = body;
@@ -596,9 +605,23 @@ export async function handleGetWallet(c: Ctx): Promise<Response> {
   const isOwn = targetUid === auth.uid;
   if (!isOwn) return err("Not found", 404);
 
+  const profileComplete = await isProfileSetupComplete(targetUid);
   let wallet = await getDB().prepare("SELECT * FROM user_wallets WHERE uid = ?").bind(targetUid).first<Record<string, unknown>>();
 
   if (!wallet) {
+    if (!profileComplete) {
+      return json({
+        profileComplete: false,
+        wallet: {
+          coins_balance: 0,
+          total_coins_earned: 0,
+          total_coins_spent: 0,
+          last_daily_bonus_at: null,
+          daily_bonus_streak: 0,
+          transactions: [],
+        },
+      });
+    }
     // Initialize wallet
     await ensureUserWallet(targetUid);
     wallet = await getDB().prepare("SELECT * FROM user_wallets WHERE uid = ?").bind(targetUid).first<Record<string, unknown>>();
@@ -614,6 +637,7 @@ export async function handleGetWallet(c: Ctx): Promise<Response> {
   }
 
   return json({
+    profileComplete,
     wallet: {
       coins_balance: Number(wallet.coins_balance ?? 0),
       total_coins_earned: Number(wallet.total_coins_earned ?? 0),
@@ -628,6 +652,7 @@ export async function handleGetWallet(c: Ctx): Promise<Response> {
 export async function handleClaimDailyBonus(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   await ensureUserWallet(auth.uid);
   const wallet = await getDB().prepare("SELECT * FROM user_wallets WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>();
@@ -707,6 +732,7 @@ export async function handleGetShopItems(c: Ctx): Promise<Response> {
 export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const body = await c.req.json().catch(() => ({})) as { itemId: string; quantity?: number; currency: string; expectedPrice?: number };
   const { itemId, quantity = 1, currency } = body;
@@ -959,6 +985,7 @@ export async function handleGetRewards(c: Ctx): Promise<Response> {
 export async function handleClaimReward(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
   const { uid } = auth;
   const rewardId = c.req.param("rewardId");
   const expected = await c.req.json<{ costXp?: number; costCoins?: number }>().catch(() => undefined);
@@ -1054,7 +1081,9 @@ export async function handleGetCurrentSeason(c: Ctx): Promise<Response> {
 }
 
 export async function handlePurchaseSeasonPass(c: Ctx): Promise<Response> {
-  if (!user(c)) return err("Unauthorized", 401);
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
   return err("New season pass purchases have ended", 410);
 }
 

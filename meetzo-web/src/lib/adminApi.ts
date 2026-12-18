@@ -1508,3 +1508,104 @@ export function createAdminModerationAction(body: {
 export function getAdminUserTrustScore(uid: string): Promise<{ trustScore: Record<string, unknown> }> {
   return request(`/api/safety/trust-score${qs({ uid })}`);
 }
+
+/* ── Admin API keys ──────────────────────────────────────────────────────── */
+
+export type AdminApiKeyRole = "owner" | "admin" | "manager" | "viewer";
+
+export interface AdminApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  role: AdminApiKeyRole;
+  fullAccess: boolean;
+  ownerUid: string;
+  createdBy: string;
+  isActive: boolean;
+  revokedAt: string | null;
+  revokedBy: string | null;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  rateLimitPerMinute: number;
+  rateLimitPerDay: number;
+  createdAt: string;
+  updatedAt: string;
+  status: "active" | "expired" | "revoked";
+  isExpired: boolean;
+}
+
+export interface AdminApiKeysPayload {
+  keys: AdminApiKey[];
+}
+
+export interface AdminApiKeyCreateInput {
+  name: string;
+  role?: AdminApiKeyRole;
+  fullAccess?: boolean;
+  expiresInDays?: number | null;
+  rateLimitPerMinute?: number;
+  rateLimitPerDay?: number;
+}
+
+export interface AdminApiKeyUpdateInput {
+  name?: string;
+  role?: AdminApiKeyRole;
+  fullAccess?: boolean;
+  expiresInDays?: number | null;
+  rateLimitPerMinute?: number;
+  rateLimitPerDay?: number;
+}
+
+export interface AdminApiKeySecretPayload {
+  key: AdminApiKey;
+  rawKey: string;
+}
+
+export interface AdminApiKeyUsageEntry {
+  date: string;
+  method: string;
+  path: string;
+  statusCode: number;
+  requestCount: number;
+  lastRequestAt: string;
+}
+
+export interface AdminApiKeyUsagePayload {
+  keyId: string;
+  days: 7 | 30 | 90;
+  fromDate: string;
+  toDate: string;
+  totals: { requests: number; errors: number };
+  usage: AdminApiKeyUsageEntry[];
+}
+
+export function getAdminApiKeys(): Promise<AdminApiKeysPayload> {
+  return request<AdminApiKeysPayload>("/api/admin/api-keys");
+}
+
+export function getAdminApiKey(id: string): Promise<{ key: AdminApiKey }> {
+  return request(`/api/admin/api-keys/${encodeURIComponent(id)}`);
+}
+
+export function createAdminApiKey(body: AdminApiKeyCreateInput): Promise<AdminApiKeySecretPayload> {
+  return request("/api/admin/api-keys", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminApiKey(id: string, body: AdminApiKeyUpdateInput): Promise<{ key: AdminApiKey }> {
+  return request(`/api/admin/api-keys/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function revokeAdminApiKey(id: string): Promise<{ key: AdminApiKey }> {
+  return request(`/api/admin/api-keys/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function rotateAdminApiKey(id: string): Promise<AdminApiKeySecretPayload> {
+  return request(`/api/admin/api-keys/${encodeURIComponent(id)}/rotate`, { method: "POST" });
+}
+
+export function getAdminApiKeyUsage(id: string, days: 7 | 30 | 90 = 7): Promise<AdminApiKeyUsagePayload> {
+  return request(`/api/admin/api-keys/${encodeURIComponent(id)}/usage${qs({ days })}`);
+}

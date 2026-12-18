@@ -240,15 +240,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getIdToken,
   }), [getIdToken]);
 
-  // Update needsOnboarding when profile changes
+  // Update needsOnboarding when profile changes (aligned with server isProfileSetupComplete)
   useEffect(() => {
     if (storeProfile) {
+      const cleanName = (storeProfile.fullName || "").trim();
       const hasCore = Boolean(
-        storeProfile.fullName &&
-        storeProfile.fullName !== "New User" &&
-        storeProfile.age &&
+        cleanName &&
+        cleanName.toLowerCase() !== "new user" &&
+        typeof storeProfile.age === "number" &&
+        storeProfile.age >= 18 &&
         storeProfile.gender &&
-        storeProfile.location &&
+        String(storeProfile.location || "").trim() &&
         storeProfile.photos &&
         storeProfile.photos.length > 0
       );

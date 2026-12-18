@@ -4,7 +4,7 @@ import { getDB } from "./env.js";
 import { config } from "../config.js";
 import { verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { verifyAccessToken } from "./jwt.js";
-import { accountAllowsSession, accountRestricted, readSessionAccount } from "./accountAccess.js";
+import { accountAllowsSession, accountRestricted, isProfileSetupComplete, readSessionAccount } from "./accountAccess.js";
 import { nowIso } from "../shared/common.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { emitWebhookEvent } from "./webhookDeliveries.js";
@@ -989,6 +989,10 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
 
     if (event === "send_message") {
       const { matchId, targetUid, content, messageId, replyTo } = payload || {};
+      if (!uid || !(await isProfileSetupComplete(uid))) {
+        send(socketId, "message_error", { messageId, matchId, error: "profile_incomplete" });
+        return;
+      }
       if (!matchId || !targetUid || typeof content !== "string" || !content || !uid || content.length > MAX_MESSAGE_CONTENT
           || (replyTo !== undefined && replyTo !== null && typeof replyTo !== "string")) {
         if (messageId) send(socketId, "message_error", { messageId, matchId, error: "invalid_content" });
@@ -1225,6 +1229,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "react_message") {
+      if (!(await isProfileSetupComplete(uid))) return;
       if (!checkLimit(uid, "react", 60, 60_000)) return;
       const { matchId, targetUid, messageId, emoji } = payload || {};
       if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !(await hasMatchAccess(matchId, uid, targetUid))) return;
@@ -1243,6 +1248,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "edit_message") {
+      if (!(await isProfileSetupComplete(uid))) return;
       if (!checkLimit(uid, "edit", 30, 60_000)) return;
       const { matchId, targetUid, messageId, content } = payload || {};
       const editContent = typeof content === "string" ? content : "";

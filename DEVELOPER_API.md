@@ -49,3 +49,5 @@ Keys are limited to 60 requests per minute and 10,000 per rolling 24-hour window
 - `503`: the API could not check key validity or quota safely.
 
 New developer endpoints must be added to the method/path scope allowlist and the OpenAPI document. Keys are intentionally rejected from all other `/api/*` routes.
+
+Admin console API keys (`mz_adm_...`) are a separate credential type for the staff admin API and are documented in [`meetzo-server/ADMIN_API_KEYS.md`](meetzo-server/ADMIN_API_KEYS.md). They never authenticate `/api/v1/*`, just as `mz_live_...` developer keys never authenticate admin or ordinary member routes.
