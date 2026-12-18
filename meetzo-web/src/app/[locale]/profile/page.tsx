@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { labelKey } from "@/lib/labelKeys";
 import { useAuth } from "@/components/AuthProvider";
+import { useOnboarding } from "@/components/onboarding";
 import { useAppStore } from "@/lib/store";
 import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, applyReferral, getReferralStats } from "@/lib/database";
 import {
@@ -59,7 +60,8 @@ function ProfileContent() {
   const tc = useTranslations("common");
   const td = useTranslations("profileDetail");
   const locale = useLocale();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, needsOnboarding } = useAuth();
+  const { openOnboarding } = useOnboarding();
   const { profile, updateProfile: updateStore } = useAppStore();
   // "Snooze discovery" is the same server-side flag as incognito: the profile
   // is hidden from discovery but existing matches keep chatting.
@@ -439,6 +441,22 @@ function ProfileContent() {
             )}
           </div>
         </div>
+
+        {needsOnboarding && !targetUid && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-3.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-primary">{t("setupBannerTitle")}</p>
+              <p className="mt-0.5 text-[11.5px] text-primary-muted">{t("setupBannerDesc")}</p>
+            </div>
+            <button
+              type="button"
+              onClick={openOnboarding}
+              className="shrink-0 rounded-full bg-primary px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-primary/90"
+            >
+              {t("completeSetupCta")}
+            </button>
+          </div>
+        )}
 
         {snoozed && (
           <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-[12.5px] text-amber-800">

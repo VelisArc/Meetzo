@@ -30,6 +30,7 @@ export default function OnboardingTrigger() {
   const { startSession } = useFiltersStore();
   const dataRef = useRef(data);
   const completingRef = useRef(false);
+  const promptedProfileRef = useRef(false);
 
   // Keep data ref updated
   useEffect(() => {
@@ -39,20 +40,37 @@ export default function OnboardingTrigger() {
   // If user signs out or navigates to /auth, close onboarding immediately
   useEffect(() => {
     if (!user || pathname === "/auth") {
+      promptedProfileRef.current = false;
       if (isOpen) {
         closeOnboarding();
       }
     }
   }, [user, pathname, isOpen, closeOnboarding]);
 
-  // Open onboarding whenever the user's profile is incomplete.
-  // Locked while completing to prevent race-condition reopens.
+  // Browse-first dashboard access: do NOT block Discover or other tabs immediately
+  // after sign-in. Open onboarding when the user navigates to Profile setup
+  // or triggers an interactive setup prompt (swipe/like/setup CTA).
   useEffect(() => {
-    if (loading || !user || pathname === "/auth" || completingRef.current) return;
-    if (needsOnboarding && !isOpen) {
+    if (pathname !== "/profile") {
+      promptedProfileRef.current = false;
+      return;
+    }
+    if (loading || !user || completingRef.current) return;
+    if (needsOnboarding && !isOpen && !promptedProfileRef.current) {
+      promptedProfileRef.current = true;
       openOnboarding();
     }
   }, [loading, needsOnboarding, isOpen, user, pathname, openOnboarding]);
+
+  useEffect(() => {
+    const onOpenProfileSetup = () => {
+      if (!loading && user && needsOnboarding && !isOpen) {
+        openOnboarding();
+      }
+    };
+    window.addEventListener("open-profile-setup", onOpenProfileSetup);
+    return () => window.removeEventListener("open-profile-setup", onOpenProfileSetup);
+  }, [loading, user, needsOnboarding, isOpen, openOnboarding]);
 
   // Register completion handler immediately and on every data/user change
   useEffect(() => {

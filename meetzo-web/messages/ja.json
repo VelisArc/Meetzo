@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "この共有プロフィールは現在利用できません。",
     "rewindAction": "直前のスキップを取り消す",
     "rewindLimit": "無料の取り消しは利用できません。Premium なら無制限に取り消せます。",
-    "rewindFailed": "スキップを取り消せませんでした。プロフィールを更新して再試行してください。"
+    "rewindFailed": "スキップを取り消せませんでした。プロフィールを更新して再試行してください。",
+    "browseOnlyBanner": "閲覧モード・スワイプやチャットにはプロフィール設定が必要です",
+    "completeProfileCta": "設定を完了",
+    "setupRequiredTitle": "つながるにはプロフィールを完成させてください",
+    "setupRequiredDesc": "今はプロフィールを自由に閲覧できます。スワイプ、いいね、メッセージを利用するには簡単なプロフィール設定を完了してください。",
+    "keepBrowsing": "閲覧を続ける"
   },
   "groupChats": {
     "title": "グループチャット",
@@ -772,7 +777,10 @@
     "promptsSaved": "回答を保存しました",
     "promptsError": "回答を読み込めないか保存できませんでした。もう一度お試しください。",
     "promptsFlagged": "確認中のため、この回答は非表示です。",
-    "relationshipHubLink": "プロフィール、プライベートアルバム、Spotlight"
+    "relationshipHubLink": "プロフィール、プライベートアルバム、Spotlight",
+    "setupBannerTitle": "プロフィール設定を完了しましょう",
+    "setupBannerDesc": "基本情報と写真を追加すると、スワイプ・いいね・マッチングが利用できるようになります。",
+    "completeSetupCta": "プロフィールを設定"
   },
   "premium": {
     "title": "プレミアムにアップグレード",

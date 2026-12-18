@@ -44,7 +44,7 @@ export default function Navigation() {
     setMoreOpen(false);
   }, [pathname]);
 
-  if (pathname === "/auth" || pathname === "/admin" || pathname.startsWith("/admin/") || (!authLoading && (!user || needsOnboarding))) return null;
+  if (pathname === "/auth" || pathname === "/admin" || pathname.startsWith("/admin/") || (!authLoading && !user)) return null;
 
   // Counts the same things the sheet counts, from one shared function, so the
   // badge and the sheet cannot drift apart as controls are added.
@@ -82,7 +82,9 @@ export default function Navigation() {
               const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
               const Icon = item.icon;
               const label = t(item.labelKey);
-              const hasBadge = item.href === "/chat" && unreadMatchesCount > 0;
+              const hasBadge =
+                (item.href === "/chat" && unreadMatchesCount > 0) ||
+                (item.href === "/profile" && needsOnboarding);
 
               return (
                 <Link
@@ -280,7 +282,8 @@ export default function Navigation() {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
             const Icon = item.icon;
             const label = t(item.labelKey);
-            const hasBadge = item.href === "/chat" && unreadMatchesCount > 0;
+            const hasUnread = item.href === "/chat" && unreadMatchesCount > 0;
+            const hasSetupDot = item.href === "/profile" && needsOnboarding;
 
             return (
               <Link
@@ -292,8 +295,8 @@ export default function Navigation() {
               >
                 <div className="relative">
                   <Icon size={18} strokeWidth={isActive ? 2.5 : 1.75} />
-                  {hasBadge && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                  {(hasUnread || hasSetupDot) && (
+                    <span className={`absolute -top-1 -right-1 w-2 h-2 rounded-full ${hasSetupDot ? "bg-amber-500" : "bg-rose-500"} animate-pulse`} />
                   )}
                 </div>
                 <span className="text-[10px] tracking-tight">{label}</span>

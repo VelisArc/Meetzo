@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { getDB, checkRateLimit, type AppVariables } from "./env.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { loadPublicPromptAnswers } from "./profilePromptAnswers.js";
 import { mapProfileRow } from "./api.js";
 import { nowIso } from "../shared/common.js";
@@ -83,6 +84,7 @@ async function handleSavedProfiles(c: Ctx): Promise<Response> {
   }
 
   if (!(await withinRateLimit(member.uid, "save", 40))) return respond(c, { error: "Too many requests. Try again shortly." }, 429);
+  if (!(await isProfileSetupComplete(member.uid))) return respond(c, profileIncompletePayload(), 403);
   const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
   const targetUid = typeof body?.targetUid === "string" ? body.targetUid.trim() : "";
   if (!validTarget(targetUid) || targetUid === member.uid) return respond(c, { error: "Invalid profile." }, 400);

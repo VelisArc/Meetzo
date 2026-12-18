@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import type { Context } from "hono";
 import type { Hono } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { nowIso, parseJsonArray } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
 import { dispatchOrQueuePushNotification } from "./pushDispatch.js";
@@ -229,6 +230,7 @@ async function handleFeedPosts(c: AppContext): Promise<Response> {
 async function handleFeedPostCreate(c: AppContext): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const rl = await checkRateLimit(getDB(), `feed_post:${auth.uid}`, 30, 3600_000);
   if (!rl.allowed) return err("Too many posts. Please slow down.", 429);
@@ -438,6 +440,7 @@ async function handleFeedPostDelete(c: AppContext): Promise<Response> {
 async function handleFeedPostReact(c: AppContext): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const postId = c.req.param("id");
   if (!postId || !ID_RE.test(postId)) return err("Post not found.", 404);
@@ -625,6 +628,7 @@ async function handleFeedComments(c: AppContext): Promise<Response> {
 async function handleFeedCommentCreate(c: AppContext): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const postId = c.req.param("id");
   if (!postId || !ID_RE.test(postId)) return err("Post not found.", 404);
@@ -943,6 +947,7 @@ async function handleStoryView(c: AppContext): Promise<Response> {
 async function handleStoryReply(c: AppContext): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
 
   const storyId = c.req.param("id");
   if (!storyId || !ID_RE.test(storyId)) return err("Story not found.", 404);

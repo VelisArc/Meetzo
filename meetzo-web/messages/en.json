@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "This shared profile isn't available right now.",
     "rewindAction": "Undo last pass",
     "rewindLimit": "Free rewind is unavailable. Premium includes unlimited rewinds.",
-    "rewindFailed": "Could not undo that pass. Refresh the profiles and try again."
+    "rewindFailed": "Could not undo that pass. Refresh the profiles and try again.",
+    "browseOnlyBanner": "Browse mode · Complete profile to swipe & chat",
+    "completeProfileCta": "Complete Setup",
+    "setupRequiredTitle": "Complete your profile to connect",
+    "setupRequiredDesc": "You can freely browse profiles right now. Finish your quick profile setup to unlock swiping, likes, compliments, and chat.",
+    "keepBrowsing": "Keep Browsing"
   },
   "matches": {
     "title": "Matches",
@@ -772,7 +777,10 @@
     "promptsSaved": "Answers saved",
     "promptsError": "Couldn't load or save your answers. Please try again.",
     "promptsFlagged": "This answer is hidden while it is reviewed.",
-    "relationshipHubLink": "Profile depth, private albums & Spotlight"
+    "relationshipHubLink": "Profile depth, private albums & Spotlight",
+    "setupBannerTitle": "Finish your profile setup",
+    "setupBannerDesc": "Complete your basic details and photo to start swiping, liking, and matching with members.",
+    "completeSetupCta": "Set Up Profile"
   },
   "relationship": {
     "tabs": {

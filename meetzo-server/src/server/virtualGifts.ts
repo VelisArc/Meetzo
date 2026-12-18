@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import type { Context } from "hono";
 import type { Hono } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { nowIso } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
 import { recordGamificationActivity } from "./gamification.js";
@@ -586,6 +587,9 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
   app.post("/api/gifts/send", async (c) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isProfileSetupComplete(auth.uid))) {
+      return c.json(profileIncompletePayload(), 403);
+    }
     
     const body = await c.req.json().catch(() => ({})) as { 
       toUid?: string; 

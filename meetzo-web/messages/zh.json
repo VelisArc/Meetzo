@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "此分享资料当前不可用。",
     "rewindAction": "撤销上次跳过",
     "rewindLimit": "免费撤销暂不可用。Premium 可无限撤销。",
-    "rewindFailed": "无法撤销这次跳过。请刷新个人资料后重试。"
+    "rewindFailed": "无法撤销这次跳过。请刷新个人资料后重试。",
+    "browseOnlyBanner": "浏览模式 · 完善个人资料即可滑动和聊天",
+    "completeProfileCta": "完成设置",
+    "setupRequiredTitle": "完善个人资料以建立连接",
+    "setupRequiredDesc": "您现在可以自由浏览个人资料。完成快速资料设置即可解锁滑动、点赞、赞美和聊天功能。",
+    "keepBrowsing": "继续浏览"
   },
   "groupChats": {
     "title": "群聊",
@@ -772,7 +777,10 @@
     "promptsSaved": "回答已保存",
     "promptsError": "无法加载或保存回答，请重试。",
     "promptsFlagged": "审核期间，此回答会被隐藏。",
-    "relationshipHubLink": "资料、私密相册和 Spotlight"
+    "relationshipHubLink": "资料、私密相册和 Spotlight",
+    "setupBannerTitle": "完成您的个人资料设置",
+    "setupBannerDesc": "添加您的基本信息和照片，即可开始滑动、点赞并与会员配对。",
+    "completeSetupCta": "设置个人资料"
   },
   "premium": {
     "title": "升级会员",

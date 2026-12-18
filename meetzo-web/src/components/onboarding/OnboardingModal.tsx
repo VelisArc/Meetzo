@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useOnboarding } from "./OnboardingContext";
-import { LogOut, AlertTriangle, ArrowLeft } from "lucide-react";
+import { LogOut, AlertTriangle, ArrowLeft, X } from "lucide-react";
 import NameStep from "./NameStep";
 import AgeStep from "./AgeStep";
 import LocationStep from "./LocationStep";
@@ -116,7 +116,16 @@ export default function OnboardingModal() {
               {stepNumber} <span className="text-primary/25">/</span> {totalNumber}
             </p>
 
-            <div className="flex justify-end">
+            <div className="flex justify-end items-center gap-1.5">
+              <button
+                type="button"
+                onClick={closeOnboarding}
+                title={tc("close")}
+                aria-label={tc("close")}
+                className="flex h-9 w-9 items-center justify-center border border-primary/10 text-primary-muted hover:text-primary hover:border-primary/30 transition-colors"
+              >
+                <X size={15} />
+              </button>
               <button
                 type="button"
                 onClick={() => setShowLogoutConfirm(true)}

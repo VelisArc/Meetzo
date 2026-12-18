@@ -43,3 +43,26 @@ export function accountAllowsSession(account: SessionAccount | undefined, versio
     (!account.expires_at || parseDbTimestamp(account.expires_at) > Date.now())
   );
 }
+
+export async function isProfileSetupComplete(uid: string): Promise<boolean> {
+  if (!uid) return false;
+  const row = await getDB().prepare(
+    `SELECT full_name, age, gender, location, photos
+       FROM profiles
+      WHERE uid = ?
+        AND full_name IS NOT NULL AND LOWER(TRIM(full_name)) NOT IN ('', 'new user')
+        AND age IS NOT NULL AND age >= 18
+        AND gender IS NOT NULL AND TRIM(gender) != ''
+        AND TRIM(COALESCE(location, '')) != ''
+        AND COALESCE(photos, '[]') NOT IN ('', '[]')`
+  ).bind(uid).first<{ full_name: string }>();
+  return Boolean(row);
+}
+
+export function profileIncompletePayload() {
+  return {
+    error: "Complete your profile setup first to unlock swipes, likes & interactive features.",
+    code: "profile_incomplete",
+    requiresProfileSetup: true,
+  };
+}

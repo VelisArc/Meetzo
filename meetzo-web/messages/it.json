@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "Questo profilo condiviso non è disponibile al momento.",
     "rewindAction": "Annulla l’ultimo scarto",
     "rewindLimit": "Il ripensamento gratuito non è disponibile. Premium include ripensamenti illimitati.",
-    "rewindFailed": "Non è stato possibile annullare lo scarto. Aggiorna i profili e riprova."
+    "rewindFailed": "Non è stato possibile annullare lo scarto. Aggiorna i profili e riprova.",
+    "browseOnlyBanner": "Modalità esplora · Completa il profilo per scorrere e chattare",
+    "completeProfileCta": "Completa profilo",
+    "setupRequiredTitle": "Completa il profilo per connetterti",
+    "setupRequiredDesc": "Ora puoi sfogliare i profili liberamente. Completa la configurazione rapida del profilo per sbloccare swipe, like, complimenti e chat.",
+    "keepBrowsing": "Continua a esplorare"
   },
   "groupChats": {
     "title": "Chat di gruppo",
@@ -772,7 +777,10 @@
     "promptsSaved": "Risposte salvate",
     "promptsError": "Impossibile caricare o salvare le risposte. Riprova.",
     "promptsFlagged": "Questa risposta è nascosta durante la revisione.",
-    "relationshipHubLink": "Profilo, album privati e Spotlight"
+    "relationshipHubLink": "Profilo, album privati e Spotlight",
+    "setupBannerTitle": "Completa la configurazione del profilo",
+    "setupBannerDesc": "Inserisci i tuoi dati principali e una foto per iniziare a fare swipe, mettere like e match.",
+    "completeSetupCta": "Imposta profilo"
   },
   "premium": {
     "title": "Passa a Premium",

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { useOnboarding } from "@/components/onboarding";
 import { useAppStore } from "@/lib/store";
 import { useFiltersStore, getSelectedCountries, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX } from "@/lib/filters";
 import { discoverProfiles, getLastDiscoverError, recordSwipe, rewindSwipe, getSwipeRewindState, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
@@ -26,7 +27,9 @@ export default function DiscoverPage() {
   const tchat = useTranslations("chat");
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
+  const { openOnboarding } = useOnboarding();
   const { filters, adoptSession } = useFiltersStore();
+  const [setupGateOpen, setSetupGateOpen] = useState(false);
   const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [lastPassedProfile, setLastPassedProfile] = useState<UserProfile | null>(null);
@@ -251,20 +254,20 @@ export default function DiscoverPage() {
       router.push("/welcome");
       return;
     }
-    if (!authLoading && user && profileUid && profileSeeded && !needsOnboarding) {
+    if (!authLoading && user && profileUid && profileSeeded) {
       void loadProfiles();
     }
-  }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router, sharedUid]);
+  }, [authLoading, user, profileUid, profileSeeded, loadProfiles, router, sharedUid]);
 
   // Keep the stack from running dry: when the last few cards are left and the
   // previous fetch came back full, pull the next page. Only one top-up runs
   // per full fetch, so a small pool cannot cause a fetch loop.
   useEffect(() => {
-    if (authLoading || !user || loading || needsOnboarding) return;
+    if (authLoading || !user || loading) return;
     if (profiles.length > 3 || !lastDeckFull.current) return;
     lastDeckFull.current = false;
     void loadProfiles(true);
-  }, [profiles.length, authLoading, user, loading, needsOnboarding, loadProfiles]);
+  }, [profiles.length, authLoading, user, loading, loadProfiles]);
 
   // Fetch the shared profile once the visitor is signed in. Goes through
   // database.ts (apiFetch → the API worker) — /api/profile does NOT exist on
@@ -307,6 +310,10 @@ export default function DiscoverPage() {
   // (limits, push, match splash) but never touches the visible card stack.
   const likeSharedProfile = useCallback(async () => {
     if (!user || !sharedProfile) return;
+    if (needsOnboarding) {
+      setSetupGateOpen(true);
+      return;
+    }
     const target = sharedProfile;
 
     if (!isPremiumActive(storeProfile) && (storeProfile?.likesRemaining ?? 10) <= 0) {
@@ -362,7 +369,7 @@ export default function DiscoverPage() {
     } catch (err) {
       console.error("Shared profile like failed:", err);
     }
-  }, [user, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile, applyQuotaCounters, refreshQuota]);
+  }, [user, needsOnboarding, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile, applyQuotaCounters, refreshQuota]);
 
   const myNameRef = useRef("Someone");
   useEffect(() => {
@@ -371,6 +378,12 @@ export default function DiscoverPage() {
 
   const swipeProfile = useCallback(async (target: UserProfile, action: "like" | "pass" | "super_like") => {
     if (!user) return;
+    if (needsOnboarding) {
+      resetSwipeCard();
+      setDetailProfile(null);
+      setSetupGateOpen(true);
+      return;
+    }
 
     // Super Likes are paid: Premium gets a weekly allowance, and top-up packs
     // work for free accounts too, so only block when both are exhausted.
@@ -470,10 +483,14 @@ export default function DiscoverPage() {
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, applyQuotaCounters, refreshQuota, resetSwipeCard]);
+  }, [user, needsOnboarding, setMatches, updateStoreProfile, storeProfile, showSwipeError, applyQuotaCounters, refreshQuota, resetSwipeCard]);
 
   const undoLastPass = useCallback(async () => {
     if (!user || !lastPassedProfile || rewinding) return;
+    if (needsOnboarding) {
+      setSetupGateOpen(true);
+      return;
+    }
     setRewinding(true);
     const result = await rewindSwipe(lastPassedProfile.uid);
     if (!result.success) {
@@ -493,7 +510,7 @@ export default function DiscoverPage() {
     await loadProfiles(true);
     if (getLastDiscoverError()) setProfiles((current) => [...current.filter((profile) => profile.uid !== lastPassedProfile.uid), lastPassedProfile]);
     setRewinding(false);
-  }, [user, lastPassedProfile, rewinding, showSwipeError, t, loadProfiles]);
+  }, [user, needsOnboarding, lastPassedProfile, rewinding, showSwipeError, t, loadProfiles]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
@@ -521,6 +538,10 @@ export default function DiscoverPage() {
   }, [user, profiles, handleSwipe]);
 
   const handleOpenCompliment = (target: UserProfile) => {
+    if (needsOnboarding) {
+      setSetupGateOpen(true);
+      return;
+    }
     setComplimentTarget(target);
     setComplimentText("");
     setComplimentError(null);
@@ -613,6 +634,22 @@ export default function DiscoverPage() {
 
   return (
     <div className="h-full w-full overflow-hidden flex flex-col justify-between select-none">
+      {needsOnboarding && (
+        <div className="shrink-0 px-3 sm:px-4 pt-2 max-w-sm mx-auto w-full">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-amber-50/90 px-3.5 py-2 shadow-xs">
+            <p className="text-[11px] font-medium text-amber-900 leading-snug">
+              {t("browseOnlyBanner")}
+            </p>
+            <button
+              type="button"
+              onClick={openOnboarding}
+              className="shrink-0 rounded-full bg-primary px-3 py-1 text-[10.5px] font-semibold text-white hover:bg-primary/90 transition-colors"
+            >
+              {t("completeProfileCta")}
+            </button>
+          </div>
+        </div>
+      )}
       {/* Card Stack */}
       <div className="flex-1 min-h-0 px-3 sm:px-4 pt-1 pb-1 flex items-center justify-center">
         <div className="relative w-full max-w-sm h-full mx-auto" style={{ perspective: "1200px" }}>
@@ -669,6 +706,7 @@ export default function DiscoverPage() {
                 onSwipe={handleSwipe}
                 isTop={index === arr.length - 1}
                 onTap={() => setDetailProfile(p)}
+                browseOnly={needsOnboarding}
                 resetSignal={swipeReset}
               />
             ))
@@ -939,6 +977,38 @@ export default function DiscoverPage() {
                 className="flex-1 py-2.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 transition-colors"
               >
                 {t("upgrade")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile setup required before swiping / interacting */}
+      {setupGateOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setSetupGateOpen(false)}>
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center" onClick={(e) => e.stopPropagation()}>
+            <div className="w-14 h-14 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mb-3">
+              <Heart size={24} />
+            </div>
+            <h3 className="text-base font-bold text-gray-900 mb-1.5">{t("setupRequiredTitle")}</h3>
+            <p className="text-xs text-gray-500 mb-6 leading-relaxed">{t("setupRequiredDesc")}</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setSetupGateOpen(false)}
+                className="flex-1 py-2.5 rounded-full text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+              >
+                {t("keepBrowsing")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSetupGateOpen(false);
+                  openOnboarding();
+                }}
+                className="flex-1 py-2.5 rounded-full text-xs font-semibold text-white bg-primary hover:bg-primary/90 transition-colors"
+              >
+                {t("completeProfileCta")}
               </button>
             </div>
           </div>

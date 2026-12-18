@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "Dieses geteilte Profil ist gerade nicht verfügbar.",
     "rewindAction": "Letzten Pass rückgängig machen",
     "rewindLimit": "Der kostenlose Rewind ist nicht verfügbar. Premium bietet unbegrenzte Rewinds.",
-    "rewindFailed": "Dieser Pass lässt sich nicht rückgängig machen. Aktualisiere den Stapel und versuche es erneut."
+    "rewindFailed": "Dieser Pass lässt sich nicht rückgängig machen. Aktualisiere den Stapel und versuche es erneut.",
+    "browseOnlyBanner": "Stöbermodus · Profil vervollständigen zum Swipen & Chatten",
+    "completeProfileCta": "Profil einrichten",
+    "setupRequiredTitle": "Vervollständige dein Profil zum Verbinden",
+    "setupRequiredDesc": "Du kannst Profile jetzt frei ansehen. Schließe die kurze Profileinrichtung ab, um Swipes, Likes, Komplimente und Chats freizuschalten.",
+    "keepBrowsing": "Weiter stöbern"
   },
   "groupChats": {
     "title": "Gruppenchats",
@@ -772,7 +777,10 @@
     "promptsSaved": "Antworten gespeichert",
     "promptsError": "Deine Antworten konnten nicht geladen oder gespeichert werden. Bitte versuche es erneut.",
     "promptsFlagged": "Diese Antwort ist während der Prüfung ausgeblendet.",
-    "relationshipHubLink": "Profil, private Alben und Spotlight"
+    "relationshipHubLink": "Profil, private Alben und Spotlight",
+    "setupBannerTitle": "Profileinrichtung abschließen",
+    "setupBannerDesc": "Ergänze deine Basisdaten und ein Foto, um mit Mitgliedern zu swipen, zu liken und zu matchen.",
+    "completeSetupCta": "Profil einrichten"
   },
   "premium": {
     "title": "Premium sichern",

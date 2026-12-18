@@ -439,9 +439,12 @@ export async function recordSwipe(
     try {
       // A refused spend comes back as 429 with the live counters: the local
       // copy is optimistic, so hand the authoritative numbers to the caller.
-      const body = (await res.json()) as { error?: string; likesRemaining?: number; superLikesRemaining?: number };
+      const body = (await res.json()) as { error?: string; code?: string; likesRemaining?: number; superLikesRemaining?: number };
       if (/free match limit|out of daily likes|daily likes|super ?like/i.test(body.error || "")) {
         return { success: false, matched: false, match: false, limited: true, likesRemaining: body.likesRemaining, superLikesRemaining: body.superLikesRemaining, error: body.error };
+      }
+      if (body.error) {
+        return { success: false, matched: false, match: false, limited: false, likesRemaining: body.likesRemaining, superLikesRemaining: body.superLikesRemaining, error: body.error };
       }
     } catch {
       // ignore malformed error body

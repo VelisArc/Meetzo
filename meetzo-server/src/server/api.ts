@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp, type D1DatabaseAdapter } from "./env.js";
 import { handleAccountExport } from "./accountExport.js";
+import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { deleteAccountMedia } from "./accountMedia.js";
 import { loadPublicPromptAnswers } from "./profilePromptAnswers.js";
 import { config } from "../config.js";
@@ -1853,6 +1854,9 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   if (!meRow || (meRow.moderation_status ?? "clear") !== "clear") {
     return c.json({ error: "Your account is under review and cannot swipe right now." }, 403, corsHeaders(origin));
   }
+  if (!(await isProfileSetupComplete(auth.uid))) {
+    return c.json(profileIncompletePayload(), 403, corsHeaders(origin));
+  }
 
   // Check if target exists and not blocked
   const target = await db.prepare("SELECT uid FROM profiles WHERE uid = ? AND incognito = 0 AND moderation_status = 'clear'").bind(targetUid).first();
@@ -2153,6 +2157,9 @@ export async function handleSwipeRewind(c: AppContext): Promise<Response> {
 
   const origin = c.req.header("origin");
   const db = getDB();
+  if (!(await isProfileSetupComplete(auth.uid))) {
+    return c.json(profileIncompletePayload(), 403, corsHeaders(origin));
+  }
   const abuseLimit = await checkRateLimit(db, `swipe-rewind:${auth.uid}`, 40, 60 * 60_000, true);
   if (!abuseLimit.allowed) {
     return c.json({ error: "Too many rewind requests. Try again later.", code: "rewind_rate_limited" }, 429, {
@@ -2284,6 +2291,9 @@ export async function handleCompliment(c: AppContext): Promise<Response> {
   const meRow = await db.prepare("SELECT moderation_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ moderation_status: string | null }>();
   if (!meRow || (meRow.moderation_status ?? "clear") !== "clear") {
     return c.json({ error: "Your account is under review and cannot send compliments right now." }, 403, corsHeaders(origin));
+  }
+  if (!(await isProfileSetupComplete(auth.uid))) {
+    return c.json(profileIncompletePayload(), 403, corsHeaders(origin));
   }
 
   const rl = await checkRateLimit(db, `compliment:${auth.uid}`, 20, 3_600_000);

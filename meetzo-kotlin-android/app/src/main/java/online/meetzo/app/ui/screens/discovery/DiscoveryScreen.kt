@@ -127,7 +127,9 @@ fun DiscoveryScreen(
     var complimentTarget by remember { mutableStateOf<ProfileUserData?>(null) }
     var complimentText by remember { mutableStateOf("") }
     var showLimitDialog by remember { mutableStateOf<String?>(null) }
+    var showSetupRequiredDialog by remember { mutableStateOf(false) }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
+    val isBrowseOnly = myProfile != null && myProfile?.hasCompletedOnboarding != true
     val savedProfilesList by viewModel.savedProfiles.observeAsState(emptyList())
     val savedUids = remember(savedProfilesList) { savedProfilesList.map { it.profile.uid }.toSet() }
     var optimisticSavedMap by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
@@ -168,6 +170,10 @@ fun DiscoveryScreen(
     }
 
     fun performSwipe(action: String) {
+        if (isBrowseOnly) {
+            showSetupRequiredDialog = true
+            return
+        }
         val target = visibleUsers.getOrNull(currentIndex) ?: return
         if (swiping) return
         swiping = true
@@ -184,7 +190,9 @@ fun DiscoveryScreen(
                 advanceOrTopUp()
             }.onFailure { err ->
                 val msg = err.message.orEmpty()
-                if (msg.contains("limit", ignoreCase = true) || msg.contains("429") || msg.contains("quota", ignoreCase = true)) {
+                if (msg.contains("profile_incomplete", ignoreCase = true) || msg.contains("profile setup", ignoreCase = true)) {
+                    showSetupRequiredDialog = true
+                } else if (msg.contains("limit", ignoreCase = true) || msg.contains("429") || msg.contains("quota", ignoreCase = true)) {
                     showLimitDialog = msg.ifBlank { "You reached your free daily/monthly limit. Upgrade or invite friends for unlimited likes!" }
                 } else {
                     feedbackBanner = msg.ifBlank { "Could not process swipe." }
@@ -195,6 +203,35 @@ fun DiscoveryScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp)) {
         val activeFilters = (filterState ?: online.meetzo.app.utils.DiscoverFilterState()).normalized()
+
+        if (isBrowseOnly) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Browse mode · Complete profile to swipe & chat",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = { navController.navigate("onboarding") },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(30.dp)
+                    ) {
+                        Text("Set Up", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
 
         feedbackBanner?.let { banner ->
             Surface(
@@ -303,6 +340,7 @@ fun DiscoveryScreen(
                 user = currentUser,
                 distanceUnit = distanceUnit,
                 isTopCard = true,
+                browseOnly = isBrowseOnly,
                 onSwipeAction = ::performSwipe,
                 onOpenDetails = {
                     detailProfile = currentUser
@@ -366,8 +404,12 @@ fun DiscoveryScreen(
                     size = (48 * scale).roundToInt(),
                     enabled = !swiping,
                     onClick = {
-                        complimentTarget = currentUser
-                        complimentText = ""
+                        if (isBrowseOnly) {
+                            showSetupRequiredDialog = true
+                        } else {
+                            complimentTarget = currentUser
+                            complimentText = ""
+                        }
                     }
                 )
                 DeckActionButton(
@@ -419,17 +461,25 @@ fun DiscoveryScreen(
                 context.startActivity(android.content.Intent.createChooser(share, "Share Profile"))
             },
             onToggleSave = {
-                val nextSaved = !isSaved
-                optimisticSavedMap = optimisticSavedMap + (profile.uid to nextSaved)
-                scope.launch {
-                    if (nextSaved) viewModel.saveProfile(profile.uid) else viewModel.removeSavedProfile(profile.uid)
-                    feedbackBanner = if (nextSaved) "Saved ${profile.fullName}" else "Removed ${profile.fullName} from saved"
+                if (isBrowseOnly) {
+                    showSetupRequiredDialog = true
+                } else {
+                    val nextSaved = !isSaved
+                    optimisticSavedMap = optimisticSavedMap + (profile.uid to nextSaved)
+                    scope.launch {
+                        if (nextSaved) viewModel.saveProfile(profile.uid) else viewModel.removeSavedProfile(profile.uid)
+                        feedbackBanner = if (nextSaved) "Saved ${profile.fullName}" else "Removed ${profile.fullName} from saved"
+                    }
                 }
             },
             onCompliment = {
                 detailProfile = null
-                complimentTarget = profile
-                complimentText = ""
+                if (isBrowseOnly) {
+                    showSetupRequiredDialog = true
+                } else {
+                    complimentTarget = profile
+                    complimentText = ""
+                }
             },
             onReport = { reason, details ->
                 scope.launch {
@@ -536,6 +586,31 @@ fun DiscoveryScreen(
             }
         )
     }
+
+    if (showSetupRequiredDialog) {
+        AlertDialog(
+            onDismissRequest = { showSetupRequiredDialog = false },
+            title = { Text("Complete Profile Setup", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "You're currently browsing in view-only mode. Complete your quick profile setup to unlock swiping, liking, compliments, and chat."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showSetupRequiredDialog = false
+                    navController.navigate("onboarding")
+                }) {
+                    Text("Set Up Profile")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSetupRequiredDialog = false }) {
+                    Text("Keep Browsing")
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -544,6 +619,7 @@ private fun SwipeProfileCard(
     user: ProfileUserData,
     distanceUnit: String,
     isTopCard: Boolean,
+    browseOnly: Boolean = false,
     onSwipeAction: (String) -> Unit,
     onOpenDetails: () -> Unit,
     modifier: Modifier = Modifier
@@ -572,15 +648,30 @@ private fun SwipeProfileCard(
                                     scope.launch {
                                         when {
                                             offsetX.value > 180f -> {
-                                                offsetX.animateTo(1100f, tween(180))
+                                                if (browseOnly) {
+                                                    launch { offsetX.animateTo(0f, tween(200)) }
+                                                    launch { offsetY.animateTo(0f, tween(200)) }
+                                                } else {
+                                                    offsetX.animateTo(1100f, tween(180))
+                                                }
                                                 onSwipeAction("like")
                                             }
                                             offsetX.value < -180f -> {
-                                                offsetX.animateTo(-1100f, tween(180))
+                                                if (browseOnly) {
+                                                    launch { offsetX.animateTo(0f, tween(200)) }
+                                                    launch { offsetY.animateTo(0f, tween(200)) }
+                                                } else {
+                                                    offsetX.animateTo(-1100f, tween(180))
+                                                }
                                                 onSwipeAction("pass")
                                             }
                                             offsetY.value < -200f -> {
-                                                offsetY.animateTo(-1100f, tween(180))
+                                                if (browseOnly) {
+                                                    launch { offsetX.animateTo(0f, tween(200)) }
+                                                    launch { offsetY.animateTo(0f, tween(200)) }
+                                                } else {
+                                                    offsetY.animateTo(-1100f, tween(180))
+                                                }
                                                 onSwipeAction("super_like")
                                             }
                                             else -> {

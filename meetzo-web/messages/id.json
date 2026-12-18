@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "Profil yang dibagikan ini sedang tidak tersedia.",
     "rewindAction": "Batalkan lewatan terakhir",
     "rewindLimit": "Rewind gratis tidak tersedia. Premium menyediakan rewind tanpa batas.",
-    "rewindFailed": "Lewatan ini tidak dapat dibatalkan. Muat ulang profil lalu coba lagi."
+    "rewindFailed": "Lewatan ini tidak dapat dibatalkan. Muat ulang profil lalu coba lagi.",
+    "browseOnlyBanner": "Mode jelajah · Lengkapi profil untuk geser & mengobrol",
+    "completeProfileCta": "Lengkapi Profil",
+    "setupRequiredTitle": "Lengkapi profil Anda untuk terhubung",
+    "setupRequiredDesc": "Anda dapat menjelajahi profil dengan bebas sekarang. Selesaikan pengaturan profil singkat Anda untuk membuka fitur geser, suka, pujian, dan obrolan.",
+    "keepBrowsing": "Lanjut Menjelajah"
   },
   "groupChats": {
     "title": "Obrolan Grup",
@@ -772,7 +777,10 @@
     "promptsSaved": "Jawaban tersimpan",
     "promptsError": "Jawaban tidak dapat dimuat atau disimpan. Silakan coba lagi.",
     "promptsFlagged": "Jawaban ini disembunyikan selama ditinjau.",
-    "relationshipHubLink": "Profil, album privat dan Spotlight"
+    "relationshipHubLink": "Profil, album privat dan Spotlight",
+    "setupBannerTitle": "Selesaikan pengaturan profil Anda",
+    "setupBannerDesc": "Tambahkan detail dasar dan foto Anda untuk mulai menggeser, menyukai, dan cocok dengan anggota lain.",
+    "completeSetupCta": "Atur Profil"
   },
   "premium": {
     "title": "Jadi Premium",

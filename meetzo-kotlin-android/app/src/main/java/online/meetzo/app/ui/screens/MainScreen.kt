@@ -151,6 +151,7 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
         val uid = myProfile?.uid ?: authUser?.uid.orEmpty()
         matches.count { uid.isNotBlank() && uid in it.unreadBy }
     }
+    val needsProfileSetup = myProfile != null && myProfile?.hasCompletedOnboarding != true
 
     val tabs = listOf(
         MainTabItem(I18nManager.t("nav.discover", "Discover"), Icons.Filled.LocalFireDepartment),
@@ -263,6 +264,10 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
                                     ) {
                                         if (index == 3 && unreadChats > 0) {
                                             BadgedBox(badge = { Badge { Text("$unreadChats") } }) {
+                                                Icon(tab.icon, contentDescription = tab.label, tint = contentColor, modifier = Modifier.size(20.dp))
+                                            }
+                                        } else if (index == 4 && needsProfileSetup) {
+                                            BadgedBox(badge = { Badge() }) {
                                                 Icon(tab.icon, contentDescription = tab.label, tint = contentColor, modifier = Modifier.size(20.dp))
                                             }
                                         } else {

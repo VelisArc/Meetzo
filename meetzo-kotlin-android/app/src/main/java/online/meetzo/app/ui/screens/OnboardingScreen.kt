@@ -116,7 +116,10 @@ import online.meetzo.app.viewmodel.UserViewModel
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(onComplete: (ProfileUserData) -> Unit) {
+fun OnboardingScreen(
+    onComplete: (ProfileUserData) -> Unit,
+    onDismiss: (() -> Unit)? = null
+) {
     val userViewModel: UserViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
 
@@ -351,7 +354,13 @@ fun OnboardingScreen(onComplete: (ProfileUserData) -> Unit) {
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
                 )
             }
-            Spacer(Modifier.width(48.dp))
+            if (onDismiss != null) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "Browse First")
+                }
+            } else {
+                Spacer(Modifier.width(48.dp))
+            }
         }
 
         Column(

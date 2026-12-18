@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "Ce profil partagé n'est pas disponible pour l'instant.",
     "rewindAction": "Annuler le dernier refus",
     "rewindLimit": "Le retour gratuit est indisponible. Premium inclut des retours illimités.",
-    "rewindFailed": "Impossible d’annuler ce refus. Actualisez les profils et réessayez."
+    "rewindFailed": "Impossible d’annuler ce refus. Actualisez les profils et réessayez.",
+    "browseOnlyBanner": "Mode découverte · Complétez votre profil pour swiper et discuter",
+    "completeProfileCta": "Compléter le profil",
+    "setupRequiredTitle": "Complétez votre profil pour échanger",
+    "setupRequiredDesc": "Vous pouvez parcourir les profils librement dès maintenant. Terminez la configuration rapide de votre profil pour débloquer les swipes, likes et messages.",
+    "keepBrowsing": "Continuer à parcourir"
   },
   "groupChats": {
     "title": "Discussions de groupe",
@@ -772,7 +777,10 @@
     "promptsSaved": "Réponses enregistrées",
     "promptsError": "Impossible de charger ou d’enregistrer vos réponses. Réessayez.",
     "promptsFlagged": "Cette réponse est masquée pendant son examen.",
-    "relationshipHubLink": "Profil, albums privés et Spotlight"
+    "relationshipHubLink": "Profil, albums privés et Spotlight",
+    "setupBannerTitle": "Terminez la configuration de votre profil",
+    "setupBannerDesc": "Ajoutez vos informations essentielles et une photo pour commencer à swiper, aimer et matcher.",
+    "completeSetupCta": "Configurer le profil"
   },
   "premium": {
     "title": "Passer Premium",

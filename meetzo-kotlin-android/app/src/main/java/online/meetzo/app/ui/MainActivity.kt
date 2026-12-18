@@ -256,7 +256,7 @@ class MainActivity : ComponentActivity() {
                             val gateProfile = checkedProfile
                                 ?.takeIf { it.first == userData?.uid }
                                 ?.second ?: return@LaunchedEffect
-                            val target = if (needsOnboarding(gateProfile)) "onboarding" else "main"
+                            val target = "main"
                             if (currentRoute == "startup" || currentRoute == "auth") {
                                 navController.navigate(target) {
                                     popUpTo(currentRoute) { inclusive = true }
@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
                     val gateProfile = checkedProfile
                         ?.takeIf { it.first == userData?.uid }
                         ?.second
-                    if (authState !is AuthState.Authenticated || gateProfile == null || needsOnboarding(gateProfile)) {
+                    if (authState !is AuthState.Authenticated || gateProfile == null) {
                         return@LaunchedEffect
                     }
                     pendingDeepLink.value = null
@@ -350,15 +350,24 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("onboarding") {
-                            OnboardingScreen(onComplete = { savedProfile ->
-                                val uid = authViewModel.userData.value?.uid
-                                if (!uid.isNullOrBlank() && uid == savedProfile.uid && savedProfile.hasCompletedOnboarding) {
-                                    checkedProfile = uid to savedProfile
-                                    navController.navigate("main") {
-                                        popUpTo("onboarding") { inclusive = true }
+                            OnboardingScreen(
+                                onComplete = { savedProfile ->
+                                    val uid = authViewModel.userData.value?.uid
+                                    if (!uid.isNullOrBlank() && uid == savedProfile.uid && savedProfile.hasCompletedOnboarding) {
+                                        checkedProfile = uid to savedProfile
+                                        navController.navigate("main") {
+                                            popUpTo("onboarding") { inclusive = true }
+                                        }
+                                    }
+                                },
+                                onDismiss = {
+                                    if (!navController.popBackStack()) {
+                                        navController.navigate("main") {
+                                            popUpTo("onboarding") { inclusive = true }
+                                        }
                                     }
                                 }
-                            })
+                            )
                         }
                         composable("main") {
                             MainScreen(navController = navController, initialTab = 0)

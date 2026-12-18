@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "Este perfil partilhado não está disponível agora.",
     "rewindAction": "Desfazer o último descarte",
     "rewindLimit": "A reversão grátis está indisponível. O Premium inclui reversões ilimitadas.",
-    "rewindFailed": "Não foi possível desfazer o descarte. Atualize os perfis e tente novamente."
+    "rewindFailed": "Não foi possível desfazer o descarte. Atualize os perfis e tente novamente.",
+    "browseOnlyBanner": "Modo exploração · Complete o perfil para curtir e conversar",
+    "completeProfileCta": "Completar perfil",
+    "setupRequiredTitle": "Complete seu perfil para se conectar",
+    "setupRequiredDesc": "Você já pode navegar pelos perfis livremente. Conclua a configuração rápida do seu perfil para liberar curtidas, elogios e chat.",
+    "keepBrowsing": "Continuar navegando"
   },
   "groupChats": {
     "title": "Conversas em grupo",
@@ -772,7 +777,10 @@
     "promptsSaved": "Respostas salvas",
     "promptsError": "Não foi possível carregar ou salvar suas respostas. Tente novamente.",
     "promptsFlagged": "Esta resposta está oculta durante a análise.",
-    "relationshipHubLink": "Perfil, álbumes privados e Spotlight"
+    "relationshipHubLink": "Perfil, álbumes privados e Spotlight",
+    "setupBannerTitle": "Conclua a configuração do perfil",
+    "setupBannerDesc": "Preencha seus dados básicos e foto para começar a deslizar, curtir e dar match.",
+    "completeSetupCta": "Configurar perfil"
   },
   "premium": {
     "title": "Seja Premium",

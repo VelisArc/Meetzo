@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "Bu paylaşılan profil şu anda kullanılamıyor.",
     "rewindAction": "Son geçişi geri al",
     "rewindLimit": "Ücretsiz geri alma şu anda kullanılamıyor. Premium sınırsız geri alma sunar.",
-    "rewindFailed": "Bu geçiş geri alınamadı. Profilleri yenileyip tekrar dene."
+    "rewindFailed": "Bu geçiş geri alınamadı. Profilleri yenileyip tekrar dene.",
+    "browseOnlyBanner": "Göz atma modu · Kaydırmak ve sohbet için profili tamamla",
+    "completeProfileCta": "Profili Tamamla",
+    "setupRequiredTitle": "Bağlanmak için profilini tamamla",
+    "setupRequiredDesc": "Şu anda profillere özgürce göz atabilirsin. Kaydırma, beğeni, iltifat ve sohbet özelliklerini açmak için hızlı profil kurulumunu tamamla.",
+    "keepBrowsing": "Göz Atmaya Devam Et"
   },
   "groupChats": {
     "title": "Grup Sohbetleri",
@@ -772,7 +777,10 @@
     "promptsSaved": "Yanıtlar kaydedildi",
     "promptsError": "Yanıtların yüklenemedi veya kaydedilemedi. Lütfen tekrar dene.",
     "promptsFlagged": "İncelenene kadar bu yanıt gizlidir.",
-    "relationshipHubLink": "Profil, özel albümler ve Spotlight"
+    "relationshipHubLink": "Profil, özel albümler ve Spotlight",
+    "setupBannerTitle": "Profil kurulumunu tamamla",
+    "setupBannerDesc": "Üyelerle kaydırmaya, beğenmeye ve eşleşmeye başlamak için temel bilgilerini ve fotoğrafını ekle.",
+    "completeSetupCta": "Profili Kur"
   },
   "premium": {
     "title": "Premium'a Geç",

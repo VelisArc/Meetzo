@@ -139,6 +139,39 @@ fun ProfileScreen(navController: NavController) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (!profile.hasCompletedOnboarding) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("Complete Profile Setup", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        }
+                        Text(
+                            "You're currently browsing in view-only mode. Finish setting up your name, age, location, gender, and photo to unlock swipes, likes, compliments, and chat.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { navController.navigate("onboarding") }) {
+                                Text("Set Up My Profile")
+                            }
+                            OutlinedButton(onClick = { navController.navigate("profile/edit") }) {
+                                Text("Edit Details")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                 Column(

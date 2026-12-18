@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "Hồ sơ được chia sẻ này hiện không khả dụng.",
     "rewindAction": "Hoàn tác lượt bỏ qua gần nhất",
     "rewindLimit": "Lượt hoàn tác miễn phí hiện không khả dụng. Premium có lượt hoàn tác không giới hạn.",
-    "rewindFailed": "Không thể hoàn tác lượt bỏ qua này. Hãy tải lại hồ sơ rồi thử lại."
+    "rewindFailed": "Không thể hoàn tác lượt bỏ qua này. Hãy tải lại hồ sơ rồi thử lại.",
+    "browseOnlyBanner": "Chế độ xem · Hoàn tất hồ sơ để lướt và trò chuyện",
+    "completeProfileCta": "Hoàn tất hồ sơ",
+    "setupRequiredTitle": "Hoàn tất hồ sơ của bạn để kết nối",
+    "setupRequiredDesc": "Bạn có thể thoải mái xem hồ sơ ngay bây giờ. Hoàn tất thiết lập hồ sơ nhanh để mở khóa tính năng lướt, thích, khen ngợi và trò chuyện.",
+    "keepBrowsing": "Tiếp tục xem"
   },
   "groupChats": {
     "title": "Trò chuyện nhóm",
@@ -772,7 +777,10 @@
     "promptsSaved": "Đã lưu câu trả lời",
     "promptsError": "Không thể tải hoặc lưu câu trả lời. Vui lòng thử lại.",
     "promptsFlagged": "Câu trả lời này đang bị ẩn để chờ xét duyệt.",
-    "relationshipHubLink": "Hồ sơ, album riêng tư và Spotlight"
+    "relationshipHubLink": "Hồ sơ, album riêng tư và Spotlight",
+    "setupBannerTitle": "Hoàn tất thiết lập hồ sơ",
+    "setupBannerDesc": "Thêm thông tin cơ bản và ảnh của bạn để bắt đầu lướt, thích và ghép đôi với các thành viên.",
+    "completeSetupCta": "Thiết lập hồ sơ"
   },
   "premium": {
     "title": "Nâng Cấp Premium",

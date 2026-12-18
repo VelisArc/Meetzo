@@ -287,7 +287,12 @@
     "sharedProfileUnavailable": "이 공유 프로필은 현재 이용할 수 없습니다.",
     "rewindAction": "마지막 건너뛰기 취소",
     "rewindLimit": "무료 되돌리기를 사용할 수 없습니다. Premium에서는 무제한으로 되돌릴 수 있습니다.",
-    "rewindFailed": "건너뛰기를 취소하지 못했습니다. 프로필을 새로고침한 뒤 다시 시도하세요."
+    "rewindFailed": "건너뛰기를 취소하지 못했습니다. 프로필을 새로고침한 뒤 다시 시도하세요.",
+    "browseOnlyBanner": "둘러보기 모드 · 스와이프 및 채팅을 위해 프로필을 완성하세요",
+    "completeProfileCta": "설정 완료",
+    "setupRequiredTitle": "연결하려면 프로필을 완성하세요",
+    "setupRequiredDesc": "지금은 프로필을 자유롭게 둘러볼 수 있습니다. 스와이프, 좋아요, 칭찬 및 채팅을 잠금 해제하려면 간단한 프로필 설정을 완료하세요.",
+    "keepBrowsing": "계속 둘러보기"
   },
   "groupChats": {
     "title": "그룹 채팅",
@@ -772,7 +777,10 @@
     "promptsSaved": "답변을 저장했어요",
     "promptsError": "답변을 불러오거나 저장하지 못했어요. 다시 시도해 주세요.",
     "promptsFlagged": "검토 중인 답변은 숨겨져 있어요.",
-    "relationshipHubLink": "프로필, 비공개 앨범 및 Spotlight"
+    "relationshipHubLink": "프로필, 비공개 앨범 및 Spotlight",
+    "setupBannerTitle": "프로필 설정을 완료하세요",
+    "setupBannerDesc": "회원들과 스와이프, 좋아요, 매치를 시작하려면 기본 정보와 사진을 추가하세요.",
+    "completeSetupCta": "프로필 설정하기"
   },
   "premium": {
     "title": "프리미엄 이용하기",
