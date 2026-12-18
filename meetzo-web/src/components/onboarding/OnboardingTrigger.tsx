@@ -62,6 +62,16 @@ export default function OnboardingTrigger() {
     }
   }, [loading, needsOnboarding, isOpen, user, pathname, openOnboarding]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleSetupRequired = () => {
+      if (!user || completingRef.current) return;
+      openOnboarding();
+    };
+    window.addEventListener("meetzo:profile-setup-required", handleSetupRequired);
+    return () => window.removeEventListener("meetzo:profile-setup-required", handleSetupRequired);
+  }, [user, openOnboarding]);
+
   // Register completion handler immediately and on every data/user change
   useEffect(() => {
     if (!user) return;

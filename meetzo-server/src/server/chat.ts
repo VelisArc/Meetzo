@@ -1187,6 +1187,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "typing") {
+      if (!(await isProfileSetupComplete(uid))) return;
       if (!checkLimit(uid, "typing", 90, 60_000)) return;
       const { matchId, targetUid } = payload || {};
       if (!matchId || !targetUid || !(await hasMatchAccess(matchId, uid, targetUid))) return;
@@ -1195,6 +1196,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "stop_typing") {
+      if (!(await isProfileSetupComplete(uid))) return;
       if (!checkLimit(uid, "typing", 90, 60_000)) return;
       const { matchId, targetUid } = payload || {};
       if (!matchId || !targetUid || !(await hasMatchAccess(matchId, uid, targetUid))) return;
@@ -1203,6 +1205,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "message_read") {
+      if (!(await isProfileSetupComplete(uid))) return;
       if (!checkLimit(uid, "read", 60, 60_000)) return;
       const { matchId, targetUid, messageIds } = payload || {};
       if (!matchId || !(await hasMatchAccess(matchId, uid, targetUid || ""))) return;
@@ -1270,6 +1273,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "delete_message") {
+      if (!(await isProfileSetupComplete(uid))) return;
       if (!checkLimit(uid, "edit", 30, 60_000)) return;
       const { matchId, targetUid, messageId } = payload || {};
       if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !(await hasMatchAccess(matchId, uid, targetUid))) return;

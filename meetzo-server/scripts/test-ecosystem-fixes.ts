@@ -157,6 +157,12 @@ assert.equal((await loyaltyApi.request("/api/loyalty/achievements", {
 })).status, 403, "incomplete profiles must not claim loyalty achievements");
 assert.equal(isIncompleteProfileMutationAllowed("GET", "/api/gamification/dashboard"), true);
 assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/profile"), true);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/photo"), true);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/profile/voice-intro"), false);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/profile/verification"), false);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/story-media"), false);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/stories"), false);
+assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/feed/posts"), false);
 assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/gamification/wallet/daily-bonus"), false);
 assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/couple/spaces"), false);
 assert.equal(isIncompleteProfileMutationAllowed("POST", "/api/messages"), false);

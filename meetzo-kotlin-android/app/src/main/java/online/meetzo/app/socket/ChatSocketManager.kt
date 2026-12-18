@@ -550,6 +550,11 @@ class ChatSocketManager private constructor() {
         clientMessageId: String? = null,
         expectedSenderUid: String? = null
     ): Result<String> = withContext(Dispatchers.IO) {
+        val apiClient = ApiClient.getInstance(MeetzoApplication.getInstance())
+        if (!apiClient.isProfileSetupComplete) {
+            apiClient.notifyProfileSetupRequired()
+            return@withContext Result.failure(Exception("Please complete your profile setup first."))
+        }
         val socketAtSend = webSocket
         val generationAtSend = connectionGeneration
         if (!_isAuthenticated.value || socketAtSend == null ||
@@ -581,6 +586,7 @@ class ChatSocketManager private constructor() {
     }
 
     fun sendTyping(matchId: String, targetUid: String) {
+        if (!ApiClient.getInstance(MeetzoApplication.getInstance()).isProfileSetupComplete) return
         sendRaw("typing", JSONObject().apply {
             put("matchId", matchId)
             put("targetUid", targetUid)
@@ -588,6 +594,7 @@ class ChatSocketManager private constructor() {
     }
 
     fun sendStopTyping(matchId: String, targetUid: String) {
+        if (!ApiClient.getInstance(MeetzoApplication.getInstance()).isProfileSetupComplete) return
         sendRaw("stop_typing", JSONObject().apply {
             put("matchId", matchId)
             put("targetUid", targetUid)
@@ -595,6 +602,7 @@ class ChatSocketManager private constructor() {
     }
 
     fun sendReadReceipt(matchId: String, targetUid: String, messageIds: List<String>) {
+        if (!ApiClient.getInstance(MeetzoApplication.getInstance()).isProfileSetupComplete) return
         if (messageIds.isEmpty()) return
         sendRaw("message_read", JSONObject().apply {
             put("matchId", matchId)
@@ -604,6 +612,11 @@ class ChatSocketManager private constructor() {
     }
 
     fun reactMessage(matchId: String, targetUid: String, messageId: String, emoji: String) {
+        val apiClient = ApiClient.getInstance(MeetzoApplication.getInstance())
+        if (!apiClient.isProfileSetupComplete) {
+            apiClient.notifyProfileSetupRequired()
+            return
+        }
         sendRaw("react_message", JSONObject().apply {
             put("matchId", matchId)
             put("targetUid", targetUid)
@@ -613,6 +626,11 @@ class ChatSocketManager private constructor() {
     }
 
     fun editMessage(matchId: String, targetUid: String, messageId: String, content: String) {
+        val apiClient = ApiClient.getInstance(MeetzoApplication.getInstance())
+        if (!apiClient.isProfileSetupComplete) {
+            apiClient.notifyProfileSetupRequired()
+            return
+        }
         sendRaw("edit_message", JSONObject().apply {
             put("matchId", matchId)
             put("targetUid", targetUid)
@@ -622,6 +640,11 @@ class ChatSocketManager private constructor() {
     }
 
     fun deleteMessage(matchId: String, targetUid: String, messageId: String) {
+        val apiClient = ApiClient.getInstance(MeetzoApplication.getInstance())
+        if (!apiClient.isProfileSetupComplete) {
+            apiClient.notifyProfileSetupRequired()
+            return
+        }
         sendRaw("delete_message", JSONObject().apply {
             put("matchId", matchId)
             put("targetUid", targetUid)

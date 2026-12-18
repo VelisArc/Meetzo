@@ -251,6 +251,8 @@ fun MomentsScreen(
                                         .clickable {
                                             if (ownGroup != null) {
                                                 viewerTarget = ViewerLaunchTarget(ownGroupIndex, 0)
+                                            } else if (isBrowseOnly) {
+                                                navController.navigate("onboarding")
                                             } else {
                                                 showStudio = true
                                             }
@@ -293,7 +295,9 @@ fun MomentsScreen(
                                                 .clip(CircleShape)
                                                 .background(MaterialTheme.colorScheme.primary)
                                                 .border(2.dp, MaterialTheme.colorScheme.background, CircleShape)
-                                                .clickable { showStudio = true },
+                                                .clickable {
+                                                    if (isBrowseOnly) navController.navigate("onboarding") else showStudio = true
+                                                },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(Icons.Rounded.Add, contentDescription = "Add Story", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
@@ -453,7 +457,12 @@ fun MomentsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(14.dp))
-                                Button(onClick = { showStudio = true }, shape = RoundedCornerShape(999.dp)) {
+                                Button(
+                                    onClick = {
+                                        if (isBrowseOnly) navController.navigate("onboarding") else showStudio = true
+                                    },
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
                                     Text("Share a Moment", fontWeight = FontWeight.SemiBold)
                                 }
                             }
@@ -491,7 +500,7 @@ fun MomentsScreen(
     }
 
     // Story Studio (Photo + Video Editor)
-    if (showStudio) {
+    if (showStudio && !isBrowseOnly) {
         StoryStudioDialog(
             viewModel = viewModel,
             closeFriendCount = selectedFriendUids.size,

@@ -336,6 +336,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     suspend fun refreshAccessToken(): String? = apiClient.refreshAccessToken()
 
     fun clearSession() {
+        apiClient.isProfileSetupComplete = false
         secureStorage.clearTokens()
         secureStorage.setUserId(null)
         secureStorage.setUserProfileSummary(null, null)

@@ -17,6 +17,7 @@ import {
   Heart, CheckCircle, Crown, Edit3, X, Check, Dumbbell,
   Moon, Baby, Vote, Church, Globe, Star, Languages, Sparkles,
   Loader2, Trash2, ImagePlus, ChevronDown, Search, Navigation, Share2,
+  Lock, LogOut, Settings,
 } from "lucide-react";
 import { Loading } from "@/components/Loading";
 import PublicProfileView from "@/components/PublicProfileView";
@@ -61,8 +62,11 @@ function ProfileContent() {
   const tc = useTranslations("common");
   const td = useTranslations("profileDetail");
   const tv = useTranslations("photoVerify");
+  const to = useTranslations("onboarding");
+  const tn = useTranslations("nav");
+  const td2 = useTranslations("discover");
   const locale = useLocale();
-  const { user, loading: authLoading, needsOnboarding } = useAuth();
+  const { user, loading: authLoading, needsOnboarding, signOut } = useAuth();
   const { openOnboarding } = useOnboarding();
   const { profile, updateProfile: updateStore } = useAppStore();
   // "Snooze discovery" is the same server-side flag as incognito: the profile
@@ -418,6 +422,79 @@ function ProfileContent() {
   const inviteParts = t("inviteDesc").split("+5 likes");
 
   const { score: profileScore, tip: profileTip } = calculateProfileStrength(profile);
+
+  if (needsOnboarding && !targetUid) {
+    const setupSteps = [
+      { title: to("stepTitleName"), sub: to("stepSubName") },
+      { title: to("stepTitleAge"), sub: to("stepSubAge") },
+      { title: to("stepTitleLocation"), sub: to("stepSubLocation") },
+      { title: to("stepTitleGender"), sub: to("stepSubGender") },
+      { title: to("stepTitlePhoto"), sub: to("stepSubPhoto") },
+      { title: to("stepTitleLookingFor"), sub: to("stepSubLookingFor") },
+    ];
+    return (
+      <div className="min-h-screen pb-24">
+        <div className="mx-auto w-full max-w-2xl px-4 py-10">
+          <div className="rounded-3xl border border-black/[0.08] bg-surface p-6 shadow-sm sm:p-8">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/25 bg-amber-500/[0.08] px-3 py-1 text-[11.5px] font-semibold text-amber-800">
+              <Lock size={13} />
+              <span>{td2("browseOnlyBanner")}</span>
+            </div>
+            <h1 className="mt-4 text-[24px] font-semibold tracking-tight text-primary">
+              {t("setupBannerTitle")}
+            </h1>
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-primary-muted">
+              {t("setupBannerDesc")}
+            </p>
+
+            <div className="mt-6 space-y-2.5">
+              {setupSteps.map((step, index) => (
+                <div
+                  key={step.title}
+                  className="flex items-start gap-3 rounded-2xl border border-black/[0.07] bg-black/[0.02] px-4 py-3"
+                >
+                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-primary">{step.title}</p>
+                    <p className="text-[11.5px] text-primary-muted">{step.sub}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={openOnboarding}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-[13px] font-semibold text-white transition-colors hover:bg-primary/90 cursor-pointer"
+              >
+                <Sparkles size={15} />
+                <span>{t("completeSetupCta")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/settings")}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-black/[0.1] bg-surface px-4 py-3 text-[13px] font-medium text-primary transition-colors hover:border-black/25 cursor-pointer"
+              >
+                <Settings size={15} />
+                <span>{tn("settings")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-4 py-3 text-[13px] font-medium text-rose-700 transition-colors hover:bg-rose-500/[0.12] cursor-pointer"
+              >
+                <LogOut size={15} />
+                <span>{tc("signOut")}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen pb-24">

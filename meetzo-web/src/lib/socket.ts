@@ -255,7 +255,10 @@ class ChatSocket {
     }
 
     if (event === "message_error") {
-      const data = (payload || {}) as MessageErrorPayload;
+      const data = (payload || {}) as MessageErrorPayload & { error?: unknown };
+      if (data.error === "profile_incomplete" && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("meetzo:profile-setup-required"));
+      }
       const id = typeof data.messageId === "string" ? data.messageId : "";
       const resolver = id ? this.messageResolvers.get(id) : undefined;
       if (id && resolver) {

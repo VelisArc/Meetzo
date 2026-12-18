@@ -16,8 +16,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.Route
 import okhttp3.logging.HttpLoggingInterceptor
 import online.meetzo.app.BuildConfig
@@ -80,6 +82,39 @@ class ApiClient(
         private val _authExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         val authExpired: SharedFlow<Unit> = _authExpired.asSharedFlow()
 
+        private val _profileSetupRequired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val profileSetupRequired: SharedFlow<Unit> = _profileSetupRequired.asSharedFlow()
+
+        private val SAFE_READ_METHODS = setOf("GET", "HEAD", "OPTIONS")
+        private val INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = setOf(
+            "/api/profile",
+            "/api/photo",
+            "/api/account",
+            "/api/account/delete",
+            "/api/account/reactivate",
+            "/api/account/export",
+            "/api/privacy/control-center",
+            "/api/privacy/exports",
+            "/api/push/devices",
+            "/api/events",
+            "/api/errors/report",
+            "/api/login-log",
+            "/api/analytics/track",
+            "/api/analytics/events/batch",
+            "/api/appeal",
+            "/api/notifications/read-all",
+            "/api/notifications/delete-selected",
+            "/api/notifications/delete-all",
+        )
+        private val INCOMPLETE_PROFILE_ALLOWED_PREFIXES = listOf(
+            "/api/auth/",
+            "/api/otp/",
+            "/api/account/export/",
+            "/api/governance/",
+            "/api/accessibility/",
+            "/api/push/devices/",
+        )
+
         @Volatile
         private var instance: ApiClient? = null
 
@@ -102,6 +137,20 @@ class ApiClient(
     private val apiUrl: String = BuildConfig.API_URL.ifBlank { DEFAULT_API_URL }.trimEnd('/')
     private val apiOrigin = apiUrl.toHttpUrl()
     private val refreshLock = Any()
+
+    @Volatile
+    var isProfileSetupComplete: Boolean = false
+
+    fun notifyProfileSetupRequired() {
+        _profileSetupRequired.tryEmit(Unit)
+    }
+
+    private fun isIncompleteProfileMutationAllowed(method: String, path: String): Boolean {
+        if (method.uppercase() in SAFE_READ_METHODS) return true
+        val normalized = if (path.length > 1) path.trimEnd('/') else path
+        if (normalized in INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS) return true
+        return INCOMPLETE_PROFILE_ALLOWED_PREFIXES.any { normalized.startsWith(it) }
+    }
 
     private fun isApiOrigin(url: HttpUrl): Boolean =
         apiOrigin.scheme == url.scheme && apiOrigin.host == url.host && apiOrigin.port == url.port
@@ -173,6 +222,34 @@ class ApiClient(
             }
         }
 
+        val profileSetupGateInterceptor = Interceptor { chain ->
+            val request = chain.request()
+            if (isApiOrigin(request.url) &&
+                !isProfileSetupComplete &&
+                !isIncompleteProfileMutationAllowed(request.method, request.url.encodedPath) &&
+                !SecureStorage.getInstanceOrNull()?.getAccessToken().isNullOrBlank()
+            ) {
+                notifyProfileSetupRequired()
+                val bodyJson = """{"error":"Please complete your profile setup first.","code":"profile_incomplete","requiresProfileSetup":true}"""
+                return@Interceptor Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(403)
+                    .message("Forbidden")
+                    .body(bodyJson.toResponseBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+            }
+            val response = chain.proceed(request)
+            if (response.code == 403 && isApiOrigin(request.url)) {
+                val peek = runCatching { response.peekBody(2048).string() }.getOrNull().orEmpty()
+                if (peek.contains("profile_incomplete")) {
+                    isProfileSetupComplete = false
+                    notifyProfileSetupRequired()
+                }
+            }
+            response
+        }
+
         val tokenAuthenticator = Authenticator { _: Route?, response: Response ->
             if (!isApiOrigin(response.request.url) || responseCount(response) >= 2) {
                 return@Authenticator null
@@ -215,6 +292,7 @@ class ApiClient(
         return OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
             .addInterceptor(headerInterceptor)
+            .addInterceptor(profileSetupGateInterceptor)
             .authenticator(tokenAuthenticator)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
@@ -319,6 +397,7 @@ class ApiClient(
 
     fun invalidateSession() {
         synchronized(refreshLock) {
+            isProfileSetupComplete = false
             SecureStorage.getInstanceOrNull()?.clearTokens()
             _authExpired.tryEmit(Unit)
             context.sendBroadcast(Intent("meetzo:auth-expired"))

@@ -72,8 +72,6 @@ const SAFE_READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
   "/api/profile",
   "/api/photo",
-  "/api/profile/voice-intro",
-  "/api/profile/verification",
   "/api/account",
   "/api/account/delete",
   "/api/account/reactivate",

@@ -41,9 +41,83 @@ function retryDelayMs(retryAfter: string | null, retryNumber: number): number {
   return Math.min(1600, 300 * 2 ** Math.max(0, retryNumber - 1) + Math.floor(Math.random() * 150));
 }
 
+const SAFE_READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
+  "/api/profile",
+  "/api/photo",
+  "/api/account",
+  "/api/account/delete",
+  "/api/account/reactivate",
+  "/api/account/export",
+  "/api/privacy/control-center",
+  "/api/privacy/exports",
+  "/api/push/devices",
+  "/api/events",
+  "/api/errors/report",
+  "/api/login-log",
+  "/api/analytics/track",
+  "/api/analytics/events/batch",
+  "/api/appeal",
+  "/api/notifications/read-all",
+  "/api/notifications/delete-selected",
+  "/api/notifications/delete-all",
+]);
+
+const INCOMPLETE_PROFILE_ALLOWED_PREFIXES = [
+  "/api/auth/",
+  "/api/otp/",
+  "/api/account/export/",
+  "/api/governance/",
+  "/api/accessibility/",
+  "/api/push/devices/",
+];
+
+function isIncompleteProfileMutationAllowed(method: string, pathname: string): boolean {
+  if (SAFE_READ_METHODS.has(method.toUpperCase())) return true;
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS.has(normalized)) return true;
+  return INCOMPLETE_PROFILE_ALLOWED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
+}
+
+function isWebProfileSetupComplete(profile: UserProfile | null): boolean {
+  if (!profile) return false;
+  const cleanName = (profile.fullName || "").trim();
+  return Boolean(
+    cleanName &&
+    cleanName.toLowerCase() !== "new user" &&
+    typeof profile.age === "number" &&
+    profile.age >= 18 &&
+    profile.gender &&
+    String(profile.location || "").trim() &&
+    Array.isArray(profile.photos) &&
+    profile.photos.length > 0,
+  );
+}
+
 export async function apiFetch(path: string, init: RequestInit = {}, retries = 5, timeoutMs = 25_000): Promise<Response> {
   const requestUrl = resolveApiRequestUrl(path);
   const method = (init.method || "GET").toUpperCase();
+  if (typeof window !== "undefined") {
+    const store = useAppStore.getState();
+    const pathname = new URL(requestUrl).pathname;
+    if (
+      store.isAuthenticated &&
+      store.profile &&
+      !isWebProfileSetupComplete(store.profile) &&
+      !isIncompleteProfileMutationAllowed(method, pathname)
+    ) {
+      window.dispatchEvent(new CustomEvent("meetzo:profile-setup-required"));
+      return new Response(
+        JSON.stringify({
+          error: "Please complete your profile setup first.",
+          code: "profile_incomplete",
+          requiresProfileSetup: true,
+        }),
+        { status: 403, headers: { "Content-Type": "application/json" } },
+      );
+    }
+  }
   // Only retry safe reads: a timed-out mutation may already have committed.
   const maxRetries = ["GET", "HEAD"].includes(method) ? Math.max(0, retries) : 0;
   const maxTransientRetries = Math.min(2, maxRetries);
@@ -104,6 +178,14 @@ export async function apiFetch(path: string, init: RequestInit = {}, retries = 5
         } catch {
           // Network hiccup during re-auth; fall through to the original 401.
         }
+      }
+
+      if (typeof window !== "undefined" && res.status === 403) {
+        void res.clone().json().then((payload: unknown) => {
+          if (payload && typeof payload === "object" && (payload as { code?: unknown }).code === "profile_incomplete") {
+            window.dispatchEvent(new CustomEvent("meetzo:profile-setup-required"));
+          }
+        }).catch(() => {});
       }
 
       return res;

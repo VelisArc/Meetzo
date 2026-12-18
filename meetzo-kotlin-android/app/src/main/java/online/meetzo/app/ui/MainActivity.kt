@@ -249,6 +249,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                var showProfileSetupRequiredDialog by remember { mutableStateOf(false) }
+
+                LaunchedEffect(authState) {
+                    if (authState !is AuthState.Authenticated) {
+                        showProfileSetupRequiredDialog = false
+                        return@LaunchedEffect
+                    }
+                    ApiClient.profileSetupRequired.collect {
+                        val route = navController.currentDestination?.route
+                        if (route != "onboarding" && route != "auth" && route != "startup") {
+                            showProfileSetupRequiredDialog = true
+                        }
+                    }
+                }
+
                 LaunchedEffect(authState, userData, checkedProfile) {
                     val currentRoute = navController.currentDestination?.route
                     when (authState) {
@@ -673,6 +688,26 @@ class MainActivity : ComponentActivity() {
                             },
                             dismissButton = {
                                 TextButton(onClick = { showErrorSignOutConfirm = true }) { Text("Sign out") }
+                            }
+                        )
+                    }
+                    if (showProfileSetupRequiredDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showProfileSetupRequiredDialog = false },
+                            title = { Text("Create Your Profile First") },
+                            text = {
+                                Text(
+                                    "You are currently in browse-only mode. Please complete profile setup before using stories, swipes, likes, rewards, referrals, purchases, chat, or social features."
+                                )
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    showProfileSetupRequiredDialog = false
+                                    navController.navigate("onboarding")
+                                }) { Text("Create Profile") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showProfileSetupRequiredDialog = false }) { Text("Keep Browsing") }
                             }
                         )
                     }

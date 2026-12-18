@@ -46,6 +46,7 @@ import { apiFetch } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
 import { useHardwareBack } from "@/lib/hardwareBack";
 import { useAuth } from "@/components/AuthProvider";
+import { useOnboarding } from "@/components/onboarding";
 import { Loading } from "@/components/Loading";
 import ProfileImage from "@/components/ProfileImage";
 import { useAppStore } from "@/lib/store";
@@ -261,7 +262,8 @@ export default function MomentsHub() {
   const editor = useTranslations("storyEditor");
   const tc = useTranslations("common");
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, needsOnboarding } = useAuth();
+  const { openOnboarding } = useOnboarding();
   const profile = useAppStore((state) => state.profile);
   const premiumActive = isPremiumActive(profile);
 
@@ -639,6 +641,10 @@ export default function MomentsHub() {
   };
 
   const openComposer = () => {
+    if (needsOnboarding) {
+      openOnboarding();
+      return;
+    }
     selection.current++;
     if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
@@ -765,6 +771,10 @@ export default function MomentsHub() {
   };
 
   const openCloseFriends = async () => {
+    if (needsOnboarding) {
+      openOnboarding();
+      return;
+    }
     setCloseFriendsOpen(true);
     setCloseFriendsLoading(true);
     setCloseFriendsError(false);

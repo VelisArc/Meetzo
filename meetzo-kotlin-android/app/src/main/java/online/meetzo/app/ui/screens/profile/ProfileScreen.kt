@@ -170,33 +170,99 @@ fun ProfileScreen(navController: NavController) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("Complete Profile Setup", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text("Profile Setup Required", fontWeight = FontWeight.Bold, fontSize = 19.sp)
                         }
                         Text(
-                            "You're currently browsing in view-only mode. Finish setting up your name, age, location, gender, and photo to unlock swipes, likes, compliments, and chat.",
+                            "Your profile has not been created yet. You can browse every page in view-only mode, and all interactive features remain locked until you complete setup:",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { navController.navigate("onboarding") }) {
-                                Text("Set Up My Profile")
+                        val steps = listOf(
+                            "1. Add your display name, age (18+), gender, and country",
+                            "2. Upload at least 1 clear real photo (checked automatically)",
+                            "3. Write a short bio so your real Meetzo profile goes live"
+                        )
+                        steps.forEach { step ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                Text(step, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
-                            OutlinedButton(onClick = { navController.navigate("profile/edit") }) {
-                                Text("Edit Details")
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                Text(
+                                    "Locked until setup: swipes, likes, stories, chat messages, rewards, referrals, shop purchases, gifts, clubs, and profile tools.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                        }
+                        Button(
+                            onClick = { navController.navigate("onboarding") },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Create My Profile", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
+            item {
+                OutlinedButton(
+                    onClick = { navController.navigate("settings") },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Settings & Privacy")
+                }
+            }
+            item {
+                var showSignOutConfirm by remember { mutableStateOf(false) }
+                online.meetzo.app.ui.components.TwoStepConfirmationDialog(
+                    visible = showSignOutConfirm,
+                    title = "Sign out of Meetzo?",
+                    stepOneMessage = "You will be signed out of your current session on this device.",
+                    stepTwoTitle = "Confirm sign out",
+                    stepTwoMessage = "Sign out now?",
+                    finalConfirmLabel = "Sign Out",
+                    onDismiss = { showSignOutConfirm = false },
+                    onConfirmed = {
+                        showSignOutConfirm = false
+                        authViewModel.signOut()
+                    }
+                )
+                OutlinedButton(
+                    onClick = { showSignOutConfirm = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sign out")
+                }
+            }
+            return@LazyColumn
         }
 
         item {

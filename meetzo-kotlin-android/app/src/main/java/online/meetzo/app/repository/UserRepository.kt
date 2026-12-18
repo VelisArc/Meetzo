@@ -57,6 +57,7 @@ class UserRepository @Inject constructor() : BaseRepository() {
         val result = safeApiCall("Failed to load profile") {
             userApi.getProfile(uid = uid)
         }.onSuccess { profile ->
+            apiClient.isProfileSetupComplete = profile.hasCompletedOnboarding
             _myProfile.postValue(profile)
         }
         _isLoading.postValue(false)
@@ -70,6 +71,7 @@ class UserRepository @Inject constructor() : BaseRepository() {
         safeApiCall("Failed to update profile") {
             userApi.updateProfile(request)
         }.onSuccess { profile ->
+            apiClient.isProfileSetupComplete = profile.hasCompletedOnboarding
             _myProfile.postValue(profile)
         }
 

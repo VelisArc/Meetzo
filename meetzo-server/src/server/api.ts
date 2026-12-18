@@ -591,6 +591,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       return err("Minimum age cannot be greater than maximum age", 400, origin);
     }
 
+    const setupAlreadyComplete = await isProfileSetupComplete(auth.uid);
     const updates: string[] = [];
     const params: unknown[] = [];
 
@@ -616,7 +617,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       // it and vanish from every deck without paying. Coerce to 0/1 as well:
       // the string "false" is truthy.
       if (sk === "incognito") {
-        if (!isPremiumActive(existingCodeRow)) continue;
+        if (!setupAlreadyComplete || !isPremiumActive(existingCodeRow)) continue;
         updates.push("incognito = ?");
         params.push(v === true || v === 1 || v === "1" || v === "true" ? 1 : 0);
         continue;
@@ -687,14 +688,14 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       // clearing the badge has to stay with /api/admin moderation, otherwise
       // anyone could self-verify by POSTing `verified: "verified"`.
       if (sk === "verified") {
-        if (v !== "pending") continue;
+        if (!setupAlreadyComplete || v !== "pending") continue;
         updates.push(`${sk} = ?`);
         params.push("pending");
         continue;
       }
 
       if (sk === "verified_photo_url") {
-        if (typeof v !== "string") continue;
+        if (!setupAlreadyComplete || typeof v !== "string") continue;
         const selfie = v.trim();
         if (!/^https:\/\//i.test(selfie) || selfie.length > 600) continue;
         updates.push(`${sk} = ?`);
