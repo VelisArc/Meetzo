@@ -49,8 +49,8 @@ android {
         applicationId "online.meetzo.app"
         minSdk 26
         targetSdk 36
-        versionCode 23600
-        versionName "2.36.0"
+        versionCode 23601
+        versionName "2.36.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
