@@ -390,7 +390,7 @@ export async function getAIMatchingSuggestions(
   const viewerInterests = new Set(safeStringArray(viewer.interests).map((i) => i.toLowerCase()));
   const viewerCity = typeof viewer.city === "string" ? viewer.city.trim().toLowerCase() : "";
   const ageMin = typeof viewer.age_min === "number" ? viewer.age_min : 18;
-  const ageMax = typeof viewer.age_max === "number" ? viewer.age_max : 99;
+  const ageMax = typeof viewer.age_max === "number" ? Math.min(60, viewer.age_max) : 60;
 
   const candidates = await db.prepare(`
     SELECT p.uid, p.full_name, p.age, p.bio, p.city, p.location, p.interests, p.verified

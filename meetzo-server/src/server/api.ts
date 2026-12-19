@@ -580,9 +580,9 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     for (const field of ["age", "age_min", "age_max"] as const) {
       const value = submitted.get(field);
       if (value === undefined || value === null) continue;
-      if (typeof value !== "number" || !Number.isInteger(value) || value < 18 || value > 120) {
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 18 || value > 60) {
         const label = field === "age" ? "Age" : "Age preferences";
-        return err(`${label} must be an integer between 18 and 120`, 400, origin);
+        return err(`${label} must be an integer between 18 and 60`, 400, origin);
       }
     }
     const nextAgeMin = submitted.get("age_min") ?? existingCodeRow?.age_min ?? null;

@@ -168,8 +168,8 @@ export default function AdvancedSearchPage() {
     const maxDistance = nextForm.distance.trim() ? Number(nextForm.distance) : undefined;
     const minHeight = nextForm.heightMin.trim() ? Number(nextForm.heightMin) : undefined;
     const maxHeight = nextForm.heightMax.trim() ? Number(nextForm.heightMax) : undefined;
-    if ((minAge !== undefined && (!Number.isInteger(minAge) || minAge < 18 || minAge > 100)) ||
-      (maxAge !== undefined && (!Number.isInteger(maxAge) || maxAge < 18 || maxAge > 100)) ||
+    if ((minAge !== undefined && (!Number.isInteger(minAge) || minAge < 18 || minAge > 60)) ||
+      (maxAge !== undefined && (!Number.isInteger(maxAge) || maxAge < 18 || maxAge > 60)) ||
       (minAge !== undefined && maxAge !== undefined && minAge > maxAge) ||
       (maxDistance !== undefined && (!Number.isFinite(maxDistance) || maxDistance < 1 || maxDistance > 20_000)) ||
       (minHeight !== undefined && (!Number.isFinite(minHeight) || minHeight < 0 || minHeight > 300)) ||
@@ -281,9 +281,9 @@ export default function AdvancedSearchPage() {
                 <span className={labelClass}>{t("ageRange")}</span>
                 <div className="mt-1.5 grid grid-cols-2 gap-3">
                   <label className="sr-only" htmlFor="search-age-min">{t("ariaMinAge")}</label>
-                  <input id="search-age-min" type="number" min="18" max="100" className={fieldClass.replace("mt-1.5", "mt-0")} value={form.ageMin} onChange={(event) => setForm((value) => ({ ...value, ageMin: event.target.value }))} />
+                  <input id="search-age-min" type="number" min="18" max="60" className={fieldClass.replace("mt-1.5", "mt-0")} value={form.ageMin} onChange={(event) => setForm((value) => ({ ...value, ageMin: event.target.value }))} />
                   <label className="sr-only" htmlFor="search-age-max">{t("ariaMaxAge")}</label>
-                  <input id="search-age-max" type="number" min="18" max="100" className={fieldClass.replace("mt-1.5", "mt-0")} value={form.ageMax} onChange={(event) => setForm((value) => ({ ...value, ageMax: event.target.value }))} />
+                  <input id="search-age-max" type="number" min="18" max="60" className={fieldClass.replace("mt-1.5", "mt-0")} value={form.ageMax} onChange={(event) => setForm((value) => ({ ...value, ageMax: event.target.value }))} />
                 </div>
               </div>
               <label className={labelClass}>

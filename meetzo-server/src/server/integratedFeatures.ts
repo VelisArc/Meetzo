@@ -522,8 +522,8 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
     .map((value) => value.trim().toLocaleLowerCase())
     .filter((value) => value.length > 0 && value.length <= 80)
     .slice(0, 20);
-  const ageMin = readNumber("ageMin", 18, 100);
-  const ageMax = readNumber("ageMax", 18, 100);
+  const ageMin = readNumber("ageMin", 18, 60);
+  const ageMax = readNumber("ageMax", 18, 60);
   const distance = readNumber("distance", 1, 20_000) ?? readNumber("radius", 1, 20_000);
   const limit = Math.min(Math.max(1, Math.trunc(readNumber("limit", 1, 50) ?? 20)), 50);
   const offset = Math.min(Math.max(0, Math.trunc(readNumber("offset", 0, 100_000) ?? 0)), 100_000);

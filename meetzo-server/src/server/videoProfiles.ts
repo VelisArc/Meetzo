@@ -4,7 +4,7 @@
 import type { Context } from "hono";
 import { config } from "../config.js";
 import { getDB, getPhotos, checkRateLimit, json, err, corsHeaders, type AppVariables } from "./env.js";
-import { countryFromLocation, isPremiumActive, nowIso } from "../shared/common.js";
+import { countryFromLocation, nowIso } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
 import { accountRestricted, readSessionAccount } from "./accountAccess.js";
 
@@ -146,9 +146,8 @@ async function canViewStory(uid: string, story: StoryAccessRecord): Promise<bool
     }
   }
   if (["country", "global", "public"].includes(story.visibility)) {
+    if (story.visibility === "global" || story.visibility === "public") return true;
     const [owner, viewer] = await Promise.all([storyProfileAccess(story.uid), storyProfileAccess(uid)]);
-    const ownerIsPremium = isPremiumActive(owner);
-    if (story.visibility === "global" || (story.visibility === "public" && ownerIsPremium)) return ownerIsPremium;
     const ownerCountry = countryFromLocation(owner?.location);
     const viewerCountry = countryFromLocation(viewer?.location);
     return Boolean(ownerCountry && viewerCountry && ownerCountry === viewerCountry);
@@ -446,16 +445,11 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
   } = body;
 
   const ownerProfile = await storyProfileAccess(auth.uid);
-  const ownerIsPremium = isPremiumActive(ownerProfile);
-  // Keep older clients working, but scope their "public" stories by plan.
-  const visibility = requestedVisibility === "public"
-    ? (ownerIsPremium ? "global" : "country")
-    : requestedVisibility;
+  const visibility = requestedVisibility === "public" ? "global" : requestedVisibility;
 
   if (typeof mediaUrl !== "string" || !mediaUrl.trim() || mediaUrl.length > 2048 || (mediaType !== "image" && mediaType !== "video")) return err("A valid mediaUrl and mediaType are required", 400);
   if (mediaType === 'video' && (!Number.isFinite(durationSeconds) || Number(durationSeconds) < 1 || Number(durationSeconds) > 65)) return err("Video duration must be between 1 and 65 seconds", 400);
   if (!['country', 'global', 'matches', 'close_friends', 'custom'].includes(visibility)) return err("Invalid story visibility", 400);
-  if (visibility === "global" && !ownerIsPremium) return err("Global stories require an active Premium subscription", 403);
   if (visibility === "country" && !countryFromLocation(ownerProfile?.location)) return err("Add your country to your profile before sharing a country-wide story", 400);
   if (visibility === "close_friends") {
     if (await activeStoryCloseFriendCount(auth.uid) === 0) return err("Add at least one active close friend before sharing to this audience", 400);
@@ -556,9 +550,7 @@ export async function handleUpdateStory(c: Ctx): Promise<Response> {
   if (Object.prototype.hasOwnProperty.call(body, "visibility")) {
     if (body.visibility !== "public" && body.visibility !== "matches" && body.visibility !== "country" && body.visibility !== "global" && body.visibility !== "close_friends") return err("Story visibility is invalid", 400);
     const ownerProfile = await storyProfileAccess(auth.uid);
-    const ownerIsPremium = isPremiumActive(ownerProfile);
-    const visibility = body.visibility === "public" ? (ownerIsPremium ? "global" : "country") : body.visibility;
-    if (visibility === "global" && !ownerIsPremium) return err("Global stories require an active Premium subscription", 403);
+    const visibility = body.visibility === "public" ? "global" : body.visibility;
     if (visibility === "country" && !countryFromLocation(ownerProfile?.location)) return err("Add your country to your profile before sharing a country-wide story", 400);
     if (visibility === "close_friends") {
       if (await activeStoryCloseFriendCount(auth.uid) === 0) return err("Add at least one active close friend before sharing to this audience", 400);
@@ -678,12 +670,7 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
   const visibleStories = candidates.filter((story) => {
     if (String(story.uid) === auth.uid) return true;
     if (!["country", "global", "public"].includes(String(story.visibility))) return true;
-    const ownerIsPremium = isPremiumActive({
-      plan_tier: String(story.story_owner_plan_tier || ""),
-      premium_status: String(story.story_owner_premium_status || ""),
-      premium_expires_at: typeof story.story_owner_premium_expires_at === "string" ? story.story_owner_premium_expires_at : null,
-    });
-    if (story.visibility === "global" || (story.visibility === "public" && ownerIsPremium)) return ownerIsPremium;
+    if (story.visibility === "global" || story.visibility === "public") return true;
     const ownerCountry = countryFromLocation(story.story_owner_location);
     return Boolean(viewerCountry && ownerCountry && viewerCountry === ownerCountry);
   });
@@ -696,7 +683,7 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
     views = new Set(viewResults.results?.map(v => v.story_id) || []);
   }
 
-  const enrichedStories = visibleStories.map(({ custom_viewers_json: _customViewers, story_owner_location: _ownerLocation, story_owner_plan_tier: ownerPlanTier, story_owner_premium_status: ownerPremiumStatus, story_owner_premium_expires_at: ownerPremiumExpiresAt, ...s }) => ({
+  const enrichedStories = visibleStories.map(({ custom_viewers_json: _customViewers, story_owner_location: _ownerLocation, story_owner_plan_tier: _ownerPlanTier, story_owner_premium_status: _ownerPremiumStatus, story_owner_premium_expires_at: _ownerPremiumExpiresAt, ...s }) => ({
     ...s,
     ...(s.visibility === "close_friends" || s.media_type === "video" || isStoryBucketMedia(String(s.uid), s.media_url, c.req.url) ? {
       media_url: `/api/stories/${encodeURIComponent(String(s.id))}/media`,
@@ -704,9 +691,7 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
     ...(s.visibility === "close_friends" || isStoryBucketMedia(String(s.uid), s.thumbnail_url, c.req.url) ? {
       thumbnail_url: s.thumbnail_url ? `/api/stories/${encodeURIComponent(String(s.id))}/media?variant=thumbnail` : null,
     } : {}),
-    visibility: s.visibility === "public"
-      ? (isPremiumActive({ plan_tier: String(ownerPlanTier || ""), premium_status: String(ownerPremiumStatus || ""), premium_expires_at: typeof ownerPremiumExpiresAt === "string" ? ownerPremiumExpiresAt : null }) ? "global" : "country")
-      : s.visibility,
+    visibility: s.visibility === "public" ? "global" : s.visibility,
     textOverlays: readStoryJson(s.text_overlays_json) || [],
     stickers: readStoryJson(s.stickers_json) || [],
     music: readStoryJson(s.music_json),
@@ -738,7 +723,7 @@ export async function handleStoryMedia(c: Ctx): Promise<Response> {
   if (!object) return err("Story media not found", 404);
   const headers: Record<string, string> = {
     ...corsHeaders(c.req.header("origin")),
-    "Cache-Control": "private, no-store, max-age=0",
+    "Cache-Control": "private, no-cache, max-age=0",
     "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
     "Cross-Origin-Resource-Policy": "same-site",
     "X-Content-Type-Options": "nosniff",

@@ -192,7 +192,7 @@ function ProfileContent() {
     // valid age range must be set before the profile can be saved.
     const ageMin = form.ageMin ?? null;
     const ageMax = form.ageMax ?? null;
-    if (!form.lookingFor || ageMin == null || ageMax == null || ageMin < 18 || ageMax > 99 || ageMin > ageMax) {
+    if (!form.lookingFor || ageMin == null || ageMax == null || ageMin < 18 || ageMax > 60 || ageMin > ageMax) {
       setSaveError(t("lookingForRequired"));
       return;
     }

@@ -826,15 +826,15 @@ function validateAndCompileSegmentQuery(definition: unknown): CompiledSegmentQue
         if (!Array.isArray(val) || val.length !== 2) return { ok: false, error: "age between requires [min, max]" };
         const min = Number(val[0]);
         const max = Number(val[1]);
-        if (!Number.isFinite(min) || !Number.isFinite(max) || min < 18 || max > 120 || min > max) {
-          return { ok: false, error: "age between bounds must be 18..120 with min <= max" };
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min < 18 || max > 60 || min > max) {
+          return { ok: false, error: "age between bounds must be 18..60 with min <= max" };
         }
         clauses.push("(age IS NOT NULL AND age BETWEEN ? AND ?)");
         params.push(Math.trunc(min), Math.trunc(max));
       } else if (op === "gte" || op === "lte" || op === "eq") {
         const num = Number(val);
-        if (!Number.isFinite(num) || num < 18 || num > 120) {
-          return { ok: false, error: "age value must be between 18 and 120" };
+        if (!Number.isFinite(num) || num < 18 || num > 60) {
+          return { ok: false, error: "age value must be between 18 and 60" };
         }
         const sqlOp = op === "gte" ? ">=" : op === "lte" ? "<=" : "=";
         clauses.push(`(age IS NOT NULL AND age ${sqlOp} ?)`);

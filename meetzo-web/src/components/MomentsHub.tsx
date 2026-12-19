@@ -11,8 +11,8 @@ import {
   Check,
   Clock3,
   Crop,
-  Crown,
   Eye,
+  Globe,
   ImagePlus,
   LoaderCircle,
   MessageCircle,
@@ -50,7 +50,6 @@ import { useOnboarding } from "@/components/onboarding";
 import { Loading } from "@/components/Loading";
 import ProfileImage from "@/components/ProfileImage";
 import { useAppStore } from "@/lib/store";
-import { isPremiumActive } from "@/lib/plans";
 import {
   createMomentStory,
   MomentsApiError,
@@ -207,6 +206,9 @@ function MomentImage({
   }
 
   const fitClass = mode === "contain" ? "object-contain" : "object-cover";
+  const posterUrl = isVideo && story.thumbnail_url && !story.thumbnail_url.startsWith("/api/stories/")
+    ? getApiUrl(story.thumbnail_url)
+    : undefined;
   return <div ref={anchor} className="absolute inset-0 bg-[#17141a]">
     {failed && priority ? <button type="button" onClick={() => {
       setFailed(false);
@@ -218,9 +220,10 @@ function MomentImage({
       <video key={src + retry}
         ref={video}
         src={src}
+        poster={posterUrl}
         crossOrigin={protectedMedia && !useBlob ? "use-credentials" : undefined}
         autoPlay={!paused}
-        preload="auto"
+        preload={priority ? "auto" : "metadata"}
         muted={muted}
         loop={loop}
         playsInline
@@ -232,7 +235,7 @@ function MomentImage({
         onError={onError}
         onEnded={onEnded}
         aria-label={alt}
-        className={`absolute inset-0 h-full w-full ${fitClass}`}
+        className={`absolute inset-0 z-10 h-full w-full transform-gpu ${fitClass}`}
       />
     ) : <Image key={src + retry} src={src} alt={alt} fill unoptimized priority={priority} onLoad={onReady} onError={onError} className={fitClass} /> : null}
   </div>;
@@ -265,7 +268,6 @@ export default function MomentsHub() {
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const { openOnboarding } = useOnboarding();
   const profile = useAppStore((state) => state.profile);
-  const premiumActive = isPremiumActive(profile);
 
   const [stories, setStories] = useState<MomentStory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1262,7 +1264,7 @@ export default function MomentsHub() {
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" onClick={() => setVisibility("matches")} aria-pressed={visibility === "matches"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "matches" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("matchesOnly")}</span>{visibility === "matches" && <Check size={14} className="shrink-0" />}</button>
                       <button type="button" onClick={() => setVisibility("country")} aria-pressed={visibility === "country"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "country" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Sparkles size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("countryAudience")}</span>{visibility === "country" && <Check size={14} className="shrink-0" />}</button>
-                      <button type="button" onClick={() => premiumActive ? setVisibility("global") : router.push("/premium")} aria-pressed={visibility === "global"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "global" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Crown size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("globalAudience")}</span>{!premiumActive && <Crown size={13} className="shrink-0 text-amber-500" />}{visibility === "global" && <Check size={14} className="shrink-0" />}</button>
+                      <button type="button" onClick={() => setVisibility("global")} aria-pressed={visibility === "global"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "global" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Globe size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("globalAudience")}</span>{visibility === "global" && <Check size={14} className="shrink-0" />}</button>
                       <button type="button" onClick={() => { setVisibility("close_friends"); void openCloseFriends(); }} aria-pressed={visibility === "close_friends"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "close_friends" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("closeFriends")}</span>{visibility === "close_friends" && <Check size={14} className="shrink-0" />}</button>
                     </div>
                     <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-primary-muted">

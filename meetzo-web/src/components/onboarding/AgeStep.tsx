@@ -9,7 +9,7 @@ export default function AgeStep() {
   const { data, updateData, nextStep, prevStep } = useOnboarding();
 
   const age = parseInt(data.age);
-  const isValidAge = !isNaN(age) && age >= 18 && age <= 99;
+  const isValidAge = !isNaN(age) && age >= 18 && age <= 60;
 
   const handleSubmit = () => {
     if (isValidAge) nextStep();
@@ -43,7 +43,7 @@ export default function AgeStep() {
           onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
           placeholder={t("enterAge")}
           min={18}
-          max={99}
+          max={60}
           inputMode="numeric"
           className="w-full border border-primary/15 bg-surface px-4 py-3.5 text-[15px] text-primary placeholder:text-primary-muted/45 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/15 transition-colors"
           autoFocus

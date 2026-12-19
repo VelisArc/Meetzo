@@ -1,5 +1,6 @@
 package online.meetzo.app.ui.screens.moments
 
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -42,13 +44,17 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import online.meetzo.app.R
 import online.meetzo.app.networking.apis.MomentStoryDto
 import online.meetzo.app.networking.apis.StoryReplyDto
 import online.meetzo.app.networking.apis.StoryViewerDto
@@ -80,7 +86,7 @@ fun StoryViewerDialog(
 
     var groupIdx by remember { mutableStateOf(initialGroupIndex.coerceIn(0, (groups.size - 1).coerceAtLeast(0))) }
     var storyIdx by remember { mutableStateOf(initialStoryIndex) }
-    var progress by remember { mutableStateOf(0f) }
+    val progressState = remember { mutableFloatStateOf(0f) }
     var isHolding by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(false) }
     var showInsightsSheet by remember { mutableStateOf(false) }
@@ -112,9 +118,12 @@ fun StoryViewerDialog(
     val authenticatedVideo = isVideo && apiClient.isApiMediaUrl(mediaUrl)
     var attempt by remember(story.id) { mutableIntStateOf(0) }
     var mediaReady by remember(story.id, attempt) { mutableStateOf(false) }
+    var firstFrameRendered by remember(story.id, attempt) { mutableStateOf(false) }
     var buffering by remember(story.id, attempt) { mutableStateOf(isVideo) }
     var mediaFailed by remember(story.id, attempt) { mutableStateOf(mediaUrl.isBlank()) }
+    var mediaErrorText by remember(story.id, attempt) { mutableStateOf<String?>(null) }
     var videoToken by remember(story.id, attempt) { mutableStateOf<String?>(null) }
+    val posterUrl = remember(story.id, story.thumbnailUrl) { resolveStoryUrl(story.thumbnailUrl).orEmpty() }
 
     LaunchedEffect(story.id, attempt, authenticatedVideo) {
         if (authenticatedVideo) {
@@ -126,11 +135,11 @@ fun StoryViewerDialog(
     fun goNext() {
         if (storyIdx + 1 < activeGroup.stories.size) {
             storyIdx += 1
-            progress = 0f
+            progressState.floatValue = 0f
         } else if (groupIdx + 1 < groups.size) {
             groupIdx += 1
             storyIdx = 0
-            progress = 0f
+            progressState.floatValue = 0f
         } else {
             onDismiss()
         }
@@ -139,13 +148,13 @@ fun StoryViewerDialog(
     fun goPrev() {
         if (storyIdx > 0) {
             storyIdx -= 1
-            progress = 0f
+            progressState.floatValue = 0f
         } else if (groupIdx > 0) {
             groupIdx -= 1
             storyIdx = (groups[groupIdx].stories.size - 1).coerceAtLeast(0)
-            progress = 0f
+            progressState.floatValue = 0f
         } else {
-            progress = 0f
+            progressState.floatValue = 0f
         }
     }
 
@@ -177,7 +186,7 @@ fun StoryViewerDialog(
         }
     }
 
-    LaunchedEffect(story.id) { progress = 0f }
+    LaunchedEffect(story.id) { progressState.floatValue = 0f }
     LaunchedEffect(story.id, mediaReady) {
         if (mediaReady && !isOwnStory) viewModel.viewStory(story.id)
     }
@@ -186,6 +195,9 @@ fun StoryViewerDialog(
         if (!isVideo || mediaUrl.isBlank() || (authenticatedVideo && videoToken == null)) null
         else {
             val dataSource = DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15_000)
+                .setReadTimeoutMs(30_000)
             if (authenticatedVideo) {
                 dataSource.setDefaultRequestProperties(mapOf(
                     "Authorization" to "Bearer $videoToken",
@@ -194,10 +206,16 @@ fun StoryViewerDialog(
                 ))
             }
             val mediaSource = ProgressiveMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(mediaUrl))
-            ExoPlayer.Builder(context).build().apply {
-                setMediaSource(mediaSource)
-                repeatMode = Player.REPEAT_MODE_OFF
-            }
+            val renderersFactory = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(2000, 15000, 500, 1000)
+                .build()
+            ExoPlayer.Builder(context, renderersFactory)
+                .setLoadControl(loadControl)
+                .build().apply {
+                    setMediaSource(mediaSource)
+                    repeatMode = Player.REPEAT_MODE_OFF
+                }
         }
     }
 
@@ -205,12 +223,22 @@ fun StoryViewerDialog(
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_READY) mediaReady = true
+                if (playbackState == Player.STATE_READY) {
+                    mediaReady = true
+                    mediaErrorText = null
+                }
+            }
+
+            override fun onRenderedFirstFrame() {
+                firstFrameRendered = true
+                mediaReady = true
+                buffering = false
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 buffering = false
                 mediaFailed = true
+                mediaErrorText = error.errorCodeName
             }
         }
         exoPlayer?.addListener(listener)
@@ -227,16 +255,18 @@ fun StoryViewerDialog(
     }
 
     // Progress driver (7s image timer or ExoPlayer timeline sync)
+    // Writes to progressState.floatValue only — StoryProgressBars reads it in graphicsLayer
+    // so the video surface, scrims, stickers, and overlays do NOT recompose every tick!
     LaunchedEffect(story.id, paused, exoPlayer, mediaReady, mediaFailed) {
         if (!mediaReady || mediaFailed || paused) return@LaunchedEffect
         if (isVideo && exoPlayer != null) {
             while (true) {
-                delay(60)
+                delay(50)
                 if (!paused) {
                     val dur = exoPlayer.duration.takeIf { it > 0L }
                         ?: ((story.durationSeconds ?: 15.0) * 1000.0).toLong().coerceAtLeast(1500L)
                     val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
-                    progress = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                    progressState.floatValue = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
                     if (exoPlayer.playbackState == Player.STATE_ENDED) {
                         goNext()
                         break
@@ -249,8 +279,8 @@ fun StoryViewerDialog(
             while (true) {
                 delay(stepMs)
                 if (!paused) {
-                    progress = (progress + stepMs / totalMs).coerceIn(0f, 1f)
-                    if (progress >= 1f) {
+                    progressState.floatValue = (progressState.floatValue + stepMs / totalMs).coerceIn(0f, 1f)
+                    if (progressState.floatValue >= 1f) {
                         goNext()
                         break
                     }
@@ -275,24 +305,49 @@ fun StoryViewerDialog(
                     .fillMaxSize()
                     .onSizeChanged { stageSize = it }
             ) {
-                // Main Media Stage
-                if (isVideo && exoPlayer != null) {
-                    AndroidView(
-                        factory = { ctx ->
-                            PlayerView(ctx).apply {
-                                player = exoPlayer
-                                useController = false
-                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                layoutParams = FrameLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                            }
-                        },
-                        update = { it.player = exoPlayer },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else if (!isVideo && !mediaFailed) {
+                // Main Media Stage (TextureView avoids SurfaceView black-screen behind Compose Dialog overlays!)
+                if (isVideo) {
+                    if (exoPlayer != null) {
+                        AndroidView(
+                            factory = { ctx ->
+                                val view = LayoutInflater.from(ctx)
+                                    .inflate(R.layout.meetzo_story_player_view, null, false) as PlayerView
+                                view.apply {
+                                    player = exoPlayer
+                                    useController = false
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    layoutParams = FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
+                                }
+                            },
+                            update = { if (it.player !== exoPlayer) it.player = exoPlayer },
+                            onRelease = { it.player = null },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    // Keep poster visible until the first real video frame renders (eliminates black flash)
+                    if (!firstFrameRendered && !mediaFailed && posterUrl.isNotBlank() && (!authenticatedVideo || videoToken != null)) {
+                        val posterReq = remember(posterUrl, videoToken) {
+                            ImageRequest.Builder(context)
+                                .data(posterUrl)
+                                .apply {
+                                    if (authenticatedVideo && !videoToken.isNullOrBlank()) {
+                                        addHeader("Authorization", "Bearer $videoToken")
+                                    }
+                                }
+                                .crossfade(false)
+                                .build()
+                        }
+                        AsyncImage(
+                            model = posterReq,
+                            contentDescription = story.caption.ifBlank { "Story preview" },
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else if (!mediaFailed) {
                     key(story.id, attempt) {
                         AsyncImage(
                             model = mediaUrl,
@@ -325,10 +380,14 @@ fun StoryViewerDialog(
 
                 if (mediaFailed) {
                     Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Could not load this story", color = Color.White)
+                        Text(
+                            text = if (mediaErrorText != null) "Could not play this story ($mediaErrorText)" else "Could not load this story",
+                            color = Color.White
+                        )
+                        Spacer(Modifier.height(10.dp))
                         Button(onClick = { attempt++ }) { Text("Retry") }
                     }
-                } else if (!mediaReady || buffering) {
+                } else if ((!mediaReady && !firstFrameRendered) || buffering) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center).size(32.dp), color = Color.White)
                 }
 
@@ -370,7 +429,9 @@ fun StoryViewerDialog(
 
                 // Render text overlays
                 story.textOverlays.forEach { ov ->
-                    val txtColor = runCatching { Color(android.graphics.Color.parseColor(ov.color)) }.getOrDefault(Color.White)
+                    val txtColor = remember(ov.color) {
+                        runCatching { Color(android.graphics.Color.parseColor(ov.color)) }.getOrDefault(Color.White)
+                    }
                     val txtSp = when (ov.size) {
                         "sm" -> 14.sp
                         "lg" -> 22.sp
@@ -406,32 +467,11 @@ fun StoryViewerDialog(
                         .windowInsetsPadding(topSafeInsets)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        activeGroup.stories.forEachIndexed { idx, _ ->
-                            val frac = when {
-                                idx < storyIdx -> 1f
-                                idx > storyIdx -> 0f
-                                else -> progress
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White.copy(alpha = 0.28f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(frac)
-                                        .background(Color.White)
-                                )
-                            }
-                        }
-                    }
+                    StoryProgressBars(
+                        count = activeGroup.stories.size,
+                        activeIndex = storyIdx,
+                        progressState = progressState
+                    )
 
                     Spacer(Modifier.height(10.dp))
 
@@ -727,5 +767,41 @@ fun StoryViewerDialog(
                 TextButton(onClick = { showInsightsSheet = false }) { Text("Close") }
             }
         )
+    }
+}
+
+@Composable
+private fun StoryProgressBars(
+    count: Int,
+    activeIndex: Int,
+    progressState: FloatState
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        for (idx in 0 until count) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.28f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            scaleX = when {
+                                idx < activeIndex -> 1f
+                                idx > activeIndex -> 0f
+                                else -> progressState.floatValue.coerceIn(0f, 1f)
+                            }
+                        }
+                        .background(Color.White)
+                )
+            }
+        }
     }
 }

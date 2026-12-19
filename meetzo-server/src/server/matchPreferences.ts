@@ -357,8 +357,8 @@ async function handleSaveFeed(c: Ctx): Promise<Response> {
   const sum = Object.values(weights).reduce((total, value) => total + value, 0);
   if (sum < 0.99 || sum > 1.01) return err("Feed weights must add up to 1.", 400);
 
-  const ageMin = Math.round(boundedNumber(source.ageRangeMin, 18, 100, current.ageRangeMin));
-  const ageMax = Math.round(boundedNumber(source.ageRangeMax, 18, 100, current.ageRangeMax));
+  const ageMin = Math.round(boundedNumber(source.ageRangeMin, 18, 60, current.ageRangeMin));
+  const ageMax = Math.round(boundedNumber(source.ageRangeMax, 18, 60, current.ageRangeMax));
   if (ageMin > ageMax) return err("Minimum age cannot exceed maximum age.", 400);
 
   const genders = source.genders !== undefined

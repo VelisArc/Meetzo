@@ -238,8 +238,8 @@ export async function voiceEnhancedSearch(voiceCommand: string, currentFilters: 
   if (locationMatch) next.location = locationMatch[1].trim();
   const ageMatch = voiceCommand.match(/\b(?:age(?:d)?\s*)?(\d{2})\s*(?:to|through|[-–])\s*(\d{2})\b/i);
   if (ageMatch) {
-    next.ageMin = Math.max(18, Math.min(100, Number(ageMatch[1])));
-    next.ageMax = Math.max(next.ageMin, Math.min(100, Number(ageMatch[2])));
+    next.ageMin = Math.max(18, Math.min(60, Number(ageMatch[1])));
+    next.ageMax = Math.max(next.ageMin, Math.min(60, Number(ageMatch[2])));
   }
   const distanceMatch = voiceCommand.match(/\b(?:within|under|less than)\s+(\d{1,5})\s*(?:km|kilometers?)\b/i);
   if (distanceMatch) next.distance = Math.max(1, Math.min(20_000, Number(distanceMatch[1])));

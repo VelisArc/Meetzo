@@ -91,8 +91,8 @@ export default function OnboardingTrigger() {
         if (!fullName) {
           throw new Error("Please enter your name.");
         }
-        if (!Number.isFinite(age) || age < 18 || age > 99) {
-          throw new Error("Please enter a valid age (18 or older).");
+        if (!Number.isFinite(age) || age < 18 || age > 60) {
+          throw new Error("Please enter a valid age between 18 and 60.");
         }
         if (!gender) {
           throw new Error("Please select your gender.");

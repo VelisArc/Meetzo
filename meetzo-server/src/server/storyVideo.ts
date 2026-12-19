@@ -21,8 +21,33 @@ function parseFrame(raw: string): Frame | null {
     return null;
   }
 }
-let rendering = false;
+let activeRenders = 0;
+const MAX_CONCURRENT_RENDERS = 2;
+const MAX_QUEUED_RENDERS = 6;
+const renderWaiters: Array<() => void> = [];
 export class StoryRendererBusy extends Error {}
+
+async function acquireRenderSlot(): Promise<void> {
+  if (activeRenders < MAX_CONCURRENT_RENDERS) {
+    activeRenders++;
+    return;
+  }
+  if (renderWaiters.length >= MAX_QUEUED_RENDERS) {
+    throw new StoryRendererBusy("Video renderer is busy");
+  }
+  await new Promise<void>((resolve) => {
+    renderWaiters.push(() => {
+      activeRenders++;
+      resolve();
+    });
+  });
+}
+
+function releaseRenderSlot(): void {
+  activeRenders = Math.max(0, activeRenders - 1);
+  const next = renderWaiters.shift();
+  if (next) next();
+}
 
 export function parseStoryVideoEdits(query: Record<string, string>): VideoEdits | false | null {
   const { start, end, muted, look, crop } = query;
@@ -38,8 +63,7 @@ export function parseStoryVideoEdits(query: Record<string, string>): VideoEdits 
 }
 
 export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promise<{ video: Buffer; poster: Buffer | null }> {
-  if (rendering) throw new StoryRendererBusy("Video renderer is busy");
-  rendering = true;
+  await acquireRenderSlot();
   let work: string | undefined;
   try {
     work = await mkdtemp(join(tmpdir(), "meetzo-story-"));
@@ -57,15 +81,18 @@ export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promis
     if (frame?.rotation === 270) clipFilters.push("transpose=cclock");
     if (filters[edits.look]) clipFilters.push(filters[edits.look]);
     const sizeLimit = frame?.size || 960;
-    clipFilters.push("scale=w='min(" + sizeLimit + ",iw)':h='min(" + sizeLimit + ",ih)':force_original_aspect_ratio=decrease:force_divisible_by=2");
+    clipFilters.push("scale=w='min(" + sizeLimit + ",iw)':h='min(" + sizeLimit + ",ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", "setsar=1");
     const clipFilter = clipFilters.join(",");
     await run("ffmpeg", [
       "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
       "-ss", String(edits.start), "-threads", "2", "-i", input,
       "-t", String(Math.max(1.5, edits.end - edits.start)), "-map", "0:v:0",
-      ...(edits.muted ? ["-an"] : ["-map", "0:a:0?", "-c:a", "aac"]),
+      ...(edits.muted ? ["-an"] : ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-ac", "2"]),
       "-filter_threads", "1", "-vf", clipFilter, "-c:v", "libx264", "-threads", "2",
-      "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-fs", "45000000", output,
+      "-profile:v", "main", "-level", "4.0", "-preset", "veryfast",
+      "-crf", "26", "-maxrate", "2500k", "-bufsize", "5000k",
+      "-r", "30", "-g", "60", "-keyint_min", "30", "-sc_threshold", "0",
+      "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-fs", "45000000", output,
     ], { timeout: 85_000, maxBuffer: 256_000, windowsHide: true });
     const size = (await stat(output)).size;
     if (size < 1000 || size >= 45_000_000) throw new Error("Invalid rendered video size");
@@ -82,7 +109,7 @@ export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promis
       .then(() => readFile(posterPath)).catch(() => null);
     return { video: await readFile(output), poster };
   } finally {
-    rendering = false;
+    releaseRenderSlot();
     if (work) await rm(work, { recursive: true, force: true }).catch(() => {});
   }
 }

@@ -425,8 +425,8 @@ async function handleMessage(
       return;
     case "edit_agerange": {
       const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
-      if (parts.length !== 2 || parts[0] < 18 || parts[1] > 120 || parts[0] > parts[1]) {
-        await sendMessage(chatId, "Send a range like `25-40` (ages 18–120, min first).");
+      if (parts.length !== 2 || parts[0] < 18 || parts[1] > 60 || parts[0] > parts[1]) {
+        await sendMessage(chatId, "Send a range like `25-40` (ages 18–60, min first).");
         return;
       }
       await saveProfileEdits(chatId, state, { ageMin: parts[0], ageMax: parts[1] });
@@ -1173,14 +1173,14 @@ async function stepName(chatId: number, state: BotState, text: string): Promise<
 
 async function stepAge(chatId: number, state: BotState, text: string): Promise<void> {
   const age = parseInt(text.replace(/[^0-9]/g, ""), 10);
-  if (!Number.isFinite(age) || age < 18 || age > 120) {
+  if (!Number.isFinite(age) || age < 18 || age > 60) {
     if (Number.isFinite(age) && age < 18) {
       state.step = "idle";
       await setBotState(stateTelegramId(state), state);
       await sendMessage(chatId, "🔞 Meetzo is strictly 18+. You can't create a profile yet.", removeKeyboard());
       return;
     }
-    await sendMessage(chatId, "Please type a valid age between 18 and 120. 🙂");
+    await sendMessage(chatId, "Please type a valid age between 18 and 60. 🙂");
     return;
   }
   state.draft = { ...(state.draft || {}), age };
@@ -1252,8 +1252,8 @@ async function resolveCountrySelection(chatId: number, state: BotState, country:
 
 async function stepAgeRange(chatId: number, state: BotState, text: string): Promise<void> {
   const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
-  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 120 || parts[0] > parts[1]) {
-    await sendMessage(chatId, "Send a range like `25-40` (ages 18–120, min first).");
+  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 60 || parts[0] > parts[1]) {
+    await sendMessage(chatId, "Send a range like `25-40` (ages 18–60, min first).");
     return;
   }
   state.draft = { ...(state.draft || {}), ageMin: parts[0], ageMax: parts[1] };
@@ -2584,7 +2584,7 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     state.step = "edit_agerange";
     state.editField = field;
     await setBotState(telegramId, state);
-    await sendMessage(chatId, "👥 Send the partner age range like `25-40` (18–120).");
+    await sendMessage(chatId, "👥 Send the partner age range like `25-40` (18–60).");
     return;
   }
   if (field === "country") {
@@ -2596,7 +2596,7 @@ async function startEditField(chatId: number, state: BotState, field: string): P
   }
   const prompts: Record<string, string> = {
     fullName: " Send your new name:",
-    age: "🎂 Send your new age (18–120):",
+    age: "🎂 Send your new age (18–60):",
     city: " Send your new city:",
     bio: " Send your new bio (or /skip to clear it):",
     interests: " Send interests, comma-separated (or /skip to clear):",
@@ -2624,8 +2624,8 @@ async function editValue(chatId: number, state: BotState, text: string): Promise
     }
     case "age": {
       const age = parseInt(text.replace(/[^0-9]/g, ""), 10);
-      if (!Number.isFinite(age) || age < 18 || age > 120) {
-        await sendMessage(chatId, "Age must be 18–120 🙂");
+      if (!Number.isFinite(age) || age < 18 || age > 60) {
+        await sendMessage(chatId, "Age must be 18–60 🙂");
         return;
       }
       await saveProfileEdits(chatId, state, { age });
@@ -2733,8 +2733,8 @@ async function saveFilters(chatId: number, state: BotState): Promise<void> {
 
 async function filterAge(chatId: number, state: BotState, text: string): Promise<void> {
   const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
-  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 120 || parts[0] > parts[1]) {
-    await sendMessage(chatId, "Send a range like `25-40` (ages 18–120).");
+  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 60 || parts[0] > parts[1]) {
+    await sendMessage(chatId, "Send a range like `25-40` (ages 18–60).");
     return;
   }
   state.filters = { ...(state.filters || {}), minAge: parts[0], maxAge: parts[1] };

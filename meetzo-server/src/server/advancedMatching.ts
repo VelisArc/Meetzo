@@ -611,8 +611,8 @@ async function generateMatchRecommendations(uid: string, algorithm: string, limi
     const parsed = Number(value);
     return Number.isSafeInteger(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
   };
-  const minAge = asBoundedInteger(preferences.preferred_min_age, asBoundedInteger(viewerRow.age_min, 18, 18, 100), 18, 100);
-  const maxAge = asBoundedInteger(preferences.preferred_max_age, asBoundedInteger(viewerRow.age_max, 60, 18, 100), 18, 100);
+  const minAge = asBoundedInteger(preferences.preferred_min_age, asBoundedInteger(viewerRow.age_min, 18, 18, 60), 18, 60);
+  const maxAge = asBoundedInteger(preferences.preferred_max_age, asBoundedInteger(viewerRow.age_max, 60, 18, 60), 18, 60);
   if (minAge > maxAge) return [];
 
   const conditions = [

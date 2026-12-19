@@ -107,7 +107,7 @@ import online.meetzo.app.viewmodel.UserViewModel
  * Full 9-step onboarding wizard matching `meetzo-mobile/src/components/onboarding/OnboardingModal.tsx`.
  * Steps:
  * 0. Name (>= 2 chars)
- * 1. Age (18..99)
+ * 1. Age (18..60)
  * 2. Location (Mandatory high-precision GPS lock <= 1km + reverse geocode + country/city)
  * 3. Gender
  * 4. Photos (1..6 uploaded to R2 via POST /api/photo)
@@ -265,7 +265,7 @@ fun OnboardingScreen(
     val ageRangeValid = parsedAgeMin != null && parsedAgeMax != null && parsedAgeMin <= parsedAgeMax
     val canProceed = when (step) {
         0 -> fullName.trim().length >= 2
-        1 -> parsedAge != null && parsedAge in 18..99
+        1 -> parsedAge != null && parsedAge in 18..60
         2 -> !gpsLoading && latitude != null && longitude != null && locationCountry.isNotBlank()
         3 -> gender.isNotBlank()
         4 -> photos.isNotEmpty() && !uploadingPhoto
@@ -392,17 +392,17 @@ fun OnboardingScreen(
                     )
                 }
                 1 -> {
-                    StepHeader("How old are you?", "You must be 18 or older to use Meetzo.")
+                    StepHeader("How old are you?", "Enter your age between 18 and 60 to use Meetzo.")
                     OutlinedTextField(
                         value = ageText,
                         onValueChange = { ageText = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Age (18 - 99)") },
+                        label = { Text("Age (18 - 60)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (ageText.isNotEmpty() && (parsedAge == null || parsedAge !in 18..99)) {
-                        Text("Please enter an age between 18 and 99.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    if (ageText.isNotEmpty() && (parsedAge == null || parsedAge !in 18..60)) {
+                        Text("Please enter an age between 18 and 60.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                     }
                 }
                 2 -> {

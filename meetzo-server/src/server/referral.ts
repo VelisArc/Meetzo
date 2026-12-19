@@ -361,7 +361,7 @@ function isProfileComplete(row: ProfileSignalRow | null): boolean {
     name.length >= 2 &&
     Number.isFinite(age) &&
     age >= 18 &&
-    age <= 99 &&
+    age <= 60 &&
     Boolean(String(row.gender || "").trim()) &&
     parsePhotos(row.photos).length >= 1
   );

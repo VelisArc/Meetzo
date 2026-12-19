@@ -92,8 +92,8 @@ fun ProfileEditScreen(
             longitude = p.longitude
             gender = p.gender
             lookingFor = p.lookingFor
-            ageMin = p.ageMin ?: 18
-            ageMax = p.ageMax ?: 45
+            ageMin = (p.ageMin ?: 18).coerceIn(18, 60)
+            ageMax = (p.ageMax ?: 45).coerceIn(ageMin, 60)
             smoking = p.smoking
             drinking = p.drinking
             exercise = p.exercise
@@ -159,7 +159,7 @@ fun ProfileEditScreen(
                 OutlinedTextField(
                     value = ageText,
                     onValueChange = { ageText = it.filter(Char::isDigit).take(2) },
-                    label = { Text("Age") },
+                    label = { Text("Age (18 - 60)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -201,9 +201,9 @@ fun ProfileEditScreen(
             EditChipSection("Looking for", ProfileOptions.lookingFor, lookingFor) { lookingFor = it }
             Text("Preferred Age Range: $ageMin – $ageMax", fontWeight = FontWeight.Medium, fontSize = 14.sp)
             MeetzoRangeSlider(
-                value = ageMin.toFloat()..ageMax.toFloat(),
-                onValueChange = { r -> ageMin = r.start.toInt().coerceAtLeast(18); ageMax = r.endInclusive.toInt().coerceAtLeast(ageMin) },
-                valueRange = 18f..80f
+                value = ageMin.toFloat().coerceIn(18f, 60f)..ageMax.toFloat().coerceIn(ageMin.toFloat().coerceIn(18f, 60f), 60f),
+                onValueChange = { r -> ageMin = r.start.toInt().coerceIn(18, 60); ageMax = r.endInclusive.toInt().coerceIn(ageMin, 60) },
+                valueRange = 18f..60f
             )
 
             EditChipSection("Drinking", ProfileOptions.drinking, drinking) { drinking = it }
@@ -228,11 +228,16 @@ fun ProfileEditScreen(
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = {
+                    val parsedAge = ageText.trim().toIntOrNull()
+                    if (ageText.isNotBlank() && (parsedAge == null || parsedAge !in 18..60)) {
+                        scope.launch { snackbarHostState.showSnackbar("Age must be between 18 and 60.") }
+                        return@Button
+                    }
                     val interestList = interestsText.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                     val favList = favoritesText.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                     val request = UpdateProfileRequest(
                         fullName = fullName.trim().ifBlank { null },
-                        age = ageText.toIntOrNull(),
+                        age = parsedAge,
                         bio = bio.trim(),
                         interests = interestList,
                         favorites = favList,

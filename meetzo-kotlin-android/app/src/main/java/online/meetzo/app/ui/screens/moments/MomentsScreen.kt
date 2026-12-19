@@ -187,7 +187,7 @@ fun MomentsScreen(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "24-hour stories from your matches & circle",
+                text = "48-hour stories from your matches & circle",
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -452,7 +452,7 @@ fun MomentsScreen(
                                 Text("No moments here yet", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Share a 24-hour photo or video story, or switch filters to see more people in your orbit.",
+                                    "Share a 48-hour photo or video story, or switch filters to see more people in your orbit.",
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -578,7 +578,7 @@ fun MomentsScreen(
                             add("matches" to "Matches")
                             add("close_friends" to "Close Friends")
                             add("country" to "Country")
-                            if (isPremium) add("global" to "Global")
+                            add("global" to "Global (World)")
                         }.forEach { (id, label) ->
                             FilterChip(
                                 selected = editVisibility == id,

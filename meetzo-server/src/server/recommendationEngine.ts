@@ -215,11 +215,11 @@ async function generateUserEmbedding(userId: string): Promise<UserEmbedding | nu
   const vector = new Array(EMBEDDING_DIM).fill(0);
   
   // Demographic features (indices 0-15)
-  vector[0] = (profile.age || 25) / 100;
+  vector[0] = (profile.age || 25) / 60;
   vector[1] = profile.gender === "woman" ? 1 : profile.gender === "man" ? 0.5 : 0;
   vector[2] = profile.looking_for === "woman" ? 1 : profile.looking_for === "man" ? 0.5 : 0;
-  vector[3] = (profile.age_min || 18) / 100;
-  vector[4] = (profile.age_max || 99) / 100;
+  vector[3] = (profile.age_min || 18) / 60;
+  vector[4] = (profile.age_max || 60) / 60;
   vector[5] = profile.height ? profile.height / 250 : 0;
   
   // Interest features (indices 16-47) - hash interests to dimensions

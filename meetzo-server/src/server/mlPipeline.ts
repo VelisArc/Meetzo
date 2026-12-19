@@ -202,12 +202,12 @@ async function computeMatchFeatures(uidA: string, uidB: string): Promise<Record<
     // Age compatibility
     age_diff: Math.abs((profileA.age || 0) - (profileB.age || 0)),
     age_compatible: profileA.age && profileB.age &&
-      profileA.age >= (profileB.age_min || 18) && profileA.age <= (profileB.age_max || 99) &&
-      profileB.age >= (profileA.age_min || 18) && profileB.age <= (profileA.age_max || 99) ? 1 : 0,
+      profileA.age >= (profileB.age_min || 18) && profileA.age <= (profileB.age_max || 60) &&
+      profileB.age >= (profileA.age_min || 18) && profileB.age <= (profileA.age_max || 60) ? 1 : 0,
 
     // Gender preference match
-    gender_match: profileA.looking_for === profileB.gender || profileA.looking_for === "both" ? 1 : 0,
-    gender_match_reverse: profileB.looking_for === profileA.gender || profileB.looking_for === "both" ? 1 : 0,
+    gender_match: profileA.looking_for === profileB.gender || profileA.looking_for === "everyone" || profileA.looking_for === "both" ? 1 : 0,
+    gender_match_reverse: profileB.looking_for === profileA.gender || profileB.looking_for === "everyone" || profileB.looking_for === "both" ? 1 : 0,
 
     // Location
     distance_km: profileA.latitude && profileA.longitude && profileB.latitude && profileB.longitude

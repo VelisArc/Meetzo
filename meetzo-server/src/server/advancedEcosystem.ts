@@ -332,7 +332,7 @@ export async function handleGetDiscoveryRecommendations(c: Ctx): Promise<Respons
   const viewer = await db.prepare("SELECT age, location FROM profiles WHERE uid = ?").bind(auth.uid).first<{ age: number | null; location: string | null }>();
   const viewerAge = typeof viewer?.age === "number" && Number.isFinite(viewer.age) ? viewer.age : 25;
   const ageMin = Number(process.env.DISCOVERY_AGE_MIN ?? 18);
-  const ageMax = Number(process.env.DISCOVERY_AGE_MAX ?? 80);
+  const ageMax = Number(process.env.DISCOVERY_AGE_MAX ?? 60);
   const locationFilter = (process.env.DISCOVERY_LOCATION || "").trim();
 
   const recommendations = await db.prepare(`

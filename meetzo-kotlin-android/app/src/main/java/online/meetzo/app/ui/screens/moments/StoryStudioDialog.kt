@@ -1,6 +1,7 @@
 package online.meetzo.app.ui.screens.moments
 
 import android.net.Uri
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,9 +50,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import online.meetzo.app.R
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -151,12 +155,18 @@ fun StoryStudioDialog(
     val currentMedia = media
     val exoPlayer = remember(currentMedia?.uri, currentMedia?.isVideo) {
         if (currentMedia != null && currentMedia.isVideo) {
-            ExoPlayer.Builder(context).build().apply {
-                setMediaItem(MediaItem.fromUri(currentMedia.uri))
-                repeatMode = Player.REPEAT_MODE_ALL
-                prepare()
-                playWhenReady = true
-            }
+            val renderersFactory = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(2000, 15000, 500, 1000)
+                .build()
+            ExoPlayer.Builder(context, renderersFactory)
+                .setLoadControl(loadControl)
+                .build().apply {
+                    setMediaItem(MediaItem.fromUri(currentMedia.uri))
+                    repeatMode = Player.REPEAT_MODE_ALL
+                    prepare()
+                    playWhenReady = true
+                }
         } else null
     }
 
@@ -475,7 +485,9 @@ fun StoryStudioDialog(
                                 ) {
                                     AndroidView(
                                         factory = { ctx ->
-                                            PlayerView(ctx).apply {
+                                            val view = LayoutInflater.from(ctx)
+                                                .inflate(R.layout.meetzo_story_player_view, null, false) as PlayerView
+                                            view.apply {
                                                 player = exoPlayer
                                                 useController = false
                                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
@@ -485,7 +497,8 @@ fun StoryStudioDialog(
                                                 )
                                             }
                                         },
-                                        update = { it.player = exoPlayer },
+                                        update = { if (it.player !== exoPlayer) it.player = exoPlayer },
+                                        onRelease = { it.player = null },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -1090,12 +1103,12 @@ fun StoryStudioDialog(
                                     )
                                 )
                                 Text("Who can see this story?", fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
-                                val audiences = buildList {
-                                    add("matches" to "Matches")
-                                    add("close_friends" to "Close Friends ($closeFriendCount)")
-                                    add("country" to "Country")
-                                    if (isPremium) add("global" to "Global")
-                                }
+                                val audiences = listOf(
+                                    "matches" to "Matches",
+                                    "close_friends" to "Close Friends ($closeFriendCount)",
+                                    "country" to "Country",
+                                    "global" to "Global (World)"
+                                )
                                 FlowRow(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
