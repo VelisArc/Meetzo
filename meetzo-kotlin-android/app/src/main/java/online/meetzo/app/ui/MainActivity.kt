@@ -586,6 +586,9 @@ class MainActivity : ComponentActivity() {
                                         ?: DeepLinkParser.fromUri("https://meetzo.online/${rawUrl.trimStart('/')}")
                                     target?.let { openDeepLink(navController, it) }
                                 },
+                                onOpenProfile = { uid ->
+                                    navController.navigate("profile/view/${Uri.encode(uid)}")
+                                },
                                 onBack = { navController.popBackStack() }
                             )
                         }

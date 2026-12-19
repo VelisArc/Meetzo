@@ -51,6 +51,7 @@ fun ChatListScreen(navController: NavController) {
     val errorMessage by matchViewModel.errorMessage.observeAsState()
     val currentUser by authViewModel.userData.observeAsState()
     val onlineUsers by chatViewModel.onlineUsers.collectAsState()
+    val lastSeenUsers by chatViewModel.lastSeenUsers.collectAsState()
     val partnerTyping by chatViewModel.partnerTyping.observeAsState(emptyMap())
 
     val scope = rememberCoroutineScope()
@@ -193,6 +194,7 @@ fun ChatListScreen(navController: NavController) {
                         val partner = partnerProfiles[partnerUid]
                         val isUnread = currentUser?.uid?.let { it in match.unreadBy } == true
                         val isOnline = onlineUsers[partnerUid] == true
+                        val lastSeenIso = lastSeenUsers[partnerUid] ?: partner?.lastSeenAt
                         val isTyping = partnerTyping[match.id] == true
                         val isPinned = match.id in pinnedMatchIds
                         ChatRow(
@@ -200,6 +202,7 @@ fun ChatListScreen(navController: NavController) {
                             partner = partner,
                             isUnread = isUnread,
                             isOnline = isOnline,
+                            lastSeenIso = lastSeenIso,
                             isTyping = isTyping,
                             isPinned = isPinned,
                             onTogglePin = {
@@ -254,6 +257,7 @@ private fun ChatRow(
     partner: ProfileUserData?,
     isUnread: Boolean,
     isOnline: Boolean,
+    lastSeenIso: String?,
     isTyping: Boolean,
     isPinned: Boolean,
     onTogglePin: () -> Unit,
@@ -318,6 +322,23 @@ private fun ChatRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 3.dp)
                 )
+                val presenceText = when {
+                    isTyping -> null
+                    isOnline -> "Active now"
+                    !lastSeenIso.isNullOrBlank() -> formatLastSeenStatus(lastSeenIso)
+                    else -> null
+                }
+                if (presenceText != null) {
+                    Text(
+                        text = presenceText,
+                        fontSize = 11.sp,
+                        color = if (isOnline) androidx.compose.ui.graphics.Color(0xFF16A34A)
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
 
             IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {

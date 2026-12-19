@@ -1102,31 +1102,63 @@ fun StoryStudioDialog(
                                         unfocusedBorderColor = StudioBorder
                                     )
                                 )
-                                Text("Who can see this story?", fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f))
-                                val audiences = listOf(
-                                    "matches" to "Matches",
-                                    "close_friends" to "Close Friends ($closeFriendCount)",
-                                    "country" to "Country",
-                                    "global" to "Global (World)"
+                                Text("Who can see this story?", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f))
+                                val audienceRows = listOf(
+                                    listOf(
+                                        Triple("matches", "Matches", Icons.Rounded.Group),
+                                        Triple("close_friends", "Close ($closeFriendCount)", Icons.Rounded.Star)
+                                    ),
+                                    listOf(
+                                        Triple("country", "Country", Icons.Rounded.LocationOn),
+                                        Triple("global", "Global (World)", Icons.Rounded.Public)
+                                    )
                                 )
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    maxItemsInEachRow = 2
-                                ) {
-                                    audiences.forEach { (id, label) ->
-                                        FilterChip(
-                                            selected = visibility == id,
-                                            onClick = { visibility = id },
-                                            modifier = Modifier.weight(1f),
-                                            label = { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = if (id == "close_friends") Color(0xFF059669) else Color.White,
-                                                selectedLabelColor = if (id == "close_friends") Color.White else StudioInk,
-                                                labelColor = Color.White
-                                            )
-                                        )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    audienceRows.forEach { rowItems ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            rowItems.forEach { (id, label, icon) ->
+                                                val selected = visibility == id
+                                                val bg = when {
+                                                    selected && id == "close_friends" -> Color(0xFF059669)
+                                                    selected && id == "global" -> Color(0xFF2563EB)
+                                                    selected -> Color.White
+                                                    else -> StudioCard
+                                                }
+                                                val fg = when {
+                                                    selected && (id == "close_friends" || id == "global") -> Color.White
+                                                    selected -> StudioInk
+                                                    else -> Color.White.copy(alpha = 0.9f)
+                                                }
+                                                Surface(
+                                                    onClick = { visibility = id },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = bg,
+                                                    border = BorderStroke(
+                                                        1.dp,
+                                                        if (selected) bg else StudioBorder
+                                                    ),
+                                                    modifier = Modifier.weight(1f).height(40.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.Center
+                                                    ) {
+                                                        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
+                                                        Spacer(Modifier.width(5.dp))
+                                                        Text(
+                                                            label,
+                                                            color = fg,
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

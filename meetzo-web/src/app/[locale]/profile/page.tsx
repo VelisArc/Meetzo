@@ -657,39 +657,44 @@ function ProfileContent() {
               {editing && (
                 <div className="grid grid-cols-3 gap-2">
                   {(form.photos || []).slice(1, 6).map((photo, idx) => (
-                    <div key={idx} className="relative relative aspect-square overflow-hidden rounded-xl border border-black/[0.07] group">
+                    <div key={idx} className="relative aspect-[3/4] overflow-hidden rounded-xl border border-black/[0.07] group">
                       <ProfileImage src={photo} alt="" fill className="object-cover" fallbackText={profile.fullName} />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-1.5">
+                      {/* Top Action Row: Replace (top-left) + Delete (top-right) */}
+                      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-1 bg-gradient-to-b from-black/55 to-transparent p-1.5">
                         <button
+                          type="button"
+                          onClick={() => {
+                            replacePhotoIndexRef.current = idx + 1;
+                            fileInputRef.current?.click();
+                          }}
+                          className="rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-sm transition hover:bg-black/85 cursor-pointer"
+                        >
+                          {t("replacePhoto")}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleRemovePhoto(idx + 1)}
-                          className="self-end w-5 h-5 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-rose-600 transition-colors"
+                          className="grid size-6 shrink-0 place-items-center rounded-full bg-black/65 text-white backdrop-blur-sm transition hover:bg-rose-600 cursor-pointer"
                           title={t("deletePhoto")}
                           aria-label={t("deletePhoto")}
                         >
-                          <Trash2 size={10} />
+                          <Trash2 size={11} />
                         </button>
-                        <div className="flex flex-col gap-1">
-                          <button
-                            onClick={() => {
-                              replacePhotoIndexRef.current = idx + 1;
-                              fileInputRef.current?.click();
-                            }}
-                            className="w-full rounded-md bg-surface/90 py-1 text-[10px] font-semibold text-primary shadow-sm hover:bg-surface"
-                          >
-                            {t("replacePhoto")}
-                          </button>
-                          <button
-                            onClick={() => {
-                              const current = [...(form.photos || [])];
-                              const [selected] = current.splice(idx + 1, 1);
-                              current.unshift(selected);
-                              setForm({ ...form, photos: current });
-                            }}
-                            className="w-full rounded-md bg-surface/90 py-1 text-[10px] font-semibold text-primary shadow-sm hover:bg-surface"
-                          >
-                            Make main
-                          </button>
-                        </div>
+                      </div>
+                      {/* Bottom Subtle Action: Make Main */}
+                      <div className="absolute inset-x-0 bottom-0 flex justify-start bg-gradient-to-t from-black/50 to-transparent p-1.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const current = [...(form.photos || [])];
+                            const [selected] = current.splice(idx + 1, 1);
+                            current.unshift(selected);
+                            setForm({ ...form, photos: current });
+                          }}
+                          className="rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-primary shadow-sm hover:bg-white cursor-pointer"
+                        >
+                          Make main
+                        </button>
                       </div>
                     </div>
                   ))}

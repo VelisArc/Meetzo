@@ -118,7 +118,7 @@ function notifyLikePush(targetUid: string, fromUid: string, isSuperLike: boolean
       kind: isSuperLike ? "super_like" : "like",
       title: isSuperLike ? `${name} sent you a Super Like` : `${name} liked you`,
       body: isSuperLike ? "A Super Like puts you at the top of their deck." : "Like them back to start a conversation.",
-      url: "/likes",
+      url: "/activity",
       actorUid: fromUid,
       entityType: "like",
       entityId: fromUid,

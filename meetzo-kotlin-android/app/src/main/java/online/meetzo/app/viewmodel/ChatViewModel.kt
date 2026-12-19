@@ -6,6 +6,8 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import online.meetzo.app.model.ChatMessage
@@ -35,10 +37,30 @@ class ChatViewModel @Inject constructor(
     val isLoading: LiveData<Boolean> = repository.isLoading
     val errorMessage: LiveData<String?> = repository.errorMessage
     val onlineUsers: StateFlow<Map<String, Boolean>> = repository.onlineUsers
+    val lastSeenUsers: StateFlow<Map<String, String>> = repository.lastSeenUsers
     val isConnected: StateFlow<Boolean> = repository.isConnected
 
     private val _partnerTyping = MutableLiveData<Map<String, Boolean>>(emptyMap())
     val partnerTyping: LiveData<Map<String, Boolean>> = _partnerTyping
+    private val typingExpiryJobs = mutableMapOf<String, Job>()
+
+    private fun setPartnerTypingState(matchId: String, typing: Boolean) {
+        if (matchId.isBlank()) return
+        typingExpiryJobs.remove(matchId)?.cancel()
+        val map = _partnerTyping.value.orEmpty().toMutableMap()
+        map[matchId] = typing
+        _partnerTyping.postValue(map)
+        if (typing) {
+            typingExpiryJobs[matchId] = viewModelScope.launch {
+                delay(5_000)
+                val cleared = _partnerTyping.value.orEmpty().toMutableMap()
+                if (cleared[matchId] == true) {
+                    cleared[matchId] = false
+                    _partnerTyping.postValue(cleared)
+                }
+            }
+        }
+    }
 
     private val _incomingCall = MutableLiveData<ChatSocketManager.ChatSocketEvent.WebRtcSignal?>(null)
     val incomingCall: LiveData<ChatSocketManager.ChatSocketEvent.WebRtcSignal?> = _incomingCall
@@ -48,6 +70,7 @@ class ChatViewModel @Inject constructor(
             repository.socketEvents.collect { event ->
                 when (event) {
                     is ChatSocketManager.ChatSocketEvent.NewMessage -> {
+                        setPartnerTypingState(event.message.matchId, false)
                         repository.appendIncomingMessage(event.message)
                     }
                     is ChatSocketManager.ChatSocketEvent.MessageSent -> {
@@ -60,9 +83,7 @@ class ChatViewModel @Inject constructor(
                         repository.updateMessageStatus(event.matchId, event.messageId, MessageDeliveryStatus.FAILED)
                     }
                     is ChatSocketManager.ChatSocketEvent.PartnerTyping -> {
-                        val map = _partnerTyping.value.orEmpty().toMutableMap()
-                        map[event.matchId] = event.typing
-                        _partnerTyping.postValue(map)
+                        setPartnerTypingState(event.matchId, event.typing)
                     }
                     is ChatSocketManager.ChatSocketEvent.MessagesRead -> {
                         repository.applyRemoteRead(event.matchId, event.messageIds)

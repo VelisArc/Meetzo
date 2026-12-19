@@ -75,6 +75,9 @@ class ChatSocketManager private constructor() {
     private val _onlineUsers = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val onlineUsers: StateFlow<Map<String, Boolean>> = _onlineUsers.asStateFlow()
 
+    private val _lastSeenUsers = MutableStateFlow<Map<String, String>>(emptyMap())
+    val lastSeenUsers: StateFlow<Map<String, String>> = _lastSeenUsers.asStateFlow()
+
     private val _events = MutableSharedFlow<ChatSocketEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<ChatSocketEvent> = _events.asSharedFlow()
 
@@ -292,6 +295,17 @@ class ChatSocketManager private constructor() {
                         }
                         _onlineUsers.value = updated
                     }
+                    val lastSeenObj = payload.optJSONObject("lastSeen")
+                    if (lastSeenObj != null) {
+                        val updatedSeen = _lastSeenUsers.value.toMutableMap()
+                        val keys = lastSeenObj.keys()
+                        while (keys.hasNext()) {
+                            val key = keys.next()
+                            val ts = lastSeenObj.optString(key)
+                            if (ts.isNotBlank() && ts != "null") updatedSeen[key] = ts
+                        }
+                        _lastSeenUsers.value = updatedSeen
+                    }
                 }
                 "presence_update" -> {
                     val uid = payload.optString("uid")
@@ -299,6 +313,12 @@ class ChatSocketManager private constructor() {
                         val updated = _onlineUsers.value.toMutableMap()
                         updated[uid] = payload.optBoolean("online", false)
                         _onlineUsers.value = updated
+                        val ts = payload.optString("lastSeenAt")
+                        if (ts.isNotBlank() && ts != "null") {
+                            val updatedSeen = _lastSeenUsers.value.toMutableMap()
+                            updatedSeen[uid] = ts
+                            _lastSeenUsers.value = updatedSeen
+                        }
                     }
                 }
                 "history" -> {

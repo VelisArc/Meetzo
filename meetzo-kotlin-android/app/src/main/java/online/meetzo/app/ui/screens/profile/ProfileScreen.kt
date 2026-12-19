@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -346,8 +347,81 @@ fun ProfileScreen(navController: NavController) {
                         items(profile.photos.size) { index ->
                             val url = profile.photos[index]
                             val isPrimary = index == 0
-                            Box(modifier = Modifier.size(104.dp).clip(RoundedCornerShape(14.dp))) {
-                                AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            Box(
+                                modifier = Modifier
+                                    .width(112.dp)
+                                    .height(136.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                AsyncImage(
+                                    model = url,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                // Top bar: Change pill (TopStart) + Delete X badge (TopEnd)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .align(Alignment.TopCenter)
+                                        .padding(6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            replacePhotoIdx = index
+                                            photoLauncher.launch("image/*")
+                                        },
+                                        color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.68f),
+                                        shape = RoundedCornerShape(999.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Edit,
+                                                contentDescription = "Change photo",
+                                                tint = androidx.compose.ui.graphics.Color.White,
+                                                modifier = Modifier.size(10.dp)
+                                            )
+                                            Text(
+                                                "Change",
+                                                color = androidx.compose.ui.graphics.Color.White,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                    if (profile.photos.size > 1) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.68f))
+                                                .clickable {
+                                                    scope.launch {
+                                                        userViewModel.deletePhoto(url)
+                                                        userViewModel.updateProfile(UpdateProfileRequest(photos = profile.photos - url))
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Close,
+                                                contentDescription = "Delete photo",
+                                                tint = androidx.compose.ui.graphics.Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                // Bottom badge: Main / Make Main
                                 if (!isPrimary) {
                                     Surface(
                                         onClick = {
@@ -356,43 +430,32 @@ fun ProfileScreen(navController: NavController) {
                                                 userViewModel.updateProfile(UpdateProfileRequest(photos = reordered))
                                             }
                                         },
-                                        color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                                        color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(999.dp),
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                                     ) {
-                                        Text("Make Main", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                        Text(
+                                            "Make Main",
+                                            color = androidx.compose.ui.graphics.Color.White,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        )
                                     }
                                 } else {
                                     Surface(
                                         color = MaterialTheme.colorScheme.primary,
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
+                                        shape = RoundedCornerShape(999.dp),
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                                     ) {
-                                        Text("Main", color = MaterialTheme.colorScheme.onPrimary, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                        Text(
+                                            "Main",
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
                                     }
-                                }
-                                Surface(
-                                    onClick = {
-                                        replacePhotoIdx = index
-                                        photoLauncher.launch("image/*")
-                                    },
-                                    color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.65f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
-                                ) {
-                                    Text("Change", color = androidx.compose.ui.graphics.Color.White, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
-                                }
-                                if (profile.photos.size > 1) {
-                                    IconButton(
-                                        onClick = {
-                                            scope.launch {
-                                                userViewModel.deletePhoto(url)
-                                                userViewModel.updateProfile(UpdateProfileRequest(photos = profile.photos - url))
-                                            }
-                                        },
-                                        modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
-                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(13.dp))
-                                    ) { Icon(Icons.Filled.Close, null, modifier = Modifier.size(14.dp)) }
                                 }
                             }
                         }
@@ -403,11 +466,15 @@ fun ProfileScreen(navController: NavController) {
                                         replacePhotoIdx = null
                                         photoLauncher.launch("image/*")
                                     },
-                                    modifier = Modifier.size(104.dp)
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.width(112.dp).height(136.dp)
                                 ) {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                         if (verifyingPhoto) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                                        else Icon(Icons.Filled.AddAPhoto, contentDescription = "Add Photo")
+                                        else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Icon(Icons.Filled.AddAPhoto, contentDescription = "Add Photo")
+                                            Text("Add", fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                        }
                                     }
                                 }
                             }

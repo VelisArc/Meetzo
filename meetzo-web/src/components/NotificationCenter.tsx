@@ -7,7 +7,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import ProfileImage from "@/components/ProfileImage";
 import { useAuth } from "@/components/AuthProvider";
 import { apiFetch } from "@/lib/database";
 import { notifyNotificationsChanged } from "@/lib/notificationEvents";
@@ -21,6 +22,13 @@ type Notification = {
   title: string;
   body: string;
   url: string;
+  imageUrl?: string | null;
+  actorUid?: string | null;
+  actorName?: string | null;
+  actorPhoto?: string | null;
+  actorVerified?: boolean;
+  entityType?: string | null;
+  entityId?: string | null;
   readAt: string | null;
   createdAt: string;
   priority: number;
@@ -228,7 +236,18 @@ export default function NotificationCenter() {
         setItems((current) => unreadOnly ? current.filter((row) => row.id !== item.id) : current.map((row) => row.id === item.id ? { ...row, readAt: new Date().toISOString() } : row));
         notifyNotificationsChanged();
       }
-      const href = safeInternalHref(item.url);
+      const fallbackUrl = item.url === "/likes"
+        ? "/activity"
+        : item.url && item.url !== "/notifications"
+          ? item.url
+          : item.category === "match" && item.entityId
+            ? `/chat?match=${encodeURIComponent(item.entityId)}`
+            : item.kind === "like" || item.kind === "super_like"
+              ? "/activity"
+              : item.actorUid
+                ? `/?profile=${encodeURIComponent(item.actorUid)}`
+                : item.url;
+      const href = safeInternalHref(fallbackUrl);
       if (href) router.push(href as never);
     } catch {
       setError(t("actionFailed"));
@@ -576,9 +595,23 @@ export default function NotificationCenter() {
                     <label className="mt-2.5 flex h-5 w-5 cursor-pointer items-center justify-center">
                       <input type="checkbox" checked={isSelected} onChange={() => toggleSelectItem(item.id)} disabled={Boolean(busy)} aria-label={item.title} className="h-3.5 w-3.5 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
                     </label>
-                    <span className={"mt-1 grid h-9 w-9 shrink-0 place-items-center " + (official ? "bg-gradient-to-br from-[#d4af37] to-[#9a7824] text-white shadow-xs" : item.readAt ? "bg-[#f0eee9] text-[#77716a]" : "bg-[#f5eedb] text-[#80631e]")} aria-hidden="true">
-                      {official ? <Sparkles size={16} strokeWidth={2} /> : <CategoryIcon size={16} strokeWidth={1.8} />}
-                    </span>
+                    {!official && (item.actorPhoto || item.actorUid) ? (
+                      <Link
+                        href={item.actorUid ? { pathname: "/", query: { profile: item.actorUid } } : "/activity"}
+                        aria-label={item.actorName || item.title}
+                        className="mt-0.5 block size-10 shrink-0 overflow-hidden rounded-full bg-[#f0eee9] ring-1 ring-black/10"
+                      >
+                        <ProfileImage
+                          src={item.actorPhoto || item.imageUrl || undefined}
+                          alt={item.actorName || item.title}
+                          className="size-10 rounded-full object-cover"
+                        />
+                      </Link>
+                    ) : (
+                      <span className={"mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full " + (official ? "bg-gradient-to-br from-[#d4af37] to-[#9a7824] text-white shadow-xs" : item.readAt ? "bg-[#f0eee9] text-[#77716a]" : "bg-[#f5eedb] text-[#80631e]")} aria-hidden="true">
+                        {official ? <Sparkles size={16} strokeWidth={2} /> : <CategoryIcon size={16} strokeWidth={1.8} />}
+                      </span>
+                    )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                         {official && (

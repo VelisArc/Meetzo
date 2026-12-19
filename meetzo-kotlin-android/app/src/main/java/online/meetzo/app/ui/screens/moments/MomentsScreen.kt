@@ -570,21 +570,21 @@ fun MomentsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text("Audience", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        buildList {
-                            add("matches" to "Matches")
-                            add("close_friends" to "Close Friends")
-                            add("country" to "Country")
-                            add("global" to "Global (World)")
-                        }.forEach { (id, label) ->
-                            FilterChip(
-                                selected = editVisibility == id,
-                                onClick = { editVisibility = id },
-                                label = { Text(label, fontSize = 12.sp) }
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            listOf("matches" to "Matches", "close_friends" to "Close Friends"),
+                            listOf("country" to "Country", "global" to "Global (World)")
+                        ).forEach { pair ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                pair.forEach { (id, label) ->
+                                    FilterChip(
+                                        selected = editVisibility == id,
+                                        onClick = { editVisibility = id },
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text(label, fontSize = 11.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -58,6 +58,7 @@ class ChatRepository @Inject constructor() : BaseRepository() {
 
     val socketEvents: SharedFlow<ChatSocketManager.ChatSocketEvent> = socketManager.events
     val onlineUsers: StateFlow<Map<String, Boolean>> = socketManager.onlineUsers
+    val lastSeenUsers: StateFlow<Map<String, String>> = socketManager.lastSeenUsers
     val isConnected: StateFlow<Boolean> = socketManager.isConnected
 
     init {

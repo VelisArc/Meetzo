@@ -90,10 +90,18 @@ interface NotificationsApiService {
 data class NotificationDto(
     @SerialName("id") val id: String = "",
     @SerialName("category") val category: String = "system",
+    @SerialName("kind") val kind: String = "",
     @SerialName("priority") val priority: Int = 0,
     @SerialName("title") val title: String = "",
     @SerialName("body") val body: String = "",
     @SerialName("url") val url: String = "/notifications",
+    @SerialName("imageUrl") val imageUrl: String? = null,
+    @SerialName("actorUid") val actorUid: String? = null,
+    @SerialName("actorName") val actorName: String? = null,
+    @SerialName("actorPhoto") val actorPhoto: String? = null,
+    @SerialName("actorVerified") val actorVerified: Boolean = false,
+    @SerialName("entityType") val entityType: String? = null,
+    @SerialName("entityId") val entityId: String? = null,
     @SerialName("data") val data: Map<String, JsonElement> = emptyMap(),
     @SerialName("isOfficial") val isOfficialFlag: Boolean = false,
     @SerialName("readAt") val readAt: String? = null,
@@ -103,8 +111,10 @@ data class NotificationDto(
 ) {
     val isRead: Boolean get() = !readAt.isNullOrBlank()
     val isArchived: Boolean get() = !archivedAt.isNullOrBlank()
+    val avatarUrl: String? get() = actorPhoto?.takeIf { it.isNotBlank() } ?: imageUrl?.takeIf { it.isNotBlank() }
     val isOfficial: Boolean
         get() = isOfficialFlag || priority >= 5 || category in OFFICIAL_NOTIFICATION_CATEGORIES ||
+            kind == "broadcast" || kind.startsWith("company_") ||
             data["official"]?.toString()?.trim('"') == "true" ||
             data["highlight"]?.toString()?.trim('"') == "true"
 

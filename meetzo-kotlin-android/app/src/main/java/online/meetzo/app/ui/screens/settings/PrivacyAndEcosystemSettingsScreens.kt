@@ -15,12 +15,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.Image
 import coil.compose.AsyncImage
+import online.meetzo.app.R
+import online.meetzo.app.ui.components.ProfileAvatar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -1319,16 +1325,49 @@ fun AppealScreen(onBack: () -> Unit) {
     }
 }
 
+private fun formatNotificationTime(iso: String): String {
+    return runCatching {
+        val instant = java.time.Instant.parse(iso)
+        val diffSec = ((System.currentTimeMillis() - instant.toEpochMilli()) / 1000L).coerceAtLeast(0L)
+        when {
+            diffSec < 60 -> "Just now"
+            diffSec < 3600 -> "${diffSec / 60}m ago"
+            diffSec < 86400 -> "${diffSec / 3600}h ago"
+            diffSec < 7 * 86400 -> "${diffSec / 86400}d ago"
+            else -> java.time.format.DateTimeFormatter.ofPattern("dd MMM", java.util.Locale.getDefault())
+                .withZone(java.time.ZoneId.systemDefault())
+                .format(instant)
+        }
+    }.getOrElse { iso.take(10) }
+}
+
+private fun resolveNotificationTarget(n: NotificationDto): String {
+    val raw = n.url.trim()
+    if (raw.isNotBlank() && raw != "/notifications") return raw
+    return when {
+        n.category == "match" && !n.entityId.isNullOrBlank() -> "/chat?match=${n.entityId}"
+        n.kind in setOf("like", "super_like", "compliment") -> "/activity"
+        n.kind == "gift_received" -> "/gifts"
+        !n.actorUid.isNullOrBlank() -> "/profile/${n.actorUid}"
+        n.category == "gamification" -> "/gamification"
+        n.category == "safety" -> "/safety"
+        n.category == "billing" -> "/purchases"
+        else -> raw
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(
     onOpenTarget: (String) -> Unit,
+    onOpenProfile: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val vm: NotificationsViewModel = hiltViewModel()
     val notifications by vm.notifications.observeAsState(emptyList())
     val scope = rememberCoroutineScope()
     var unreadOnly by remember { mutableStateOf(false) }
+    var officialOnly by remember { mutableStateOf(false) }
     var showPrefs by remember { mutableStateOf(false) }
     var prefs by remember { mutableStateOf<NotificationPreferencesResponse?>(null) }
     var prefsNotice by remember { mutableStateOf<String?>(null) }
@@ -1341,10 +1380,14 @@ fun NotificationsScreen(
         vm.load(unreadOnly = if (unreadOnly) true else null)
     }
 
+    val visibleNotifications = remember(notifications, officialOnly) {
+        if (officialOnly) notifications.filter { it.isOfficial } else notifications
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Notifications") },
+                title = { Text("Notifications", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { showPrefs = !showPrefs }) {
@@ -1361,7 +1404,10 @@ fun NotificationsScreen(
                 val pushMatches = prefs?.push?.get("matches") ?: true
                 val pushMessages = prefs?.push?.get("messages") ?: true
                 val emailDigest = (prefs?.digestFrequency ?: "off") != "off"
-                Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Alert Preferences", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         AccessibilitySwitch("Match Push Alerts", pushMatches) { enabled ->
@@ -1391,10 +1437,6 @@ fun NotificationsScreen(
                     }
                 }
             }
-            var officialOnly by remember { mutableStateOf(false) }
-            val visibleNotifications = remember(notifications, officialOnly) {
-                if (officialOnly) notifications.filter { it.isOfficial } else notifications
-            }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !unreadOnly && !officialOnly, onClick = { unreadOnly = false; officialOnly = false }, label = { Text("All") })
                 FilterChip(selected = unreadOnly, onClick = { unreadOnly = !unreadOnly }, label = { Text("Unread") })
@@ -1402,49 +1444,175 @@ fun NotificationsScreen(
             }
             if (visibleNotifications.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("You're all caught up!", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.NotificationsNone, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                        Text("You're all caught up!", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                        Text("Likes, matches, gifts, and updates will appear here.", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             } else {
-                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(visibleNotifications, key = { it.id }) { n ->
                         val official = n.isOfficial
-                        val cardBorder = if (official) BorderStroke(1.5.dp, Color(0xFFF59E0B)) else null
+                        val cardBorder = when {
+                            official -> BorderStroke(1.5.dp, Color(0xFFF59E0B))
+                            !n.isRead -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        }
                         val containerBg = when {
                             official -> Color(0xFFFFFBEB)
-                            !n.isRead -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                            !n.isRead -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
                             else -> MaterialTheme.colorScheme.surface
                         }
+                        val targetUrl = resolveNotificationTarget(n)
+                        val actorUid = n.actorUid?.takeIf { it.isNotBlank() }
+
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                scope.launch { vm.markAsRead(n.id) }
-                                n.url.takeIf { it.isNotBlank() }?.let { onOpenTarget(it) }
-                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable {
+                                    scope.launch { vm.markAsRead(n.id) }
+                                    if (targetUrl.isNotBlank() && targetUrl != "/notifications") {
+                                        onOpenTarget(targetUrl)
+                                    } else if (actorUid != null) {
+                                        onOpenProfile(actorUid)
+                                    }
+                                },
+                            shape = RoundedCornerShape(18.dp),
                             border = cardBorder,
                             colors = CardDefaults.cardColors(containerColor = containerBg)
                         ) {
-                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (official) {
-                                        Surface(
-                                            color = Color(0xFFFEF3C7),
-                                            shape = RoundedCornerShape(999.dp),
-                                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f))
-                                        ) {
-                                            Text(
-                                                "Meetzo Official",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF92400E),
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Left: Official Meetzo Logo OR Clickable Actor Profile Avatar OR Category Icon
+                                if (official) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFFEF3C7)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.meetzo_logo),
+                                            contentDescription = "Meetzo Official",
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    }
+                                } else if (actorUid != null || !n.avatarUrl.isNullOrBlank()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .clickable(enabled = actorUid != null) {
+                                                actorUid?.let { onOpenProfile(it) }
+                                            }
+                                    ) {
+                                        ProfileAvatar(
+                                            url = n.avatarUrl,
+                                            name = n.actorName?.ifBlank { n.title } ?: n.title,
+                                            size = 48.dp,
+                                            verified = n.actorVerified
+                                        )
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = when (n.category) {
+                                                "match" -> Icons.Filled.Favorite
+                                                "social" -> Icons.Filled.ThumbUp
+                                                "message" -> Icons.Filled.ChatBubble
+                                                "safety" -> Icons.Filled.Shield
+                                                "billing" -> Icons.Filled.CreditCard
+                                                "gamification" -> Icons.Filled.EmojiEvents
+                                                "event", "meetup" -> Icons.Filled.Event
+                                                else -> Icons.Filled.Notifications
+                                            },
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (official) {
+                                            Surface(
+                                                color = Color(0xFFFEF3C7),
+                                                shape = RoundedCornerShape(999.dp),
+                                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f))
+                                            ) {
+                                                Text(
+                                                    "Meetzo Official",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF92400E),
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
+                                                )
+                                            }
+                                        }
+                                        if (!n.isRead) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary)
                                             )
                                         }
+                                        Text(
+                                            formatNotificationTime(n.createdAt),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    Text(n.title, fontWeight = FontWeight.SemiBold, color = if (official) Color(0xFF1F2937) else MaterialTheme.colorScheme.onSurface)
-                                    Text(n.body, fontSize = 13.sp, color = if (official) Color(0xFF374151) else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(n.createdAt, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        n.title,
+                                        fontWeight = if (!n.isRead) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontSize = 14.5.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = if (official) Color(0xFF1F2937) else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (n.body.isNotBlank()) {
+                                        Text(
+                                            n.body,
+                                            fontSize = 12.5.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = if (official) Color(0xFF374151) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                                IconButton(onClick = { scope.launch { vm.delete(n.id) } }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    IconButton(
+                                        onClick = { scope.launch { vm.delete(n.id) } },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (targetUrl.isNotBlank() && targetUrl != "/notifications") {
+                                        Icon(
+                                            Icons.Filled.ChevronRight,
+                                            contentDescription = "Open",
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }

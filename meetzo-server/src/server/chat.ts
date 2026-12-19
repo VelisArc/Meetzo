@@ -241,8 +241,12 @@ async function getPartners(uid: string): Promise<Set<string>> {
 
 async function sendPresenceToPartners(uid: string, online: boolean): Promise<void> {
   try {
+    const lastSeenAt = nowIso();
+    try {
+      await getDB().prepare("UPDATE profiles SET last_seen_at = ? WHERE uid = ?").bind(lastSeenAt, uid).run();
+    } catch { /* non-fatal */ }
     const partners = await getPartners(uid);
-    for (const p of partners) sendToUid(p, "presence_update", { uid, online });
+    for (const p of partners) sendToUid(p, "presence_update", { uid, online, lastSeenAt });
   } catch {}
 }
 
@@ -980,10 +984,21 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const requestId = payload?.request_id;
       const uids = Array.isArray(payload?.uids) ? payload.uids.filter((u: any) => typeof u === "string").slice(0, 50) : [];
       const partners = await getPartners(uid);
+      const allowedUids = uids.filter((u: string) => partners.has(u));
       const onlineSet = getOnlineUids();
       const online: Record<string, boolean> = {};
-      for (const u of uids) if (partners.has(u)) online[u] = onlineSet.has(u);
-      send(socketId, "presence_status", { request_id: requestId, online });
+      const lastSeen: Record<string, string | null> = {};
+      for (const u of allowedUids) online[u] = onlineSet.has(u);
+      if (allowedUids.length > 0) {
+        try {
+          const rows = await getDB()
+            .prepare(`SELECT uid, last_seen_at FROM profiles WHERE uid IN (${allowedUids.map(() => "?").join(",")})`)
+            .bind(...allowedUids)
+            .all<{ uid: string; last_seen_at: string | null }>();
+          for (const r of rows.results || []) lastSeen[r.uid] = r.last_seen_at ?? null;
+        } catch { /* ignore */ }
+      }
+      send(socketId, "presence_status", { request_id: requestId, online, lastSeen });
       return;
     }
 

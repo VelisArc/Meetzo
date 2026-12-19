@@ -160,9 +160,10 @@ object DeepLinkParser {
                 }
             }
             "matches" -> DeepLinkTarget.Matches
-            "activity" -> DeepLinkTarget.Activity
+            "activity", "likes", "like", "requests" -> DeepLinkTarget.Activity
             "saved" -> DeepLinkTarget.Saved
-            "moments" -> DeepLinkTarget.Moments
+            "wallet" -> DeepLinkTarget.Gamification
+            "moments", "stories" -> DeepLinkTarget.Moments
             "discover", "discovery" -> DeepLinkTarget.Discovery
             "profile" -> when (segments.getOrNull(1)) {
                 "coach" -> DeepLinkTarget.ProfileCoach

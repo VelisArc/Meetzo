@@ -203,6 +203,9 @@ export interface NotificationRow {
   url: string;
   imageUrl: string | null;
   actorUid: string | null;
+  actorName: string | null;
+  actorPhoto: string | null;
+  actorVerified: boolean;
   entityType: string | null;
   entityId: string | null;
   priority: number;
@@ -215,6 +218,17 @@ export interface NotificationRow {
   createdAt: string;
 }
 
+function parseActorPhoto(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && typeof parsed[0] === "string" && parsed[0].trim()) {
+      return parsed[0].trim();
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
 function toNotification(row: Record<string, unknown>): NotificationRow {
   const kind = String(row.kind);
   const metadata = safeJson<Record<string, unknown>>(row.metadata_json, {});
@@ -224,6 +238,8 @@ function toNotification(row: Record<string, unknown>): NotificationRow {
     || kind === "broadcast"
     || kind.startsWith("company_")
   );
+  const actorPhoto = parseActorPhoto(row.actor_photos);
+  const actorVerified = row.actor_verified === "verified" || row.actor_verified === "true" || row.actor_verified === "1";
   return {
     id: String(row.id),
     uid: String(row.uid),
@@ -232,8 +248,11 @@ function toNotification(row: Record<string, unknown>): NotificationRow {
     title: String(row.title || ""),
     body: String(row.body || ""),
     url: String(row.url || ""),
-    imageUrl: row.image_url ? String(row.image_url) : null,
+    imageUrl: row.image_url ? String(row.image_url) : actorPhoto,
     actorUid: row.actor_uid ? String(row.actor_uid) : null,
+    actorName: row.actor_name ? String(row.actor_name) : null,
+    actorPhoto,
+    actorVerified,
     entityType: row.entity_type ? String(row.entity_type) : null,
     entityId: row.entity_id ? String(row.entity_id) : null,
     priority: Number(row.priority || 2),
@@ -328,6 +347,27 @@ export async function createNotification(
 
   const unreadCount = await unreadNotificationCount(uid);
   const kind = cleanText(input.kind, 64) || "update";
+  const actorUid = input.actorUid ? cleanText(input.actorUid, 128) : null;
+  let actorName: string | null = null;
+  let actorPhoto: string | null = null;
+  let actorVerified = false;
+  if (actorUid) {
+    try {
+      const actorRow = await db
+        .prepare("SELECT full_name, photos, verified FROM profiles WHERE uid=? LIMIT 1")
+        .bind(actorUid)
+        .first<{ full_name?: string | null; photos?: unknown; verified?: string | null }>();
+      if (actorRow) {
+        actorName = actorRow.full_name ? String(actorRow.full_name) : null;
+        actorPhoto = parseActorPhoto(actorRow.photos);
+        actorVerified = actorRow.verified === "verified"
+          || actorRow.verified === "true"
+          || actorRow.verified === "1";
+      }
+    } catch {
+      // Best-effort avatar enrichment; never fail the notification write.
+    }
+  }
   const notification: NotificationRow = {
     id,
     uid,
@@ -336,8 +376,11 @@ export async function createNotification(
     title,
     body: cleanText(input.body, 2000),
     url: cleanText(input.url, 500),
-    imageUrl: input.imageUrl ? cleanText(input.imageUrl, 1000) : null,
-    actorUid: input.actorUid ? cleanText(input.actorUid, 128) : null,
+    imageUrl: input.imageUrl ? cleanText(input.imageUrl, 1000) : actorPhoto,
+    actorUid,
+    actorName,
+    actorPhoto,
+    actorVerified,
     entityType: input.entityType ? cleanText(input.entityType, 64) : null,
     entityId: input.entityId ? cleanText(input.entityId, 128) : null,
     priority,
@@ -408,23 +451,27 @@ async function handleList(c: Ctx): Promise<Response> {
   const includeArchived = url.searchParams.get("archived") === "1";
   const cursor = decodeCursor(url.searchParams.get("cursor") || undefined);
 
-  const where: string[] = ["uid=?"];
+  const where: string[] = ["n.uid=?"];
   const params: unknown[] = [auth.uid];
   if (isCategory(category)) {
-    where.push("category=?");
+    where.push("n.category=?");
     params.push(category);
   }
-  if (unreadOnly) where.push("read_at IS NULL");
-  if (!includeArchived) where.push("archived_at IS NULL");
+  if (unreadOnly) where.push("n.read_at IS NULL");
+  if (!includeArchived) where.push("n.archived_at IS NULL");
   if (cursor) {
-    where.push("(created_at < ? OR (created_at = ? AND id < ?))");
+    where.push("(n.created_at < ? OR (n.created_at = ? AND n.id < ?))");
     params.push(cursor.createdAt, cursor.createdAt, cursor.id);
   }
   params.push(limit + 1);
 
   const rows = await getDB()
     .prepare(
-      `SELECT * FROM notifications WHERE ${where.join(" AND ")} ORDER BY created_at DESC, id DESC LIMIT ?`,
+      `SELECT n.*, actor.full_name AS actor_name, actor.photos AS actor_photos, actor.verified AS actor_verified
+       FROM notifications n
+       LEFT JOIN profiles actor ON actor.uid = n.actor_uid
+       WHERE ${where.join(" AND ")}
+       ORDER BY n.created_at DESC, n.id DESC LIMIT ?`,
     )
     .bind(...params)
     .all<Record<string, unknown>>();
