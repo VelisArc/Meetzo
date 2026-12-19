@@ -12,6 +12,8 @@ const TYPE_ICONS: Record<string, React.ElementType> = {
   match: Award,
   message_sent: MessageCircle,
   referral: Gift,
+  gift_sent: Gift,
+  gift_received: Gift,
   achievement: Award,
   anniversary: Calendar,
   purchase: Star,
@@ -22,6 +24,8 @@ const TYPE_LABELS: Record<string, string> = {
   match: "Match",
   message_sent: "Message",
   referral: "Referral",
+  gift_sent: "Gift Sent",
+  gift_received: "Gift Received",
   achievement: "Achievement",
   anniversary: "Anniversary",
   purchase: "Purchase",
@@ -63,7 +67,7 @@ export function TransactionHistory({ transactions = [] }: TransactionHistoryProp
             </div>
           </div>
           <div className="text-right">
-            <p className={`text-sm font-semibold ${tx.amount && tx.amount > 0 ? 'text-green-600' : 'text-gray-900 dark:text-white'}`}>
+            <p className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${tx.amount && tx.amount > 0 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"}`}>
               {tx.amount && tx.amount > 0 ? `+${tx.amount}` : tx.amount || 0} pts
             </p>
           </div>

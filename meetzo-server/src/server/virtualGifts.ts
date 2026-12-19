@@ -374,41 +374,102 @@ export async function sendGift(
   }
 }
 
+function parseFirstProfilePhoto(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr) && typeof arr[0] === "string" && arr[0].trim()) {
+      return arr[0].trim();
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
+export async function getGiftHistorySummary(uid: string) {
+  const row = await getDB().prepare(`
+    SELECT
+      COUNT(*) AS total_transactions,
+      SUM(CASE WHEN sender_uid = ? THEN 1 ELSE 0 END) AS sent_count,
+      SUM(CASE WHEN recipient_uid = ? THEN 1 ELSE 0 END) AS received_count,
+      COALESCE(SUM(CASE WHEN sender_uid = ? THEN credits_spent ELSE 0 END), 0) AS credits_spent,
+      COALESCE(SUM(CASE WHEN recipient_uid = ? THEN credits_spent ELSE 0 END), 0) AS credits_received
+    FROM gift_transactions
+    WHERE sender_uid = ? OR recipient_uid = ?
+  `).bind(uid, uid, uid, uid, uid, uid).first<{
+    total_transactions: number;
+    sent_count: number;
+    received_count: number;
+    credits_spent: number;
+    credits_received: number;
+  }>();
+  return {
+    totalTransactions: Number(row?.total_transactions ?? 0),
+    sentCount: Number(row?.sent_count ?? 0),
+    receivedCount: Number(row?.received_count ?? 0),
+    creditsSpent: Number(row?.credits_spent ?? 0),
+    creditsReceived: Number(row?.credits_received ?? 0),
+  };
+}
+
 /**
  * Get gift transaction history
  */
-export async function getGiftHistory(uid: string, limit = 50) {
+export async function getGiftHistory(uid: string, limit = 50, direction: "all" | "sent" | "received" = "all") {
+  const whereClause =
+    direction === "sent"
+      ? "gt.sender_uid = ?"
+      : direction === "received"
+        ? "gt.recipient_uid = ?"
+        : "(gt.sender_uid = ? OR gt.recipient_uid = ?)";
+  const whereParams = direction === "all" ? [uid, uid] : [uid];
+
   const rows = await getDB().prepare(`
     SELECT gt.id, gt.gift_id, gt.sender_uid, gt.recipient_uid, gt.sent_at, gt.match_id, gt.message, gt.credits_spent,
-      p.full_name AS partner_name
+      p.uid AS partner_uid, p.full_name AS partner_name, p.photos AS partner_photos,
+      p.age AS partner_age, p.city AS partner_city, p.location AS partner_location, p.verified AS partner_verified
     FROM gift_transactions gt
     LEFT JOIN profiles p ON p.uid = CASE WHEN gt.sender_uid = ? THEN gt.recipient_uid ELSE gt.sender_uid END
-    WHERE gt.sender_uid = ? OR gt.recipient_uid = ?
+    WHERE ${whereClause}
     ORDER BY gt.sent_at DESC, gt.id DESC LIMIT ?
-  `).bind(uid, uid, uid, limit).all<{
+  `).bind(uid, ...whereParams, limit).all<{
     id: string; gift_id: string; sender_uid: string; recipient_uid: string; sent_at: string; match_id: string | null;
-    message: string | null; credits_spent: number; partner_name: string | null;
+    message: string | null; credits_spent: number;
+    partner_uid: string | null; partner_name: string | null; partner_photos: string | null;
+    partner_age: number | null; partner_city: string | null; partner_location: string | null; partner_verified: string | null;
   }>();
 
   return (rows.results || []).map((row) => {
     const gift = GIFT_CATALOG.find((item) => item.id === row.gift_id);
+    const isSent = row.sender_uid === uid;
+    const partnerUid = row.partner_uid || (isSent ? row.recipient_uid : row.sender_uid) || null;
+    const partnerPhoto = parseFirstProfilePhoto(row.partner_photos);
+    const partnerVerified = row.partner_verified === "verified" || row.partner_verified === "true" || row.partner_verified === "1";
     return {
       id: row.id,
       transactionId: row.id,
       fromUid: row.sender_uid,
       toUid: row.recipient_uid,
       recipientUid: row.recipient_uid,
-      recipient: row.sender_uid === uid ? row.partner_name : null,
+      recipient: isSent ? row.partner_name : null,
+      partnerUid,
       partnerName: row.partner_name,
-      direction: row.sender_uid === uid ? "sent" : "received",
+      partnerPhoto,
+      partnerAge: typeof row.partner_age === "number" ? row.partner_age : null,
+      partnerCity: row.partner_city || null,
+      partnerLocation: row.partner_location || null,
+      partnerVerified,
+      direction: isSent ? "sent" as const : "received" as const,
       giftId: row.gift_id,
       giftName: gift?.name ?? row.gift_id,
+      giftEmoji: gift?.emoji ?? "🎁",
+      giftRarity: gift?.rarity ?? "common",
+      giftCategory: gift?.availableFor ?? "any",
       gift,
       message: row.message,
       matchId: row.match_id,
       createdAt: row.sent_at,
       sentAt: row.sent_at,
-      creditsSpent: row.credits_spent,
+      creditsSpent: Number(row.credits_spent ?? gift?.priceCredits ?? 0),
     };
   });
 }
@@ -565,6 +626,9 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
           name,
           rarity,
           description,
+          emoji: catalog?.emoji || "🎁",
+          price: unitValue,
+          availableFor: catalog?.availableFor || "any",
         },
         value: Number(row.quantity || 0) * unitValue,
       });
@@ -615,9 +679,14 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
     if (!auth) return err("Unauthorized", 401);
     
     const limit = Math.min(100, Math.max(1, Math.floor(Number(c.req.query("limit")) || 50)));
-    const history = await getGiftHistory(auth.uid, limit);
+    const rawDir = (c.req.query("direction") || "all").trim().toLowerCase();
+    const direction = rawDir === "sent" || rawDir === "received" ? rawDir : "all";
+    const [history, summary] = await Promise.all([
+      getGiftHistory(auth.uid, limit, direction),
+      getGiftHistorySummary(auth.uid),
+    ]);
     
-    return json({ transactions: history });
+    return json({ transactions: history, summary });
   });
   
   // Get collection progress
@@ -665,7 +734,8 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
     const db = getDB();
     
     const row = await db.prepare(`
-      SELECT gt.*, g.name as gift_name, g.image_url, g.emoji as db_emoji, g.rarity as db_rarity, p.full_name as sender_name
+      SELECT gt.*, g.name as gift_name, g.image_url, g.emoji as db_emoji, g.rarity as db_rarity,
+        p.full_name as sender_name, p.photos as sender_photos, p.age as sender_age, p.verified as sender_verified
       FROM gift_transactions gt
       LEFT JOIN virtual_gifts g ON g.id = gt.gift_id
       LEFT JOIN profiles p ON p.uid = gt.sender_uid
@@ -674,13 +744,22 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
     
     if (!row) return err("Gift not found", 404);
     const catalog = giftMap.get(String(row.gift_id || ""));
+    const senderPhoto = parseFirstProfilePhoto(typeof row.sender_photos === "string" ? row.sender_photos : null);
     
     return json({
       id: transactionId,
       giftId: row.gift_id,
       giftName: catalog?.name || row.gift_name || row.gift_id,
+      giftEmoji: row.db_emoji || catalog?.emoji || "🎁",
+      giftRarity: row.db_rarity || catalog?.rarity || "common",
+      creditsSpent: Number(row.credits_spent ?? catalog?.priceCredits ?? 0),
       fromUid: row.sender_uid,
       toUid: row.recipient_uid,
+      partnerUid: row.sender_uid,
+      partnerName: row.sender_name || null,
+      partnerPhoto: senderPhoto,
+      partnerAge: typeof row.sender_age === "number" ? row.sender_age : null,
+      partnerVerified: row.sender_verified === "verified" || row.sender_verified === "true" || row.sender_verified === "1",
       createdAt: row.sent_at,
       message: row.message,
       gift: {

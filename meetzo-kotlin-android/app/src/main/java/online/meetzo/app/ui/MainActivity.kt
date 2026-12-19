@@ -490,6 +490,8 @@ class MainActivity : ComponentActivity() {
                             GiftsScreen(
                                 initialToUid = entry.arguments?.getString("toUid"),
                                 initialMatchId = entry.arguments?.getString("matchId"),
+                                onOpenProfile = { uid -> navController.navigate("profile/view/${Uri.encode(uid)}") },
+                                onOpenChat = { matchId -> navController.navigate("chat/${Uri.encode(matchId)}") },
                                 onBack = { navController.popBackStack() }
                             )
                         }

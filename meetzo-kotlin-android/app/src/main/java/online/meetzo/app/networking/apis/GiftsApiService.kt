@@ -85,6 +85,7 @@ data class GiftBalanceResponse(
 data class InventoryItemDto(
     @SerialName("giftId") val giftId: String = "",
     @SerialName("quantity") val quantity: Int = 0,
+    @SerialName("value") val value: Int = 0,
     @SerialName("gift") val gift: GiftDto = GiftDto()
 )
 
@@ -128,17 +129,38 @@ data class GiftTransactionDto(
     @SerialName("id") val id: String = "",
     @SerialName("fromUid") val fromUid: String = "",
     @SerialName("toUid") val toUid: String = "",
+    @SerialName("partnerUid") val partnerUid: String? = null,
+    @SerialName("partnerName") val partnerName: String? = null,
+    @SerialName("partnerPhoto") val partnerPhoto: String? = null,
+    @SerialName("partnerAge") val partnerAge: Int? = null,
+    @SerialName("partnerCity") val partnerCity: String? = null,
+    @SerialName("partnerLocation") val partnerLocation: String? = null,
+    @SerialName("partnerVerified") val partnerVerified: Boolean = false,
     @SerialName("giftId") val giftId: String = "",
     @SerialName("giftName") val giftName: String = "",
+    @SerialName("giftEmoji") val giftEmoji: String? = null,
+    @SerialName("giftRarity") val giftRarity: String? = null,
+    @SerialName("giftCategory") val giftCategory: String? = null,
+    @SerialName("creditsSpent") val creditsSpent: Int = 0,
+    @SerialName("matchId") val matchId: String? = null,
     @SerialName("message") val message: String? = null,
     @SerialName("createdAt") val createdAt: String = "",
-    @SerialName("partnerName") val partnerName: String? = null,
     @SerialName("direction") val direction: String = "sent"
 )
 
 @Serializable
+data class GiftHistorySummaryDto(
+    @SerialName("totalTransactions") val totalTransactions: Int = 0,
+    @SerialName("sentCount") val sentCount: Int = 0,
+    @SerialName("receivedCount") val receivedCount: Int = 0,
+    @SerialName("creditsSpent") val creditsSpent: Int = 0,
+    @SerialName("creditsReceived") val creditsReceived: Int = 0
+)
+
+@Serializable
 data class GiftHistoryResponse(
-    @SerialName("transactions") val transactions: List<GiftTransactionDto> = emptyList()
+    @SerialName("transactions") val transactions: List<GiftTransactionDto> = emptyList(),
+    @SerialName("summary") val summary: GiftHistorySummaryDto? = null
 )
 
 @Serializable
