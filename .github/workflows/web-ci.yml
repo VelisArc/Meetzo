@@ -1,15 +1,16 @@
-name: Web & Server CI
+name: Web, Android & Server CI
 
-# Type-check and build both frontends on every push that touches them. For web
-# the build step runs the static export that Cloudflare Pages actually deploys —
-# the SSR build would accept code paths that cannot exist on Pages, and a broken
-# export used to fail nothing while production silently kept serving the last
-# good build.
+# Type-check and build the web app and server, and compile/test the native app,
+# whenever their code changes. For web the build step runs the static export
+# that Cloudflare Pages actually deploys — the SSR build would accept code paths
+# that cannot exist on Pages, and a broken export used to fail nothing while
+# production silently kept serving the last good build.
 on:
   push:
     branches: [main]
     paths:
       - "meetzo-web/**"
+      - "meetzo-kotlin-android/**"
       - "meetzo-server/**"
       - "tools/**"
       - "package.json"
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - "meetzo-web/**"
+      - "meetzo-kotlin-android/**"
       - "meetzo-server/**"
       - "tools/**"
       - "package.json"
@@ -106,6 +108,45 @@ jobs:
           for l in en es hi ar; do
             test -f "out/$l.html" || test -d "out/$l" || { echo "missing locale /$l"; exit 1; }
           done
+
+  # The native app is a separate product surface and must compile on the same
+  # changes that update its API contracts or screens. This job uses no Firebase
+# or release-signing credentials: it compiles the debug app, runs the local JVM
+# unit suite, and verifies that the optimized release bundle can be packaged.
+  android:
+    needs: deps
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: meetzo-kotlin-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            meetzo-kotlin-android/gradle/wrapper/gradle-wrapper.properties
+            meetzo-kotlin-android/build.gradle
+            meetzo-kotlin-android/app/build.gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install compile SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Compile debug app and run JVM unit tests
+        run: ./gradlew --no-daemon :app:compileDebugKotlin :app:testDebugUnitTest
+
+      # This bundle is intentionally unsigned. It verifies release minification
+      # and resource shrinking without bringing Play Store credentials into CI.
+      - name: Package unsigned release bundle
+        run: ./gradlew --no-daemon :app:bundleRelease
 
   # The API had no CI at all: its schema, routes and boot behaviour were only
   # ever checked by hand, which is how a lockfile rot went unnoticed for weeks.
