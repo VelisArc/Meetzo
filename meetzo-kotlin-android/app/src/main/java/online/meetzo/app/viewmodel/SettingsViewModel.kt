@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.repository.AuthRepository
+import online.meetzo.app.repository.MobileRepository
 import online.meetzo.app.repository.NotificationsRepository
 import online.meetzo.app.repository.Result
 import online.meetzo.app.repository.SettingsRepository
@@ -19,17 +20,51 @@ import javax.inject.Inject
 /**
  * ViewModel for Settings, Privacy Control Center, Push Devices, Data Export,
  * Activity Log, Rate Limits, Spotlight Analytics, Accessibility, Integrations, Support & Account Deletion.
+ * Also handles Mobile Ecosystem features: Device Security, Location Intelligence,
+ * Account Analytics, Push Scheduling, Cross-Device Sync, and Profile Export.
  */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val userRepo: UserRepository,
     private val authRepo: AuthRepository,
-    private val notificationsRepo: NotificationsRepository
+    private val notificationsRepo: NotificationsRepository,
+    private val mobileRepo: MobileRepository  // Added: MobileRepository for ecosystem features
 ) : ViewModel() {
 
     val blockedUsers: LiveData<List<BlockedUser>> = userRepo.blockedUsers
     val myProfile: LiveData<ProfileUserData?> = userRepo.myProfile
+
+    // Mobile Ecosystem LiveData holders
+    private val _deviceSecurityProfile = MutableLiveData<DeviceSecurityProfile?>(null)
+    val deviceSecurityProfile: LiveData<DeviceSecurityProfile?> = _deviceSecurityProfile
+
+    private val _locationIntelligence = MutableLiveData<LocationIntelligenceResponse?>(null)
+    val locationIntelligence: LiveData<LocationIntelligenceResponse?> = _locationIntelligence
+
+    private val _mobileAnalytics = MutableLiveData<MobileAnalyticsResponse?>(null)
+    val mobileAnalytics: LiveData<MobileAnalyticsResponse?> = _mobileAnalytics
+
+    private val _accountAnalytics = MutableLiveData<AccountAnalyticsResponse?>(null)
+    val accountAnalytics: LiveData<AccountAnalyticsResponse?> = _accountAnalytics
+
+    private val _crossDeviceSync = MutableLiveData<CrossDeviceSyncResponse?>(null)
+    val crossDeviceSync: LiveData<CrossDeviceSyncResponse?> = _crossDeviceSync
+
+    private val _pushPreferences = MutableLiveData<PushPreferencesResponse?>(null)
+    val pushPreferences: LiveData<PushPreferencesResponse?> = _pushPreferences
+
+    private val _registeredDevices = MutableLiveData<List<RegisteredDeviceDto>>(emptyList())
+    val registeredDevices: LiveData<List<RegisteredDeviceDto>> = _registeredDevices
+
+    private val _scheduledNotifications = MutableLiveData<List<ScheduledNotificationDto>>(emptyList())
+    val scheduledNotifications: LiveData<List<ScheduledNotificationDto>> = _scheduledNotifications
+
+    private val _profileExport = MutableLiveData<ProfileExportResponse?>(null)
+    val profileExport: LiveData<ProfileExportResponse?> = _profileExport
+
+    private val _mobileActivityLog = MutableLiveData<List<MobileActivityDto>>(emptyList())
+    val mobileActivityLog: LiveData<List<MobileActivityDto>> = _mobileActivityLog
 
     private val _privacyCenter = MutableLiveData<PrivacyControlCenterResponse?>()
     val privacyCenter: LiveData<PrivacyControlCenterResponse?> = _privacyCenter
@@ -237,6 +272,174 @@ class SettingsViewModel @Inject constructor(
     fun clearMessage() {
         _message.value = null
     }
+
+    // ========================================================================
+    // MOBILE ECOSYSTEM FEATURES (via MobileRepository)
+    // ========================================================================
+
+    /**
+     * Load device security profile for the current device
+     */
+    fun loadDeviceSecurity(deviceId: String) {
+        viewModelScope.launch {
+            mobileRepo.analyzeDeviceSecurity(deviceId)?.let {
+                _deviceSecurityProfile.postValue(it)
+            }
+        }
+    }
+
+    /**
+     * Update device security profile
+     */
+    fun updateDeviceSecurity(deviceId: String, request: UpdateDeviceSecurityRequest) = save("Security profile updated") {
+        if (mobileRepo.updateDeviceSecurityProfile(deviceId, request) != null) Result.success(Unit)
+        else Result.failure<Unit>(Exception("Failed to update security profile"))
+    }
+
+    /**
+     * Load location intelligence data
+     */
+    fun loadLocationIntelligence() {
+        viewModelScope.launch {
+            mobileRepo.getLocationIntelligence()?.let {
+                _locationIntelligence.postValue(it)
+            }
+        }
+    }
+
+    /**
+     * Update location intelligence
+     */
+    fun updateLocationIntelligence(request: LocationIntelligenceUpdateRequest) = save("Location updated") {
+        if (mobileRepo.updateLocationIntelligence(request) != null) Result.success(Unit)
+        else Result.failure<Unit>(Exception("Failed to update location"))
+    }
+
+    /**
+     * Load mobile analytics dashboard data
+     */
+    fun loadMobileAnalytics() {
+        viewModelScope.launch {
+            mobileRepo.getMobileAnalytics()?.let {
+                _mobileAnalytics.postValue(it)
+            }
+        }
+    }
+
+    /**
+     * Load account analytics dashboard data
+     */
+    fun loadAccountAnalytics() {
+        viewModelScope.launch {
+            mobileRepo.getAccountAnalytics()?.let {
+                _accountAnalytics.postValue(it)
+            }
+        }
+    }
+
+    /**
+     * Load cross-device sync status
+     */
+    fun loadCrossDeviceSync() {
+        viewModelScope.launch {
+            mobileRepo.getCrossDeviceSync()?.let {
+                _crossDeviceSync.postValue(it)
+            }
+        }
+    }
+
+    /**
+     * Update cross-device preferences
+     */
+    fun updateCrossDevicePreferences(preferences: CrossDevicePreferencesRequest) = save("Preferences synced") {
+        if (mobileRepo.updateCrossDevicePreferences(preferences) != null) Result.success(Unit)
+        else Result.failure<Unit>(Exception("Failed to sync preferences"))
+    }
+
+    /**
+     * Load registered devices
+     */
+    fun loadRegisteredDevices() {
+        viewModelScope.launch {
+            mobileRepo.getRegisteredDevices()?.devices?.let { devices ->
+                _registeredDevices.postValue(devices)
+            }
+        }
+    }
+
+    /**
+     * Unregister a device
+     */
+    fun unregisterDevice(deviceId: String) = save("Device removed") {
+        if (mobileRepo.unregisterDevice(deviceId)) Result.success(Unit)
+        else Result.failure<Unit>(Exception("Failed to remove device"))
+    }
+
+    /**
+     * Schedule a push notification
+     */
+    fun schedulePushNotification(notification: ScheduledNotificationRequest) = save("Notification scheduled") {
+        if (mobileRepo.schedulePushNotification(notification) != null) Result.success(Unit)
+        else Result.failure<Unit>(Exception("Failed to schedule notification"))
+    }
+
+    /**
+     * Get scheduled notifications
+     */
+    fun loadScheduledNotifications() {
+        viewModelScope.launch {
+            mobileRepo.getScheduledNotifications()?.scheduledNotifications?.let { notifications ->
+                _scheduledNotifications.postValue(notifications)
+            }
+        }
+    }
+
+    /**
+     * Cancel a scheduled notification
+     */
+    fun cancelScheduledNotification(notificationId: String) = save("Notification cancelled") {
+        if (mobileRepo.cancelScheduledNotification(notificationId)) Result.success(Unit)
+        else Result.failure<Unit>(Exception("Failed to cancel notification"))
+    }
+
+    /**
+     * Load push preferences
+     */
+    fun loadPushPreferences() {
+        viewModelScope.launch {
+            mobileRepo.getPushPreferences()?.let {
+                _pushPreferences.postValue(it)
+            }
+        }
+    }
+
+    /**
+     * Update push preferences
+     */
+    fun updatePushPreferences(prefs: PushPreferencesUpdateRequest) = save("Preferences updated") {
+        if (mobileRepo.updatePushPreferences(prefs) != null) Result.success(Unit)
+        else Result.failure<Unit>(Exception("Failed to update preferences"))
+    }
+
+    /**
+     * Export profile data (GDPR Article 20)
+     */
+    suspend fun exportProfile() = mobileRepo.exportProfile()
+
+    /**
+     * Load mobile activity log
+     */
+    fun loadMobileActivityLog(limit: Int = 50, deviceId: String? = null) {
+        viewModelScope.launch {
+            mobileRepo.getMobileActivityLog(limit, deviceId)?.activity?.let { activity ->
+                _mobileActivityLog.postValue(activity)
+            }
+        }
+    }
+
+    // ========================================================================
+    // PRIVATE HELPERS
+    // ========================================================================
 
     private fun save(successMessage: String, block: suspend () -> Result<*>) {
         viewModelScope.launch {

@@ -2,6 +2,22 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.36.10 (2026-12-23)
+
+- **Forgot-Password & OTP Anti-Abuse Fixes (`meetzo-server/src/server/auth.ts`):**
+  - Stopped sending password-reset OTP emails for non-existent and banned accounts (no `otps` row stored, no global email budget burned, neutral `200 { ok: true, delivered: "email", purpose: "reset" }` returned to prevent account enumeration and resolve the `404 No account found` mismatch).
+  - Hardened OTP rate limits against email bombing (e.g., public Play Store developer email targeting): per-IP `/api/auth/email/send` tightened to `10 / 15m`, shared `60s` per-email cooldown (`429` + `Retry-After`), reset-specific caps (`3 / 1h`, `5 / 24h`), login/signup caps (`3 / 15m`, `10 / 24h`), global budget charged only before sending, and immediate deletion of inserted `otps` rows on Resend errors/exceptions/missing config (also applied to `handleDeleteOtpSend`).
+  - Rejected banned accounts in `handlePasswordReset` (`403`).
+- **Story Video Playback & Server Scaling (`storyVideo.ts`, `videoProfiles.ts`, `api.ts`, `r2.ts`, `env.ts`, `index.ts`, `MomentsHub.tsx`, `StoryViewerDialog.kt`):**
+  - **Server:** Exposed `Accept-Ranges`, `Content-Range`, `Content-Length`, `ETag`, and `Retry-After` via CORS; added `ETag`/`If-None-Match` (`304`), `If-Range`, `Vary: Origin, Range`, `HEAD` fast path, `2 MB` open-ended `Range: bytes=start-` chunk cap, `private, max-age=300, stale-while-revalidate=60`, and fail-open `300/60s` per-user limit on `handleStoryMedia`; added full Range/`206`/`416`/`304`/`If-Range`/`HEAD` + `2 MB` video chunk cap to `handlePhotoServe`; deduplicated `etag()` in `r2.ts`; added `-af aresample=async=1:first_pts=0` in `storyVideo.ts`.
+  - **Web (`MomentsHub.tsx`):** Auto-muted retry on `NotAllowedError` synced with the UI mute button, zero-`videoWidth` stream failure detection, `onCanPlay`/`onPlaying`/`onWaiting`/`onStalled` spinner & readiness handling, live `onTimeUpdate` video progress bar (eliminates CSS animation drift), and single stream retry before blob fallback.
+  - **Android (`StoryViewerDialog.kt`):** Attach `PlayerView` surface before calling `exoPlayer.prepare()` (fixes audio-playing / frozen-video race), gate video readiness on `onRenderedFirstFrame()`, detect unsupported/missing video tracks, add `AudioAttributes` focus handling, pause/resume on `LifecycleEventObserver`, tune `DefaultLoadControl` (`2500/20000/1000/2000`), add automatic single `401` token-refresh retry, and add a bounded `64 MB` LRU `SimpleCache` (`cacheDir/meetzo_story_cache`, isolated by user UID).
+- **Android Build & DI Fixes (`SettingsViewModel.kt`, `RepositoryModule.kt`):**
+  - Restored deleted `settingsRepo` methods, `clearMessage()`, and async `save(...)` helper while preserving the new `MobileRepository` methods with explicit `Result<Unit>` error propagation; removed 8 unused parameters (including unprovided `OfflineDatabase`) from `RepositoryModule.provideMobileRepository()`.
+- **Verification & Release Artifact:**
+  - Added `test:auth-otp-media` (`meetzo-server/scripts/test-auth-otp-and-story-media.ts`) and wired it into root `npm test`.
+  - Passed `typecheck`, `lint --max-warnings=0`, `audit` (`10 places, all 2.36.10`), `server:build`, `test:auth-otp-media`, `test:ecosystem-fixes`, `test:ecosystem-bugfixes`, `test:migrations` (186 files), `web:build:static` (2,069/2,069 pages), Android `:app:testDebugUnitTest` (46/46), and signed `Meetzo-2.36.10-23610-release.aab` (52.50 MB, `jarsigner -verify` passed).
+
 ## v2.36.9 (2026-12-23)
 
 - **Critical Schema & FTS5 Fixes:**

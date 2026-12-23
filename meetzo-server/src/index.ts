@@ -9,7 +9,7 @@ import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
 import { configuredFirebaseProjects } from "./firebase/firebaseAdmin.js";
-import { initEnv, closeDB, requireInternal, isOriginAllowed, corsHeaders, ALLOWED_HEADERS, ALLOWED_METHODS, getDB, type AppVariables } from "./server/env.js";
+import { initEnv, closeDB, requireInternal, isOriginAllowed, corsHeaders, ALLOWED_HEADERS, ALLOWED_METHODS, EXPOSED_HEADERS, getDB, type AppVariables } from "./server/env.js";
 import { isProfileSetupComplete, profileIncompletePayload, isIncompleteProfileMutationAllowed } from "./server/accountAccess.js";
 import { refreshProfileStatsQuietly } from "./server/stats.js";
 import { trafficLogger, startMaintenance, stopMaintenance } from "./server/observe.js";
@@ -196,7 +196,7 @@ app.use("*", cors({
   origin: (origin) => (isOriginAllowed(origin) ? origin : undefined),
   allowMethods: ALLOWED_METHODS,
   allowHeaders: ALLOWED_HEADERS,
-  exposeHeaders: [],
+  exposeHeaders: EXPOSED_HEADERS,
   maxAge: 86400,
   credentials: true,
 }));
@@ -226,6 +226,7 @@ app.get("/", (c) => c.json({ ok: true, service: "meetzo-api", version: SERVICE_V
 
 // Static files for photos (public read)
 app.get("/photos/*", handlePhotoServe);
+app.on(["HEAD"], "/photos/*", handlePhotoServe);
 
 // ---------------------------------------------------------------------------
 // Internal routes (require INTERNAL_SECRET)

@@ -66,14 +66,5 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideMobileRepository(
-        offlineDatabase: online.meetzo.app.offline.OfflineDatabase,
-        syncEngine: SyncEngine,
-        scope: kotlinx.coroutines.CoroutineScope,
-        networkMonitor: NetworkMonitor,
-        cacheManager: CacheManager,
-        conflictResolver: ConflictResolver,
-        apiClient: online.meetzo.app.networking.ApiClient,
-        authRepository: AuthRepository
-    ): MobileRepository = MobileRepository()
+    fun provideMobileRepository(): MobileRepository = MobileRepository()
 }

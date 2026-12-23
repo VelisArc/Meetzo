@@ -27,12 +27,27 @@ function isAllowedStoryMediaOrigin(url: URL, requestUrl: string): boolean {
   return false;
 }
 
-async function ownedStoryPhotoKey(
+const STORY_VIDEO_OPEN_RANGE_CHUNK_BYTES = 2 * 1024 * 1024;
+const STORY_MEDIA_CACHE_CONTROL = "private, max-age=300, stale-while-revalidate=60";
+
+function normalizeEtag(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  return `"${raw.trim().replace(/^W\//i, "").replace(/^"|"$/g, "")}"`;
+}
+
+function etagMatches(header: string | undefined, etag: string | undefined): boolean {
+  if (!header || !etag) return false;
+  const trimmed = header.trim();
+  if (trimmed === "*") return true;
+  return trimmed.split(",").some((candidate) => normalizeEtag(candidate) === etag);
+}
+
+async function ownedStoryPhotoEntry(
   uid: string,
   reference: unknown,
   requestUrl: string,
   expectedKind?: "story-private-image" | "story-video",
-): Promise<string | null> {
+): Promise<{ key: string; meta: any } | null> {
   if (typeof reference !== "string" || !reference.trim()) return null;
   try {
     const url = new URL(reference, requestUrl);
@@ -42,11 +57,21 @@ async function ownedStoryPhotoKey(
     const object = await getPhotos().head(key);
     return object?.customMetadata?.uid === uid
       && (!expectedKind || object.customMetadata.mediaKind === expectedKind)
-      ? key
+      ? { key, meta: object }
       : null;
   } catch {
     return null;
   }
+}
+
+async function ownedStoryPhotoKey(
+  uid: string,
+  reference: unknown,
+  requestUrl: string,
+  expectedKind?: "story-private-image" | "story-video",
+): Promise<string | null> {
+  const entry = await ownedStoryPhotoEntry(uid, reference, requestUrl, expectedKind);
+  return entry?.key ?? null;
 }
 
 async function uploadedVideoPoster(uid: string, media: unknown, requestUrl: string): Promise<string | null> {
@@ -704,8 +729,22 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
 /** Private story media is streamed only after the same live audience check as
  * the story listing. Public `/photos/*` URLs are never returned for this mode. */
 export async function handleStoryMedia(c: Ctx): Promise<Response> {
+  const origin = c.req.header("origin") || null;
   const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
+  if (!auth) return err("Unauthorized", 401, origin);
+
+  const rl = await checkRateLimit(getDB(), `story-media:${auth.uid}`, 300, 60_000, false);
+  if (!rl.allowed) {
+    return new Response(JSON.stringify({ error: "Too many media requests. Please slow down." }), {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        ...corsHeaders(origin),
+        "Retry-After": String(Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000))),
+      },
+    });
+  }
+
   const storyId = c.req.param("storyId");
   const variant = c.req.query("variant") === "thumbnail" ? "thumbnail_url" : "media_url";
   const story = await getDB().prepare(`
@@ -713,21 +752,48 @@ export async function handleStoryMedia(c: Ctx): Promise<Response> {
       COALESCE(${variant}, media_url) AS media_ref, expires_at
     FROM stories WHERE id = ? AND status = 'active'
   `).bind(storyId).first<StoryAccessRecord & { id: string; media_type: "image" | "video"; media_ref: string; expires_at: string }>();
-  if (!story || (story.visibility !== "close_friends" && story.media_type !== "video" && !isStoryBucketMedia(story.uid, story.media_ref, c.req.url))) return err("Story media not found", 404);
-  if (Date.parse(story.expires_at) <= Date.now()) return err("Story expired", 410);
-  if (!(await canViewStory(auth.uid, story))) return err("Story media not found", 404);
-  const expectedKind = variant === "thumbnail_url" || story.media_type !== "video" ? "story-private-image" : "story-video";
-  const key = await ownedStoryPhotoKey(story.uid, story.media_ref, c.req.url, expectedKind);
-  if (!key) return err("Story media not found", 404);
-  const object = await getPhotos().get(key, { range: c.req.header("range") });
-  if (!object) return err("Story media not found", 404);
+  if (!story || (story.visibility !== "close_friends" && story.media_type !== "video" && !isStoryBucketMedia(story.uid, story.media_ref, c.req.url))) return err("Story media not found", 404, origin);
+  if (Date.parse(story.expires_at) <= Date.now()) return err("Story expired", 410, origin);
+  if (!(await canViewStory(auth.uid, story))) return err("Story media not found", 404, origin);
+  const isVideo = variant !== "thumbnail_url" && story.media_type === "video";
+  const expectedKind = isVideo ? "story-video" : "story-private-image";
+  const entry = await ownedStoryPhotoEntry(story.uid, story.media_ref, c.req.url, expectedKind);
+  if (!entry) return err("Story media not found", 404, origin);
+
+  const etag = normalizeEtag(entry.meta?.httpEtag);
+  if (etagMatches(c.req.header("if-none-match"), etag)) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ...corsHeaders(origin),
+        "Cache-Control": STORY_MEDIA_CACHE_CONTROL,
+        Vary: "Origin, Range",
+        ...(etag ? { ETag: etag } : {}),
+      },
+    });
+  }
+
+  const ifRange = c.req.header("if-range");
+  const rangeAllowed = !ifRange || (etag ? normalizeEtag(ifRange) === etag : false);
+  const rangeHeader = rangeAllowed ? c.req.header("range") : undefined;
+  const isHead = c.req.method === "HEAD";
+  const object = await getPhotos().get(entry.key, {
+    range: rangeHeader,
+    maxRangeBytes: isVideo ? STORY_VIDEO_OPEN_RANGE_CHUNK_BYTES : undefined,
+    headOnly: isHead,
+  });
+  if (!object) return err("Story media not found", 404, origin);
+
+  const objectEtag = normalizeEtag(object.httpEtag) || etag;
   const headers: Record<string, string> = {
-    ...corsHeaders(c.req.header("origin")),
-    "Cache-Control": "private, no-cache, max-age=0",
+    ...corsHeaders(origin),
+    "Cache-Control": STORY_MEDIA_CACHE_CONTROL,
+    Vary: "Origin, Range",
     "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
     "Cross-Origin-Resource-Policy": "same-site",
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
+    ...(objectEtag ? { ETag: objectEtag } : {}),
   };
   if (object.rangeNotSatisfiable) {
     headers["Content-Range"] = `bytes */${object.size}`;
@@ -737,10 +803,10 @@ export async function handleStoryMedia(c: Ctx): Promise<Response> {
     const { start, end } = object.range;
     headers["Content-Range"] = `bytes ${start}-${end}/${object.size}`;
     headers["Content-Length"] = String(end - start + 1);
-    return new Response(object.body, { status: 206, headers });
+    return new Response(isHead ? null : object.body, { status: 206, headers });
   }
   if (typeof object.size === "number") headers["Content-Length"] = String(object.size);
-  return new Response(object.body, { status: 200, headers });
+  return new Response(isHead ? null : object.body, { status: 200, headers });
 }
 
 export async function handleViewStory(c: Ctx): Promise<Response> {
@@ -1319,6 +1385,7 @@ export function registerVideoProfilesRoutes(app: any): void {
   app.patch("/api/stories/:storyId", handleUpdateStory);
   app.get("/api/stories", handleGetStories);
   app.get("/api/stories/:storyId/media", handleStoryMedia);
+  app.on(["HEAD"], "/api/stories/:storyId/media", handleStoryMedia);
   app.post("/api/stories/:storyId/view", handleViewStory);
   app.get("/api/stories/:storyId/views", handleGetStoryViews);
   app.post("/api/stories/:storyId/reply", handleReplyToStory);

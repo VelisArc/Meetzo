@@ -105,7 +105,7 @@ export interface D1Result<T = unknown> {
 
 export interface R2BucketAdapter {
   put(key: string, value: unknown, options?: unknown): Promise<unknown>;
-  get(key: string, options?: { range?: string }): Promise<any | null>;
+  get(key: string, options?: { range?: string; maxRangeBytes?: number; headOnly?: boolean }): Promise<any | null>;
   head(key: string): Promise<any | null>;
   delete(keys: string | string[]): Promise<void>;
   list(options?: unknown): Promise<{ objects: any[]; truncated: boolean; cursor?: string }>;
@@ -206,12 +206,21 @@ export const ALLOWED_HEADERS = [
   "X-API-Key",
 ];
 
-export const ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+export const ALLOWED_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
+export const EXPOSED_HEADERS = [
+  "Accept-Ranges",
+  "Content-Range",
+  "Content-Length",
+  "ETag",
+  "Retry-After",
+];
 
 export function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": ALLOWED_METHODS.join(", "),
     "Access-Control-Allow-Headers": ALLOWED_HEADERS.join(", "),
+    "Access-Control-Expose-Headers": EXPOSED_HEADERS.join(", "),
     "Access-Control-Allow-Credentials": "true",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

@@ -38,7 +38,7 @@ type AppContext = Context<{ Variables: AppVariables }>;
 type AuthRatePolicy = { max: number; windowMs: number; globalMax?: number; globalWindowMs?: number };
 
 const AUTH_RATE_POLICIES: Record<string, AuthRatePolicy> = {
-  "/api/auth/email/send": { max: 20, windowMs: 15 * 60_000 },
+  "/api/auth/email/send": { max: 10, windowMs: 15 * 60_000 },
   "/api/auth/email/verify": { max: 60, windowMs: 15 * 60_000 },
   "/api/auth/password/login": { max: 30, windowMs: 15 * 60_000, globalMax: 300, globalWindowMs: 60_000 },
   "/api/auth/2fa/login": { max: 30, windowMs: 15 * 60_000, globalMax: 300, globalWindowMs: 60_000 },
@@ -501,15 +501,57 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
 
   const db = getDB();
 
-  // Charge both the source-IP budget (middleware) and mailbox budget before
-  // any account lookup. These limits fail closed if SQLite cannot enforce them.
-  const emailLimit = await checkRateLimit(db, `otp-send:${email}`, 5, 15 * 60_000, true);
-  if (!emailLimit.allowed) {
+  // Charge the source-IP budget (middleware) and per-mailbox cooldown/caps before
+  // any account lookup so attackers cannot enumerate accounts via rate limits or
+  // flood a single inbox (for example, a public support/Play Store address).
+  // All limits fail closed if SQLite cannot enforce them.
+  const cooldown = await checkRateLimit(db, `otp-cooldown:${email}`, 1, 60_000, true);
+  if (!cooldown.allowed) {
     return c.json(
-      { error: "Too many verification codes requested. Please try again later." },
+      { error: "Please wait a minute before requesting another verification code." },
       429,
-      { ...corsHeaders(origin), ...retryAfterHeader(emailLimit.resetAt) },
+      { ...corsHeaders(origin), ...retryAfterHeader(cooldown.resetAt) },
     );
+  }
+
+  if (isReset) {
+    const [resetHour, resetDay] = await Promise.all([
+      checkRateLimit(db, `otp-reset-hour:${email}`, 3, 60 * 60_000, true),
+      checkRateLimit(db, `otp-reset-day:${email}`, 5, 24 * 60 * 60_000, true),
+    ]);
+    if (!resetHour.allowed || !resetDay.allowed) {
+      const resetAt = Math.max(resetHour.resetAt, resetDay.resetAt);
+      return c.json(
+        { error: "Too many password reset codes requested. Please try again later." },
+        429,
+        { ...corsHeaders(origin), ...retryAfterHeader(resetAt) },
+      );
+    }
+
+    const target = await db
+      .prepare("SELECT uid, moderation_status FROM profiles WHERE lower(email) = ?")
+      .bind(email)
+      .first<{ uid: string; moderation_status: string | null }>();
+    if (!target || target.moderation_status === "banned") {
+      // Never send password-reset emails for missing or banned accounts, never
+      // store a dangling reset OTP, and never burn the global email budget.
+      // Return the identical 200 payload to prevent account enumeration.
+      console.warn(`[auth-otp] Suppressed reset OTP (${target ? "banned" : "no-account"})`);
+      return c.json({ ok: true, delivered: "email", purpose: "reset" }, 200, corsHeaders(origin));
+    }
+  } else {
+    const [emailLimit, emailDailyLimit] = await Promise.all([
+      checkRateLimit(db, `otp-send:${email}`, 3, 15 * 60_000, true),
+      checkRateLimit(db, `otp-send-day:${email}`, 10, 24 * 60 * 60_000, true),
+    ]);
+    if (!emailLimit.allowed || !emailDailyLimit.allowed) {
+      const resetAt = Math.max(emailLimit.resetAt, emailDailyLimit.resetAt);
+      return c.json(
+        { error: "Too many verification codes requested. Please try again later." },
+        429,
+        { ...corsHeaders(origin), ...retryAfterHeader(resetAt) },
+      );
+    }
   }
 
   // A create-account attempt for an existing email must not be allowed to
@@ -529,8 +571,8 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
   }
 
   // A fixed global budget caps provider spend even when an attacker rotates
-  // mailbox addresses and source IPs. The defaults suit the current single-VM
-  // service and can be raised deliberately with environment settings.
+  // mailbox addresses and source IPs. Charged only after account checks so
+  // non-existent reset targets cannot drain delivery capacity for real users.
   const [hourlyBudget, dailyBudget] = await Promise.all([
     checkRateLimit(db, "auth-otp-global-hour", configuredPositiveLimit("AUTH_OTP_GLOBAL_PER_HOUR", 120), 60 * 60_000, true),
     checkRateLimit(db, "auth-otp-global-day", configuredPositiveLimit("AUTH_OTP_GLOBAL_PER_DAY", 500), 24 * 60 * 60_000, true),
@@ -563,6 +605,9 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
     .bind(email, codeHash, expiresAt, isReset ? "reset" : "login")
     .run();
 
+  const cleanupInsertedOtp = () =>
+    db.prepare("DELETE FROM otps WHERE email = ? AND code_hash = ?").bind(email, codeHash).run().catch(() => {});
+
   const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
   const OTP_FROM_EMAIL = process.env.OTP_FROM_EMAIL || "Meetzo <no-reply@meetzo.online>";
 
@@ -589,6 +634,7 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
       });
 
       if (!res.ok) {
+        await cleanupInsertedOtp();
         const detail = await res.text().catch(() => "");
         console.error(`Resend send failed (HTTP ${res.status}): ${detail.slice(0, 500)}`);
         return c.json(
@@ -598,6 +644,7 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
         );
       }
     } catch (err) {
+      await cleanupInsertedOtp();
       console.error("Resend send error:", err);
       return c.json(
         { error: "Could not send the verification email. Please try again shortly." },
@@ -611,6 +658,7 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
     // instance — it lets anyone with log access sign in as any user.
     console.log(`[DEV OTP] Code for ${email}: ${code}`);
   } else {
+    await cleanupInsertedOtp();
     console.error("RESEND_API_KEY is not configured — refusing to pretend an OTP email was sent.");
     return c.json(
       { error: "Email delivery is not configured. Please contact support." },
@@ -890,6 +938,9 @@ export async function handlePasswordReset(c: AppContext): Promise<Response> {
     .first<Record<string, any>>();
   if (!existing) {
     return c.json({ error: "No account found for this email." }, 404, corsHeaders(origin));
+  }
+  if (existing.moderation_status === "banned") {
+    return c.json({ error: "This account has been suspended. Please contact support." }, 403, corsHeaders(origin));
   }
 
   const now = nowIso();
@@ -1766,12 +1817,22 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
   const email = String(row?.email || user.email || "").trim().toLowerCase();
   if (!email) return c.json({ error: "No email on this account to confirm with." }, 400, corsHeaders(origin));
 
+  const cooldown = await checkRateLimit(db, `otp-cooldown:${email}`, 1, 60_000, true);
+  if (!cooldown.allowed) {
+    return c.json(
+      { error: "Please wait a minute before requesting another verification code." },
+      429,
+      { ...corsHeaders(origin), ...retryAfterHeader(cooldown.resetAt) },
+    );
+  }
+
   const [mailboxLimit, ipLimit] = await Promise.all([
     checkRateLimit(db, `otp-delete:${email}`, 5, 60 * 60_000, true),
     checkRateLimit(db, `otp-delete-ip:${clientIpOf(c)}`, 10, 60 * 60_000, true),
   ]);
   if (!ipLimit.allowed || !mailboxLimit.allowed) {
-    return c.json({ error: "Too many requests. Please try again later." }, 429, corsHeaders(origin));
+    const resetAt = Math.max(ipLimit.resetAt, mailboxLimit.resetAt);
+    return c.json({ error: "Too many requests. Please try again later." }, 429, { ...corsHeaders(origin), ...retryAfterHeader(resetAt) });
   }
 
   const [hourlyBudget, dailyBudget] = await Promise.all([
@@ -1779,11 +1840,13 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
     checkRateLimit(db, "auth-otp-global-day", configuredPositiveLimit("AUTH_OTP_GLOBAL_PER_DAY", 500), 24 * 60 * 60_000, true),
   ]);
   if (!hourlyBudget.allowed || !dailyBudget.allowed) {
-    return c.json({ error: "Verification email limit reached. Please try again later." }, 429, corsHeaders(origin));
+    const resetAt = Math.max(hourlyBudget.resetAt, dailyBudget.resetAt);
+    return c.json({ error: "Verification email limit reached. Please try again later." }, 429, { ...corsHeaders(origin), ...retryAfterHeader(resetAt) });
   }
 
   const code = crypto.randomInt(100000, 1000000).toString();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const codeHash = hashCode(code);
   await db
     .prepare(
       `INSERT INTO otps (email, code_hash, expires_at, attempts, purpose)
@@ -1794,8 +1857,11 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
          attempts = 0,
          purpose = excluded.purpose`
     )
-    .bind(email, hashCode(code), expiresAt)
+    .bind(email, codeHash, expiresAt)
     .run();
+
+  const cleanupDeleteOtp = () =>
+    db.prepare("DELETE FROM otps WHERE email = ? AND code_hash = ?").bind(email, codeHash).run().catch(() => {});
 
   const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
   const OTP_FROM_EMAIL = process.env.OTP_FROM_EMAIL || "Meetzo <no-reply@meetzo.online>";
@@ -1818,16 +1884,19 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
         }),
       });
       if (!res.ok) {
+        await cleanupDeleteOtp();
         console.error(`Resend delete-code send failed (HTTP ${res.status}): ${(await res.text().catch(() => "")).slice(0, 300)}`);
         return c.json({ error: "Could not send the confirmation email. Please try again shortly." }, 502, corsHeaders(origin));
       }
     } catch (err) {
+      await cleanupDeleteOtp();
       console.error("Resend delete-code send error:", err);
       return c.json({ error: "Could not send the confirmation email. Please try again shortly." }, 502, corsHeaders(origin));
     }
   } else if (process.env.OTP_DEV_LOG === "true" || process.env.NODE_ENV !== "production") {
     console.log(`[DEV OTP] Delete code for ${email}: ${code}`);
   } else {
+    await cleanupDeleteOtp();
     return c.json({ error: "Email delivery is not configured. Please contact support." }, 503, corsHeaders(origin));
   }
 

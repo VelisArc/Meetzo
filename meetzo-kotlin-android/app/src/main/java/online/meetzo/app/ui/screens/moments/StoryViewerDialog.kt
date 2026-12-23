@@ -1,9 +1,13 @@
 package online.meetzo.app.ui.screens.moments
 
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,17 +43,27 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import java.io.File
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.delay
@@ -112,11 +126,13 @@ fun StoryViewerDialog(
 
     val isOwnStory = story.uid == ownUid
     val isVideo = story.mediaType == "video"
-    val paused = isHolding || showInsightsSheet
+    var lifecyclePaused by remember { mutableStateOf(false) }
+    val paused = isHolding || showInsightsSheet || lifecyclePaused
     val mediaUrl = resolveStoryUrl(story.mediaUrl).orEmpty()
     val apiClient = remember(context) { ApiClient.getInstance(context) }
     val authenticatedVideo = isVideo && apiClient.isApiMediaUrl(mediaUrl)
     var attempt by remember(story.id) { mutableIntStateOf(0) }
+    var tokenRetried by remember(story.id) { mutableStateOf(false) }
     var mediaReady by remember(story.id, attempt) { mutableStateOf(false) }
     var firstFrameRendered by remember(story.id, attempt) { mutableStateOf(false) }
     var buffering by remember(story.id, attempt) { mutableStateOf(isVideo) }
@@ -124,6 +140,19 @@ fun StoryViewerDialog(
     var mediaErrorText by remember(story.id, attempt) { mutableStateOf<String?>(null) }
     var videoToken by remember(story.id, attempt) { mutableStateOf<String?>(null) }
     val posterUrl = remember(story.id, story.thumbnailUrl) { resolveStoryUrl(story.thumbnailUrl).orEmpty() }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> lifecyclePaused = true
+                Lifecycle.Event.ON_RESUME -> lifecyclePaused = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(story.id, attempt, authenticatedVideo) {
         if (authenticatedVideo) {
@@ -191,27 +220,46 @@ fun StoryViewerDialog(
         if (mediaReady && !isOwnStory) viewModel.viewStory(story.id)
     }
 
-    val exoPlayer = remember(story.id, isVideo, mediaUrl, videoToken, attempt) {
+    val exoPlayer = remember(story.id, isVideo, mediaUrl, videoToken, attempt, ownUid) {
         if (!isVideo || mediaUrl.isBlank() || (authenticatedVideo && videoToken == null)) null
         else {
-            val dataSource = DefaultHttpDataSource.Factory()
+            val httpFactory = DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15_000)
                 .setReadTimeoutMs(30_000)
             if (authenticatedVideo) {
-                dataSource.setDefaultRequestProperties(mapOf(
+                httpFactory.setDefaultRequestProperties(mapOf(
                     "Authorization" to "Bearer $videoToken",
                     "Origin" to "https://localhost",
                     "x-meetzo-platform" to "android"
                 ))
             }
+            val cache = StoryMediaCache.get(context)
+            val dataSource = if (cache != null) {
+                CacheDataSource.Factory()
+                    .setCache(cache)
+                    .setUpstreamDataSourceFactory(httpFactory)
+                    .setCacheKeyFactory { dataSpec ->
+                        val uri = dataSpec.uri
+                        val query = uri.query?.let { "?$it" }.orEmpty()
+                        "$ownUid|${uri.scheme.orEmpty()}:${uri.host.orEmpty()}:${uri.path.orEmpty()}$query"
+                    }
+                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+            } else {
+                httpFactory
+            }
             val mediaSource = ProgressiveMediaSource.Factory(dataSource).createMediaSource(MediaItem.fromUri(mediaUrl))
             val renderersFactory = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
             val loadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(2000, 15000, 500, 1000)
+                .setBufferDurationsMs(2500, 20000, 1000, 2000)
+                .build()
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build()
             ExoPlayer.Builder(context, renderersFactory)
                 .setLoadControl(loadControl)
+                .setAudioAttributes(audioAttributes, true)
                 .build().apply {
                     setMediaSource(mediaSource)
                     repeatMode = Player.REPEAT_MODE_OFF
@@ -219,11 +267,43 @@ fun StoryViewerDialog(
         }
     }
 
+    var playerPrepared by remember(exoPlayer) { mutableStateOf(false) }
+
     DisposableEffect(exoPlayer) {
+        val player = exoPlayer
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_READY) {
+                if (playbackState == Player.STATE_READY && player != null) {
+                    val hasVideoTrack = player.currentTracks.groups.any {
+                        it.type == C.TRACK_TYPE_VIDEO && it.isSupported
+                    }
+                    if (!hasVideoTrack && player.videoFormat == null) {
+                        buffering = false
+                        mediaFailed = true
+                        mediaErrorText = "No playable video track"
+                        player.playWhenReady = false
+                        return
+                    }
+                    if (firstFrameRendered) {
+                        mediaReady = true
+                        mediaErrorText = null
+                    }
+                }
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                val videoGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+                if (videoGroups.isNotEmpty() && videoGroups.none { it.isSupported }) {
+                    buffering = false
+                    mediaFailed = true
+                    mediaErrorText = "Unsupported video format"
+                    player?.playWhenReady = false
+                }
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0 && player?.playbackState == Player.STATE_READY && firstFrameRendered) {
                     mediaReady = true
                     mediaErrorText = null
                 }
@@ -233,19 +313,35 @@ fun StoryViewerDialog(
                 firstFrameRendered = true
                 mediaReady = true
                 buffering = false
+                mediaErrorText = null
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val is401 = isHttpUnauthorized(error)
+                if (is401 && authenticatedVideo && !tokenRetried) {
+                    tokenRetried = true
+                    buffering = true
+                    scope.launch {
+                        val refreshed = apiClient.refreshAccessToken()
+                        if (!refreshed.isNullOrBlank()) {
+                            videoToken = refreshed
+                        } else {
+                            buffering = false
+                            mediaFailed = true
+                            mediaErrorText = "Session expired"
+                        }
+                    }
+                    return
+                }
                 buffering = false
                 mediaFailed = true
                 mediaErrorText = error.errorCodeName
             }
         }
-        exoPlayer?.addListener(listener)
-        exoPlayer?.prepare()
+        player?.addListener(listener)
         onDispose {
-            exoPlayer?.removeListener(listener)
-            exoPlayer?.release()
+            player?.removeListener(listener)
+            player?.release()
         }
     }
 
@@ -320,9 +416,25 @@ fun StoryViewerDialog(
                                         ViewGroup.LayoutParams.MATCH_PARENT,
                                         ViewGroup.LayoutParams.MATCH_PARENT
                                     )
+                                    post {
+                                        if (player === exoPlayer && exoPlayer.playbackState == Player.STATE_IDLE && !playerPrepared) {
+                                            playerPrepared = true
+                                            exoPlayer.prepare()
+                                        }
+                                    }
                                 }
                             },
-                            update = { if (it.player !== exoPlayer) it.player = exoPlayer },
+                            update = { view ->
+                                if (view.player !== exoPlayer) view.player = exoPlayer
+                                if (!playerPrepared) {
+                                    view.post {
+                                        if (view.player === exoPlayer && exoPlayer.playbackState == Player.STATE_IDLE && !playerPrepared) {
+                                            playerPrepared = true
+                                            exoPlayer.prepare()
+                                        }
+                                    }
+                                }
+                            },
                             onRelease = { it.player = null },
                             modifier = Modifier.fillMaxSize()
                         )
@@ -802,6 +914,41 @@ private fun StoryProgressBars(
                         .background(Color.White)
                 )
             }
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+private fun isHttpUnauthorized(error: PlaybackException): Boolean {
+    var cause: Throwable? = error.cause
+    var depth = 0
+    while (cause != null && depth < 5) {
+        if (cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == 401) {
+            return true
+        }
+        cause = cause.cause
+        depth += 1
+    }
+    return false
+}
+
+@OptIn(UnstableApi::class)
+private object StoryMediaCache {
+    private const val MAX_CACHE_BYTES = 64L * 1024L * 1024L
+    private const val CACHE_DIR_NAME = "meetzo_story_cache"
+
+    @Volatile
+    private var instance: SimpleCache? = null
+
+    fun get(context: Context): SimpleCache? {
+        instance?.let { return it }
+        return synchronized(this) {
+            instance ?: runCatching {
+                val appContext = context.applicationContext
+                val dir = File(appContext.cacheDir, CACHE_DIR_NAME)
+                val dbProvider = StandaloneDatabaseProvider(appContext)
+                SimpleCache(dir, LeastRecentlyUsedCacheEvictor(MAX_CACHE_BYTES), dbProvider)
+            }.getOrNull()?.also { instance = it }
         }
     }
 }

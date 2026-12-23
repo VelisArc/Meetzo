@@ -1173,8 +1173,22 @@ export async function handleVoiceIntro(c: AppContext): Promise<Response> {
  * disk. Keys go through the bucket adapter, which rejects `..` and absolute
  * paths, so nothing outside the photo root can be read.
  */
+const PHOTO_VIDEO_OPEN_RANGE_CHUNK_BYTES = 2 * 1024 * 1024;
+
+function normalizeMediaEtag(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  return `"${raw.trim().replace(/^W\//i, "").replace(/^"|"$/g, "")}"`;
+}
+
+function mediaEtagMatches(header: string | undefined, etag: string | undefined): boolean {
+  if (!header || !etag) return false;
+  const trimmed = header.trim();
+  if (trimmed === "*") return true;
+  return trimmed.split(",").some((candidate) => normalizeMediaEtag(candidate) === etag);
+}
+
 export async function handlePhotoServe(c: AppContext): Promise<Response> {
-  const origin = c.req.header("origin");
+  const origin = c.req.header("origin") || null;
   let key = "";
   try {
     key = decodeURIComponent(c.req.path.replace(/^\/photos\/?/, ""));
@@ -1183,40 +1197,87 @@ export async function handlePhotoServe(c: AppContext): Promise<Response> {
   }
   if (!key || key.startsWith("couple-memories/") || key.startsWith("time-capsules/")) return err("Photo not found", 404, origin);
 
-  let object: {
-    body: ReadableStream;
+  let head: {
     size?: number;
     httpEtag?: string;
     httpMetadata?: { contentType?: string };
     customMetadata?: Record<string, string>;
   } | null = null;
   try {
-    object = await getPhotos().get(key);
+    head = await getPhotos().head(key);
   } catch {
     return err("Photo not found", 404, origin);
   }
-  if (!object || object.customMetadata?.private === "true" || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
+  if (!head || head.customMetadata?.private === "true" || head.customMetadata?.mediaKind === "story-video" || head.customMetadata?.mediaKind === "story-private-image") {
     return err("Photo not found", 404, origin);
   }
 
-  const etag = object.httpEtag ? `"${String(object.httpEtag).replace(/^"|"$/g, "")}"` : undefined;
-  if (etag && c.req.header("if-none-match") === etag) {
-    return new Response(null, { status: 304, headers: { ETag: etag, ...corsHeaders(origin) } });
+  const etag = normalizeMediaEtag(head.httpEtag);
+  if (mediaEtagMatches(c.req.header("if-none-match"), etag)) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ...corsHeaders(origin),
+        "Cache-Control": "public, max-age=31536000, immutable",
+        Vary: "Origin, Range",
+        ...(etag ? { ETag: etag } : {}),
+      },
+    });
   }
 
+  const contentType = head.httpMetadata?.contentType || "application/octet-stream";
+  const isVideo = contentType.toLowerCase().startsWith("video/");
+  const ifRange = c.req.header("if-range");
+  const rangeAllowed = !ifRange || (etag ? normalizeMediaEtag(ifRange) === etag : false);
+  const rangeHeader = rangeAllowed ? c.req.header("range") : undefined;
+  const isHead = c.req.method === "HEAD";
+
+  let object: {
+    body: ReadableStream | null;
+    size?: number;
+    httpEtag?: string;
+    range?: { start: number; end: number };
+    rangeNotSatisfiable?: boolean;
+    httpMetadata?: { contentType?: string };
+    customMetadata?: Record<string, string>;
+  } | null = null;
+  try {
+    object = await getPhotos().get(key, {
+      range: rangeHeader,
+      maxRangeBytes: isVideo ? PHOTO_VIDEO_OPEN_RANGE_CHUNK_BYTES : undefined,
+      headOnly: isHead,
+    });
+  } catch {
+    return err("Photo not found", 404, origin);
+  }
+  if (!object) return err("Photo not found", 404, origin);
+
+  const objectEtag = normalizeMediaEtag(object.httpEtag) || etag;
   const headers: Record<string, string> = {
     ...corsHeaders(origin),
-    "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+    Vary: "Origin, Range",
+    "Content-Type": object.httpMetadata?.contentType || contentType,
     "Content-Disposition": `inline; filename="${path.basename(key).replace(/"/g, "")}"`,
     // Upload names are unique per file, so a stored object never changes.
     "Cache-Control": "public, max-age=31536000, immutable",
     "Cross-Origin-Resource-Policy": "cross-origin",
     "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "bytes",
+    ...(objectEtag ? { ETag: objectEtag } : {}),
   };
+  if (object.rangeNotSatisfiable) {
+    headers["Content-Range"] = `bytes */${object.size}`;
+    return new Response(null, { status: 416, headers });
+  }
+  if (object.range) {
+    const { start, end } = object.range;
+    headers["Content-Range"] = `bytes ${start}-${end}/${object.size}`;
+    headers["Content-Length"] = String(end - start + 1);
+    return new Response(isHead ? null : object.body, { status: 206, headers });
+  }
   if (typeof object.size === "number") headers["Content-Length"] = String(object.size);
-  if (etag) headers.ETag = etag;
 
-  return new Response(object.body, { status: 200, headers });
+  return new Response(isHead ? null : object.body, { status: 200, headers });
 }
 
 // ---------------------------------------------------------------------------

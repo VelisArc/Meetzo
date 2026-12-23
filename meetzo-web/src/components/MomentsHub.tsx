@@ -133,7 +133,7 @@ function overlayTextStyle(overlay: MomentTextOverlay): { className: string; back
 
 function MomentImage({
   story, alt, priority = false, mode = "cover", muted = true, paused = false, loop = true,
-  onEnded, onVideoDuration, onReady,
+  onEnded, onVideoDuration, onVideoProgress, onAutoMuted, onReady,
 }: {
   story: MomentStory;
   alt: string;
@@ -144,6 +144,8 @@ function MomentImage({
   loop?: boolean;
   onEnded?: () => void;
   onVideoDuration?: (durationSec: number) => void;
+  onVideoProgress?: (progress: number) => void;
+  onAutoMuted?: () => void;
   onReady?: () => void;
 }) {
   const common = useTranslations("common");
@@ -154,9 +156,13 @@ function MomentImage({
   const protectedMedia = Boolean(mediaPath?.startsWith("/api/stories/"));
   const anchor = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const onAutoMutedRef = useRef(onAutoMuted);
+  useEffect(() => { onAutoMutedRef.current = onAutoMuted; }, [onAutoMuted]);
   const [visible, setVisible] = useState(priority);
   const [objectUrl, setObjectUrl] = useState("");
   const [useBlob, setUseBlob] = useState(false);
+  const [buffering, setBuffering] = useState(isVideo);
+  const [streamRetry, setStreamRetry] = useState(0);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const download = Boolean(mediaPath) && protectedMedia && (!isVideo || useBlob);
@@ -182,7 +188,7 @@ function MomentImage({
       if (controller.signal.aborted) return;
       url = URL.createObjectURL(blob);
       setObjectUrl(url);
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    }).catch(() => { if (!controller.signal.aborted) { setBuffering(false); setFailed(true); } });
     return () => {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
@@ -192,17 +198,47 @@ function MomentImage({
   const src = download ? objectUrl : protectedMedia && mediaPath ? getApiUrl(mediaPath) : mediaPath;
   useEffect(() => {
     const player = video.current;
-    if (!player) return;
-    if (paused) player.pause();
-    else void player.play().catch(() => {});
-  }, [paused, src]);
+    if (!player || !isVideo || !src) return;
+    player.muted = muted;
+    if (paused) {
+      player.pause();
+      return;
+    }
+    const playAttempt = player.play();
+    if (playAttempt && typeof playAttempt.catch === "function") {
+      playAttempt.catch((err: unknown) => {
+        const name = err && typeof err === "object" && "name" in err ? String((err as { name?: unknown }).name) : "";
+        if (name === "NotAllowedError" && !player.muted) {
+          player.muted = true;
+          onAutoMutedRef.current?.();
+          void player.play().catch(() => {});
+        }
+      });
+    }
+  }, [paused, src, muted, isVideo]);
 
   function onError() {
     if (isVideo && protectedMedia && !useBlob) {
-      setUseBlob(true);
+      if (streamRetry < 1) {
+        setBuffering(true);
+        setStreamRetry((value) => value + 1);
+      } else {
+        setBuffering(true);
+        setUseBlob(true);
+      }
     } else {
+      setBuffering(false);
       setFailed(true);
     }
+  }
+
+  function handleVideoReady(el: HTMLVideoElement, requireFrameCheck: boolean) {
+    if (el.videoWidth === 0 || el.videoHeight === 0) {
+      if (requireFrameCheck) onError();
+      return;
+    }
+    setBuffering(false);
+    onReady?.();
   }
 
   const fitClass = mode === "contain" ? "object-contain" : "object-cover";
@@ -212,32 +248,55 @@ function MomentImage({
   return <div ref={anchor} className="absolute inset-0 bg-[#17141a]">
     {failed && priority ? <button type="button" onClick={() => {
       setFailed(false);
+      setBuffering(isVideo);
+      setUseBlob(false);
+      setStreamRetry(0);
       setObjectUrl("");
       setRetry((value) => value + 1);
     }} className="absolute left-1/2 top-1/2 z-20 min-h-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-4 text-sm font-semibold text-primary">
       {common("retry")}
     </button> : !failed && src ? isVideo ? (
-      <video key={src + retry}
-        ref={video}
-        src={src}
-        poster={posterUrl}
-        crossOrigin={protectedMedia && !useBlob ? "use-credentials" : undefined}
-        autoPlay={!paused}
-        preload={priority ? "auto" : "metadata"}
-        muted={muted}
-        loop={loop}
-        playsInline
-        onLoadedData={onReady}
-        onLoadedMetadata={(event) => {
-          const duration = event.currentTarget.duration;
-          if (Number.isFinite(duration) && duration >= 1) onVideoDuration?.(duration);
-        }}
-        onError={onError}
-        onEnded={onEnded}
-        aria-label={alt}
-        className={`absolute inset-0 z-10 h-full w-full transform-gpu ${fitClass}`}
-      />
-    ) : <Image key={src + retry} src={src} alt={alt} fill unoptimized priority={priority} onLoad={onReady} onError={onError} className={fitClass} /> : null}
+      <>
+        <video key={`${src}:${streamRetry}:${retry}`}
+          ref={video}
+          src={src}
+          poster={posterUrl}
+          crossOrigin={protectedMedia && !useBlob ? "use-credentials" : undefined}
+          autoPlay={!paused}
+          preload={priority ? "auto" : "metadata"}
+          muted={muted}
+          loop={loop}
+          playsInline
+          onCanPlay={(event) => handleVideoReady(event.currentTarget, false)}
+          onPlaying={(event) => handleVideoReady(event.currentTarget, true)}
+          onWaiting={() => setBuffering(true)}
+          onStalled={() => setBuffering(true)}
+          onLoadedMetadata={(event) => {
+            const duration = event.currentTarget.duration;
+            if (Number.isFinite(duration) && duration >= 1) onVideoDuration?.(duration);
+          }}
+          onTimeUpdate={(event) => {
+            const el = event.currentTarget;
+            if (el.videoWidth > 0 && el.readyState >= 2) setBuffering(false);
+            if (Number.isFinite(el.duration) && el.duration > 0) {
+              onVideoProgress?.(Math.min(1, Math.max(0, el.currentTime / el.duration)));
+            }
+          }}
+          onError={onError}
+          onEnded={() => {
+            onVideoProgress?.(1);
+            onEnded?.();
+          }}
+          aria-label={alt}
+          className={`absolute inset-0 z-10 h-full w-full transform-gpu ${fitClass}`}
+        />
+        {buffering && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+            <LoaderCircle size={28} className="animate-spin text-white drop-shadow" />
+          </div>
+        )}
+      </>
+    ) : <Image key={`${src}:${retry}`} src={src} alt={alt} fill unoptimized priority={priority} onLoad={onReady} onError={onError} className={fitClass} /> : null}
   </div>;
 }
 
@@ -326,6 +385,8 @@ export default function MomentsHub() {
   const [viewerMuted, setViewerMuted] = useState(false);
   const [holdPaused, setHoldPaused] = useState(false);
   const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const handleVideoAutoMuted = useCallback(() => setViewerMuted(true), []);
   const [replyDraft, setReplyDraft] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
   const [replyNotice, setReplyNotice] = useState<string | null>(null);
@@ -367,6 +428,7 @@ export default function MomentsHub() {
     setViewsOpen(false);
     setHoldPaused(false);
     setVideoDurationSec(null);
+    setVideoProgress(0);
     setReplyDraft("");
     setReplyNotice(null);
     setReplyMatchId(null);
@@ -379,6 +441,7 @@ export default function MomentsHub() {
     setViewsOpen(false);
     setHoldPaused(false);
     setVideoDurationSec(null);
+    setVideoProgress(0);
     const groupIndex = groups.findIndex((group) => group.uid === activeGroupUid);
     const group = groups[groupIndex];
     if (!group) return;
@@ -492,6 +555,7 @@ export default function MomentsHub() {
     setActiveGroupUid(group.uid);
     setActiveIndex(index);
     setVideoDurationSec(null);
+    setVideoProgress(0);
     setHoldPaused(false);
     setReplyNotice(null);
     setReplyMatchId(null);
@@ -1643,6 +1707,8 @@ export default function MomentsHub() {
                   paused={viewerPaused}
                   loop={false}
                   onVideoDuration={setVideoDurationSec}
+                  onVideoProgress={setVideoProgress}
+                  onAutoMuted={handleVideoAutoMuted}
                   onEnded={() => moveStory(1)}
                 />
                 <div className="pointer-events-none absolute inset-0 z-10">
@@ -1681,20 +1747,32 @@ export default function MomentsHub() {
 
             <div className="relative z-20 p-3 pt-[max(12px,env(safe-area-inset-top))]">
               <div className="mb-3 flex gap-1">
-                {activeGroup.stories.map((story, index) => (
-                  <span key={story.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">
-                    <span
-                      style={index === activeIndex && activeStory.media_type !== "video" ? ({ ["--story-duration" as string]: `${storyDurationSec}s` }) : index === activeIndex ? ({ ["--story-duration" as string]: `${storyDurationSec}s` }) : undefined}
-                      className={`block h-full rounded-full ${
-                        index < activeIndex
-                          ? "w-full bg-white"
-                          : index === activeIndex
-                            ? `bg-white moment-progress ${viewerPaused || !mediaReady ? "moment-progress-paused" : ""}`
-                            : "w-0"
-                      }`}
-                    />
-                  </span>
-                ))}
+                {activeGroup.stories.map((story, index) => {
+                  const isActive = index === activeIndex;
+                  const isActiveVideo = isActive && activeStory.media_type === "video";
+                  return (
+                    <span key={story.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">
+                      <span
+                        style={
+                          isActiveVideo
+                            ? { width: `${Math.round(Math.min(1, Math.max(0, videoProgress)) * 1000) / 10}%` }
+                            : isActive
+                              ? ({ ["--story-duration" as string]: `${storyDurationSec}s` })
+                              : undefined
+                        }
+                        className={`block h-full rounded-full ${
+                          index < activeIndex
+                            ? "w-full bg-white"
+                            : isActiveVideo
+                              ? "bg-white transition-[width] duration-100 ease-linear"
+                              : isActive
+                                ? `bg-white moment-progress ${viewerPaused || !mediaReady ? "moment-progress-paused" : ""}`
+                                : "w-0"
+                        }`}
+                      />
+                    </span>
+                  );
+                })}
               </div>
               <div className="flex items-center gap-2">
                 <button

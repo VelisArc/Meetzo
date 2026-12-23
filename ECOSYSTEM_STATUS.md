@@ -1,6 +1,6 @@
 # Ecosystem status
 
-Last verified: **2026-12-09** on the working tree. This file records what was
+Last verified: **2026-12-23** on **`v2.36.10` (`versionCode 23610`)**. This file records what was
 actually executed, not what was intended. The older `*_COMPLETE.md` /
 `*_EXPANSION*.md` documents describe earlier expansion rounds; treat them as
 history and this file as the current state.
@@ -9,14 +9,17 @@ history and this file as the current state.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Server types | `cd meetzo-server && npm run typecheck` | 0 errors |
-| Web types | `cd meetzo-web && npm run typecheck` | 0 errors |
-| Server build | `cd meetzo-server && npm run build` | `dist/index.mjs` + `dist/migrate.mjs` emitted |
-| Migrations | `cd meetzo-server && npm run test:migrations` | 161 files apply on an empty DB, second pass is a no-op, `integrity_check = ok`, no FK violations |
-| Web static export | `cd meetzo-web && npm run build:static` | `out/` produced: 22 locale HTML roots, `/en/group-chats.html`, `robots.txt`, `sitemap.xml` (20 locales × 29 public routes) |
-| Offline sync | `cd meetzo-server && npm run test:offline-sync` | ownership, cross-account isolation, batch CRUD, conflict, index, analytics |
-| Server boot | `node dist/index.mjs` on a fresh `DB_PATH` | `/api/health` 200; docs hub live: `/api/docs/examples` 200 (5 examples), `/api/docs/pages` 200 (public by design), `/api/openapi.json` 401 without a session |
-| Behaviour suites | see below | passing |
+| Server & web types | `npm run typecheck` | 0 errors (both `meetzo-web` and `meetzo-server`) |
+| Web lint | `npm run lint` | 0 errors, 0 warnings (`--max-warnings=0`) |
+| Repository audit | `npm run audit` | 960 client calls, 628 Android Retrofit, 1,214 Hono routes, 0 missing/mismatched/shadowed, 0 IDOR review items, 3,681 keys × 20 locales, 0 hard-coded UI strings, 0 env drift |
+| Version & deps check | `node tools/deps-check.cjs` | `10 places, all 2.36.10`, `0 problem(s)` |
+| Server build | `npm run server:build` | `dist/index.mjs` (3.9 MB) + `dist/migrate.mjs` (11.5 KB) |
+| Migrations | `npm --prefix meetzo-server run test:migrations` | 186 files applied, idempotent, integrity ok |
+| OTP & story media suite | `npm --prefix meetzo-server run test:auth-otp-media` | passed (non-existent/banned reset suppression, 60s cooldown, 3/hr reset cap, Resend failure cleanup, CORS `exposeHeaders`, 2 MB open Range cap, 416, ETag/304, If-Range, HEAD, privacy) |
+| Ecosystem regressions | `test:ecosystem-fixes` & `test:ecosystem-bugfixes` | passed |
+| Web static export | `npm run web:build:static` | `out/` produced: 2,069/2,069 static pages |
+| Android unit tests | `.\gradlew.bat :app:testDebugUnitTest --no-daemon` | `BUILD SUCCESSFUL`: 46 tests, 0 failures, 0 errors |
+| Android signed release AAB | `.\gradlew.bat :app:bundleRelease --no-daemon` | `Meetzo-2.36.10-23610-release.aab` (52.50 MB / 55,054,308 bytes), `jarsigner -verify`: `jar verified.` |
 
 Behaviour suites run on 2026-12-07 (all from `meetzo-server/scripts`):
 `test-match-questions`, `test-accessibility-preferences`, `test-feature-flag-migration`,
@@ -39,10 +42,9 @@ event/query wiring, IDOR ownership, redirects, locale URL prefixes.
   so new or edited untranslated strings fail while known work remains visible.
   The separate strict copy audit continues to report the entire backlog; no
   English text was copied into locale files as a substitute for translation.
-- **Android release artifact.** The debug unit-test report now shows 42 tests
-  and 0 failures. The separate release packaging process stalled and was stopped
-  without producing a fresh APK/AAB. Do not ship the older APK/AAB as verified
-  for this source state; the Play Store release remains unverified.
+- **Production deployment pending.** `v2.36.10` (`versionCode 23610`) changes (migrations `0151`-`0158`, OTP anti-abuse/existence guards, and Range/ETag/2 MB chunked story-media streaming) are verified locally and built into `Meetzo-2.36.10-23610-release.aab`, but have not yet been pushed to `origin/main` or deployed to `api.meetzo.online` / Cloudflare Pages / Play Console.
+- **Unconsumed server routes.** `npm run audit` reports 323 client-unconsumed server routes (admin/internal/ops vs. future UI) still untriaged.
+- **Local CI commit.** Commit `da42d05` (`.github/workflows/web-ci.yml`) remains local only because pushing workflow files requires a GitHub token with `workflow` scope.
 
 ## Working agreements
 

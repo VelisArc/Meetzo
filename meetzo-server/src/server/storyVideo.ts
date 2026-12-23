@@ -87,7 +87,7 @@ export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promis
       "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
       "-ss", String(edits.start), "-threads", "2", "-i", input,
       "-t", String(Math.max(1.5, edits.end - edits.start)), "-map", "0:v:0",
-      ...(edits.muted ? ["-an"] : ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-ac", "2"]),
+      ...(edits.muted ? ["-an"] : ["-map", "0:a:0?", "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-ac", "2"]),
       "-filter_threads", "1", "-vf", clipFilter, "-c:v", "libx264", "-threads", "2",
       "-profile:v", "main", "-level", "4.0", "-preset", "veryfast",
       "-crf", "26", "-maxrate", "2500k", "-bufsize", "5000k",
