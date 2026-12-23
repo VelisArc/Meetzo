@@ -20,8 +20,7 @@
  */
 
 import crypto from "node:crypto";
-import type { Context } from "hono";
-import type { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { getDB, json, err, checkRateLimit, clientIp, type AppVariables } from "./env.js";
 import { nowIso, safeEqual } from "../shared/common.js";
 

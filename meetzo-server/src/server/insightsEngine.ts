@@ -1,4 +1,4 @@
-import { Context } from "hono";
+import { Hono, type Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, json, err, requireInternal, checkRateLimit } from "./env.js";
 import { nowIso, parseDbTimestamp } from "../shared/common.js";
@@ -456,8 +456,6 @@ export async function handleRelationshipHealth(c: AppContext): Promise<Response>
 // ---------------------------------------------------------------------------
 // Registration
 // ---------------------------------------------------------------------------
-
-import type { Hono } from "hono";
 
 export function registerInsightsRoutes(app: Hono<{ Variables: AppVariables }>): void {
   app.get("/api/insights", handleGenerateInsights);

@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { requireUser } from "./auth.js";
 import { getDB, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";

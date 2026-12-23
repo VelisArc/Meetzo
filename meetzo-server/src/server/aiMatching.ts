@@ -1,4 +1,4 @@
-import { Context } from "hono";
+import { Hono, type Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, json, err, requireInternal } from "./env.js";
 import { nowIso, parseDbTimestamp } from "../shared/common.js";
@@ -678,8 +678,6 @@ export async function handleSmartMatches(c: AppContext): Promise<Response> {
 // ---------------------------------------------------------------------------
 // Registration
 // ---------------------------------------------------------------------------
-
-import type { Hono } from "hono";
 
 export function registerAIMatchingRoutes(app: Hono<{ Variables: AppVariables }>): void {
   app.get("/api/ai/compatibility", handleCompatibilityCheck);
