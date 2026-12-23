@@ -195,4 +195,11 @@ async function validateEcosystem() {
   return { errors, warnings };
 }
 
-validateEcosystem().catch(console.error);
+validateEcosystem()
+  .then(({ errors }) => {
+    if (errors.length > 0) process.exitCode = 1;
+  })
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });

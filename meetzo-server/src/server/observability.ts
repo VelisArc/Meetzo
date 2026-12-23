@@ -767,21 +767,33 @@ export async function handleMetricsStream(c: Ctx): Promise<Response> {
   const isAdmin = await isAdminUser(auth.uid);
   if (!isAdmin) return err("Forbidden", 403);
 
-  // Return SSE stream
+  // Return SSE stream (clean up interval inside cancel(), not start()'s ignored return)
+  let interval: ReturnType<typeof setInterval> | null = null;
   const stream = new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder();
-      const interval = setInterval(() => {
-        const collector = createMetricsCollector("api");
-        collector.gauge("process_memory_bytes", process.memoryUsage().heapUsed);
-        collector.gauge("process_uptime_seconds", process.uptime());
+      interval = setInterval(() => {
+        try {
+          const collector = createMetricsCollector("api");
+          collector.gauge("process_memory_bytes", process.memoryUsage().heapUsed);
+          collector.gauge("process_uptime_seconds", process.uptime());
 
-        const data = `data: ${JSON.stringify({ timestamp: Date.now(), metrics: collector.getMetrics() })}\n\n`;
-        controller.enqueue(encoder.encode(data));
+          const data = `data: ${JSON.stringify({ timestamp: Date.now(), metrics: collector.getMetrics() })}\n\n`;
+          controller.enqueue(encoder.encode(data));
+        } catch {
+          if (interval) {
+            clearInterval(interval);
+            interval = null;
+          }
+        }
       }, 5000);
-
-      // Cleanup on close
-      return () => clearInterval(interval);
+      interval.unref?.();
+    },
+    cancel() {
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
     },
   });
 

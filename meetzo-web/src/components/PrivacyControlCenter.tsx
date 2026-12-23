@@ -15,6 +15,7 @@ type Session = { id: string; deviceInfo: string; platform: string; appVersion: s
 type PushDevice = { id: string; kind: "web" | "fcm"; platform: string; created_at: string; last_seen_at: string };
 type DsarRow = { id: string; request_type: string; status: string; sla_deadline: string; created_at: string };
 type ConsentHistoryRow = { id: string; consent_type: string; previous_status: string | null; new_status: string; change_reason: string; created_at: string };
+type SecurityEvent = { id: string; type: string; at: string | null; ip?: string | null; device?: string | null; country?: string | null };
 const defaults: Prefs = { discoverable: true, location_visibility: "city", chat_retention_days: 365 };
 const defaultNotifs = { likes: true, matches: true, messages: true, superLikes: true, events: true };
 
@@ -53,16 +54,20 @@ export default function PrivacyControlCenter() {
   const [dsarType, setDsarType] = useState<"access" | "portability" | "rectification" | "erasure" | "restriction">("access");
   const [dsarBusy, setDsarBusy] = useState(false);
   const [consentHistory, setConsentHistory] = useState<ConsentHistoryRow[]>([]);
+  const [securityEvents, setSecurityEvents] = useState<SecurityEvent[]>([]);
+  const [securityLoadError, setSecurityLoadError] = useState("");
 
   const load = useCallback(async () => {
     setLoadError("");
+    setSecurityLoadError("");
     try {
-      const [controlResult, deviceResult, sessionResult, dsarResult, consentHistoryResult] = await Promise.allSettled([
+      const [controlResult, deviceResult, sessionResult, dsarResult, consentHistoryResult, securityResult] = await Promise.allSettled([
         apiFetch("/api/privacy/control-center"),
         apiFetch("/api/push/devices"),
         apiFetch("/api/auth/sessions"),
         apiFetch("/api/privacy/dsar"),
         apiFetch("/api/privacy/consent/history"),
+        apiFetch("/api/auth/security/events?limit=25&offset=0"),
       ]);
       if (controlResult.status !== "fulfilled" || !controlResult.value.ok) throw new Error(t("loadFailed"));
       const data = await controlResult.value.json() as { preferences?: Partial<Prefs> };
@@ -92,6 +97,14 @@ export default function PrivacyControlCenter() {
       if (consentHistoryResult.status === "fulfilled" && consentHistoryResult.value.ok) {
         const body = await consentHistoryResult.value.json().catch(() => ({})) as { history?: ConsentHistoryRow[] };
         setConsentHistory(Array.isArray(body.history) ? body.history : []);
+      }
+      if (securityResult.status === "fulfilled" && securityResult.value.ok) {
+        const body = await securityResult.value.json().catch(() => ({})) as { events?: SecurityEvent[] };
+        setSecurityEvents(Array.isArray(body.events) ? body.events.slice(0, 25) : []);
+        setSecurityLoadError("");
+      } else {
+        setSecurityEvents([]);
+        setSecurityLoadError(t("securityLoadFailed"));
       }
     } catch (e) { setLoadError(e instanceof Error ? e.message : t("loadFailed")); }
     finally { setLoading(false); }
@@ -271,6 +284,23 @@ export default function PrivacyControlCenter() {
           {canManageSessions && sessions.some((session) => !session.isCurrent) && <button type="button" onClick={() => void revokeOtherSessions()} disabled={saving || sessionBusyId !== null} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-200 px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">{sessionBusyId === "others" ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}{t("signOutOtherDevices")}</button>}
         </>}
         <button onClick={() => void revokeSessions()} disabled={saving || sessionBusyId !== null} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-rose-200 px-4 text-sm font-semibold text-rose-700 disabled:opacity-50"><LogOut size={16} />{t("signOutEverywhere")}</button></section>
+      <section className="mt-4 rounded-3xl border bg-white p-5">
+        <h2 className="flex items-center gap-2 font-bold"><Shield size={18} />{t("securityHeading")}</h2>
+        {securityLoadError ? <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{securityLoadError}</p> : securityEvents.length === 0 ? <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-500">{t("securityEmpty")}</p> : (
+          <div className="mt-3 space-y-2">
+            {securityEvents.map((event) => {
+              const details = [event.device, event.country, event.ip].filter((value): value is string => Boolean(value?.trim()));
+              return <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 p-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-semibold capitalize">{event.type.replace(/[_-]/g, " ")}</p>
+                  {details.length > 0 && <p className="mt-1 break-all text-gray-500">{details.join(" · ")}</p>}
+                </div>
+                <span className="shrink-0 text-gray-500">{formatSessionDate(event.at)}</span>
+              </div>;
+            })}
+          </div>
+        )}
+      </section>
       <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="flex items-center gap-2 font-bold"><Smartphone size={18} />{t("pushHeading")}</h2><p className="mt-1 text-xs leading-relaxed text-gray-500">{t("pushDesc")}</p><div className="mt-3 space-y-2">{pushDevices === null ? <div className="flex justify-center py-3"><Loader2 size={18} className="animate-spin text-primary" /></div> : pushDevices.length === 0 ? <p className="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">{t("pushEmpty")}</p> : pushDevices.map((device) => <div key={device.id} className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{device.kind === "web" ? t("pushWeb") : t("pushMobile")} · {device.platform}</p><p className="mt-1 text-xs text-gray-500">{t("pushLastSeen", { date: new Date(device.last_seen_at).toLocaleString() })}</p></div><button type="button" disabled={pushBusy} onClick={() => void removePushDevice(device.id)} className="shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold text-rose-700 disabled:opacity-50">{t("pushRemove")}</button></div>)}</div><button onClick={() => void sendPushTest()} disabled={pushBusy || !pushDevices?.length} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/25 px-4 text-sm font-semibold text-primary disabled:opacity-50">{pushBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{t("pushTest")}</button></section>
       <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="font-bold">{t("dataRights")}</h2><div className="mt-3 flex flex-wrap gap-3"><button onClick={() => void exportData()} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-gray-900 px-4 text-sm font-bold text-white disabled:opacity-50"><Download size={16} />{t("export")}</button><Link href="/data-deletion" className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold"><Trash2 size={16} />{t("deleteAccount")}</Link></div></section>
       <section className="mt-4 rounded-3xl border bg-white p-5">

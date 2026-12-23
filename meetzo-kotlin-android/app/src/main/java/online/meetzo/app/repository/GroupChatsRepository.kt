@@ -3,9 +3,11 @@ package online.meetzo.app.repository
 import online.meetzo.app.networking.apis.CreateGroupChatPollRequest
 import online.meetzo.app.networking.apis.CreateGroupChatRequest
 import online.meetzo.app.networking.apis.GroupChatBanRequest
+import online.meetzo.app.networking.apis.GroupChatCallDto
 import online.meetzo.app.networking.apis.GroupChatDto
 import online.meetzo.app.networking.apis.GroupChatInviteRequest
 import online.meetzo.app.networking.apis.GroupChatInviteResponse
+import online.meetzo.app.networking.apis.GroupChatLinkDto
 import online.meetzo.app.networking.apis.GroupChatListResponse
 import online.meetzo.app.networking.apis.GroupChatMediaDto
 import online.meetzo.app.networking.apis.GroupChatMemberDto
@@ -20,6 +22,7 @@ import online.meetzo.app.networking.apis.GroupChatPollVoteRequest
 import online.meetzo.app.networking.apis.GroupChatRoleRequest
 import online.meetzo.app.networking.apis.GroupChatsApiService
 import online.meetzo.app.networking.apis.SendGroupChatMessageRequest
+import online.meetzo.app.networking.apis.ScheduleGroupChatCallRequest
 import online.meetzo.app.networking.apis.UpdateGroupChatRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -92,6 +95,12 @@ class GroupChatsRepository @Inject constructor() : BaseRepository() {
     suspend fun messages(id: String, limit: Int = 50): Result<List<GroupChatMessageDto>> =
         safeApiCall("Failed to load messages") { api.messages(id, limit = limit) }.map { it.messages }
 
+    suspend fun searchMessages(id: String, query: String, limit: Int = 50): Result<List<GroupChatMessageDto>> =
+        safeApiCall("Failed to search messages") { api.searchMessages(id, query, limit) }.map { it.results }
+
+    suspend fun pinnedMessages(id: String): Result<List<GroupChatMessageDto>> =
+        safeApiCall("Failed to load pinned messages") { api.pinnedMessages(id) }.map { it.messages }
+
     suspend fun sendMessage(
         id: String,
         content: String,
@@ -160,6 +169,26 @@ class GroupChatsRepository @Inject constructor() : BaseRepository() {
 
     suspend fun media(id: String): Result<List<GroupChatMediaDto>> =
         safeApiCall("Failed to load media") { api.media(id) }.map { it.media }
+
+    suspend fun links(id: String): Result<List<GroupChatLinkDto>> =
+        safeApiCall("Failed to load shared links") { api.links(id) }.map { it.links }
+
+    suspend fun calls(id: String): Result<List<GroupChatCallDto>> =
+        safeApiCall("Failed to load group calls") { api.calls(id) }.map { it.calls }
+
+    suspend fun scheduleCall(id: String, callType: String, title: String?): Result<String> =
+        safeApiCall("Failed to schedule group call") {
+            api.scheduleCall(id, ScheduleGroupChatCallRequest(callType, title?.take(100)))
+        }.map { it.callId }
+
+    suspend fun joinCall(id: String, callId: String) =
+        safeApiCall("Failed to join group call") { api.joinCall(id, callId) }
+
+    suspend fun leaveCall(id: String, callId: String): Result<Unit> =
+        safeUnitCall("Failed to leave group call") { api.leaveCall(id, callId) }
+
+    suspend fun endCall(id: String, callId: String): Result<Unit> =
+        safeUnitCall("Failed to end group call") { api.endCall(id, callId) }
 
     suspend fun notificationLevel(id: String): Result<String> =
         safeApiCall("Failed to load notification settings") { api.notificationLevel(id) }

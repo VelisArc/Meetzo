@@ -80,6 +80,7 @@ const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
   "/api/privacy/exports",
   "/api/push/devices",
   "/api/events",
+  "/api/feedback",
   "/api/errors/report",
   "/api/login-log",
   "/api/analytics/track",

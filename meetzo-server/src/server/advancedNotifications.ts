@@ -1059,17 +1059,18 @@ async function resolveAudience(audience: AudienceDefinition): Promise<string[]> 
   const db = getDB();
   
   switch (audience.type) {
-    case "all":
-      const rows = await db.prepare("SELECT uid FROM profiles WHERE status = 'active'").all();
+    case "all": {
+      const rows = await db.prepare(
+        "SELECT uid FROM profiles WHERE COALESCE(moderation_status, 'clear') NOT IN ('banned', 'suspended') AND COALESCE(deletion_scheduled_at, '') = ''"
+      ).all<{ uid: string }>();
       return (rows.results || []).map(r => r.uid);
+    }
     case "user_list":
-      return audience.userIds || [];
+      return Array.isArray(audience.userIds) ? audience.userIds.filter((id): id is string => typeof id === "string" && id.length > 0) : [];
     case "custom_query":
-      if (audience.query) {
-        const rows = await db.prepare(audience.query).all();
-        return (rows.results || []).map(r => r.uid || r.user_id);
-      }
-      return [];
+      // Raw SQL audience queries are rejected to prevent arbitrary SQL execution.
+      // Use structured user_list or the dedicated segment builder in adminAnalytics.ts.
+      throw new Error("Raw SQL custom_query audiences are disabled; use structured audience filters or user_list.");
     default:
       return [];
   }
@@ -1209,7 +1210,7 @@ export async function getNotificationAnalytics(
       SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) as total_opened,
       SUM(CASE WHEN dismissed_at IS NOT NULL THEN 1 ELSE 0 END) as total_clicked
     FROM notifications
-    WHERE created_at >= datetime('now', '-${timeFilter}')
+    WHERE datetime(created_at) >= datetime('now', '-${timeFilter}')
   `).first();
   
   const totalSent = overall?.total_sent || 0;
@@ -1228,7 +1229,7 @@ export async function getNotificationAnalytics(
       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
       0 as avg_latency
     FROM notifications, json_each(CASE WHEN json_valid(channels_json) THEN channels_json ELSE '[]' END)
-    WHERE created_at >= datetime('now', '-${timeFilter}')
+    WHERE datetime(created_at) >= datetime('now', '-${timeFilter}')
     GROUP BY channel
   `).all();
   
@@ -1254,7 +1255,7 @@ export async function getNotificationAnalytics(
       SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) as opened,
       SUM(CASE WHEN dismissed_at IS NOT NULL THEN 1 ELSE 0 END) as clicked
     FROM notifications
-    WHERE created_at >= datetime('now', '-${timeFilter}')
+    WHERE datetime(created_at) >= datetime('now', '-${timeFilter}')
     GROUP BY category
   `).all();
   
@@ -1279,7 +1280,7 @@ export async function getNotificationAnalytics(
       SUM(CASE WHEN n.dismissed_at IS NOT NULL THEN 1 ELSE 0 END) as clicked
     FROM notifications n
     JOIN notification_templates t ON t.id = n.template_id
-    WHERE n.created_at >= datetime('now', '-${timeFilter}')
+    WHERE datetime(n.created_at) >= datetime('now', '-${timeFilter}')
     GROUP BY t.id, t.name
     ORDER BY sent DESC
     LIMIT 10

@@ -136,6 +136,6 @@ A passing SSR-only web build is not enough: the static export is what ships.
 
 ## 🚀 CI & Auto-Deploy
 
-* **CI Checks (`.github/workflows/web-ci.yml`):** Runs dependency/contract audits (`tools/deps-check.cjs`, `auth-contract.cjs`, `chat-contract.cjs`, `env-drift.cjs`), web lint + static export checks, server behaviour suites, boot/schema probes, and backup/restore drills.
+* **CI Checks (`.github/workflows/web-ci.yml`):** Runs dependency/contract audits (`tools/deps-check.cjs`, `auth-contract.cjs`, `chat-contract.cjs`, `env-drift.cjs`), web lint + static export checks, Android debug compilation and JVM unit tests, unsigned release-bundle packaging, server behaviour suites, boot/schema probes, and backup/restore drills. Android CI uses no Firebase or release-signing credentials and does not publish store artifacts.
 * **Auto-Deploy (`.github/workflows/deploy.yml`):** On every push to `main` (or manual `workflow_dispatch`), `deploy-web` builds and deploys `meetzo-web/out` to **Cloudflare Pages** (`meetzo-web`), and `deploy-server` type-checks/builds `meetzo-server` then SSHs into the **Oracle VM** to run `tools/deploy-api.sh` and verify `https://api.meetzo.online/readyz`.
 * **Android Builds:** Native Android APKs/AABs are built locally with Gradle (`cd meetzo-kotlin-android && .\gradlew :app:assembleDebug` or `:app:bundleRelease`).

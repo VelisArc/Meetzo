@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "Tersimpan"
   },
   "discover": {
     "finding": "Menemukan orang di sekitar Anda...",
@@ -433,6 +434,12 @@
     "visibility_private": "Privat",
     "visibility_hidden": "Tersembunyi",
     "visibility_invite_only": "Hanya undangan",
+    "messageSearchPlaceholder": "Cari pesan",
+    "searchMessages": "Cari",
+    "pinnedMessages": "Disematkan",
+    "allMessages": "Semua pesan",
+    "noSearchResults": "Pesan yang cocok tidak ditemukan.",
+    "noPinnedMessages": "Tidak ada pesan yang disematkan.",
     "removeAttachment": "Hapus lampiran"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "Hadiah",
     "coupleSpace": "Ruang bersama",
     "coupleSpaceDesc": "Ruang pribadi untuk kenangan, pencapaian, dan rencana bersama.",
-    "privacyCenterDesc": "Penemuan, lokasi, retensi pesan, dan perangkat"
+    "privacyCenterDesc": "Penemuan, lokasi, retensi pesan, dan perangkat",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "Jeda penemuan profil baru untuk sementara. Match dan chat yang ada tetap tersedia.",
+    "datingPauseLoading": "Memeriksa status jeda…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "Beri tahu match saat jeda dimulai dan berakhir.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "Jeda berakhir pada {date}. Sisa hari: {days}.",
+    "datingPauseMaxLength": "Jeda ini telah mencapai batas 90 hari.",
+    "datingPauseLoadFailed": "Status jeda tidak dapat dimuat.",
+    "datingPauseStartFailed": "Jeda tidak dapat dimulai. Coba lagi.",
+    "datingPauseExtendFailed": "Jeda tidak dapat diperpanjang. Coba lagi.",
+    "datingPauseResumeFailed": "Penemuan profil tidak dapat dilanjutkan. Coba lagi.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "Terjadi kesalahan",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "Belum ada permintaan data resmi yang dikirim.",
     "dsarDeadline": "Batas waktu respons {date}",
     "consentHeading": "Riwayat persetujuan & audit",
-    "consentEmpty": "Belum ada perubahan persetujuan yang tercatat."
+    "consentEmpty": "Belum ada perubahan persetujuan yang tercatat.",
+    "securityHeading": "Aktivitas keamanan akun",
+    "securityEmpty": "Tidak ada aktivitas keamanan akun terbaru.",
+    "securityLoadFailed": "Aktivitas keamanan akun tidak dapat dimuat."
   },
   "profileCoach": {
     "loadingProfile": "Profil Anda masih dimuat. Buka kembali halaman ini sebentar lagi.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "Permintaan akses gagal diperbarui.",
       "requestSent": "Permintaan Anda dikirim ke pemilik album."
     },
+    "couples": {
+      "consentNote": "Kirim undangan ke match saat ini. Hubungan aktif hanya setelah mereka menerima. Siapa pun dapat menolak atau membatalkan.",
+      "selectMatch": "Pilih match saat ini",
+      "send": "Kirim undangan",
+      "active": "Hubungan aktif",
+      "invitations": "Undangan",
+      "accept": "Terima",
+      "decline": "Tolak",
+      "cancel": "Batalkan undangan",
+      "none": "Tidak ada undangan hubungan.",
+      "sent": "Undangan terkirim. Orang lain harus menerimanya agar hubungan aktif.",
+      "accepted": "Undangan diterima. Hubungan kini aktif.",
+      "declined": "Undangan ditolak.",
+      "cancelled": "Undangan dibatalkan.",
+      "noMatches": "Tidak ada match saat ini yang tersedia untuk diundang.",
+      "loadFailed": "Hubungan dan undangan tidak dapat dimuat.",
+      "actionFailed": "Tindakan undangan gagal.",
+      "incoming": "Diterima",
+      "outgoing": "Terkirim",
+      "pending": "Menunggu",
+      "acceptedStatus": "Diterima",
+      "declinedStatus": "Ditolak",
+      "cancelledStatus": "Dibatalkan",
+      "matchedMember": "Pasangan cocok",
+      "title": "Ruang pasangan"
+    },
+    "health": {
+      "assessmentSaved": "Catatan hubungan berhasil disimpan.",
+      "goalCreated": "Tujuan bersama dibuat.",
+      "historyTitle": "Riwayat check-in",
+      "noAssessments": "Belum ada check-in.",
+      "goalsTitle": "Tujuan bersama",
+      "goalsSharedNote": "Tujuan dibagikan kepada kedua pasangan.",
+      "category": "Kategori",
+      "categories": {
+        "finances": "Keuangan"
+      },
+      "goalTitle": "Tujuan",
+      "goalDescription": "Deskripsi tujuan",
+      "noGoals": "Belum ada tujuan bersama.",
+      "goalProgress": "Progres tujuan: {progress}%",
+      "dimensions": {
+        "communication": "Komunikasi",
+        "trust": "Kepercayaan",
+        "intimacy": "Keintiman",
+        "conflictResolution": "Penyelesaian konflik",
+        "sharedValues": "Nilai bersama",
+        "support": "Dukungan",
+        "fun": "Kesenangan",
+        "growth": "Pertumbuhan"
+      },
+      "statuses": {
+        "active": "Aktif",
+        "completed": "Selesai",
+        "paused": "Dijeda",
+        "abandoned": "Ditinggalkan"
+      },
+      "assessmentTitle": "Tinjau hubungan kalian",
+      "notes": "Catatan",
+      "notesPlaceholder": "Ceritakan perasaanmu tentang hubungan ini",
+      "saveAssessment": "Simpan check-in",
+      "targetDate": "Tanggal target",
+      "createGoal": "Tambahkan tujuan bersama"
+    },
     "title": "Kedalaman profil",
     "subtitle": "Jawab pertanyaan, simpan album privat untuk match Anda, dan jalankan Spotlight saat ingin terlihat.",
     "signIn": "Masuk untuk melihatnya.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "Pertanyaan",
       "albums": "Album privat",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "Pasangan"
     },
     "spotlight": {
       "balance": "Koin tersedia: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "Pola makan",
       "exercise": "Olahraga",
       "mindfulness": "Kesadaran penuh"
-    }
+    },
+    "healthScoreTitle": "Kesehatan hubungan",
+    "scoreLabel": "Skor: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

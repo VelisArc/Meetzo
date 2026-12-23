@@ -37,15 +37,18 @@ export function Button({
   ...props
 }: ButtonProps) {
   const classes = cn(
-    "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:translate-y-px disabled:pointer-events-none disabled:opacity-50",
     VARIANTS[variant],
     SIZES[size],
     className,
   );
 
   if (asChild && isValidElement(children)) {
-    const child = Children.only(children) as ReactElement<{ className?: string }>;
-    return cloneElement(child, { className: cn(classes, child.props.className) });
+    const child = Children.only(children) as ReactElement<Record<string, unknown>>;
+    return cloneElement(child, {
+      ...props,
+      className: cn(classes, typeof child.props.className === "string" ? child.props.className : undefined),
+    });
   }
 
   return (

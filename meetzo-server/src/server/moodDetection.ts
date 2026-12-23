@@ -134,7 +134,7 @@ async function generateMoodInsight(uid: string, currentCheckin: { mood: string; 
   // Get recent checkins for this category
   const recent = await db.prepare(`
     SELECT mood, intensity, created_at FROM mood_checkins 
-    WHERE uid = ? AND category = ? AND created_at > datetime('now', '-7 days')
+    WHERE uid = ? AND category = ? AND datetime(created_at) > datetime('now', '-7 days')
     ORDER BY created_at ASC
   `).bind(uid, currentCheckin.category).all<Record<string, unknown>>();
 
@@ -278,7 +278,7 @@ export async function getMoodAnalytics(c: Ctx): Promise<Response> {
     SELECT COUNT(*) as streak FROM (
       SELECT DATE(created_at) as day, COUNT(*) as count
       FROM mood_checkins 
-      WHERE uid = ? AND created_at > datetime('now', '-7 days')
+      WHERE uid = ? AND datetime(created_at) > datetime('now', '-7 days')
       GROUP BY day
       HAVING COUNT(*) >= 1
       ORDER BY day DESC

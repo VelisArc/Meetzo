@@ -83,7 +83,7 @@ async function recordMessageTrustSignals(uid: string, matchId: string, content: 
       const prior = await db.prepare("SELECT id FROM moderation_signals WHERE uid=? AND source='message' AND signal_code=? AND evidence_hash=? AND status='open' LIMIT 1")
         .bind(uid, finding.code, digest).first<{ id: string }>();
       if (prior) continue;
-      const count = await db.prepare("SELECT COUNT(*) AS count FROM moderation_signals WHERE uid=? AND source='message' AND created_at>=datetime('now','-30 days')")
+      const count = await db.prepare("SELECT COUNT(*) AS count FROM moderation_signals WHERE uid=? AND source='message' AND datetime(created_at) >= datetime('now','-30 days')")
         .bind(uid).first<{ count: number }>();
       const severity = Math.min(5, finding.severity + (Number(count?.count || 0) >= 4 ? 1 : 0));
       await db.prepare(`INSERT INTO moderation_signals(id,uid,source,signal_code,severity,evidence_hash,context_id,status,created_at)

@@ -18,6 +18,34 @@ import type { Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables, type D1DatabaseAdapter } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { isAdminUser } from "./adminAccess.js";
+
+const VALID_GRAPH_EDGE_TYPES: ReadonlySet<EdgeType> = new Set([
+  "follow", "match", "message", "like", "comment", "share",
+  "view_profile", "meet", "call", "gift", "referral", "block", "report",
+]);
+
+function normalizeSqlTimeWindow(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  const match = trimmed.match(/^(\d{1,4})\s*(minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years|m|h|d|w)$/);
+  if (!match) return null;
+  const amount = Math.max(1, Math.min(3650, Number(match[1])));
+  const unitMap: Record<string, string> = {
+    m: "minutes", minute: "minute", minutes: "minutes",
+    h: "hours", hour: "hour", hours: "hours",
+    d: "days", day: "day", days: "days",
+    w: "weeks", week: "week", weeks: "weeks",
+    month: "month", months: "months",
+    year: "year", years: "years",
+  };
+  return `-${amount} ${unitMap[match[2]]}`;
+}
+
+function safeParseJson<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== "string" || !raw) return fallback;
+  try { return JSON.parse(raw) as T; } catch { return fallback; }
+}
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -197,15 +225,20 @@ export async function buildSocialGraph(options?: {
   }
   
   if (options?.edgeTypes && options.edgeTypes.length > 0) {
-    where += ` AND type IN (${options.edgeTypes.map(() => "?").join(",")})`;
-    params.push(...options.edgeTypes);
+    const safeEdgeTypes = options.edgeTypes.filter((t): t is EdgeType => VALID_GRAPH_EDGE_TYPES.has(t));
+    if (safeEdgeTypes.length > 0) {
+      where += ` AND type IN (${safeEdgeTypes.map(() => "?").join(",")})`;
+      params.push(...safeEdgeTypes);
+    }
   }
   
-  if (options?.timeWindow) {
-    where += ` AND created_at >= datetime('now', '-${options.timeWindow}')`;
+  const timeModifier = normalizeSqlTimeWindow(options?.timeWindow);
+  if (timeModifier) {
+    where += ` AND datetime(created_at) >= datetime('now', ?)`;
+    params.push(timeModifier);
   }
   
-  if (options?.minWeight) {
+  if (typeof options?.minWeight === "number" && Number.isFinite(options.minWeight) && options.minWeight > 0) {
     where += ` AND weight >= ?`;
     params.push(options.minWeight);
   }
@@ -217,7 +250,7 @@ export async function buildSocialGraph(options?: {
         'full_name', full_name,
         'username', COALESCE(telegram_username, uid),
         'verified', verified,
-        'premium_tier', premium_tier,
+        'premium_tier', COALESCE(NULLIF(plan_tier, ''), 'free'),
         'follower_count', 0,
         'created_at', created_at
       ) as properties,
@@ -249,7 +282,7 @@ export async function buildSocialGraph(options?: {
     nodes.set(row.id, {
       id: row.id,
       type: row.type,
-      properties: JSON.parse(row.properties),
+      properties: safeParseJson(row.properties, {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     });
@@ -926,7 +959,7 @@ async function computeCommunityHealth(
   const activity = await db.prepare(`
     SELECT COUNT(*) as c FROM social_edges
     WHERE source_id IN (${placeholders}) AND target_id IN (${placeholders})
-    AND created_at >= datetime('now', '-7 days')
+    AND datetime(created_at) >= datetime('now', '-7 days')
   `).bind(...memberIds, ...memberIds).first();
   
   const expectedActivity = memberIds.length * 5; // 5 interactions per member per week
@@ -935,7 +968,7 @@ async function computeCommunityHealth(
   // Retention (members active in last 30 days)
   const retention = await db.prepare(`
     SELECT COUNT(*) as c FROM profiles
-    WHERE uid IN (${placeholders}) AND last_seen_at >= datetime('now', '-30 days')
+    WHERE uid IN (${placeholders}) AND datetime(last_seen_at) >= datetime('now', '-30 days')
   `).bind(...memberIds).first();
   
   score += 0.2 * ((retention?.c || 0) / memberIds.length);
@@ -943,7 +976,7 @@ async function computeCommunityHealth(
   // Content generation
   const content = await db.prepare(`
     SELECT COUNT(*) as c FROM content_items
-    WHERE author_id IN (${placeholders}) AND created_at >= datetime('now', '-7 days')
+    WHERE author_id IN (${placeholders}) AND datetime(created_at) >= datetime('now', '-7 days')
   `).bind(...memberIds).first();
   
   score += 0.2 * Math.min(1, (content?.c || 0) / (memberIds.length * 2));
@@ -962,7 +995,7 @@ async function computeCommunityGrowth(db: D1DatabaseAdapter, memberIds: string[]
     `).bind(...memberIds).first(),
     db.prepare(`
       SELECT COUNT(*) as c FROM profiles 
-      WHERE uid IN (${placeholders}) AND created_at < datetime('now', '-30 days')
+      WHERE uid IN (${placeholders}) AND datetime(created_at) < datetime('now', '-30 days')
     `).bind(...memberIds).first(),
   ]);
   
@@ -981,7 +1014,7 @@ async function computeCommunityEngagement(db: D1DatabaseAdapter, memberIds: stri
     SELECT 
       SUM(json_extract(metrics_json, '$.likes') + json_extract(metrics_json, '$.comments') + json_extract(metrics_json, '$.shares')) as total
     FROM content_items
-    WHERE author_id IN (${placeholders}) AND created_at >= datetime('now', '-7 days')
+    WHERE author_id IN (${placeholders}) AND datetime(created_at) >= datetime('now', '-7 days')
   `).bind(...memberIds).first();
   
   const totalEngagement = engagement?.total || 0;
@@ -1006,7 +1039,7 @@ export async function computeConnectionStrength(
     SELECT type, COUNT(*) as count, MAX(created_at) as last_interaction
     FROM social_edges
     WHERE (source_id = ? AND target_id = ?) OR (source_id = ? AND target_id = ?)
-    AND created_at >= datetime('now', '-30 days')
+    AND datetime(created_at) >= datetime('now', '-30 days')
     GROUP BY type
   `).bind(userId1, userId2, userId2, userId1).all();
   
@@ -1201,7 +1234,7 @@ async function computeContentAmplification(userId: string): Promise<number> {
       AVG(json_extract(metrics_json, '$.shares')) as avg_shares,
       AVG(json_extract(metrics_json, '$.views')) as avg_views
     FROM content_items
-    WHERE author_id = ? AND created_at >= datetime('now', '-30 days')
+    WHERE author_id = ? AND datetime(created_at) >= datetime('now', '-30 days')
   `).bind(userId).first();
   
   if (!stats || !stats.avg_views) return 0;
@@ -1217,7 +1250,7 @@ async function computeTopicAuthority(userId: string): Promise<Record<string, num
     SELECT c.categories_json, c.metrics_json
     FROM content_items c
     WHERE c.author_id = ? AND c.status = 'approved'
-    AND c.created_at >= datetime('now', '-90 days')
+    AND datetime(c.created_at) >= datetime('now', '-90 days')
   `).bind(userId).all();
   
   const topicScores = new Map<string, { engagement: number; count: number }>();
@@ -1540,7 +1573,7 @@ async function detectBot(db: D1DatabaseAdapter, userId: string, graph: SocialGra
   const edges = await db.prepare(`
     SELECT type, created_at FROM social_edges
     WHERE source_id = ?
-    AND created_at >= datetime('now', '-7 days')
+    AND datetime(created_at) >= datetime('now', '-7 days')
     ORDER BY created_at
   `).bind(userId).all();
   
@@ -1634,7 +1667,7 @@ async function detectFakeEngagement(db: D1DatabaseAdapter, userId: string, graph
     // Low quality signals: no bio, no photo, no posts, recent creation, generic name
     let qualityScore = 0;
     if (profile.bio) qualityScore++;
-    if (profile.photos && JSON.parse(profile.photos || "[]").length > 0) qualityScore++;
+    if (profile.photos && safeParseJson<unknown[]>(profile.photos, []).length > 0) qualityScore++;
     if (profile.full_name && !/^user\d+$/i.test(profile.full_name)) qualityScore++;
     if (profile.created_at && (Date.now() - new Date(profile.created_at).getTime()) > 30 * 24 * 60 * 60 * 1000) qualityScore++;
     
@@ -1663,7 +1696,7 @@ async function detectCoordinatedBehavior(db: D1DatabaseAdapter, userId: string, 
   const recentActions = await db.prepare(`
     SELECT source_id, type, created_at FROM social_edges
     WHERE target_id = ?
-    AND created_at >= datetime('now', '-1 hour')
+    AND datetime(created_at) >= datetime('now', '-1 hour')
     ORDER BY created_at
   `).bind(userId).all();
   
@@ -1702,7 +1735,7 @@ async function detectIdentityTheft(db: D1DatabaseAdapter, userId: string): Promi
   if (!profile) return null;
   
   // Check for duplicate photos (reverse image search simulation)
-  const photos = JSON.parse(profile.photos || "[]");
+  const photos = safeParseJson<string[]>(profile.photos, []);
   if (photos.length === 0) return null;
   
   // Check for exact photo URL matches
@@ -1798,12 +1831,21 @@ export function registerSocialGraphIntelligenceRoutes(app: any): void {
   app.post("/api/social-graph/build", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+
+    const rawWindow = c.req.query("time_window");
+    if (rawWindow && !normalizeSqlTimeWindow(rawWindow)) {
+      return err("Invalid time_window format (e.g. '7 days', '30d', '24 hours')", 400);
+    }
+    const rawMinWeight = Number(c.req.query("min_weight") || 0);
+    const minWeight = Number.isFinite(rawMinWeight) && rawMinWeight > 0 ? Math.min(rawMinWeight, 1_000_000) : 0;
+    const rawEdgeTypes = c.req.query("edge_types")?.split(",").map((s) => s.trim()).filter(Boolean) || [];
+    const edgeTypes = rawEdgeTypes.filter((t): t is EdgeType => VALID_GRAPH_EDGE_TYPES.has(t as EdgeType));
     
     const graph = await buildSocialGraph({
       userIds: [auth.uid],
-      edgeTypes: c.req.query("edge_types")?.split(",") as EdgeType[],
-      timeWindow: c.req.query("time_window"),
-      minWeight: Number(c.req.query("min_weight") || 0),
+      edgeTypes: edgeTypes.length > 0 ? edgeTypes : undefined,
+      timeWindow: rawWindow,
+      minWeight,
     });
     
     return json({
@@ -1817,8 +1859,13 @@ export function registerSocialGraphIntelligenceRoutes(app: any): void {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     
-    const { target_id, type, weight, properties } = await c.req.json();
-    const edge = await addOrUpdateEdge(auth.uid, target_id, type, weight, properties);
+    const body = await c.req.json().catch(() => null) as { target_id?: string; type?: string; weight?: number; properties?: Record<string, unknown> } | null;
+    if (!body?.target_id || typeof body.target_id !== "string" || !body.type || !VALID_GRAPH_EDGE_TYPES.has(body.type as EdgeType)) {
+      return err("Valid target_id and edge type are required", 400);
+    }
+    if (body.target_id === auth.uid) return err("Cannot create self-edge", 400);
+    const weight = typeof body.weight === "number" && Number.isFinite(body.weight) ? Math.max(0.01, Math.min(100, body.weight)) : 1;
+    const edge = await addOrUpdateEdge(auth.uid, body.target_id, body.type as EdgeType, weight, body.properties);
     return json({ edge });
   });
   
@@ -1826,17 +1873,22 @@ export function registerSocialGraphIntelligenceRoutes(app: any): void {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     
-    const { target_id, type } = await c.req.json();
-    await removeEdge(auth.uid, target_id, type);
+    const body = await c.req.json().catch(() => null) as { target_id?: string; type?: string } | null;
+    if (!body?.target_id || !body.type || !VALID_GRAPH_EDGE_TYPES.has(body.type as EdgeType)) {
+      return err("Valid target_id and edge type are required", 400);
+    }
+    await removeEdge(auth.uid, body.target_id, body.type as EdgeType);
     return json({ success: true });
   });
   
-  // Centrality
+  // Centrality (owner or admin only)
   app.get("/api/social-graph/centrality/:userId", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    const targetUid = c.req.param("userId");
+    if (targetUid !== auth.uid && !(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const centrality = await computeCentrality(c.req.param("userId"));
+    const centrality = await computeCentrality(targetUid);
     return json({ centrality });
   });
   
@@ -1847,43 +1899,46 @@ export function registerSocialGraphIntelligenceRoutes(app: any): void {
     
     const communities = await detectCommunities({
       algorithm: c.req.query("algorithm") as "louvain" | "label_propagation" | "infomap",
-      minSize: Number(c.req.query("min_size") || 3),
-      maxCommunities: Number(c.req.query("max_communities") || 50),
+      minSize: Math.max(2, Math.min(100, Number(c.req.query("min_size") || 3) || 3)),
+      maxCommunities: Math.max(1, Math.min(100, Number(c.req.query("max_communities") || 50) || 50)),
     });
     return json({ communities });
   });
   
-  // Connection strength
+  // Connection strength (participant or admin only)
   app.get("/api/social-graph/connection/:userId1/:userId2", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    const userId1 = c.req.param("userId1");
+    const userId2 = c.req.param("userId2");
+    if (auth.uid !== userId1 && auth.uid !== userId2 && !(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const strength = await computeConnectionStrength(
-      c.req.param("userId1"),
-      c.req.param("userId2")
-    );
+    const strength = await computeConnectionStrength(userId1, userId2);
     return json({ strength });
   });
   
-  // Influence
+  // Influence (owner or admin only)
   app.get("/api/social-graph/influence/:userId", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    const targetUid = c.req.param("userId");
+    if (targetUid !== auth.uid && !(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const influence = await computeInfluenceMetrics(c.req.param("userId"));
+    const influence = await computeInfluenceMetrics(targetUid);
     return json({ influence });
   });
   
-  // Embeddings
+  // Embeddings (global regeneration is admin only)
   app.post("/api/social-graph/embeddings/generate", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
     const embeddings = await generateGraphEmbeddings({
-      dimensions: Number(c.req.query("dimensions") || 128),
-      walkLength: Number(c.req.query("walk_length") || 80),
-      numWalks: Number(c.req.query("num_walks") || 10),
-      windowSize: Number(c.req.query("window_size") || 10),
+      dimensions: Math.max(8, Math.min(512, Number(c.req.query("dimensions") || 128) || 128)),
+      walkLength: Math.max(5, Math.min(200, Number(c.req.query("walk_length") || 80) || 80)),
+      numWalks: Math.max(1, Math.min(50, Number(c.req.query("num_walks") || 10) || 10)),
+      windowSize: Math.max(1, Math.min(50, Number(c.req.query("window_size") || 10) || 10)),
     });
     return json({ count: embeddings.length });
   });
@@ -1891,30 +1946,35 @@ export function registerSocialGraphIntelligenceRoutes(app: any): void {
   app.get("/api/social-graph/embeddings/similar/:nodeId", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    const nodeId = c.req.param("nodeId");
+    if (nodeId !== auth.uid && !(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const similar = await findSimilarNodes(c.req.param("nodeId"), {
-      topK: Number(c.req.query("top_k") || 10),
+    const similar = await findSimilarNodes(nodeId, {
+      topK: Math.max(1, Math.min(50, Number(c.req.query("top_k") || 10) || 10)),
       modelVersion: c.req.query("model_version"),
       nodeType: c.req.query("node_type"),
     });
     return json({ similar });
   });
   
-  // Fraud detection
+  // Fraud detection (admin only — never expose trust/fraud signals to targets or third parties)
   app.get("/api/social-graph/fraud/:userId", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
     const fraud = await detectFraudSignals(c.req.param("userId"));
     return json({ fraud });
   });
   
-  // Social capital
+  // Social capital (owner or admin only)
   app.get("/api/social-graph/capital/:userId", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    const targetUid = c.req.param("userId");
+    if (targetUid !== auth.uid && !(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const capital = await computeSocialCapital(c.req.param("userId"));
+    const capital = await computeSocialCapital(targetUid);
     return json({ capital });
   });
 }

@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "저장됨"
   },
   "discover": {
     "finding": "주변 사람들을 찾는 중...",
@@ -433,6 +434,12 @@
     "visibility_private": "비공개",
     "visibility_hidden": "숨김",
     "visibility_invite_only": "초대 전용",
+    "messageSearchPlaceholder": "메시지 검색",
+    "searchMessages": "검색",
+    "pinnedMessages": "고정됨",
+    "allMessages": "모든 메시지",
+    "noSearchResults": "일치하는 메시지가 없습니다.",
+    "noPinnedMessages": "고정된 메시지가 없습니다.",
     "removeAttachment": "첨부 파일 제거"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "보상",
     "coupleSpace": "공유 공간",
     "coupleSpaceDesc": "함께한 추억, 기념일, 계획을 위한 비공개 공간이에요.",
-    "privacyCenterDesc": "탐색, 위치, 메시지 보관 및 기기"
+    "privacyCenterDesc": "탐색, 위치, 메시지 보관 및 기기",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "일정 기간 새 프로필 탐색을 멈춥니다. 기존 매치와 채팅은 계속 이용할 수 있습니다.",
+    "datingPauseLoading": "일시 중지 상태를 확인하는 중…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "일시 중지가 시작되고 끝날 때 매치 상대에게 알립니다.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "일시 중지는 {date}에 끝납니다. 남은 일수: {days}일.",
+    "datingPauseMaxLength": "일시 중지 기간이 최대 90일에 도달했습니다.",
+    "datingPauseLoadFailed": "일시 중지 상태를 불러오지 못했습니다.",
+    "datingPauseStartFailed": "일시 중지를 시작하지 못했습니다. 다시 시도해 주세요.",
+    "datingPauseExtendFailed": "일시 중지를 연장하지 못했습니다. 다시 시도해 주세요.",
+    "datingPauseResumeFailed": "프로필 탐색을 다시 시작하지 못했습니다. 다시 시도해 주세요.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "문제가 발생했습니다",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "아직 제출된 공식 데이터 요청이 없습니다.",
     "dsarDeadline": "응답 기한 {date}",
     "consentHeading": "동의 및 감사 기록",
-    "consentEmpty": "아직 기록된 동의 변경 내역이 없습니다."
+    "consentEmpty": "아직 기록된 동의 변경 내역이 없습니다.",
+    "securityHeading": "계정 보안 활동",
+    "securityEmpty": "최근 계정 보안 이벤트가 없습니다.",
+    "securityLoadFailed": "계정 보안 활동을 불러오지 못했습니다."
   },
   "profileCoach": {
     "loadingProfile": "프로필이 아직 로드 중입니다. 잠시 후 이 페이지를 다시 열어주세요.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "접근 요청을 업데이트할 수 없습니다.",
       "requestSent": "요청을 앨범 소유자에게 보냈습니다."
     },
+    "couples": {
+      "consentNote": "현재 매치에 초대를 보내세요. 상대가 수락해야 관계가 활성화됩니다. 양쪽 모두 거절하거나 취소할 수 있습니다.",
+      "selectMatch": "현재 매치 선택",
+      "send": "초대 보내기",
+      "active": "활성 관계",
+      "invitations": "초대",
+      "accept": "수락",
+      "decline": "거절",
+      "cancel": "초대 취소",
+      "none": "관계 초대가 없습니다.",
+      "sent": "초대를 보냈습니다. 관계를 활성화하려면 상대가 수락해야 합니다.",
+      "accepted": "초대를 수락했습니다. 관계가 활성화되었습니다.",
+      "declined": "초대를 거절했습니다.",
+      "cancelled": "초대를 취소했습니다.",
+      "noMatches": "초대할 수 있는 현재 매치가 없습니다.",
+      "loadFailed": "관계와 초대를 불러오지 못했습니다.",
+      "actionFailed": "초대 작업에 실패했습니다.",
+      "incoming": "받은 초대",
+      "outgoing": "보낸 초대",
+      "pending": "대기 중",
+      "acceptedStatus": "수락됨",
+      "declinedStatus": "거절됨",
+      "cancelledStatus": "취소됨",
+      "matchedMember": "매칭된 회원",
+      "title": "커플 공간"
+    },
+    "health": {
+      "assessmentSaved": "관계 점검 내용을 저장했어요.",
+      "goalCreated": "공동 목표를 만들었어요.",
+      "historyTitle": "점검 기록",
+      "noAssessments": "아직 점검 기록이 없어요.",
+      "goalsTitle": "공동 목표",
+      "goalsSharedNote": "목표는 두 파트너와 공유돼요.",
+      "category": "분류",
+      "categories": {
+        "finances": "재정"
+      },
+      "goalTitle": "목표",
+      "goalDescription": "목표 설명",
+      "noGoals": "아직 공동 목표가 없어요.",
+      "goalProgress": "목표 진행률: {progress}%",
+      "dimensions": {
+        "communication": "소통",
+        "trust": "신뢰",
+        "intimacy": "친밀감",
+        "conflictResolution": "갈등 해결",
+        "sharedValues": "공유 가치관",
+        "support": "지원",
+        "fun": "즐거움",
+        "growth": "성장"
+      },
+      "statuses": {
+        "active": "진행 중",
+        "completed": "완료",
+        "paused": "일시 중지",
+        "abandoned": "중단"
+      },
+      "assessmentTitle": "관계 상태를 함께 확인해 보세요",
+      "notes": "메모",
+      "notesPlaceholder": "관계에 대한 마음을 나눠 보세요",
+      "saveAssessment": "점검 내용 저장",
+      "targetDate": "목표 날짜",
+      "createGoal": "공동 목표 추가"
+    },
     "title": "프로필 깊이",
     "subtitle": "프롬프트에 답하고, 매치를 위한 비공개 앨범을 보관하고, 노출하고 싶을 때 Spotlight을 실행하세요.",
     "signIn": "보려면 로그인하세요.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "질문",
       "albums": "비공개 앨범",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "커플"
     },
     "spotlight": {
       "balance": "사용 가능한 코인: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "식단",
       "exercise": "운동",
       "mindfulness": "마음챙김"
-    }
+    },
+    "healthScoreTitle": "관계 건강도",
+    "scoreLabel": "점수: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

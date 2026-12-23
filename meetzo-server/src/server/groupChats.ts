@@ -1522,16 +1522,19 @@ async function handleGroupChatSearch(c: AppContext): Promise<Response> {
   const rawLimit = Number(c.req.query("limit") || 20);
   const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, Math.trunc(rawLimit))) : 20;
 
-  // Use FTS5 for full-text search
+  // Quote user input as one FTS5 phrase so punctuation cannot turn the query
+  // into FTS syntax or cause a database parse error.
+  const ftsQuery = `"${query.replace(/"/g, '""')}"`;
   const rows = await getDB().prepare(`
     SELECT gcm.*, p.full_name as sender_name, p.avatar_url as sender_avatar,
-      snippet(group_chat_messages_fts, '<mark>', '</mark>', '...', 2, 40) as snippet
+      snippet(group_chat_messages_fts, 3, '<mark>', '</mark>', '...', 40) as snippet
     FROM group_chat_messages_fts
     JOIN group_chat_messages gcm ON gcm.id = group_chat_messages_fts.message_id
     LEFT JOIN profiles p ON p.uid = gcm.sender_uid
     WHERE group_chat_messages_fts.group_chat_id = ? AND group_chat_messages_fts.content MATCH ?
+      AND gcm.is_deleted = 0
     ORDER BY gcm.created_at DESC LIMIT ?
-  `).bind(id, query, limit).all<Record<string, unknown>>();
+  `).bind(id, ftsQuery, limit).all<Record<string, unknown>>();
 
   return reply(c, {
     results: (rows.results || []).map((row) => ({

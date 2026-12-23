@@ -62,12 +62,17 @@ for (const match of entrypoint.matchAll(/\b(register\w+)\s*\(\s*app\s*\)/g)) {
 
 const owners = new Map();
 
+function normalizeRoutePath(route) {
+  const normalized = route.replace(/:[^/]+/g, "*").replace(/\/+/g, "/").replace(/\/$/, "");
+  return normalized || "/";
+}
+
 for (const file of walkRoutes(SERVER_DIR)) {
   const source = fs.readFileSync(file, "utf8");
   const relative = path.relative(SERVER_DIR, file);
   if (!mountedAt.has(relative)) continue;
   for (const match of source.matchAll(/app\.(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)["'`]/g)) {
-    const key = `${match[1].toUpperCase()} ${match[2]}`;
+    const key = `${match[1].toUpperCase()} ${normalizeRoutePath(match[2])}`;
     if (!owners.has(key)) owners.set(key, []);
     owners.get(key).push({ file: relative, order: mountedAt.get(relative) });
   }

@@ -1,7 +1,10 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /**
  * Voice & Video Message Data Models for Meetzo Android app.
@@ -267,9 +270,11 @@ data class EndCallRequest(
 @Serializable
 data class CallSessionResponse(
     @SerialName("success") val success: Boolean = false,
-    @SerialName("call") val call: CallSession? = null,
+    @JsonNames("call") @SerialName("session") val session: CallSession? = null,
     @SerialName("participants") val participants: List<CallParticipant> = emptyList()
-)
+) {
+    val call: CallSession? get() = session
+}
 
 @Serializable
 data class CallQualityRequest(
@@ -356,8 +361,8 @@ data class VoiceVideoSettings(
     @SerialName("userId") val userId: String = "",
     @SerialName("autoPlayVoice") val autoPlayVoice: Boolean = true,
     @SerialName("autoPlayVideo") val autoPlayVideo: Boolean = false,
-    @SerialName("autoDownloadWifi") val autoDownloadWifi: Boolean = true,
-    @SerialName("autoDownloadMobile") val autoDownloadMobile: Boolean = false,
+    @JsonNames("autoDownloadWifi") @SerialName("autoDownloadOnWifi") val autoDownloadWifi: Boolean = true,
+    @JsonNames("autoDownloadMobile") @SerialName("autoDownloadOnMobile") val autoDownloadMobile: Boolean = false,
     @SerialName("transcriptionEnabled") val transcriptionEnabled: Boolean = true,
     @SerialName("translationEnabled") val translationEnabled: Boolean = true,
     @SerialName("defaultTranscriptionLanguage") val defaultTranscriptionLanguage: String = "en",
@@ -376,8 +381,8 @@ data class VoiceVideoSettings(
 data class UpdateSettingsRequest(
     @SerialName("autoPlayVoice") val autoPlayVoice: Boolean? = null,
     @SerialName("autoPlayVideo") val autoPlayVideo: Boolean? = null,
-    @SerialName("autoDownloadWifi") val autoDownloadWifi: Boolean? = null,
-    @SerialName("autoDownloadMobile") val autoDownloadMobile: Boolean? = null,
+    @SerialName("autoDownloadOnWifi") val autoDownloadWifi: Boolean? = null,
+    @SerialName("autoDownloadOnMobile") val autoDownloadMobile: Boolean? = null,
     @SerialName("transcriptionEnabled") val transcriptionEnabled: Boolean? = null,
     @SerialName("translationEnabled") val translationEnabled: Boolean? = null,
     @SerialName("defaultTranscriptionLanguage") val defaultTranscriptionLanguage: String? = null,
@@ -389,6 +394,63 @@ data class UpdateSettingsRequest(
 data class VoiceVideoSettingsResponse(
     @SerialName("success") val success: Boolean = false,
     @SerialName("settings") val settings: VoiceVideoSettings? = null
+)
+
+// ==================== SERVER ENVELOPE MODELS ====================
+
+@Serializable
+data class VoiceMessageEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("message") val message: VoiceMessage? = null
+)
+
+@Serializable
+data class VideoMessageEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("message") val message: VideoMessage? = null
+)
+
+@Serializable
+data class ReplyEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("replyId") val replyId: String? = null
+)
+
+@Serializable
+data class CallSessionEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("session") val session: CallSession? = null
+)
+
+@Serializable
+data class TranscriptionJobEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("job") val job: TranscriptionJob? = null
+)
+
+@Serializable
+data class TranslationJobEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("job") val job: TranslationJob? = null
+)
+
+@Serializable
+data class TranslationsListEnvelope(
+    @SerialName("success") val success: Boolean = false,
+    @SerialName("translations") val translations: List<TranslationJob> = emptyList()
+)
+
+@Serializable
+data class PlaybackRequest(
+    @SerialName("messageType") val messageType: String,
+    @SerialName("completionRate") val completionRate: Double
+)
+
+@Serializable
+data class CallSignalRequest(
+    @SerialName("toUid") val toUid: String,
+    @SerialName("signalType") val signalType: String,
+    @SerialName("payload") val payload: kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.JsonObject(emptyMap())
 )
 
 // ==================== COMMON MODELS ====================

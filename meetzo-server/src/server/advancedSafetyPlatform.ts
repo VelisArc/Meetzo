@@ -206,14 +206,19 @@ export async function handleGetTrustScore(c: Ctx): Promise<Response> {
     return json(c, trustScore);
   }
 
+  const safeJsonParse = <T>(value: unknown, fallback: T): T => {
+    if (typeof value !== "string" || !value) return fallback;
+    try { return JSON.parse(value) as T; } catch { return fallback; }
+  };
+
   return json(c, {
     uid: String(row.uid),
-    overall: Number(row.overall),
-    components: JSON.parse(String(row.components || "{}")),
-    factors: JSON.parse(String(row.factors || "[]")),
-    lastCalculated: String(row.last_calculated),
-    trend: String(row.trend),
-    riskLevel: String(row.risk_level),
+    overall: Number(row.overall_score ?? (Number(row.score || 0) * 10)),
+    components: safeJsonParse(row.components, {}),
+    factors: safeJsonParse(row.factors || row.factors_json, []),
+    lastCalculated: String(row.last_calculated || row.last_updated || ""),
+    trend: String(row.trend || "stable"),
+    riskLevel: String(row.risk_level || row.level || "medium"),
   });
 }
 
@@ -226,13 +231,24 @@ async function calculateTrustScore(uid: string): Promise<TrustScore> {
     db.prepare("SELECT * FROM profile_stats WHERE uid = ?").bind(uid).first(),
     db.prepare("SELECT COUNT(*) as count, MAX(created_at) as latest FROM reports WHERE reported_uid = ? AND status != 'dismissed'").bind(uid).first(),
     db.prepare("SELECT COUNT(*) as count FROM blocks WHERE blocked_uid = ?").bind(uid).first(),
-    db.prepare("SELECT COUNT(*) as count, SUM(amount) as total FROM payments WHERE uid = ? AND status = 'completed'").bind(uid).first(),
-    db.prepare("SELECT COUNT(*) as matches, COUNT(CASE WHEN created_at > datetime('now', '-30 days') THEN 1 END) as recent_matches FROM matches WHERE users LIKE ?").bind(`%${uid}%`).first(),
+    db.prepare("SELECT COUNT(*) as count, SUM(amount) as total FROM payments WHERE uid = ? AND status IN ('captured', 'partially_refunded') AND amount > 0").bind(uid).first(),
+    db.prepare("SELECT COUNT(*) as matches, COUNT(CASE WHEN datetime(created_at) > datetime('now', '-30 days') THEN 1 END) as recent_matches FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)").bind(uid).first(),
     db.prepare("SELECT COUNT(*) as count FROM push_devices WHERE uid = ?").bind(uid).first(),
   ]);
 
   const factors: TrustFactor[] = [];
   let identityScore = 0, behavioralScore = 0, socialScore = 0, financialScore = 0, tenureScore = 0, networkScore = 0;
+
+  const parseArrayLen = (value: unknown): number => {
+    if (Array.isArray(value)) return value.length;
+    if (typeof value !== "string" || !value) return 0;
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  };
 
   // Identity (0-200)
   if (profile) {
@@ -242,22 +258,24 @@ async function calculateTrustScore(uid: string): Promise<TrustScore> {
 
     if (profile.premium_status === "active") { identityScore += 30; factors.push({ id: "premium", name: "Premium Subscriber", category: "identity", impact: 30, description: "Active premium subscription", evidence: "payment_history", weight: 0.8 }); }
 
-    if (profile.photos && JSON.parse(profile.photos as string).length >= 3) { identityScore += 20; factors.push({ id: "photos", name: "Multiple Photos", category: "identity", impact: 20, description: "3+ profile photos uploaded", evidence: "photo_count", weight: 0.7 }); }
+    if (parseArrayLen(profile.photos) >= 3) { identityScore += 20; factors.push({ id: "photos", name: "Multiple Photos", category: "identity", impact: 20, description: "3+ profile photos uploaded", evidence: "photo_count", weight: 0.7 }); }
 
     if (profile.bio && (profile.bio as string).length > 50) { identityScore += 15; factors.push({ id: "bio", name: "Detailed Bio", category: "identity", impact: 15, description: "Complete profile bio", evidence: "bio_length", weight: 0.5 }); }
 
-    if (profile.interests && JSON.parse(profile.interests as string).length >= 5) { identityScore += 10; factors.push({ id: "interests", name: "Rich Interests", category: "identity", impact: 10, description: "5+ interests listed", evidence: "interests_count", weight: 0.4 }); }
+    if (parseArrayLen(profile.interests) >= 5) { identityScore += 10; factors.push({ id: "interests", name: "Rich Interests", category: "identity", impact: 10, description: "5+ interests listed", evidence: "interests_count", weight: 0.4 }); }
   }
 
-  // Behavioral (0-200)
+  // Behavioral (0-200) — read canonical profile_stats columns
   if (stats) {
-    if (stats.messages_sent > 100) { behavioralScore += 40; factors.push({ id: "active_messaging", name: "Active Communicator", category: "behavioral", impact: 40, description: "100+ messages sent", evidence: "message_count", weight: 0.8 }); }
-    else if (stats.messages_sent > 10) { behavioralScore += 20; factors.push({ id: "some_messaging", name: "Regular Messaging", category: "behavioral", impact: 20, description: "10+ messages sent", evidence: "message_count", weight: 0.6 }); }
+    const repliesSent = Number(stats.replies_sent ?? stats.messages_sent ?? 0);
+    if (repliesSent > 100) { behavioralScore += 40; factors.push({ id: "active_messaging", name: "Active Communicator", category: "behavioral", impact: 40, description: "100+ replies sent", evidence: "message_count", weight: 0.8 }); }
+    else if (repliesSent > 10) { behavioralScore += 20; factors.push({ id: "some_messaging", name: "Regular Messaging", category: "behavioral", impact: 20, description: "10+ replies sent", evidence: "message_count", weight: 0.6 }); }
 
-    if (stats.login_streak > 30) { behavioralScore += 30; factors.push({ id: "consistent_login", name: "Consistent Activity", category: "behavioral", impact: 30, description: "30+ day login streak", evidence: "login_streak", weight: 0.9 }); }
-    else if (stats.login_streak > 7) { behavioralScore += 15; factors.push({ id: "weekly_login", name: "Weekly Activity", category: "behavioral", impact: 15, description: "7+ day login streak", evidence: "login_streak", weight: 0.7 }); }
+    const retentionRate = Number(stats.retention_rate ?? 0);
+    if (retentionRate >= 0.8 && Number(stats.matches ?? 0) >= 3) { behavioralScore += 30; factors.push({ id: "consistent_retention", name: "Strong Match Retention", category: "behavioral", impact: 30, description: "80%+ matches retained", evidence: "retention_rate", weight: 0.9 }); }
+    else if (retentionRate >= 0.5 && Number(stats.matches ?? 0) >= 1) { behavioralScore += 15; factors.push({ id: "healthy_retention", name: "Healthy Match Retention", category: "behavioral", impact: 15, description: "50%+ matches retained", evidence: "retention_rate", weight: 0.7 }); }
 
-    if (stats.avg_response_time_minutes < 60) { behavioralScore += 25; factors.push({ id: "responsive", name: "Responsive", category: "behavioral", impact: 25, description: "Avg response < 1 hour", evidence: "response_time", weight: 0.7 }); }
+    if (Number(stats.profile_views ?? 0) > 20) { behavioralScore += 25; factors.push({ id: "engaged_profile", name: "Engaged Profile", category: "behavioral", impact: 25, description: "High community visibility", evidence: "profile_views", weight: 0.7 }); }
   }
 
   // Social (0-200)
@@ -745,13 +763,13 @@ async function runThreatDetectionModels(type?: string, targetUids?: string[]): P
   if (candidates.size === 0) {
     const busy = await db.prepare(`
       SELECT sender_uid AS uid FROM messages
-      WHERE created_at >= datetime('now', '-1 hour')
+      WHERE datetime(timestamp) >= datetime('now', '-1 hour')
       GROUP BY sender_uid ORDER BY COUNT(*) DESC LIMIT 50
     `).all<{ uid: string }>().catch(() => ({ results: [] as Array<{ uid: string }> }));
     for (const r of busy.results || []) candidates.add(r.uid);
     const reported = await db.prepare(`
       SELECT reported_uid AS uid FROM reports
-      WHERE created_at >= datetime('now', '-24 hours')
+      WHERE datetime(created_at) >= datetime('now', '-24 hours')
       GROUP BY reported_uid ORDER BY COUNT(*) DESC LIMIT 50
     `).all<{ uid: string }>().catch(() => ({ results: [] as Array<{ uid: string }> }));
     for (const r of reported.results || []) candidates.add(r.uid);
@@ -761,9 +779,9 @@ async function runThreatDetectionModels(type?: string, targetUids?: string[]): P
   const signals: Signal[] = [];
   for (const uid of candidates) {
     const [msg, swp, rep] = await Promise.all([
-      db.prepare("SELECT COUNT(*) AS c FROM messages WHERE sender_uid = ? AND created_at >= datetime('now', '-1 hour')").bind(uid).first<{ c: number }>().catch(() => null),
-      db.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND created_at >= datetime('now', '-1 hour')").bind(uid).first<{ c: number }>().catch(() => null),
-      db.prepare("SELECT COUNT(*) AS c FROM reports WHERE reported_uid = ? AND created_at >= datetime('now', '-24 hours')").bind(uid).first<{ c: number }>().catch(() => null),
+      db.prepare("SELECT COUNT(*) AS c FROM messages WHERE sender_uid = ? AND datetime(timestamp) >= datetime('now', '-1 hour')").bind(uid).first<{ c: number }>().catch(() => null),
+      db.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND datetime(created_at) >= datetime('now', '-1 hour')").bind(uid).first<{ c: number }>().catch(() => null),
+      db.prepare("SELECT COUNT(*) AS c FROM reports WHERE reported_uid = ? AND datetime(created_at) >= datetime('now', '-24 hours')").bind(uid).first<{ c: number }>().catch(() => null),
     ]);
     signals.push({
       uid,
@@ -1116,7 +1134,7 @@ export async function handleSafetyDashboard(c: Ctx): Promise<Response> {
   ] = await Promise.all([
     db.prepare("SELECT COUNT(*) as count FROM safety_incidents WHERE status IN ('open', 'investigating')").all(),
     db.prepare("SELECT COUNT(*) as count FROM safety_incidents WHERE severity = 'critical' AND status IN ('open', 'investigating')").all(),
-    db.prepare("SELECT COUNT(*) as count FROM moderation_actions WHERE created_at > datetime('now', '-24 hours')").all(),
+    db.prepare("SELECT COUNT(*) as count FROM moderation_actions WHERE datetime(created_at) > datetime('now', '-24 hours')").all(),
     db.prepare("SELECT COUNT(*) as count FROM threat_detections WHERE status = 'detected'").all(),
     db.prepare(`
       SELECT
@@ -1136,20 +1154,20 @@ export async function handleSafetyDashboard(c: Ctx): Promise<Response> {
         type,
         COUNT(*) as count
       FROM moderation_actions
-      WHERE created_at > datetime('now', '-7 days')
+      WHERE datetime(created_at) > datetime('now', '-7 days')
       GROUP BY type
     `).all(),
   ]);
 
   return json(c, {
     summary: {
-      openIncidents: Number(openIncidents[0]?.count || 0),
-      criticalIncidents: Number(criticalIncidents[0]?.count || 0),
-      recentActions24h: Number(recentActions[0]?.count || 0),
-      activeThreats: Number(threatDetections[0]?.count || 0),
+      openIncidents: Number((openIncidents.results?.[0] as { count?: number } | undefined)?.count || 0),
+      criticalIncidents: Number((criticalIncidents.results?.[0] as { count?: number } | undefined)?.count || 0),
+      recentActions24h: Number((recentActions.results?.[0] as { count?: number } | undefined)?.count || 0),
+      activeThreats: Number((threatDetections.results?.[0] as { count?: number } | undefined)?.count || 0),
     },
-    trustDistribution: trustDistribution,
-    moderationStats: moderationStats,
+    trustDistribution: trustDistribution.results || [],
+    moderationStats: moderationStats.results || [],
     timestamp: nowIso(),
   });
 }

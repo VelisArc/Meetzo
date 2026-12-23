@@ -223,6 +223,22 @@ class MeetupConciergeRepository @Inject constructor() : BaseRepository() {
 class SafetyRepository @Inject constructor() : BaseRepository() {
     private val api: SafetyApiService = apiClient.safetyApi()
 
+    suspend fun getDatingPause(): Result<DatingPauseDto?> =
+        safeApiCall("Failed to load dating break") { api.getDatingPause() }.map { it.active }
+
+    suspend fun startDatingPause(durationDays: Int, noticeToMatches: Boolean): Result<DatingPauseDto?> =
+        safeApiCall("Failed to start dating break") {
+            api.startDatingPause(DatingPauseStartRequest(durationDays, noticeToMatches))
+        }.map { it.pause }
+
+    suspend fun extendDatingPause(addDays: Int): Result<DatingPauseDto?> =
+        safeApiCall("Failed to extend dating break") {
+            api.extendDatingPause(DatingPauseExtendRequest(addDays))
+        }.map { it.pause }
+
+    suspend fun resumeDatingPause(): Result<Unit> =
+        safeUnitCall("Failed to resume discovery") { api.resumeDatingPause() }
+
     suspend fun getDatePlans(matchId: String? = null): Result<List<DatePlanDto>> =
         safeApiCall("Failed to load date plans") { api.getDatePlans(matchId) }
 
@@ -367,6 +383,28 @@ class SafetyRepository @Inject constructor() : BaseRepository() {
 @Singleton
 class RelationshipRepository @Inject constructor() : BaseRepository() {
     private val api: RelationshipApiService = apiClient.relationshipApi()
+
+    suspend fun getCoupleRelationships(): Result<List<RelationshipCoupleDto>> =
+        safeApiCall("Failed to load couple relationships") { api.getCoupleRelationships() }
+
+    suspend fun getCoupleInvitations(): Result<List<RelationshipCoupleInvitationDto>> =
+        safeApiCall("Failed to load couple invitations") { api.getCoupleInvitations() }.map { it.invitations }
+
+    suspend fun getMatchesForCouples(): Result<List<MatchData>> =
+        safeApiCall("Failed to load matches") { apiClient.matchApi().getMatches() }
+
+    suspend fun requestCoupleRelationship(uidB: String): Result<RelationshipCoupleInvitationActionResponse> =
+        safeApiCall("Failed to send couple invitation") {
+            api.requestCoupleRelationship(RelationshipCoupleInvitationRequest(uidB))
+        }
+
+    suspend fun respondToCoupleInvitation(id: String, response: String): Result<RelationshipCoupleInvitationActionResponse> =
+        safeApiCall("Failed to respond to couple invitation") {
+            api.respondToCoupleInvitation(id, RelationshipCoupleInvitationResponseRequest(response))
+        }
+
+    suspend fun cancelCoupleInvitation(id: String): Result<Unit> =
+        safeUnitCall("Failed to cancel couple invitation") { api.cancelCoupleInvitation(id) }
 
     suspend fun getPrompts(): Result<List<RelationshipPromptDto>> =
         safeApiCall("Failed to load prompts") { api.getRelationshipPrompts() }.map { it.prompts }

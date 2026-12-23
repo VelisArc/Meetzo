@@ -1,5 +1,6 @@
 package online.meetzo.app.ui.screens.ecosystem
 
+import android.content.Intent
 import android.net.Uri
 
 import androidx.compose.foundation.background
@@ -72,17 +73,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.CreateGroupChatRequest
 import online.meetzo.app.networking.apis.GroupChatDto
+import online.meetzo.app.networking.apis.GroupChatCallDto
+import online.meetzo.app.networking.apis.GroupChatLinkDto
+import online.meetzo.app.networking.apis.GroupChatMediaDto
 import online.meetzo.app.networking.apis.GroupChatMemberDto
 import online.meetzo.app.networking.apis.GroupChatMessageDto
 import online.meetzo.app.networking.apis.GroupChatPollDto
@@ -485,10 +492,18 @@ private fun ChatDetail(
     notice: (String?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var detailTab by remember { mutableIntStateOf(0) }
     var messages by remember { mutableStateOf<List<GroupChatMessageDto>>(emptyList()) }
+    var messageFilter by remember { mutableStateOf("all") }
+    var messageQuery by remember { mutableStateOf("") }
+    var toolMessages by remember { mutableStateOf<List<GroupChatMessageDto>>(emptyList()) }
+    var loadingToolMessages by remember { mutableStateOf(false) }
     var members by remember { mutableStateOf<List<GroupChatMemberDto>>(emptyList()) }
     var polls by remember { mutableStateOf<List<GroupChatPollDto>>(emptyList()) }
+    var sharedMedia by remember { mutableStateOf<List<GroupChatMediaDto>>(emptyList()) }
+    var sharedLinks by remember { mutableStateOf<List<GroupChatLinkDto>>(emptyList()) }
+    var loadingSharedMedia by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -518,6 +533,36 @@ private fun ChatDetail(
         }
     }
 
+    fun loadPinnedMessages() {
+        scope.launch {
+            loadingToolMessages = true
+            vm.pinnedMessages(chat.id)
+                .onSuccess {
+                    toolMessages = it
+                    messageFilter = "pinned"
+                }
+                .onFailure { notice(it.message) }
+            loadingToolMessages = false
+        }
+    }
+
+    fun searchMessages() {
+        val query = messageQuery.trim()
+        if (query.isEmpty()) return
+        scope.launch {
+            loadingToolMessages = true
+            vm.searchMessages(chat.id, query.take(200))
+                .onSuccess {
+                    toolMessages = it
+                    messageFilter = "search"
+                }
+                .onFailure { notice(it.message) }
+            loadingToolMessages = false
+        }
+    }
+
+    val visibleMessages = if (messageFilter == "all") messages else toolMessages
+
     LaunchedEffect(chat.id) {
         refresh()
         loadMessages(true)
@@ -530,6 +575,12 @@ private fun ChatDetail(
         }
         if (detailTab == 2) {
             vm.polls(chat.id).onSuccess { polls = it }.onFailure { notice(it.message) }
+        }
+        if (detailTab == 3) {
+            loadingSharedMedia = true
+            vm.media(chat.id).onSuccess { sharedMedia = it }.onFailure { notice(it.message) }
+            vm.links(chat.id).onSuccess { sharedLinks = it }.onFailure { notice(it.message) }
+            loadingSharedMedia = false
         }
     }
 
@@ -616,20 +667,57 @@ private fun ChatDetail(
             Tab(selected = detailTab == 0, onClick = { detailTab = 0 }, text = { Text("Chat") })
             Tab(selected = detailTab == 1, onClick = { detailTab = 1 }, text = { Text("Members") })
             Tab(selected = detailTab == 2, onClick = { detailTab = 2 }, text = { Text("Polls") })
+            Tab(selected = detailTab == 3, onClick = { detailTab = 3 }, text = { Text("Media") })
+            Tab(selected = detailTab == 4, onClick = { detailTab = 4 }, text = { Text("Calls") })
         }
 
         when (detailTab) {
             0 -> {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    OutlinedTextField(
+                        value = messageQuery,
+                        onValueChange = { messageQuery = it.take(200) },
+                        placeholder = { Text("Search messages") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { searchMessages() }, enabled = messageQuery.isNotBlank() && !loadingToolMessages) {
+                        if (loadingToolMessages && messageFilter == "search") {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Search, "Search messages")
+                        }
+                    }
+                    TextButton(onClick = { loadPinnedMessages() }, enabled = !loadingToolMessages) {
+                        Text(if (loadingToolMessages && messageFilter == "pinned") "Loading" else "Pinned")
+                    }
+                    if (messageFilter != "all") {
+                        TextButton(onClick = { messageFilter = "all"; toolMessages = emptyList() }) {
+                            Text("All")
+                        }
+                    }
+                }
                 Box(Modifier.weight(1f)) {
-                    if (loading) {
+                    if (loading || loadingToolMessages) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    } else if (messages.isEmpty()) {
+                    } else if (visibleMessages.isEmpty()) {
                         Column(
                             Modifier.fillMaxSize().padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text("No messages yet. Say hello!", fontSize = 14.sp)
+                            Text(
+                                when (messageFilter) {
+                                    "search" -> "No matching messages found."
+                                    "pinned" -> "No pinned messages."
+                                    else -> "No messages yet. Say hello!"
+                                },
+                                fontSize = 14.sp
+                            )
                         }
                     } else {
                         LazyColumn(
@@ -637,7 +725,7 @@ private fun ChatDetail(
                             contentPadding = PaddingValues(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(messages, key = { it.id }) { message ->
+                            items(visibleMessages, key = { it.id }) { message ->
                                 MessageRow(
                                     message = message,
                                     mine = message.senderUid == currentUid,
@@ -645,21 +733,21 @@ private fun ChatDetail(
                                     onReact = { emoji ->
                                         scope.launch {
                                             vm.react(chat.id, message.id, emoji)
-                                                .onSuccess { loadMessages() }
+                                                .onSuccess { loadMessages(); if (messageFilter == "pinned") loadPinnedMessages(); if (messageFilter == "search") searchMessages() }
                                                 .onFailure { notice(it.message) }
                                         }
                                     },
                                     onPin = {
                                         scope.launch {
                                             vm.pinMessage(chat.id, message.id, !message.isPinned)
-                                                .onSuccess { loadMessages() }
+                                                .onSuccess { loadMessages(); if (messageFilter == "pinned") loadPinnedMessages(); if (messageFilter == "search") searchMessages() }
                                                 .onFailure { notice(it.message) }
                                         }
                                     },
                                     onDelete = {
                                         scope.launch {
                                             vm.deleteMessage(chat.id, message.id)
-                                                .onSuccess { loadMessages(); refresh() }
+                                                .onSuccess { loadMessages(); refresh(); if (messageFilter == "pinned") loadPinnedMessages(); if (messageFilter == "search") searchMessages() }
                                                 .onFailure { notice(it.message) }
                                         }
                                     }
@@ -756,6 +844,29 @@ private fun ChatDetail(
                     }
                 }
             )
+
+            3 -> SharedMediaTab(
+                media = sharedMedia,
+                links = sharedLinks,
+                loading = loadingSharedMedia,
+                onOpenLink = { url ->
+                    val uri = runCatching { Uri.parse(url.trim()) }.getOrNull()
+                    val scheme = uri?.scheme?.lowercase(Locale.US)
+                    if (uri != null && (scheme == "https" || scheme == "http")) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                            .onFailure { notice("This link could not be opened.") }
+                    } else {
+                        notice("Only web links can be opened.")
+                    }
+                }
+            )
+
+            4 -> GroupCallsTab(
+                chat = chat,
+                currentUid = currentUid,
+                vm = vm,
+                notice = notice
+            )
         }
     }
 
@@ -839,6 +950,290 @@ private fun ChatDetail(
                 TextButton(enabled = !inviting, onClick = { showInviteDialog = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun GroupCallsTab(
+    chat: GroupChatDto,
+    currentUid: String,
+    vm: GroupChatsViewModel,
+    notice: (String?) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var calls by remember(chat.id) { mutableStateOf<List<GroupChatCallDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var title by remember { mutableStateOf("") }
+    var callType by remember { mutableStateOf("voice") }
+    var creating by remember { mutableStateOf(false) }
+    var busyCallId by remember { mutableStateOf<String?>(null) }
+    var joinedCallId by remember { mutableStateOf<String?>(null) }
+    var joinedIceCount by remember { mutableIntStateOf(0) }
+    var joinedRelay by remember { mutableStateOf(false) }
+
+    fun loadCalls() {
+        scope.launch {
+            vm.calls(chat.id)
+                .onSuccess { calls = it }
+                .onFailure { notice(it.message) }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(chat.id) { loadCalls() }
+
+    fun schedule() {
+        if (creating) return
+        scope.launch {
+            creating = true
+            vm.scheduleCall(chat.id, callType, title.trim().ifBlank { null })
+                .onSuccess {
+                    title = ""
+                    notice("Group call scheduled.")
+                    loadCalls()
+                }
+                .onFailure { notice(it.message) }
+            creating = false
+        }
+    }
+
+    fun join(call: GroupChatCallDto) {
+        if (busyCallId != null) return
+        scope.launch {
+            busyCallId = call.id
+            vm.joinCall(chat.id, call.id)
+                .onSuccess { result ->
+                    joinedCallId = call.id
+                    joinedIceCount = result.iceServers.iceServers.size
+                    joinedRelay = result.iceServers.relayAvailable
+                    notice("Joined group call session; ${result.iceServers.iceServers.size} ICE servers ready.")
+                    loadCalls()
+                }
+                .onFailure { notice(it.message) }
+            busyCallId = null
+        }
+    }
+
+    fun leave(call: GroupChatCallDto) {
+        if (busyCallId != null) return
+        scope.launch {
+            busyCallId = call.id
+            vm.leaveCall(chat.id, call.id)
+                .onSuccess {
+                    if (joinedCallId == call.id) joinedCallId = null
+                    notice("You left the group call session.")
+                    loadCalls()
+                }
+                .onFailure { notice(it.message) }
+            busyCallId = null
+        }
+    }
+
+    fun end(call: GroupChatCallDto) {
+        if (busyCallId != null) return
+        scope.launch {
+            busyCallId = call.id
+            vm.endCall(chat.id, call.id)
+                .onSuccess {
+                    if (joinedCallId == call.id) joinedCallId = null
+                    notice("Group call ended.")
+                    loadCalls()
+                }
+                .onFailure { notice(it.message) }
+            busyCallId = null
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (chat.settings.allowVoice != false) {
+            Column(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(100) },
+                    label = { Text("Call title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(selected = callType == "voice", onClick = { callType = "voice" }, label = { Text("Voice") })
+                    FilterChip(selected = callType == "video", onClick = { callType = "video" }, label = { Text("Video") })
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { schedule() }, enabled = !creating) {
+                        Text(if (creating) "Scheduling…" else "Schedule")
+                    }
+                }
+            }
+        }
+
+        if (joinedCallId != null) {
+            Text(
+                text = "Joined call session · $joinedIceCount ICE servers${if (joinedRelay) " · TURN relay available" else ""}",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 12.sp
+            )
+        }
+
+        when {
+            loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            calls.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text("No group calls scheduled.", fontSize = 14.sp)
+            }
+            else -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(calls, key = { it.id }) { call ->
+                    val ended = call.status == "ended" || call.status == "cancelled"
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(
+                                    if (call.callType == "video") Icons.Filled.Forum else Icons.Filled.Group,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(call.title?.takeIf { it.isNotBlank() } ?: "Group ${call.callType} call", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${call.hostName ?: "Group member"} · ${call.participantCount} participants · ${gcTime(call.scheduledAt ?: call.createdAt)}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(call.status.replaceFirstChar { it.uppercase() }, fontSize = 11.sp)
+                            }
+                            if (!ended) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (joinedCallId == call.id) {
+                                        OutlinedButton(onClick = { leave(call) }, enabled = busyCallId == null) { Text("Leave") }
+                                    } else {
+                                        Button(onClick = { join(call) }, enabled = busyCallId == null) { Text("Join") }
+                                    }
+                                    if (call.hostUid == currentUid || chat.canModerate) {
+                                        OutlinedButton(onClick = { end(call) }, enabled = busyCallId == null) { Text("End") }
+                                    }
+                                    if (busyCallId == call.id) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharedMediaTab(
+    media: List<GroupChatMediaDto>,
+    links: List<GroupChatLinkDto>,
+    loading: Boolean,
+    onOpenLink: (String) -> Unit
+) {
+    if (loading) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    if (media.isEmpty() && links.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text("No photos, files, or links shared yet.", fontSize = 14.sp)
+        }
+        return
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (media.isNotEmpty()) {
+            item {
+                Text("Shared media", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            items(media, key = { "media-${it.id}" }) { item ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenLink(item.mediaUrl) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (item.mediaType == "image") {
+                            AsyncImage(
+                                model = item.mediaThumbnailUrl ?: item.mediaUrl,
+                                contentDescription = "Shared image",
+                                modifier = Modifier.size(72.dp),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Surface(
+                                modifier = Modifier.size(72.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(item.mediaType.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(item.mediaType.replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Medium)
+                            Text(
+                                item.senderName ?: "Group member",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (links.isNotEmpty()) {
+            item {
+                Text("Shared links", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            items(links, key = { "link-${it.id}" }) { link ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenLink(link.url) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text(
+                            link.title?.takeIf { it.isNotBlank() } ?: link.url,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        link.description?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(
+                            link.domain ?: link.senderName ?: "Group member",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

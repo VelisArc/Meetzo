@@ -1,4 +1,8 @@
 import { build } from "esbuild";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectDir = path.dirname(fileURLToPath(import.meta.url));
 
 const external = [
   "better-sqlite3",
@@ -13,12 +17,13 @@ const external = [
 ];
 
 const common = {
+  absWorkingDir: projectDir,
   bundle: true,
   platform: "node",
   target: "node22",
   format: "esm",
   sourcemap: true,
-  tsconfig: "tsconfig.json",
+  tsconfig: path.join(projectDir, "tsconfig.json"),
   external,
   logLevel: "info",
   banner: {
@@ -26,5 +31,13 @@ const common = {
   },
 };
 
-await build({ ...common, entryPoints: ["src/index.ts"], outfile: "dist/index.mjs" });
-await build({ ...common, entryPoints: ["scripts/migrate.ts"], outfile: "dist/migrate.mjs" });
+await build({
+  ...common,
+  entryPoints: [path.join(projectDir, "src", "index.ts")],
+  outfile: path.join(projectDir, "dist", "index.mjs"),
+});
+await build({
+  ...common,
+  entryPoints: [path.join(projectDir, "scripts", "migrate.ts")],
+  outfile: path.join(projectDir, "dist", "migrate.mjs"),
+});

@@ -856,7 +856,7 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
         const windowed = await getDB().prepare(`
           SELECT s.uid, s.level, s.total_xp, p.full_name, p.photos, p.verified
           FROM user_streaks s JOIN profiles p ON p.uid = s.uid
-          WHERE s.updated_at >= datetime('now', ?)
+          WHERE datetime(s.updated_at) >= datetime('now', ?)
             AND p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
           ORDER BY s.total_xp DESC, s.level DESC, s.uid ASC
           LIMIT 100

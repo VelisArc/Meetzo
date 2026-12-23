@@ -84,9 +84,9 @@ const nextConfig: NextConfig = {
   eslint: { ignoreDuringBuilds: true },
   experimental: {
     globalNotFound: true,
-    // 408 static pages (20 locales × 20 routes); uncapped build workers
-    // exhaust Windows commit memory and kill the prerender worker. One
-    // worker is slower but survives 8 GB machines with other apps open.
+    // Static export expands many routes across 20 locales; uncapped workers
+    // exhaust Windows commit memory and kill the prerender worker. One worker
+    // is slower but survives 8 GB machines with other apps open.
     cpus: 1,
     webpackMemoryOptimizations: true,
     // Run webpack in the main process: the build worker is the process that

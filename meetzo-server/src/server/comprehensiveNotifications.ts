@@ -890,7 +890,7 @@ async function getNotificationAnalytics(c: Ctx): Promise<Response> {
         SUM(CASE WHEN json_extract(channel_status, '$."' || channel || '".status') = 'delivered' THEN 1 ELSE 0 END) as delivered,
         SUM(CASE WHEN json_extract(channel_status, '$."' || channel || '".status') = 'opened' THEN 1 ELSE 0 END) as opened,
         SUM(CASE WHEN json_extract(channel_status, '$."' || channel || '".status') = 'clicked' THEN 1 ELSE 0 END) as clicked
-      FROM notifications, json_each(channels) 
+      FROM notifications, json_each(CASE WHEN json_valid(channels) THEN channels ELSE '[]' END)
       WHERE uid = ? AND date(created_at) >= ? AND date(created_at) <= ?
       GROUP BY channel
     `).bind(targetUid, startDate, endDate).all(),

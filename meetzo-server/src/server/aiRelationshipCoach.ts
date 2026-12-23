@@ -894,10 +894,10 @@ async function calculateActivityCompatibility(uid: string, matchUid: string): Pr
   
   const [activityA, activityB] = await Promise.all([
     db.prepare(`
-      SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND created_at > datetime('now', '-14 days')
+      SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND datetime(created_at) > datetime('now', '-14 days')
     `).bind(uid).first<{ count: number }>(),
     db.prepare(`
-      SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND created_at > datetime('now', '-14 days')
+      SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND datetime(created_at) > datetime('now', '-14 days')
     `).bind(matchUid).first<{ count: number }>(),
   ]);
 

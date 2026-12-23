@@ -5,6 +5,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.repository.AuthRepository
@@ -35,6 +37,16 @@ class SettingsViewModel @Inject constructor(
     private val _authSessions = MutableLiveData<AuthSessionsResponse?>()
     val authSessions: LiveData<AuthSessionsResponse?> = _authSessions
 
+    private val _securityEvents = MutableLiveData<List<SecurityEventDto>>(emptyList())
+    val securityEvents: LiveData<List<SecurityEventDto>> = _securityEvents
+
+    private val _securityEventsError = MutableLiveData<String?>(null)
+    val securityEventsError: LiveData<String?> = _securityEventsError
+
+    private val _passwordStrength = MutableLiveData<PasswordStrengthResponse?>(null)
+    val passwordStrength: LiveData<PasswordStrengthResponse?> = _passwordStrength
+    private var passwordStrengthJob: Job? = null
+
     private val _pushDevices = MutableLiveData<List<PushDeviceDto>>(emptyList())
     val pushDevices: LiveData<List<PushDeviceDto>> = _pushDevices
 
@@ -57,6 +69,15 @@ class SettingsViewModel @Inject constructor(
             userRepo.loadBlockedUsers()
             settingsRepo.getPrivacyControlCenter().onSuccess { _privacyCenter.postValue(it) }
             settingsRepo.getAuthSessions().onSuccess { _authSessions.postValue(it) }
+            settingsRepo.getSecurityEvents()
+                .onSuccess {
+                    _securityEvents.postValue(it)
+                    _securityEventsError.postValue(null)
+                }
+                .onFailure {
+                    _securityEvents.postValue(emptyList())
+                    _securityEventsError.postValue(it.message ?: "Failed to load account security activity")
+                }
             notificationsRepo.getPushDevices().onSuccess { _pushDevices.postValue(it) }
             _isLoading.value = false
         }
@@ -117,6 +138,28 @@ class SettingsViewModel @Inject constructor(
 
     fun changePassword(currentPassword: String?, newPassword: String) = save("Password updated") {
         authRepo.changePassword(currentPassword, newPassword)
+    }
+
+    fun assessPasswordStrength(password: String) {
+        passwordStrengthJob?.cancel()
+        if (password.isEmpty() || password.length > 256) {
+            _passwordStrength.value = null
+            return
+        }
+        _passwordStrength.value = null
+        passwordStrengthJob = viewModelScope.launch {
+            delay(350)
+            authRepo.assessPasswordStrength(password).onSuccess {
+                _passwordStrength.postValue(it)
+            }.onFailure {
+                _passwordStrength.postValue(null)
+            }
+        }
+    }
+
+    fun clearPasswordStrength() {
+        passwordStrengthJob?.cancel()
+        _passwordStrength.value = null
     }
 
     fun unblockUser(uid: String) = save("User unblocked") {

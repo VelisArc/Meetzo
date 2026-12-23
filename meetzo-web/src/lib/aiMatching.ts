@@ -217,10 +217,16 @@ export async function refreshEmbedding(): Promise<{ embedding: number[] }> {
 /**
  * Check if embedding needs refresh
  */
-export async function checkEmbeddingFreshness(_maxAgeHours: number = 24): Promise<{ needsRefresh: boolean; ageHours: number }> {
-  // This would check the embedding timestamp from the server
-  // For now, return a mock implementation
-  return { needsRefresh: false, ageHours: 0 };
+export async function checkEmbeddingFreshness(maxAgeHours: number = 24): Promise<{ needsRefresh: boolean; ageHours: number | null; version?: number | null; modelVersion?: string | null; updatedAt?: string | null }> {
+  const safeHours = Number.isFinite(maxAgeHours) ? Math.max(1, Math.min(720, Math.round(maxAgeHours))) : 24;
+  const url = getApiUrl(`/api/ai/embeddings/status?maxAgeHours=${encodeURIComponent(String(safeHours))}`);
+  const response = await fetch(url, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  if (!response.ok) throw new Error(`Failed to check embedding freshness: ${response.status}`);
+  return response.json();
 }
 
 // ============================================================================

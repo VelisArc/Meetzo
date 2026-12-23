@@ -6,7 +6,7 @@ import { getAdminRole } from "./adminAccess.js";
 import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { sendTransactionalEmail } from "./mailer.js";
 import { notifyMessageRetentionChanged, revokeLiveSessions } from "./chat.js";
-import { countryFromLocation, nowIso } from "../shared/common.js";
+import { countryFromLocation, nowIso, parseJsonArray } from "../shared/common.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { createNotification } from "./notifications.js";
 import { getLoyaltyStatus, getLoyaltyTransactions, processDailyLogin, claimAchievementBonus, processAnniversaryGift } from "./loyaltyProgram.js";
@@ -885,7 +885,7 @@ async function handleExperiments(c: Ctx): Promise<Response> {
         (SELECT COUNT(*) FROM experiment_events x WHERE x.experiment_id=e.id AND x.event_key=e.primary_metric) AS primary_events
         FROM platform_experiments e ORDER BY e.created_at DESC LIMIT 100`).all<Record<string, unknown>>(),
       getDB().prepare(`SELECT experiment_id,variant,event_key,COUNT(*) AS count FROM experiment_events
-        WHERE experiment_id IS NOT NULL AND created_at>=datetime('now','-30 days') GROUP BY experiment_id,variant,event_key ORDER BY experiment_id,event_key,variant`).all<Record<string, unknown>>(),
+        WHERE experiment_id IS NOT NULL AND datetime(created_at) >= datetime('now','-30 days') GROUP BY experiment_id,variant,event_key ORDER BY experiment_id,event_key,variant`).all<Record<string, unknown>>(),
     ]);
     return json(c, { experiments: experiments.results || [], metrics30d: metrics.results || [] });
   }
@@ -918,12 +918,12 @@ async function handleAdminTrust(c: Ctx): Promise<Response> {
       db.prepare("SELECT id,reporter_uid,reported_uid,reason,details,status,created_at FROM reports WHERE status='open' ORDER BY created_at LIMIT 100").all<Record<string, unknown>>(),
       db.prepare("SELECT id,uid,reason,status,created_at FROM appeals WHERE status='open' ORDER BY created_at LIMIT 100").all<Record<string, unknown>>(),
       db.prepare("SELECT id,uid,category,subject,status,priority,updated_at FROM support_tickets WHERE status IN ('open','waiting_support') ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,updated_at LIMIT 100").all<Record<string, unknown>>(),
-      db.prepare(`SELECT (SELECT COUNT(*) FROM reports WHERE created_at>=datetime('now','-30 days')) AS reports_30d,
-        (SELECT COUNT(*) FROM reports WHERE status='dismissed' AND resolved_at>=datetime('now','-30 days')) AS dismissed_30d,
-        (SELECT COUNT(*) FROM appeals WHERE created_at>=datetime('now','-30 days')) AS appeals_30d,
+      db.prepare(`SELECT (SELECT COUNT(*) FROM reports WHERE datetime(created_at) >= datetime('now','-30 days')) AS reports_30d,
+        (SELECT COUNT(*) FROM reports WHERE status='dismissed' AND datetime(resolved_at) >= datetime('now','-30 days')) AS dismissed_30d,
+        (SELECT COUNT(*) FROM appeals WHERE datetime(created_at) >= datetime('now','-30 days')) AS appeals_30d,
         (SELECT COUNT(*) FROM appeals WHERE status!='open' AND resolved_at IS NOT NULL AND julianday(resolved_at)-julianday(created_at)<=3) AS appeals_sla_72h,
-        (SELECT COUNT(*) FROM community_events WHERE starts_at>=datetime('now','-30 days')) AS events_30d,
-        (SELECT COUNT(*) FROM speed_date_votes WHERE created_at>=datetime('now','-30 days')) AS speed_votes_30d`).first<Record<string, number>>(),
+        (SELECT COUNT(*) FROM community_events WHERE datetime(starts_at) >= datetime('now','-30 days')) AS events_30d,
+        (SELECT COUNT(*) FROM speed_date_votes WHERE datetime(created_at) >= datetime('now','-30 days')) AS speed_votes_30d`).first<Record<string, number>>(),
       db.prepare("SELECT id,worker,started_at,finished_at,status,processed,error_code FROM ecosystem_job_runs ORDER BY started_at DESC LIMIT 25").all<Record<string, unknown>>(),
       db.prepare("SELECT id,actor_uid,action,target_type,target_id,reason,created_at FROM moderation_audit ORDER BY created_at DESC LIMIT 50").all<Record<string, unknown>>(),
       db.prepare(`SELECT v.id,v.uid,v.kind,v.status,v.created_at,p.full_name FROM profile_verification_requests v
@@ -1633,7 +1633,7 @@ async function generateMoodInsight(uid: string, currentCheckin: { mood?: string;
 
   const recent = await db.prepare(`
     SELECT mood, intensity, created_at FROM mood_checkins 
-    WHERE uid = ? AND category = ? AND created_at > datetime('now', '-7 days')
+    WHERE uid = ? AND category = ? AND datetime(created_at) > datetime('now', '-7 days')
     ORDER BY created_at ASC
   `).bind(uid, category).all<Record<string, unknown>>();
 
@@ -1717,7 +1717,7 @@ async function handleMoodAnalytics(c: Ctx): Promise<Response> {
   const streakResult = await db.prepare(`
     SELECT COUNT(*) as streak FROM (
       SELECT DATE(created_at) as day FROM mood_checkins 
-      WHERE uid = ? AND created_at > datetime('now', '-7 days')
+      WHERE uid = ? AND datetime(created_at) > datetime('now', '-7 days')
       GROUP BY day HAVING COUNT(*) >= 1
       ORDER BY day DESC LIMIT 7
     )
@@ -1824,7 +1824,7 @@ async function getCircleMembers(c: Ctx): Promise<Response> {
   const result = await db.prepare(`
     SELECT cm.circle_id, cm.uid, cm.role, cm.status, cm.joined_at, cm.updated_at, cm.notifications_enabled,
            p.full_name, p.age, p.bio, p.interests, p.photos, p.verified, p.plan_tier,
-           CASE WHEN p.last_seen_at >= datetime('now', '-5 minutes') THEN 1 ELSE 0 END AS online
+           CASE WHEN datetime(p.last_seen_at) >= datetime('now', '-5 minutes') THEN 1 ELSE 0 END AS online
     FROM circle_members cm
     LEFT JOIN profiles p ON cm.uid = p.uid
     WHERE cm.circle_id = ? AND cm.status = 'active'
@@ -1837,7 +1837,7 @@ async function getCircleMembers(c: Ctx): Promise<Response> {
     circleId: row.circle_id as string, uid: row.uid as string, role: row.role as string, status: row.status as string,
     joinedAt: row.joined_at as string, notificationsEnabled: Boolean(row.notifications_enabled),
     profile: { fullName: row.full_name as string, age: row.age as number | null, bio: row.bio as string,
-               interests: JSON.parse(row.interests as string || "[]"), photos: JSON.parse(row.photos as string || "[]"),
+               interests: parseJsonArray(row.interests as string | null), photos: parseJsonArray(row.photos as string | null),
                verified: row.verified as string, planTier: row.plan_tier as string },
   }));
 

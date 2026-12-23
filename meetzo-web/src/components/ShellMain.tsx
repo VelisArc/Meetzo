@@ -16,12 +16,12 @@ export default function ShellMain({ children }: { children: React.ReactNode }) {
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   if (isAdmin) {
     return (
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+      <div key={pathname} className="admin-fade relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
     );
   }
   return (
     <main className="relative flex min-h-0 flex-1 flex-col pt-16 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div key={pathname} className="page-enter flex min-h-0 flex-1 flex-col overflow-y-auto">
         <AnnouncementBanner />
         {children}
       </div>

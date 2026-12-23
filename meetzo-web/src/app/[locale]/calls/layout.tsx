@@ -7,10 +7,11 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "calls" });
+  const nav = await getTranslations({ locale, namespace: "nav" });
+  const calls = await getTranslations({ locale, namespace: "calls" });
   return {
-    title: `${t("title")} | Meetzo`,
-    description: t("description"),
+    title: nav("calls"),
+    description: calls("description"),
   };
 }
 

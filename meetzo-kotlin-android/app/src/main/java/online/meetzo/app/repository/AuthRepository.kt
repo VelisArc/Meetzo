@@ -270,6 +270,11 @@ class AuthRepository @Inject constructor() : BaseRepository() {
             body.refreshToken?.let { secureStorage.setRefreshToken(it) }
         }
 
+    suspend fun assessPasswordStrength(password: String): Result<PasswordStrengthResponse> =
+        safeApiCall("Failed to assess password strength") {
+            authApi.assessPasswordStrength(PasswordStrengthRequest(password = password))
+        }
+
     suspend fun signInWithGoogle(idToken: String): Result<Unit> =
         executeAuthResponseCall("Google sign-in failed") {
             authApi.googleNativeSignIn(GoogleSignInRequest(idToken = idToken))

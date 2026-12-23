@@ -75,10 +75,10 @@ async function loadUserSignals(uid: string): Promise<UserSignals> {
   const accountAgeDays = daysSince(profile?.created_at) ?? 0;
 
   const swipesOut = await db.prepare(
-    "SELECT COUNT(*) AS n FROM swipes WHERE swiper_uid = ? AND created_at >= datetime('now', '-30 days')",
+    "SELECT COUNT(*) AS n FROM swipes WHERE swiper_uid = ? AND datetime(created_at) >= datetime('now', '-30 days')",
   ).bind(uid).first<{ n: number }>();
   const swipesIn = await db.prepare(
-    "SELECT COUNT(*) AS n FROM swipes WHERE target_uid = ? AND created_at >= datetime('now', '-30 days')",
+    "SELECT COUNT(*) AS n FROM swipes WHERE target_uid = ? AND datetime(created_at) >= datetime('now', '-30 days')",
   ).bind(uid).first<{ n: number }>();
   const matches = await db.prepare(
     "SELECT COUNT(*) AS n FROM matches WHERE EXISTS (SELECT 1 FROM json_each(matches.users) WHERE value = ?)",
@@ -230,13 +230,13 @@ export function registerPredictiveAnalyticsRoutes(app: {
 
     const db = getDB();
     const recent = await db.prepare(
-      "SELECT * FROM revenue_forecasts WHERE period = ? AND computed_at >= datetime('now', '-1 day') ORDER BY computed_at DESC LIMIT 1",
+      "SELECT * FROM revenue_forecasts WHERE period = ? AND datetime(computed_at) >= datetime('now', '-1 day') ORDER BY computed_at DESC LIMIT 1",
     ).bind(period).first();
     if (!recent) {
       // Compute from real payment receipts: trailing buckets per period,
       // forecast = average of the last three completed buckets.
       const payments = await db.prepare(
-        "SELECT amount, created_at FROM payments WHERE amount > 0 AND status NOT IN ('pending', 'failed', 'created', 'attempted') AND created_at >= datetime('now', '-400 days') ORDER BY created_at ASC LIMIT 10000",
+        "SELECT amount, created_at FROM payments WHERE amount > 0 AND status NOT IN ('pending', 'failed', 'created', 'attempted') AND datetime(created_at) >= datetime('now', '-400 days') ORDER BY created_at ASC LIMIT 10000",
       ).all<{ amount: number; created_at: string }>();
 
       const bucketStart = (date: Date): string => {
@@ -305,7 +305,7 @@ export function registerPredictiveAnalyticsRoutes(app: {
     const predictedSessionLength = Math.min(45, 5 + Math.round(activity30d / 20) * 5 + s.matchesCount * 2);
 
     const hourRows = await getDB().prepare(
-      "SELECT CAST(strftime('%H', created_at) AS INTEGER) AS hour, COUNT(*) AS n FROM swipes WHERE swiper_uid = ? AND created_at >= datetime('now', '-30 days') GROUP BY hour ORDER BY n DESC LIMIT 3",
+      "SELECT CAST(strftime('%H', created_at) AS INTEGER) AS hour, COUNT(*) AS n FROM swipes WHERE swiper_uid = ? AND datetime(created_at) >= datetime('now', '-30 days') GROUP BY hour ORDER BY n DESC LIMIT 3",
     ).bind(uid).all<{ hour: number; n: number }>();
     const optimalTimes = (hourRows.results || []).map((r) => ({ hour_utc: Number(r.hour), swipes_30d: Number(r.n) }));
 
@@ -408,7 +408,7 @@ export function registerPredictiveAnalyticsRoutes(app: {
     const confidence = totalAssignments > 0 ? Math.min(0.95, totalAssignments / (totalAssignments + 100)) : 0;
     const requiredSampleSize = Math.max(0, TARGET_SAMPLE - totalAssignments);
     const velocityRow = await db.prepare(
-      "SELECT COUNT(*) AS n FROM ab_test_assignments WHERE test_id = ? AND assigned_at >= datetime('now', '-7 days')",
+      "SELECT COUNT(*) AS n FROM ab_test_assignments WHERE test_id = ? AND datetime(assigned_at) >= datetime('now', '-7 days')",
     ).bind(experimentId).first<{ n: number }>();
     const perDay = Number(velocityRow?.n ?? 0) / 7;
     const estimatedDurationDays = perDay > 0 ? Math.max(1, Math.ceil(requiredSampleSize / perDay)) : 30;

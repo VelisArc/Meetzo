@@ -46,6 +46,7 @@ import {
   getCallSession,
   sendCallSignal,
   getPendingSignals,
+  acknowledgeCallSignals,
   joinCall,
   leaveCall,
   updateCallState,
@@ -94,6 +95,7 @@ const STATUS_COLORS = {
 
 export default function CallsClient() {
   const t = useTranslations("calls");
+  const tn = useTranslations("nav");
   const router = useRouter();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<"active" | "scheduled" | "history">("active");
@@ -109,6 +111,8 @@ export default function CallsClient() {
   const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(new Map());
   const [callState, setCallState] = useState({ muted: false, videoEnabled: true, screenSharing: false, recording: false });
   const signalPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const signalPollInFlightRef = useRef(false);
+  const handledSignalIdsRef = useRef(new Set<string>());
   // Real WebRTC mesh state (previously this page only logged signals and
   // never created a peer connection, so remote media could never flow).
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
@@ -256,15 +260,15 @@ export default function CallsClient() {
     startSignalPolling(call.id);
   };
 
-  const handleSignal = useCallback((signal: CallSignal) => {
+  const handleSignal = useCallback(async (signal: CallSignal): Promise<boolean> => {
     const callId = activeCallIdRef.current;
-    if (!callId || signal.fromUid === user?.uid) return;
+    if (!callId || signal.fromUid === user?.uid) return true;
     let payload: { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } = {};
-    try { payload = JSON.parse(signal.payloadJson || "{}"); } catch { return; }
+    try { payload = JSON.parse(signal.payloadJson || "{}"); } catch { return true; }
 
-    void (async () => {
-      try {
-        if (signal.signalType === "offer" && payload.sdp) {
+    try {
+        if (signal.signalType === "offer") {
+          if (!payload.sdp) return true;
           const pc = createPeerConnection(callId, signal.fromUid);
           if (pc.signalingState !== "stable") {
             await pc.setLocalDescription({ type: "rollback" }).catch(() => undefined);
@@ -274,13 +278,14 @@ export default function CallsClient() {
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await sendCallSignal(callId, signal.fromUid, "answer", { sdp: pc.localDescription });
-        } else if (signal.signalType === "answer" && payload.sdp) {
+        } else if (signal.signalType === "answer") {
+          if (!payload.sdp) return true;
           const pc = peersRef.current.get(signal.fromUid);
-          if (pc) {
-            await pc.setRemoteDescription(payload.sdp);
-            await drainPendingCandidates(signal.fromUid);
-          }
-        } else if (signal.signalType === "ice-candidate" && payload.candidate) {
+          if (!pc) return false;
+          await pc.setRemoteDescription(payload.sdp);
+          await drainPendingCandidates(signal.fromUid);
+        } else if (signal.signalType === "ice-candidate") {
+          if (!payload.candidate) return true;
           const pc = peersRef.current.get(signal.fromUid);
           if (pc && pc.remoteDescription) {
             await pc.addIceCandidate(payload.candidate).catch(() => undefined);
@@ -290,10 +295,11 @@ export default function CallsClient() {
             pendingCandidatesRef.current.set(signal.fromUid, queued);
           }
         }
-      } catch (error) {
-        console.error("Failed to handle WebRTC signal:", error);
-      }
-    })();
+        return true;
+    } catch (error) {
+      console.error("Failed to handle WebRTC signal:", error);
+      return false;
+    }
   }, [createPeerConnection, drainPendingCandidates, user?.uid]);
 
   const stopSignalPolling = useCallback(() => {
@@ -305,14 +311,27 @@ export default function CallsClient() {
 
   const startSignalPolling = useCallback((callId: string) => {
     stopSignalPolling();
+    handledSignalIdsRef.current.clear();
     signalPollingRef.current = setInterval(async () => {
+      if (signalPollInFlightRef.current) return;
+      signalPollInFlightRef.current = true;
       try {
         const signals = await getPendingSignals(callId);
+        const acknowledgedIds: string[] = [];
         for (const signal of signals) {
-          handleSignal(signal);
+          if (handledSignalIdsRef.current.has(signal.id) || await handleSignal(signal)) {
+            handledSignalIdsRef.current.add(signal.id);
+            acknowledgedIds.push(signal.id);
+          }
+        }
+        if (acknowledgedIds.length) {
+          await acknowledgeCallSignals(callId, acknowledgedIds);
+          for (const id of acknowledgedIds) handledSignalIdsRef.current.delete(id);
         }
       } catch (error) {
         console.error("Signal polling error:", error);
+      } finally {
+        signalPollInFlightRef.current = false;
       }
     }, 1000);
   }, [stopSignalPolling, handleSignal]);
@@ -474,7 +493,7 @@ export default function CallsClient() {
         <div className="p-4 border-b border-gray-200">
           <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
             <Video className="w-6 h-6 text-primary" />
-            {t("title")}
+            {tn("calls")}
           </h1>
         </div>
         
@@ -525,7 +544,7 @@ export default function CallsClient() {
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">{t("title")}</h2>
+              <h2 className="text-2xl font-bold text-gray-900">{tn("calls")}</h2>
               <p className="text-gray-500 mt-1">{t("description")}</p>
             </div>
           </div>

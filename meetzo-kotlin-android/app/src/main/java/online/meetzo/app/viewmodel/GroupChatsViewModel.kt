@@ -29,6 +29,8 @@ class GroupChatsViewModel @Inject constructor(
     suspend fun setRole(id: String, uid: String, role: String) = repo.setRole(id, uid, role)
     suspend fun mute(id: String, uid: String) = repo.mute(id, uid)
     suspend fun messages(id: String) = repo.messages(id)
+    suspend fun searchMessages(id: String, query: String) = repo.searchMessages(id, query)
+    suspend fun pinnedMessages(id: String) = repo.pinnedMessages(id)
     suspend fun sendMessage(id: String, content: String, mediaUrl: String? = null, contentType: String = "text") =
         repo.sendMessage(id, content, contentType, mediaUrl)
     suspend fun editMessage(id: String, messageId: String, content: String) = repo.editMessage(id, messageId, content)
@@ -43,6 +45,12 @@ class GroupChatsViewModel @Inject constructor(
     suspend fun votePoll(id: String, pollId: String, optionIds: List<String>) = repo.votePoll(id, pollId, optionIds)
     suspend fun closePoll(id: String, pollId: String) = repo.closePoll(id, pollId)
     suspend fun media(id: String) = repo.media(id)
+    suspend fun links(id: String) = repo.links(id)
+    suspend fun calls(id: String) = repo.calls(id)
+    suspend fun scheduleCall(id: String, callType: String, title: String?) = repo.scheduleCall(id, callType, title)
+    suspend fun joinCall(id: String, callId: String) = repo.joinCall(id, callId)
+    suspend fun leaveCall(id: String, callId: String) = repo.leaveCall(id, callId)
+    suspend fun endCall(id: String, callId: String) = repo.endCall(id, callId)
     suspend fun notificationLevel(id: String) = repo.notificationLevel(id)
     suspend fun setNotificationLevel(id: String, level: String) = repo.setNotificationLevel(id, level)
     suspend fun report(id: String, reportedUid: String, messageId: String?, reason: String) =

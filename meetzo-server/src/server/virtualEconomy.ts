@@ -1064,8 +1064,8 @@ async function checkRequirement(uid: string, req: ItemRequirement): Promise<bool
       return !!ach;
     }
     case "verified": {
-      const profile = await db.prepare("SELECT verified FROM profiles WHERE uid = ?").bind(uid).first<{ verified: number }>();
-      return profile?.verified === 1;
+      const profile = await db.prepare("SELECT verified FROM profiles WHERE uid = ?").bind(uid).first<{ verified: string | number }>();
+      return profile?.verified === "verified" || profile?.verified === 1;
     }
   }
   return false;
@@ -1092,7 +1092,7 @@ export async function getUserInventory(uid: string, filters: {
     query += " AND ui.is_active = 1";
   }
   if (!filters.includeExpired) {
-    query += " AND (ui.expires_at IS NULL OR ui.expires_at > datetime('now'))";
+    query += " AND (ui.expires_at IS NULL OR datetime(ui.expires_at) > datetime('now'))";
   }
   if (filters.category) {
     query += " AND i.category = ?";
@@ -1254,7 +1254,7 @@ export async function sendGift(
     const inv = await db.prepare(`
       SELECT * FROM user_inventory 
       WHERE uid = ? AND item_id = ? AND is_active = 1 
-      AND (expires_at IS NULL OR expires_at > datetime('now'))
+      AND (expires_at IS NULL OR datetime(expires_at) > datetime('now'))
       ORDER BY acquired_at ASC LIMIT 1
     `).bind(fromUid, itemId).first<{
       id: string;
@@ -1871,7 +1871,7 @@ export async function getEconomyAnalytics(uid?: string): Promise<{
     JOIN virtual_currencies vc ON ct.currency_id = vc.id
     WHERE ct.status = 'completed'
     ${uid ? "AND ct.uid = ?" : ""}
-    AND ct.created_at > datetime('now', '-30 days')
+    AND datetime(ct.created_at) > datetime('now', '-30 days')
     GROUP BY vc.code
   `).bind(...params).all<{ code: string; credits: number; debits: number; count: number }>();
 
@@ -1882,7 +1882,7 @@ export async function getEconomyAnalytics(uid?: string): Promise<{
     JOIN virtual_items i ON ct.reference_id = i.id
     WHERE ct.reference_type = 'marketplace' AND ct.amount < 0 AND ct.status = 'completed'
     ${uid ? "AND ct.uid = ?" : ""}
-    AND ct.created_at > datetime('now', '-30 days')
+    AND datetime(ct.created_at) > datetime('now', '-30 days')
     GROUP BY i.id, i.name
     ORDER BY purchases DESC
     LIMIT 10

@@ -56,6 +56,10 @@ class SettingsRepository @Inject constructor() : BaseRepository() {
     suspend fun getAuthSessions(): Result<AuthSessionsResponse> =
         safeApiCall("Failed to load device sessions") { api.getAuthSessions() }
 
+    suspend fun getSecurityEvents(limit: Int = 25, offset: Int = 0): Result<List<SecurityEventDto>> =
+        safeApiCall("Failed to load account security activity") { api.getSecurityEvents(limit, offset) }
+            .map { it.events }
+
     suspend fun revokeOtherSessions(): Result<RevokeOtherSessionsResponse> =
         safeApiCall("Failed to sign out other devices") { api.revokeOtherSessions() }
 

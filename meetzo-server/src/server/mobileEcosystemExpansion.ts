@@ -480,14 +480,14 @@ export async function getMobileAnalytics(uid: string): Promise<MobileAnalytics> 
     db.prepare(`
       SELECT id, started_at, ended_at, duration_seconds, network_type, battery_start, battery_end
       FROM mobile_sessions
-      WHERE uid = ? AND started_at >= datetime('now', '-30 days')
+      WHERE uid = ? AND datetime(started_at) >= datetime('now', '-30 days')
       ORDER BY started_at DESC
       LIMIT 50
     `).bind(uid).all<Record<string, unknown>>(),
     db.prepare(`
       SELECT id, started_at, last_activity
       FROM user_sessions
-      WHERE uid = ? AND started_at >= datetime('now', '-30 days')
+      WHERE uid = ? AND datetime(started_at) >= datetime('now', '-30 days')
       ORDER BY started_at DESC
       LIMIT 50
     `).bind(uid).all<Record<string, unknown>>(),
@@ -499,9 +499,9 @@ export async function getMobileAnalytics(uid: string): Promise<MobileAnalytics> 
     db.prepare("SELECT COUNT(*) as count FROM event_rsvps WHERE uid = ? AND status IN ('going', 'checked_in')").bind(uid).first<{ count: number }>(),
     db.prepare(`
       SELECT
-        COUNT(DISTINCT CASE WHEN created_at >= datetime('now', '-1 day') THEN substr(created_at, 1, 10) END) AS daily_days,
-        COUNT(DISTINCT CASE WHEN created_at >= datetime('now', '-7 days') THEN substr(created_at, 1, 10) END) AS weekly_days,
-        COUNT(DISTINCT CASE WHEN created_at >= datetime('now', '-30 days') THEN substr(created_at, 1, 10) END) AS monthly_days
+        COUNT(DISTINCT CASE WHEN datetime(created_at) >= datetime('now', '-1 day') THEN substr(created_at, 1, 10) END) AS daily_days,
+        COUNT(DISTINCT CASE WHEN datetime(created_at) >= datetime('now', '-7 days') THEN substr(created_at, 1, 10) END) AS weekly_days,
+        COUNT(DISTINCT CASE WHEN datetime(created_at) >= datetime('now', '-30 days') THEN substr(created_at, 1, 10) END) AS monthly_days
       FROM account_activity
       WHERE uid = ?
     `).bind(uid).first<{ daily_days: number; weekly_days: number; monthly_days: number }>(),

@@ -42,6 +42,10 @@ interface AuthApiService {
     @Headers("Content-Type: application/json")
     suspend fun changePassword(@Body request: PasswordChangeRequest): Response<TokenResponse>
 
+    @POST("api/auth/password/strength")
+    @Headers("Content-Type: application/json")
+    suspend fun assessPasswordStrength(@Body request: PasswordStrengthRequest): Response<PasswordStrengthResponse>
+
     @POST("api/auth/google/native")
     @Headers("Content-Type: application/json")
     suspend fun googleNativeSignIn(@Body request: GoogleSignInRequest): Response<AuthResponse>
@@ -120,6 +124,17 @@ data class PasswordResetRequest(
 data class PasswordChangeRequest(
     @SerialName("currentPassword") val currentPassword: String? = null,
     @SerialName("newPassword") val newPassword: String
+)
+
+@Serializable
+data class PasswordStrengthRequest(
+    @SerialName("password") val password: String
+)
+
+@Serializable
+data class PasswordStrengthResponse(
+    @SerialName("score") val score: Int,
+    @SerialName("label") val label: String
 )
 
 @Serializable

@@ -707,7 +707,7 @@ export function registerAIConversationRoutes(app: Hono<{ Variables: AppVariables
           SUM(CASE WHEN used = 1 THEN 1 ELSE 0 END) as used_suggestions,
           AVG(confidence) as avg_confidence,
           COUNT(DISTINCT match_id) as unique_matches
-        FROM ai_conversation_suggestions WHERE created_at >= datetime('now', '-7 days')
+        FROM ai_conversation_suggestions WHERE datetime(created_at) >= datetime('now', '-7 days')
       `).first<{
         total_suggestions: number;
         used_suggestions: number;

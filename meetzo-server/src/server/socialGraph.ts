@@ -190,7 +190,7 @@ export function registerSocialGraphRoutes(app: {
   app.get("/api/social/group-activities", async (c) => {
     const limit = Math.min(parseInt(c.req.query("limit") || "30"), 100);
     const rows = await getDB().prepare(`
-      SELECT * FROM group_activities WHERE status = 'scheduled' AND scheduled_at > datetime('now')
+      SELECT * FROM group_activities WHERE status = 'scheduled' AND datetime(scheduled_at) > datetime('now')
       ORDER BY scheduled_at ASC LIMIT ?
     `).bind(limit).all();
     return json(rows.results || [], 200, c.req.header("origin"));

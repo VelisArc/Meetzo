@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "Kaydedildi"
   },
   "discover": {
     "finding": "Yakınındaki insanlar bulunuyor...",
@@ -433,6 +434,12 @@
     "visibility_private": "Özel",
     "visibility_hidden": "Gizli",
     "visibility_invite_only": "Yalnızca davetle",
+    "messageSearchPlaceholder": "Mesajları ara",
+    "searchMessages": "Ara",
+    "pinnedMessages": "Sabitlenenler",
+    "allMessages": "Tüm mesajlar",
+    "noSearchResults": "Eşleşen mesaj bulunamadı.",
+    "noPinnedMessages": "Sabitlenmiş mesaj yok.",
     "removeAttachment": "Eki kaldır"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "Ödüller",
     "coupleSpace": "Paylaşılan alan",
     "coupleSpaceDesc": "Paylaşılan anılar, kilometre taşları ve planlar için özel bir alan.",
-    "privacyCenterDesc": "Keşif, konum, mesaj saklama ve cihazlar"
+    "privacyCenterDesc": "Keşif, konum, mesaj saklama ve cihazlar",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "Yeni profilleri belirli bir süre keşfetmeye ara verin. Mevcut eşleşmeleriniz ve sohbetleriniz açık kalır.",
+    "datingPauseLoading": "Ara durumu kontrol ediliyor…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "Ara başladığında ve bittiğinde eşleşmelerime haber ver.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "Ara {date} tarihinde bitiyor. Kalan gün: {days}.",
+    "datingPauseMaxLength": "Bu ara 90 günlük üst sınıra ulaştı.",
+    "datingPauseLoadFailed": "Ara durumu yüklenemedi.",
+    "datingPauseStartFailed": "Ara başlatılamadı. Tekrar deneyin.",
+    "datingPauseExtendFailed": "Ara uzatılamadı. Tekrar deneyin.",
+    "datingPauseResumeFailed": "Keşfe devam edilemedi. Tekrar deneyin.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "Bir şeyler ters gitti",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "Henüz resmi bir veri talebi gönderilmedi.",
     "dsarDeadline": "Yanıt son tarihi {date}",
     "consentHeading": "Onay ve denetim geçmişi",
-    "consentEmpty": "Henüz kayıtlı bir onay değişikliği yok."
+    "consentEmpty": "Henüz kayıtlı bir onay değişikliği yok.",
+    "securityHeading": "Hesap güvenliği etkinliği",
+    "securityEmpty": "Hesap için yakın zamanda güvenlik olayı yok.",
+    "securityLoadFailed": "Hesap güvenliği etkinliği yüklenemedi."
   },
   "profileCoach": {
     "loadingProfile": "Profiliniz hâlâ yükleniyor. Bir süre sonra bu sayfayı yeniden açın.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "Erişim isteği güncellenemedi.",
       "requestSent": "İsteğiniz albüm sahibine gönderildi."
     },
+    "couples": {
+      "consentNote": "Mevcut bir eşleşmeye davet gönder. İlişki yalnızca karşı taraf kabul edince etkinleşir. İki taraf da reddedebilir veya iptal edebilir.",
+      "selectMatch": "Mevcut eşleşmeyi seç",
+      "send": "Davet gönder",
+      "active": "Etkin ilişkiler",
+      "invitations": "Davetler",
+      "accept": "Kabul et",
+      "decline": "Reddet",
+      "cancel": "Daveti iptal et",
+      "none": "İlişki daveti yok.",
+      "sent": "Davet gönderildi. İlişkinin etkinleşmesi için karşı taraf kabul etmeli.",
+      "accepted": "Davet kabul edildi. İlişki artık etkin.",
+      "declined": "Davet reddedildi.",
+      "cancelled": "Davet iptal edildi.",
+      "noMatches": "Davet edilebilecek mevcut eşleşme yok.",
+      "loadFailed": "İlişkiler ve davetler yüklenemedi.",
+      "actionFailed": "Davet işlemi başarısız oldu.",
+      "incoming": "Gelen",
+      "outgoing": "Giden",
+      "pending": "Bekliyor",
+      "acceptedStatus": "Kabul edildi",
+      "declinedStatus": "Reddedildi",
+      "cancelledStatus": "İptal edildi",
+      "matchedMember": "Eşleşen üye",
+      "title": "Çift alanı"
+    },
+    "health": {
+      "assessmentSaved": "İlişki değerlendirmesi kaydedildi.",
+      "goalCreated": "Ortak hedef oluşturuldu.",
+      "historyTitle": "Değerlendirme geçmişi",
+      "noAssessments": "Henüz değerlendirme yok.",
+      "goalsTitle": "Ortak hedefler",
+      "goalsSharedNote": "Hedefler iki partnerle paylaşılır.",
+      "category": "Kategori",
+      "categories": {
+        "finances": "Finans"
+      },
+      "goalTitle": "Hedef",
+      "goalDescription": "Hedef açıklaması",
+      "noGoals": "Henüz ortak hedef yok.",
+      "goalProgress": "Hedef ilerlemesi: {progress}%",
+      "dimensions": {
+        "communication": "İletişim",
+        "trust": "Güven",
+        "intimacy": "Yakınlık",
+        "conflictResolution": "Çatışma çözümü",
+        "sharedValues": "Ortak değerler",
+        "support": "Destek",
+        "fun": "Eğlence",
+        "growth": "Gelişim"
+      },
+      "statuses": {
+        "active": "Etkin",
+        "completed": "Tamamlandı",
+        "paused": "Duraklatıldı",
+        "abandoned": "Vazgeçildi"
+      },
+      "assessmentTitle": "İlişkinizi birlikte değerlendirin",
+      "notes": "Notlar",
+      "notesPlaceholder": "İlişkiniz hakkında neler hissettiğinizi paylaşın",
+      "saveAssessment": "Değerlendirmeyi kaydet",
+      "targetDate": "Hedef tarihi",
+      "createGoal": "Ortak hedef ekle"
+    },
     "title": "Profil derinliği",
     "subtitle": "Soruları yanıtlayın, eşleşmeleriniz için özel albümler tutun ve görünmek istediğinizde Spotlight kullanın.",
     "signIn": "Görmek için giriş yapın.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "Sorular",
       "albums": "Özel albümler",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "Çiftler"
     },
     "spotlight": {
       "balance": "Kullanılabilir jeton: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "Beslenme",
       "exercise": "Egzersiz",
       "mindfulness": "Farkındalık"
-    }
+    },
+    "healthScoreTitle": "İlişki sağlığı",
+    "scoreLabel": "Puan: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

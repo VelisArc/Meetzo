@@ -7,6 +7,7 @@ import { Context } from "hono";
 import { getDB, err, json, checkRateLimit } from "./env.js";
 import crypto from "node:crypto";
 import { nowIso } from "../shared/common.js";
+import { buildIceServers } from "./calls.js";
 
 function requireAuth(c: Context): string | null {
   const user = (c.get as unknown as (key: string) => { uid?: string } | undefined)("user");
@@ -58,6 +59,24 @@ export function registerVideoCallingRoutes(app: {
     return part?.hit ? call : null;
   }
 
+  async function verifySessionAccess(sessionId: string, uid: string): Promise<Record<string, unknown> | null> {
+    const session = await getDB().prepare("SELECT * FROM call_sessions WHERE id = ?")
+      .bind(sessionId)
+      .first<Record<string, unknown>>();
+    if (!session) return null;
+    if (String(session.initiator_uid || "") === uid) return session;
+    let participantIds: string[] = [];
+    try {
+      const parsed = JSON.parse(String(session.participants_json || "[]"));
+      if (Array.isArray(parsed)) participantIds = parsed.map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object") return String((item as { uid?: unknown }).uid || "");
+        return "";
+      }).filter(Boolean);
+    } catch { /* malformed participant metadata fails closed */ }
+    return participantIds.includes(uid) ? session : null;
+  }
+
   // Fixed call routes first (must precede :callId param wildcard)
   app.post("/api/calls/start", async (c) => {
     const uid = requireAuth(c);
@@ -72,7 +91,9 @@ export function registerVideoCallingRoutes(app: {
       circleId?: string;
       scheduledAt?: string;
     };
-    const participants = Array.isArray(body.participantUids) ? body.participantUids.map(String).filter((p) => p && p !== uid) : [];
+    const participants = Array.isArray(body.participantUids)
+      ? [...new Set(body.participantUids.map((p) => String(p || "").trim()).filter((p) => p && p.length <= 128 && p !== uid))].slice(0, 20)
+      : [];
     if (participants.length === 0) return err("At least one other participant is required", 400, c.req.header("origin"));
 
     const callTypeRaw = String(body.type || "video");
@@ -106,18 +127,18 @@ export function registerVideoCallingRoutes(app: {
     return json({ call: mapCallRow(row || { id, caller_uid: uid, callee_uid: participants[0], call_type: dbCallType, status: "ringing", metadata, created_at: now }) }, 201, c.req.header("origin"));
   });
 
-  // Get TURN credentials
+  // Get TURN credentials (shares the opaque-nonce credential builder with /api/calls/ice-servers)
   app.get("/api/calls/turn-credentials", async (c) => {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
-    const now = Date.now();
-    const expiresAt = new Date(now + 10 * 60 * 1000).toISOString();
-    const username = `${uid}:${Math.floor(now / 1000)}`;
-    const hmac = crypto.createHmac("sha1", process.env.TURN_SHARED_SECRET || "meetzo-turn-secret").update(username).digest("base64");
-    const id = `turn_${uid}_${Date.now()}`;
+    const limit = await checkRateLimit(getDB(), `call-turn:${uid}`, 120, 60 * 60_000);
+    if (!limit.allowed) return err("Too many call setup requests. Try again later.", 429, c.req.header("origin"));
+    const { turnCredential } = buildIceServers(600);
+    if (!turnCredential) return err("TURN relay is not configured", 503, c.req.header("origin"));
+    const id = `turn_${crypto.randomUUID()}`;
     await getDB().prepare(`INSERT INTO turn_credentials (id, uid, username, credential, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
-      .bind(id, uid, username, hmac, expiresAt, nowIso()).run();
-    return json({ username, credential: hmac, ttl_seconds: 600, expires_at: expiresAt }, 200, c.req.header("origin"));
+      .bind(id, uid, turnCredential.username, turnCredential.credential, turnCredential.expiresAtIso, nowIso()).run();
+    return json({ username: turnCredential.username, credential: turnCredential.credential, ttl_seconds: turnCredential.ttlSeconds, expires_at: turnCredential.expiresAtIso }, 200, c.req.header("origin"));
   });
 
   // Call history
@@ -127,9 +148,11 @@ export function registerVideoCallingRoutes(app: {
     const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "50", 10) || 50), 100);
     const offset = Math.max(0, parseInt(c.req.query("offset") || "0", 10) || 0);
     const rows = await getDB().prepare(`
-      SELECT * FROM video_calls WHERE caller_uid = ? OR callee_uid = ?
+      SELECT * FROM video_calls
+      WHERE caller_uid = ? OR callee_uid = ?
+         OR EXISTS (SELECT 1 FROM video_call_participants vcp WHERE vcp.call_id = video_calls.id AND vcp.uid = ?)
       ORDER BY created_at DESC LIMIT ? OFFSET ?
-    `).bind(uid, uid, limit, offset).all<Record<string, unknown>>();
+    `).bind(uid, uid, uid, limit, offset).all<Record<string, unknown>>();
     return json((rows.results || []).map(mapCallRow), 200, c.req.header("origin"));
   });
 
@@ -143,14 +166,17 @@ export function registerVideoCallingRoutes(app: {
       participantUids?: string[];
       scheduledAt?: string;
     };
-    const scheduledAt = typeof body.scheduledAt === "string" ? body.scheduledAt.trim() : "";
-    if (!scheduledAt || Number.isNaN(Date.parse(scheduledAt))) {
+    const rawScheduledAt = typeof body.scheduledAt === "string" ? body.scheduledAt.trim() : "";
+    const parsedScheduledMs = Date.parse(rawScheduledAt);
+    if (!rawScheduledAt || !Number.isFinite(parsedScheduledMs)) {
       return err("Valid scheduledAt ISO timestamp required", 400, c.req.header("origin"));
     }
+    const scheduledAt = new Date(parsedScheduledMs).toISOString();
     const id = `sched_${uid}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
-    const invitee = Array.isArray(body.participantUids) ? String(body.participantUids[0] || "") : null;
+    const rawInvitee = Array.isArray(body.participantUids) ? String(body.participantUids[0] || "").trim() : "";
+    const invitee = rawInvitee && rawInvitee !== uid ? rawInvitee.slice(0, 128) : null;
     const callType = String(body.type || "video").includes("voice") ? "voice" : "video";
-    const expiresAt = new Date(Date.parse(scheduledAt) + 2 * 60 * 60_000).toISOString();
+    const expiresAt = new Date(parsedScheduledMs + 2 * 60 * 60_000).toISOString();
     const now = nowIso();
     await getDB().prepare(
       `INSERT INTO call_invites (id, inviter_uid, invitee_uid, invite_code, call_type, title, scheduled_at, status, expires_at, created_at)
@@ -216,12 +242,23 @@ export function registerVideoCallingRoutes(app: {
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
     const recordingId = c.req.param("recordingId");
     const rec = await getDB()
-      .prepare("SELECT * FROM video_call_recordings WHERE id = ? AND (initiator_uid = ? OR participant_uids_json LIKE ?)")
-      .bind(recordingId, uid, `%"${uid}"%`)
-      .first<{ id: string; consent_given_json: string }>();
+      .prepare("SELECT id, initiator_uid, participant_uids_json, consent_given_json FROM video_call_recordings WHERE id = ?")
+      .bind(recordingId)
+      .first<{ id: string; initiator_uid: string; participant_uids_json: string; consent_given_json: string }>();
     if (!rec) return err("Recording not found", 404, c.req.header("origin"));
+    let participantUids: string[] = [];
+    try {
+      const parsed = JSON.parse(rec.participant_uids_json || "[]");
+      if (Array.isArray(parsed)) participantUids = parsed.map(String);
+    } catch { /* fail closed */ }
+    if (rec.initiator_uid !== uid && !participantUids.includes(uid)) {
+      return err("Recording not found", 404, c.req.header("origin"));
+    }
     let list: string[] = [];
-    try { list = JSON.parse(rec.consent_given_json || "[]"); } catch {}
+    try {
+      const parsed = JSON.parse(rec.consent_given_json || "[]");
+      if (Array.isArray(parsed)) list = parsed.map(String);
+    } catch { /* reset corrupted list */ }
     if (!list.includes(uid)) list.push(uid);
     await getDB().prepare("UPDATE video_call_recordings SET consent_given_json = ? WHERE id = ?").bind(JSON.stringify(list), recordingId).run();
     return json({ ok: true, consentGivenUids: list }, 200, c.req.header("origin"));
@@ -231,16 +268,34 @@ export function registerVideoCallingRoutes(app: {
   app.patch("/api/calls/:callId/status", async (c) => {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
-    const body = await c.req.json().catch(() => ({}));
-    const { status, duration_seconds, quality_score } = body;
+    const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+    const allowedStatuses = new Set(["initiated", "ringing", "active", "completed", "ended", "missed", "declined", "failed"]);
+    const rawStatus = typeof body.status === "string" ? body.status.trim() : "";
+    if (!allowedStatuses.has(rawStatus)) return err("Unsupported call status", 400, c.req.header("origin"));
+    // video_calls CHECK constraint uses 'completed' rather than 'ended'.
+    const status = rawStatus === "ended" ? "completed" : rawStatus;
+    const durationRaw = body.duration_seconds;
+    const durationSeconds = durationRaw === undefined || durationRaw === null ? null
+      : (typeof durationRaw === "number" && Number.isFinite(durationRaw) && durationRaw >= 0 && durationRaw <= 86_400 ? Math.floor(durationRaw) : NaN);
+    if (durationSeconds !== null && Number.isNaN(durationSeconds)) return err("Invalid duration_seconds", 400, c.req.header("origin"));
+    const qualityRaw = body.quality_score;
+    const qualityScore = qualityRaw === undefined || qualityRaw === null ? null
+      : (typeof qualityRaw === "number" && Number.isFinite(qualityRaw) && qualityRaw >= 0 && qualityRaw <= 100 ? qualityRaw : NaN);
+    if (qualityScore !== null && Number.isNaN(qualityScore)) return err("Invalid quality_score", 400, c.req.header("origin"));
     const callId = c.req.param("callId");
     const call = await verifyCallAccess(callId, uid);
     if (!call) return err("Call not found", 404, c.req.header("origin"));
 
     const now = nowIso();
-    await getDB().prepare(`UPDATE video_calls SET status = ?, ended_at = COALESCE(ended_at, ?), duration_seconds = COALESCE(?, duration_seconds), quality_score = COALESCE(?, quality_score) WHERE id = ?`)
-      .bind(status, now, duration_seconds || null, quality_score || null, callId).run();
-    return json({ id: callId, status, ended_at: now }, 200, c.req.header("origin"));
+    const isTerminal = new Set(["completed", "ended", "missed", "declined", "failed"]).has(status);
+    if (isTerminal) {
+      await getDB().prepare(`UPDATE video_calls SET status = ?, ended_at = COALESCE(ended_at, ?), duration_seconds = COALESCE(?, duration_seconds), quality_score = COALESCE(?, quality_score) WHERE id = ?`)
+        .bind(status, now, durationSeconds, qualityScore, callId).run();
+      return json({ id: callId, status, ended_at: call.ended_at || now }, 200, c.req.header("origin"));
+    }
+    await getDB().prepare(`UPDATE video_calls SET status = ?, started_at = CASE WHEN ? = 'active' THEN COALESCE(started_at, ?) ELSE started_at END, duration_seconds = COALESCE(?, duration_seconds), quality_score = COALESCE(?, quality_score) WHERE id = ?`)
+      .bind(status, status, now, durationSeconds, qualityScore, callId).run();
+    return json({ id: callId, status, ended_at: call.ended_at || null }, 200, c.req.header("origin"));
   });
 
   app.post("/api/calls/:callId/join", async (c) => {
@@ -268,8 +323,14 @@ export function registerVideoCallingRoutes(app: {
     const now = nowIso();
     const db = getDB();
     await db.prepare("UPDATE video_call_participants SET left_at = ? WHERE call_id = ? AND uid = ?").bind(now, callId, uid).run();
-    await db.prepare("UPDATE video_calls SET status = 'completed', ended_at = COALESCE(ended_at, ?) WHERE id = ?").bind(now, callId).run();
-    return json({ ok: true }, 200, c.req.header("origin"));
+    const remaining = await db
+      .prepare("SELECT COUNT(*) AS count FROM video_call_participants WHERE call_id = ? AND joined_at IS NOT NULL AND left_at IS NULL")
+      .bind(callId)
+      .first<{ count: number }>();
+    if (Number(remaining?.count || 0) === 0) {
+      await db.prepare("UPDATE video_calls SET status = 'completed', ended_at = COALESCE(ended_at, ?) WHERE id = ?").bind(now, callId).run();
+    }
+    return json({ ok: true, remainingParticipants: Number(remaining?.count || 0) }, 200, c.req.header("origin"));
   });
 
   app.post("/api/calls/:callId/state", async (c) => {
@@ -291,9 +352,10 @@ export function registerVideoCallingRoutes(app: {
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
     const callId = c.req.param("callId");
     const call = await verifyCallAccess(callId, uid);
-    if (!call) return err("Call not found", 404, c.req.header("origin"));
+    const session = call ? null : await verifySessionAccess(callId, uid);
+    if (!call && !session) return err("Call not found", 404, c.req.header("origin"));
     const rows = await getDB()
-      .prepare("SELECT * FROM call_signals WHERE call_id = ? AND to_uid = ? ORDER BY created_at DESC LIMIT 50")
+      .prepare("SELECT * FROM call_signals WHERE call_id = ? AND to_uid = ? AND processed_at IS NULL ORDER BY created_at ASC, id ASC LIMIT 50")
       .bind(callId, uid)
       .all<Record<string, unknown>>();
     return json((rows.results || []).map((r) => ({
@@ -303,9 +365,33 @@ export function registerVideoCallingRoutes(app: {
       toUid: String(r.to_uid),
       signalType: String(r.type),
       payloadJson: String(r.data_json || "{}"),
-      processed: false,
+      processed: Boolean(r.processed_at),
       createdAt: String(r.created_at),
     })), 200, c.req.header("origin"));
+  });
+
+  app.post("/api/calls/:callId/signals/ack", async (c) => {
+    const uid = requireAuth(c);
+    if (!uid) return err("Authentication required", 401, c.req.header("origin"));
+    const callId = c.req.param("callId");
+    const call = await verifyCallAccess(callId, uid);
+    const session = call ? null : await verifySessionAccess(callId, uid);
+    if (!call && !session) return err("Call not found", 404, c.req.header("origin"));
+
+    const body = await c.req.json().catch(() => ({})) as { signalIds?: unknown };
+    if (!Array.isArray(body.signalIds) || body.signalIds.length > 50) {
+      return err("signalIds must be an array with at most 50 ids", 400, c.req.header("origin"));
+    }
+    const signalIds = [...new Set(body.signalIds.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 128))];
+    if (signalIds.length !== body.signalIds.length) return err("signalIds contains an invalid id", 400, c.req.header("origin"));
+    if (signalIds.length === 0) return json({ ok: true, acknowledged: 0 }, 200, c.req.header("origin"));
+
+    const placeholders = signalIds.map(() => "?").join(", ");
+    const result = await getDB()
+      .prepare(`UPDATE call_signals SET processed_at = ? WHERE call_id = ? AND to_uid = ? AND processed_at IS NULL AND id IN (${placeholders})`)
+      .bind(nowIso(), callId, uid, ...signalIds)
+      .run();
+    return json({ ok: true, acknowledged: Number(result.meta?.changes || 0) }, 200, c.req.header("origin"));
   });
 
   app.post("/api/calls/:callId/recording/start", async (c) => {
@@ -315,13 +401,16 @@ export function registerVideoCallingRoutes(app: {
     const call = await verifyCallAccess(callId, uid);
     if (!call) return err("Call not found", 404, c.req.header("origin"));
     const now = nowIso();
-    const id = `rec_${callId}_${Date.now()}`;
-    const participants = [String(call.caller_uid), ...(call.callee_uid ? [String(call.callee_uid)] : [])];
+    const id = `rec_${callId}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+    let meta: Record<string, unknown> = {};
+    try { meta = JSON.parse(String(call.metadata || "{}")); } catch { /* ignore */ }
+    const matchId = typeof meta.matchId === "string" && meta.matchId.trim() ? meta.matchId.trim() : callId;
+    const participants = [...new Set([String(call.caller_uid), ...(call.callee_uid ? [String(call.callee_uid)] : []), ...(Array.isArray(meta.participantUids) ? meta.participantUids.map(String) : [])])];
     const expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
     await getDB().prepare(
       `INSERT INTO video_call_recordings (id, match_id, call_id, initiator_uid, participant_uids_json, recording_url, duration_seconds, file_size_bytes, status, consent_given_json, expires_at, created_at)
        VALUES (?, ?, ?, ?, ?, '', 0, 0, 'processing', ?, ?, ?)`
-    ).bind(id, callId, callId, uid, JSON.stringify(participants), JSON.stringify([uid]), expiresAt, now).run();
+    ).bind(id, matchId, callId, uid, JSON.stringify(participants), JSON.stringify([uid]), expiresAt, now).run();
     return json({ id, callId, status: "processing", startedAt: now, participantsJson: JSON.stringify(participants), consentGivenUids: [uid], expiresAt, createdAt: now }, 201, c.req.header("origin"));
   });
 
@@ -332,32 +421,46 @@ export function registerVideoCallingRoutes(app: {
     const call = await verifyCallAccess(callId, uid);
     if (!call) return err("Call not found", 404, c.req.header("origin"));
     const rec = await getDB()
-      .prepare("SELECT * FROM video_call_recordings WHERE call_id = ? ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT * FROM video_call_recordings WHERE call_id = ? AND status = 'processing' ORDER BY created_at DESC LIMIT 1")
       .bind(callId)
       .first<Record<string, unknown>>();
-    if (!rec) return err("Recording not found", 404, c.req.header("origin"));
+    if (!rec) return err("Active recording not found", 404, c.req.header("origin"));
     await getDB().prepare("UPDATE video_call_recordings SET status = 'ready' WHERE id = ?").bind(String(rec.id)).run();
-    return json({ id: String(rec.id), callId, status: "ready", startedAt: String(rec.created_at), endedAt: nowIso(), participantsJson: String(rec.participant_uids_json || "[]"), consentGivenUids: JSON.parse(String(rec.consent_given_json || "[]")), expiresAt: String(rec.expires_at), createdAt: String(rec.created_at) }, 200, c.req.header("origin"));
+    let consentGivenUids: string[] = [];
+    try {
+      const parsed = JSON.parse(String(rec.consent_given_json || "[]"));
+      if (Array.isArray(parsed)) consentGivenUids = parsed.map(String);
+    } catch { /* fallback empty */ }
+    return json({ id: String(rec.id), callId, status: "ready", startedAt: String(rec.created_at), endedAt: nowIso(), participantsJson: String(rec.participant_uids_json || "[]"), consentGivenUids, expiresAt: String(rec.expires_at), createdAt: String(rec.created_at) }, 200, c.req.header("origin"));
   });
 
   app.post("/api/calls/:callId/quality", async (c) => {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
     const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-    const bitrate_kbps = body.bitrate_kbps ?? body.bandwidthKbps ?? null;
-    const packet_loss = body.packet_loss ?? body.packetLossPercent ?? null;
-    const jitter_ms = body.jitter_ms ?? body.jitterMs ?? null;
-    const rtt_ms = body.rtt_ms ?? body.rttMs ?? null;
-    const mos_score = body.mos_score ?? body.mosScore ?? null;
     const callId = c.req.param("callId");
     const call = await verifyCallAccess(callId, uid);
-    if (!call) return err("Call not found", 404, c.req.header("origin"));
-    const id = `quality_${uid}_${Date.now()}`;
-    await getDB().prepare(`
-      INSERT INTO call_quality_metrics (id, call_id, uid, timestamp, bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, callId, uid, nowIso(), bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score).run();
-    return json({ ok: true, id }, 201, c.req.header("origin"));
+    const session = call ? null : await verifySessionAccess(callId, uid);
+    if (!call && !session) return err("Call not found", 404, c.req.header("origin"));
+    const metric = (...keys: string[]) => {
+      for (const key of keys) {
+        const value = Number(body[key]);
+        if (Number.isFinite(value) && value >= 0) return value;
+      }
+      return 0;
+    };
+    const id = "quality_" + uid + "_" + Date.now() + "_" + crypto.randomBytes(3).toString("hex");
+    const now = nowIso();
+    if (session) {
+      await getDB().prepare("INSERT INTO call_quality_metrics (id, session_id, participant_uid, timestamp, bitrate, latency, jitter, packet_loss, resolution_width, resolution_height, frame_rate, cpu_usage, memory_usage, network_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 'unknown')")
+        .bind(id, callId, uid, now, metric("avgBitrate", "bitrate", "bitrate_kbps"), metric("avgLatency", "latency", "rtt_ms"), metric("avgJitter", "jitter", "jitter_ms"), metric("packetLoss", "packet_loss"))
+        .run();
+    } else {
+      await getDB().prepare("INSERT INTO call_quality_metrics (id, call_id, uid, timestamp, bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, callId, uid, now, metric("bitrate_kbps", "bandwidthKbps", "avgBitrate"), metric("packet_loss", "packetLossPercent", "packetLoss"), metric("jitter_ms", "jitterMs", "avgJitter"), metric("rtt_ms", "rttMs", "avgLatency"), metric("mos_score", "mosScore", "qualityScore"))
+        .run();
+    }
+    return json({ ok: true, success: true, id }, 201, c.req.header("origin"));
   });
 
   app.get("/api/calls/:callId/quality-report", async (c) => {
@@ -365,16 +468,32 @@ export function registerVideoCallingRoutes(app: {
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
     const callId = c.req.param("callId");
     const call = await verifyCallAccess(callId, uid);
-    if (!call) return err("Call not found", 404, c.req.header("origin"));
-    const rows = await getDB()
-      .prepare("SELECT timestamp, bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score FROM call_quality_metrics WHERE call_id = ? ORDER BY timestamp DESC LIMIT 50")
-      .bind(callId)
-      .all<Record<string, unknown>>();
+    const session = call ? null : await verifySessionAccess(callId, uid);
+    if (!call && !session) return err("Call not found", 404, c.req.header("origin"));
+    const rows = session
+      ? await getDB()
+        .prepare("SELECT timestamp, bitrate AS bitrate_kbps, packet_loss, jitter AS jitter_ms, latency AS rtt_ms, NULL AS mos_score, participant_uid AS uid FROM call_quality_metrics WHERE session_id = ? ORDER BY timestamp DESC LIMIT 50")
+        .bind(callId)
+        .all<Record<string, unknown>>()
+      : await getDB()
+        .prepare("SELECT timestamp, bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score, uid FROM call_quality_metrics WHERE call_id = ? ORDER BY timestamp DESC LIMIT 50")
+        .bind(callId)
+        .all<Record<string, unknown>>();
     const samples = rows.results || [];
     const avg = (key: string) => {
       const vals = samples.map((s) => Number(s[key])).filter((n) => Number.isFinite(n));
       return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : 0;
     };
+    const normalizedSamples = samples.map((sample) => ({
+      callId,
+      participantUid: String(sample.uid || sample.participant_uid || ""),
+      timestamp: String(sample.timestamp || ""),
+      rttMs: Number(sample.rtt_ms ?? 0),
+      jitterMs: Number(sample.jitter_ms ?? 0),
+      packetLossPercent: Number(sample.packet_loss ?? 0),
+      bandwidthKbps: Number(sample.bitrate_kbps ?? 0),
+      mosScore: sample.mos_score == null ? undefined : Number(sample.mos_score),
+    }));
     return json({
       callId,
       sampleCount: samples.length,
@@ -383,27 +502,29 @@ export function registerVideoCallingRoutes(app: {
       avgPacketLossPercent: avg("packet_loss"),
       avgBandwidthKbps: avg("bitrate_kbps"),
       avgMosScore: avg("mos_score"),
-      samples,
+      samples: normalizedSamples,
     }, 200, c.req.header("origin"));
   });
 
   app.post("/api/calls/:callId/participants", async (c) => {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
-    const body = await c.req.json().catch(() => ({}));
-    const { participant_uid } = body;
+    const body = await c.req.json().catch(() => ({})) as { participant_uid?: unknown };
+    const participantUid = typeof body.participant_uid === "string" ? body.participant_uid.trim() : "";
     const callId = c.req.param("callId");
     const call = await verifyCallAccess(callId, uid);
     if (!call) return err("Call not found", 404, c.req.header("origin"));
-    if (!participant_uid) return err("participant_uid required", 400, c.req.header("origin"));
+    if (!participantUid || participantUid.length > 128) return err("participant_uid required", 400, c.req.header("origin"));
+    const target = await getDB().prepare("SELECT uid FROM profiles WHERE uid = ?").bind(participantUid).first();
+    if (!target) return err("Participant not found", 404, c.req.header("origin"));
 
     const now = nowIso();
-    const id = `participant_${Date.now()}`;
+    const id = `part_${callId}_${participantUid}`;
     await getDB().prepare(`
       INSERT INTO video_call_participants (id, call_id, uid, joined_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT(call_id, uid) DO UPDATE SET joined_at = excluded.joined_at
-    `).bind(id, callId, participant_uid, now).run();
-    return json({ id, call_id: callId, uid: participant_uid, joined_at: now }, 201, c.req.header("origin"));
+      ON CONFLICT(call_id, uid) DO UPDATE SET joined_at = excluded.joined_at, left_at = NULL
+    `).bind(id, callId, participantUid, now).run();
+    return json({ id, call_id: callId, uid: participantUid, joined_at: now }, 201, c.req.header("origin"));
   });
 
   app.get("/api/calls/:callId/participants", async (c) => {
@@ -420,24 +541,31 @@ export function registerVideoCallingRoutes(app: {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
     const callId = c.req.param("callId");
-    const call = await verifyCallAccess(callId, uid);
-    if (!call) return err("Call not found", 404, c.req.header("origin"));
     const body = await c.req.json().catch(() => ({})) as { toUid?: string; signalType?: string; payload?: Record<string, unknown> };
     const toUid = typeof body.toUid === "string" ? body.toUid.trim() : "";
     if (!toUid) return err("toUid is required", 400, c.req.header("origin"));
-    const sigTypeRaw = String(body.signalType || "ice-candidate");
-    const allowedSigTypes = new Set([
-      "offer", "answer", "ice-candidate", "renegotiate", "mute", "unmute",
-      "video-toggle", "video-on", "video-off", "screen-share", "screen-share-start",
-      "screen-share-stop", "quality-change", "join", "leave", "hangup",
+    const call = await verifyCallAccess(callId, uid);
+    const session = call ? null : await verifySessionAccess(callId, uid);
+    if (!call && !session) return err("Call not found", 404, c.req.header("origin"));
+    const targetAllowed = call
+      ? Boolean(await verifyCallAccess(callId, toUid))
+      : Boolean(await verifySessionAccess(callId, toUid));
+    if (!targetAllowed) return err("Signal recipient is not a call participant", 403, c.req.header("origin"));
+    const allowedSignalTypes = new Set([
+      "offer", "answer", "ice-candidate", "renegotiate", "mute", "video-toggle", "screen-share", "quality-change", "hangup",
     ]);
-    const sigType = allowedSigTypes.has(sigTypeRaw) ? sigTypeRaw : "ice-candidate";
-    const id = `sig_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+    const signalType = typeof body.signalType === "string" ? body.signalType : "";
+    if (!allowedSignalTypes.has(signalType)) return err("Invalid signal type", 400, c.req.header("origin"));
+    const serializedPayload = JSON.stringify(body.payload || {});
+    if (Buffer.byteLength(serializedPayload, "utf8") > 64 * 1024) {
+      return err("Signal payload exceeds 64 KB limit", 413, c.req.header("origin"));
+    }
+    const id = "sig_" + Date.now() + "_" + crypto.randomBytes(3).toString("hex");
     await getDB()
       .prepare("INSERT INTO call_signals (id, call_id, from_uid, to_uid, type, data_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, callId, uid, toUid, sigType, JSON.stringify(body.payload || {}), nowIso())
+      .bind(id, callId, uid, toUid, signalType, serializedPayload, nowIso())
       .run();
-    return json({ ok: true, id }, 201, c.req.header("origin"));
+    return json({ ok: true, success: true, id }, 201, c.req.header("origin"));
   });
 
   // Registered last: fixed routes above must not be swallowed.
@@ -446,22 +574,59 @@ export function registerVideoCallingRoutes(app: {
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
     const callId = c.req.param("callId");
     const call = await verifyCallAccess(callId, uid);
-    if (!call) return err("Call not found", 404, c.req.header("origin"));
-    const parts = await getDB().prepare("SELECT * FROM video_call_participants WHERE call_id = ?").bind(callId).all<Record<string, unknown>>();
-    const participants = (parts.results || []).map((p) => ({
-      id: String(p.id),
-      callId: String(p.call_id),
-      uid: String(p.uid),
-      role: String(p.uid) === String(call.caller_uid) ? "host" : "participant",
-      status: p.left_at ? "left" : p.joined_at ? "joined" : "ringing",
-      joinedAt: p.joined_at ? String(p.joined_at) : undefined,
-      leftAt: p.left_at ? String(p.left_at) : undefined,
-      isMuted: Number(p.is_muted) === 1,
-      isVideoEnabled: Number(p.is_video_off) !== 1,
-      isScreenSharing: false,
-      createdAt: String(p.joined_at || call.created_at),
-      updatedAt: String(p.left_at || p.joined_at || call.created_at),
-    }));
-    return json({ call: mapCallRow(call), participants }, 200, c.req.header("origin"));
+    if (call) {
+      const parts = await getDB().prepare("SELECT * FROM video_call_participants WHERE call_id = ?").bind(callId).all<Record<string, unknown>>();
+      const participants = (parts.results || []).map((p) => ({
+        id: String(p.id),
+        callId: String(p.call_id),
+        uid: String(p.uid),
+        role: String(p.uid) === String(call.caller_uid) ? "host" : "participant",
+        status: p.left_at ? "left" : p.joined_at ? "joined" : "ringing",
+        joinedAt: p.joined_at ? String(p.joined_at) : undefined,
+        leftAt: p.left_at ? String(p.left_at) : undefined,
+        isMuted: Number(p.is_muted) === 1,
+        isVideoEnabled: Number(p.is_video_off) !== 1,
+        isScreenSharing: false,
+        createdAt: String(p.joined_at || call.created_at),
+        updatedAt: String(p.left_at || p.joined_at || call.created_at),
+      }));
+      return json({ success: true, call: mapCallRow(call), participants }, 200, c.req.header("origin"));
+    }
+    const session = await verifySessionAccess(callId, uid);
+    if (!session) return err("Call not found", 404, c.req.header("origin"));
+    const parseJson = (value: unknown, fallback: unknown) => {
+      try { return JSON.parse(String(value ?? "")); } catch { return fallback; }
+    };
+    const mappedSession = {
+      id: String(session.id),
+      type: String(session.type || "voice"),
+      initiatorUid: String(session.initiator_uid || ""),
+      participants: parseJson(session.participants_json, []),
+      matchId: session.match_id ? String(session.match_id) : undefined,
+      groupId: session.group_id ? String(session.group_id) : undefined,
+      status: String(session.status || "ringing"),
+      signalingServer: String(session.signaling_server || ""),
+      iceServers: parseJson(session.ice_servers_json, []),
+      startedAt: session.started_at ? String(session.started_at) : undefined,
+      connectedAt: session.connected_at ? String(session.connected_at) : undefined,
+      endedAt: session.ended_at ? String(session.ended_at) : undefined,
+      duration: Number(session.duration ?? 0),
+      recordingUrl: session.recording_url ? String(session.recording_url) : undefined,
+      recordingConsent: Number(session.recording_consent) === 1,
+      quality: {
+        avgBitrate: Number(session.avg_bitrate ?? 0),
+        avgLatency: Number(session.avg_latency ?? 0),
+        avgJitter: Number(session.avg_jitter ?? 0),
+        packetLoss: Number(session.packet_loss ?? 0),
+        resolutionChanges: Number(session.resolution_changes ?? 0),
+        reconnections: Number(session.reconnections ?? 0),
+        qualityScore: Number(session.quality_score ?? 0),
+      },
+      endedReason: session.ended_reason ? String(session.ended_reason) : undefined,
+      metadata: parseJson(session.metadata_json, {}),
+      createdAt: String(session.created_at || ""),
+      updatedAt: String(session.updated_at || ""),
+    };
+    return json({ success: true, session: mappedSession }, 200, c.req.header("origin"));
   });
 }

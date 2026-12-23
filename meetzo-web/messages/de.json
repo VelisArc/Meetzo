@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "Gespeichert"
   },
   "discover": {
     "finding": "Leute in deiner Nähe werden gesucht...",
@@ -433,6 +434,12 @@
     "visibility_private": "Privat",
     "visibility_hidden": "Versteckt",
     "visibility_invite_only": "Nur mit Einladung",
+    "messageSearchPlaceholder": "Nachrichten durchsuchen",
+    "searchMessages": "Suchen",
+    "pinnedMessages": "Angeheftet",
+    "allMessages": "Alle Nachrichten",
+    "noSearchResults": "Keine passenden Nachrichten gefunden.",
+    "noPinnedMessages": "Keine angehefteten Nachrichten.",
     "removeAttachment": "Anhang entfernen"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "Belohnungen",
     "coupleSpace": "Gemeinsamer Bereich",
     "coupleSpaceDesc": "Ein privater Ort für gemeinsame Erinnerungen, Meilensteine und Pläne.",
-    "privacyCenterDesc": "Entdeckung, Standort, Nachrichtenaufbewahrung und Geräte"
+    "privacyCenterDesc": "Entdeckung, Standort, Nachrichtenaufbewahrung und Geräte",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "Pausiere neue Vorschläge für eine bestimmte Zeit. Bestehende Matches und Chats bleiben verfügbar.",
+    "datingPauseLoading": "Pausenstatus wird geprüft…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "Meine Matches über Beginn und Ende der Pause informieren.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "Die Pause endet am {date}. Verbleibende Tage: {days}.",
+    "datingPauseMaxLength": "Die Pause hat die Höchstdauer von 90 Tagen erreicht.",
+    "datingPauseLoadFailed": "Der Pausenstatus konnte nicht geladen werden.",
+    "datingPauseStartFailed": "Die Pause konnte nicht gestartet werden. Bitte erneut versuchen.",
+    "datingPauseExtendFailed": "Die Pause konnte nicht verlängert werden. Bitte erneut versuchen.",
+    "datingPauseResumeFailed": "Die Vorschläge konnten nicht fortgesetzt werden. Bitte erneut versuchen.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "Etwas ist schiefgelaufen",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "Noch keine formellen Datenanfragen eingereicht.",
     "dsarDeadline": "Antwortfrist {date}",
     "consentHeading": "Einwilligungs- und Prüfverlauf",
-    "consentEmpty": "Noch keine Einwilligungsänderungen protokolliert."
+    "consentEmpty": "Noch keine Einwilligungsänderungen protokolliert.",
+    "securityHeading": "Konto-Sicherheitsaktivität",
+    "securityEmpty": "Keine aktuellen Sicherheitsereignisse für dieses Konto.",
+    "securityLoadFailed": "Die Sicherheitsaktivität des Kontos konnte nicht geladen werden."
   },
   "profileCoach": {
     "loadingProfile": "Ihr Profil wird noch geladen. Öffnen Sie diese Seite gleich noch einmal.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "Die Zugriffsanfrage konnte nicht aktualisiert werden.",
       "requestSent": "Deine Anfrage wurde an den Albbesitzer gesendet."
     },
+    "couples": {
+      "consentNote": "Sende eine Einladung an ein aktuelles Match. Die Beziehung wird erst nach Annahme aktiv. Beide können ablehnen oder abbrechen.",
+      "selectMatch": "Aktuelles Match auswählen",
+      "send": "Einladung senden",
+      "active": "Aktive Beziehungen",
+      "invitations": "Einladungen",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "cancel": "Einladung zurückziehen",
+      "none": "Keine Beziehungseinladungen vorhanden.",
+      "sent": "Einladung gesendet. Die andere Person muss sie annehmen, damit die Beziehung aktiv wird.",
+      "accepted": "Einladung angenommen. Die Beziehung ist jetzt aktiv.",
+      "declined": "Einladung abgelehnt.",
+      "cancelled": "Einladung zurückgezogen.",
+      "noMatches": "Keine aktuellen Matches für eine Einladung verfügbar.",
+      "loadFailed": "Beziehungen und Einladungen konnten nicht geladen werden.",
+      "actionFailed": "Die Aktion ist fehlgeschlagen.",
+      "incoming": "Erhalten",
+      "outgoing": "Gesendet",
+      "pending": "Ausstehend",
+      "acceptedStatus": "Angenommen",
+      "declinedStatus": "Abgelehnt",
+      "cancelledStatus": "Abgebrochen",
+      "matchedMember": "Match",
+      "title": "Paarbereich"
+    },
+    "health": {
+      "assessmentSaved": "Beziehungs-Check-in gespeichert.",
+      "goalCreated": "Gemeinsames Ziel erstellt.",
+      "historyTitle": "Check-in-Verlauf",
+      "noAssessments": "Noch keine Check-ins.",
+      "goalsTitle": "Gemeinsame Ziele",
+      "goalsSharedNote": "Ziele werden mit beiden Partnern geteilt.",
+      "category": "Kategorie",
+      "categories": {
+        "finances": "Finanzen"
+      },
+      "goalTitle": "Ziel",
+      "goalDescription": "Zielbeschreibung",
+      "noGoals": "Noch keine gemeinsamen Ziele.",
+      "goalProgress": "Zielfortschritt: {progress}%",
+      "dimensions": {
+        "communication": "Kommunikation",
+        "trust": "Vertrauen",
+        "intimacy": "Intimität",
+        "conflictResolution": "Konfliktlösung",
+        "sharedValues": "Gemeinsame Werte",
+        "support": "Unterstützung",
+        "fun": "Freude",
+        "growth": "Entwicklung"
+      },
+      "statuses": {
+        "active": "Aktiv",
+        "completed": "Abgeschlossen",
+        "paused": "Pausiert",
+        "abandoned": "Aufgegeben"
+      },
+      "assessmentTitle": "Eure Beziehung im Blick",
+      "notes": "Notizen",
+      "notesPlaceholder": "Teile deine Gefühle zur Beziehung",
+      "saveAssessment": "Check-in speichern",
+      "targetDate": "Zieldatum",
+      "createGoal": "Gemeinsames Ziel hinzufügen"
+    },
     "title": "Profil-Tiefe",
     "subtitle": "Beantworte Fragen, halte private Alben für deine Matches bereit und starte ein Spotlight, wenn du gesehen werden willst.",
     "signIn": "Melde dich an, um das zu sehen.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "Fragen",
       "albums": "Private Alben",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "Paare"
     },
     "spotlight": {
       "balance": "Verfügbare Münzen: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "Ernährung",
       "exercise": "Bewegung",
       "mindfulness": "Achtsamkeit"
-    }
+    },
+    "healthScoreTitle": "Beziehungsgesundheit",
+    "scoreLabel": "Punktzahl: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

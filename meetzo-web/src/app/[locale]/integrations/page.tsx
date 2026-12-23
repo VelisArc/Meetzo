@@ -3,7 +3,7 @@ import DeveloperApiKeyManager from "@/components/DeveloperApiKeyManager";
 import WebhookConsole from "@/components/WebhookConsole";
 
 export const metadata: Metadata = {
-  title: "Integrations | Meetzo",
+  title: "Integrations",
   description: "Manage developer API keys, event subscriptions, and webhook delivery history for your Meetzo account.",
 };
 

@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "保存済み"
   },
   "discover": {
     "finding": "近くの人を探しています...",
@@ -433,6 +434,12 @@
     "visibility_private": "非公開",
     "visibility_hidden": "非表示",
     "visibility_invite_only": "招待のみ",
+    "messageSearchPlaceholder": "メッセージを検索",
+    "searchMessages": "検索",
+    "pinnedMessages": "ピン留め",
+    "allMessages": "すべてのメッセージ",
+    "noSearchResults": "一致するメッセージが見つかりません。",
+    "noPinnedMessages": "ピン留めされたメッセージはありません。",
     "removeAttachment": "添付ファイルを削除"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "報酬",
     "coupleSpace": "共有スペース",
     "coupleSpaceDesc": "思い出、節目、計画を共有するプライベートスペースです。",
-    "privacyCenterDesc": "発見、位置情報、メッセージ保持、デバイス"
+    "privacyCenterDesc": "発見、位置情報、メッセージ保持、デバイス",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "一定期間、新しいプロフィールの表示を停止します。既存のマッチやチャットは引き続き利用できます。",
+    "datingPauseLoading": "休止状況を確認しています…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "休止の開始時と終了時にマッチ相手へ通知する",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "休止は{date}に終了します。残り日数：{days}日。",
+    "datingPauseMaxLength": "休止期間は上限の90日に達しました。",
+    "datingPauseLoadFailed": "休止状況を読み込めませんでした。",
+    "datingPauseStartFailed": "休止を開始できませんでした。もう一度お試しください。",
+    "datingPauseExtendFailed": "休止を延長できませんでした。もう一度お試しください。",
+    "datingPauseResumeFailed": "プロフィール表示を再開できませんでした。もう一度お試しください。",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "問題が発生しました",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "正式なデータリクエストはまだ送信されていません。",
     "dsarDeadline": "回答期限 {date}",
     "consentHeading": "同意および監査履歴",
-    "consentEmpty": "同意の変更履歴はまだ記録されていません。"
+    "consentEmpty": "同意の変更履歴はまだ記録されていません。",
+    "securityHeading": "アカウントのセキュリティ履歴",
+    "securityEmpty": "最近のアカウントセキュリティイベントはありません。",
+    "securityLoadFailed": "アカウントのセキュリティ履歴を読み込めませんでした。"
   },
   "profileCoach": {
     "loadingProfile": "プロフィールはまだ読み込み中です。しばらくしてからこのページをもう一度開いてください。",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "アクセス申請を更新できませんでした。",
       "requestSent": "リクエストをアルバムの所有者に送信しました。"
     },
+    "couples": {
+      "consentNote": "現在のマッチに招待を送信します。相手が承諾した後に関係が有効になります。どちらも拒否またはキャンセルできます。",
+      "selectMatch": "現在のマッチを選択",
+      "send": "招待を送信",
+      "active": "有効な関係",
+      "invitations": "招待",
+      "accept": "承諾",
+      "decline": "拒否",
+      "cancel": "招待をキャンセル",
+      "none": "関係の招待はありません。",
+      "sent": "招待を送信しました。関係を有効にするには相手の承諾が必要です。",
+      "accepted": "招待が承諾され、関係が有効になりました。",
+      "declined": "招待を拒否しました。",
+      "cancelled": "招待をキャンセルしました。",
+      "noMatches": "招待できる現在のマッチがありません。",
+      "loadFailed": "関係と招待を読み込めませんでした。",
+      "actionFailed": "招待の操作に失敗しました。",
+      "incoming": "受信",
+      "outgoing": "送信",
+      "pending": "保留中",
+      "acceptedStatus": "承諾済み",
+      "declinedStatus": "辞退",
+      "cancelledStatus": "キャンセル済み",
+      "matchedMember": "マッチした相手",
+      "title": "カップルスペース"
+    },
+    "health": {
+      "assessmentSaved": "関係のチェックインを保存しました。",
+      "goalCreated": "共有目標を作成しました。",
+      "historyTitle": "チェックイン履歴",
+      "noAssessments": "チェックインはまだありません。",
+      "goalsTitle": "共有目標",
+      "goalsSharedNote": "目標は二人で共有されます。",
+      "category": "カテゴリ",
+      "categories": {
+        "finances": "お金"
+      },
+      "goalTitle": "目標",
+      "goalDescription": "目標の説明",
+      "noGoals": "共有目標はまだありません。",
+      "goalProgress": "目標の進捗: {progress}%",
+      "dimensions": {
+        "communication": "コミュニケーション",
+        "trust": "信頼",
+        "intimacy": "親密さ",
+        "conflictResolution": "意見の相違の解決",
+        "sharedValues": "共有する価値観",
+        "support": "支え合い",
+        "fun": "楽しさ",
+        "growth": "成長"
+      },
+      "statuses": {
+        "active": "進行中",
+        "completed": "完了",
+        "paused": "一時停止",
+        "abandoned": "中止"
+      },
+      "assessmentTitle": "二人の関係を振り返る",
+      "notes": "メモ",
+      "notesPlaceholder": "関係について感じていることを共有しましょう",
+      "saveAssessment": "チェックインを保存",
+      "targetDate": "目標日",
+      "createGoal": "共有目標を追加"
+    },
     "title": "プロフィールの深さ",
     "subtitle": "質問に答え、マッチのためのプライベートアルバムを持ち、見てほしいときに Spotlight を使いましょう。",
     "signIn": "表示するにはログインしてください。",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "質問",
       "albums": "プライベートアルバム",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "カップル"
     },
     "spotlight": {
       "balance": "利用可能なコイン: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "食事",
       "exercise": "運動",
       "mindfulness": "マインドフルネス"
-    }
+    },
+    "healthScoreTitle": "関係の健康度",
+    "scoreLabel": "スコア: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

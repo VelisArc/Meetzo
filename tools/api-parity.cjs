@@ -240,6 +240,10 @@ const CALL_SHAPES = [
 // (`app.get("/api/health", …)`) and report zero orphans by construction.
 const CLIENT_SHAPES = [
   { re: /\b(?:request|apiRequest|http|api|call|send)\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
+  // A few feature modules use descriptive wrapper names (`relationshipRequest`,
+  // `pulseRequest`) around apiFetch(path). Their callers pass concrete route
+  // strings here, so inspect these calls the same way as a local `request`.
+  { re: /\b[A-Za-z_$][\w$]*Request\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
   // Feature components often wrap apiFetch in a typed `request<T>(path)`
   // helper. Inspect the wrapper call sites too; looking only at apiFetch(path)
   // inside the helper loses every concrete endpoint passed by its callers.
@@ -386,6 +390,14 @@ function inferMethod(src, index, fallback) {
   return verb || fallback;
 }
 
+function inferHelperMethod(src, index, fallback) {
+  const tail = src.slice(index);
+  const nextFunction = tail.slice(1).search(/\n\s*(?:export\s+)?(?:async\s+)?function\s+[\w$]+\s*\(/);
+  const scope = nextFunction === -1 ? tail.slice(0, 4000) : tail.slice(0, nextFunction + 1);
+  const method = scope.match(/\bmethod\s*:\s*["'`](GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)["'`]|\bjson\(\s*["'`](GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)["'`]/i);
+  return (method?.[1] || method?.[2] || fallback).toUpperCase();
+}
+
 for (const dir of ["meetzo-web/src", "meetzo-server/src"]) {
   const shapes = dir.startsWith("meetzo-server")
     ? CALL_SHAPES
@@ -397,6 +409,40 @@ for (const dir of ["meetzo-web/src", "meetzo-server/src"]) {
       for (const m of src.matchAll(re)) {
         const line = src.slice(0, m.index).split("\n").length;
         addCall(m[1], inferMethod(src, m.index, verb || "GET"), `${rel}:${line}`);
+      }
+    }
+
+    // Resolve small URL helpers such as `const chatPath = (id) =>
+    // `/api/group-chats/${id}``. Without this pass the concrete requests
+    // `${chatPath(id)}/calls` and `request(chatPath(id))` are invisible to the
+    // parity and unconsumed-route checks, leaving live client features marked
+    // as dead server routes.
+    const pathHelpers = new Map();
+    for (const match of src.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*\([^)]*\)\s*=>\s*`([^`]+)`/g)) {
+      const helperPath = resolveInterp(match[2]);
+      if (helperPath.startsWith("/api/")) pathHelpers.set(match[1], helperPath);
+    }
+    for (const [helper, helperPath] of pathHelpers) {
+      const escapedHelper = helper.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const templatedUse = new RegExp(
+        "\\$\\{" + escapedHelper + "\\([^}]*\\)\\}((?:/(?:[A-Za-z0-9_-]+|\\$\\{[^}]+\\}))*)",
+        "g",
+      );
+      for (const match of src.matchAll(templatedUse)) {
+        const suffix = resolveInterp(match[1] || "");
+        const callIndex = match.index ?? 0;
+        const line = src.slice(0, callIndex).split("\n").length;
+        addCall(helperPath + suffix, inferHelperMethod(src, callIndex, "GET"), `${rel}:${line}`);
+      }
+
+      const directUse = new RegExp("\\b" + escapedHelper + "\\([^)]*\\)", "g");
+      for (const match of src.matchAll(directUse)) {
+        const callIndex = match.index ?? 0;
+        // Templated uses above retain their suffix; skip the embedded helper
+        // call here so it doesn't also claim the collection root.
+        if (src.slice(Math.max(0, callIndex - 2), callIndex) === "${") continue;
+        const line = src.slice(0, callIndex).split("\n").length;
+        addCall(helperPath, inferHelperMethod(src, callIndex, "GET"), `${rel}:${line}`);
       }
     }
   }
@@ -491,6 +537,7 @@ const BACKWARD_COMPAT = new Set([
 ]);
 const dead = orphan.filter((r) => !MACHINE(r) && !BACKWARD_COMPAT.has(r));
 const machine = orphan.filter(MACHINE);
+console.log(`Client-unconsumed server routes: ${dead.length}`);
 if (dead.length) console.log(`\nUNCONSUMED SERVER ROUTES — no client can reach these:\n${dead.sort().join("\n")}`);
 else console.log("\nEvery non-machine server route has a client caller.");
 if (machine.length && process.argv.includes("--list")) {

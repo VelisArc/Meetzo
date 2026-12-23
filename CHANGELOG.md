@@ -2,6 +2,22 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.36.9 (2026-12-23)
+
+- **Critical Schema & FTS5 Fixes:**
+  - Added migration `0158_sync_profiles_to_users_compat.sql` to backfill and trigger-sync `profiles` into the legacy `users` compatibility table referenced by 19 active tables (migrations `0114`-`0147`) under `foreign_keys = ON`.
+  - Added migration `0157_feed_posts_fts_triggers.sql` to synchronize `feed_posts_fts` with `feed_posts` (`AFTER INSERT`/`UPDATE`/`DELETE` + backfill) so feed post search returns real results.
+  - Added migrations `0151`-`0156` for matching model parameters/training index, cross-platform sync settings (`user_settings`), call signal acknowledgements, mutual couple consent invitations, and couple health runtime tables.
+- **SQLite Timestamp & Query Fixes:**
+  - Wrapped 93 raw column comparisons against `datetime(...)` across 28 server modules with `datetime(col)` so ISO-8601 `'T'` timestamps compare accurately within same-day windows.
+  - Fixed `socialFeed.ts` (`matches` visibility SQL, `circle`/`close_friends` visibility enforcement, `PATCH /api/feed/preferences` upsert SQL & validation, FTS5 `snippet()` arg order & phrase quoting, `LIKE` escaping, author resolution, safe JSON, display names in notifications, webhook mention UIDs).
+  - Fixed `groupChats.ts` FTS5 `snippet()` arg order, `videoCalling.ts` validation/group-history/group-leave/recording-consent/signal-payload-cap, `aliasGenerator.ts` email local-part check & starter IDOR, `socialFeatures.ts` batched `story_views` lookup, `insightsEngine.ts` canonical `'like'`/`'super_like'` actions & actual `target.age`, and guarded `json_each()`/`JSON.parse()` calls.
+- **Web & Android Upgrades:**
+  - Added mutual couple consent + `RelationshipHealthPanel`, call signal acknowledgement polling guard, group chat search/pinned/media/links/calls parity, cross-platform settings/security activity, and fixed `RelationshipHub.tsx` prompt save, `RelationshipHealthPanel.tsx` status label & dedicated `relationship.health.*` labels, `GroupChatsHub.tsx`/`GroupChatsScreen.kt` pinned/search refresh, and `VoiceVideoModels.kt` `CallSignalRequest.payload` as `JsonObject`.
+- **Verification & Tests:**
+  - Added `test:ecosystem-bugfixes`, wired `test:relationship-couple-consent` and `test:admin-api-keys` into root `npm test`, and updated `tools/api-parity.cjs` + `tools/test-api-parity.cjs`.
+  - Passed `typecheck`, `lint`, `audit` (3,681 keys x 20 locales, 0 hard-coded UI strings), `server:build`, full `npm test` (186 migrations), `web:build:static` (2,069/2,069 pages, 0 duplicate titles), and Android `:app:testDebugUnitTest` (46/46).
+
 ## v2.36.8 (2026-01-15)
 
 - **TypeScript Import Fixes:** Consolidated Hono type-only imports across 8 server files

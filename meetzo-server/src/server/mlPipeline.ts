@@ -121,20 +121,30 @@ async function computeUserFeatures(uid: string): Promise<Record<string, number |
         SUM(CASE WHEN action = 'super_like' THEN 1 ELSE 0 END) as super_likes,
         SUM(CASE WHEN action = 'pass' THEN 1 ELSE 0 END) as passes,
         AVG(CASE WHEN action = 'like' THEN 1.0 ELSE 0 END) as like_rate
-      FROM swipes WHERE swiper_uid = ? AND created_at > datetime('now', '-30 days')
+      FROM swipes WHERE swiper_uid = ? AND datetime(created_at) > datetime('now', '-30 days')
     `).bind(uid).first(),
     db.prepare(`
       SELECT
         COUNT(*) as total_matches,
-        COUNT(CASE WHEN created_at > datetime('now', '-7 days') THEN 1 END) as matches_7d,
-        COUNT(CASE WHEN created_at > datetime('now', '-30 days') THEN 1 END) as matches_30d
-      FROM matches WHERE users LIKE ?
-    `).bind(`%${uid}%`).first(),
+        COUNT(CASE WHEN datetime(created_at) > datetime('now', '-7 days') THEN 1 END) as matches_7d,
+        COUNT(CASE WHEN datetime(created_at) > datetime('now', '-30 days') THEN 1 END) as matches_30d
+      FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)
+    `).bind(uid).first(),
   ]);
 
   if (!profile) return {};
 
   const now = Date.now();
+  const safeArrLen = (raw: unknown): number => {
+    if (Array.isArray(raw)) return raw.length;
+    if (typeof raw !== "string" || !raw) return 0;
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  };
   const createdAt = profile.created_at ? Date.parse(profile.created_at) : now;
   const accountAgeDays = (now - createdAt) / (1000 * 60 * 60 * 24);
 
@@ -152,8 +162,8 @@ async function computeUserFeatures(uid: string): Promise<Record<string, number |
     // Profile completeness
     has_bio: profile.bio && profile.bio.length > 0 ? 1 : 0,
     bio_length: profile.bio?.length || 0,
-    photo_count: Array.isArray(profile.photos) ? profile.photos.length : (profile.photos ? JSON.parse(profile.photos).length : 0),
-    interests_count: Array.isArray(profile.interests) ? profile.interests.length : (profile.interests ? JSON.parse(profile.interests).length : 0),
+    photo_count: safeArrLen(profile.photos),
+    interests_count: safeArrLen(profile.interests),
 
     // Activity
     total_swipes: activity?.total_swipes || 0,
@@ -169,9 +179,10 @@ async function computeUserFeatures(uid: string): Promise<Record<string, number |
 
     // Engagement
     last_seen_hours_ago: profile.last_seen_at ? (now - Date.parse(profile.last_seen_at)) / (1000 * 60 * 60) : 999,
-    login_streak: stats?.login_streak || 0,
-    total_messages_sent: stats?.messages_sent || 0,
-    avg_response_time_minutes: stats?.avg_response_time_minutes || 0,
+    login_streak: Number(stats?.login_streak ?? 0),
+    total_messages_sent: Number(stats?.replies_sent ?? stats?.messages_sent ?? 0),
+    avg_response_time_minutes: Number(stats?.avg_response_time_minutes ?? 0),
+    match_retention_rate: Number(stats?.retention_rate ?? 0.5),
 
     // Location
     has_location: profile.location ? 1 : 0,
@@ -677,11 +688,11 @@ async function runTrainingJob(jobId: string, modelId: string, config: Record<str
     await db.prepare("UPDATE ml_training_jobs SET status = 'running', progress = 10, logs = json_array('Starting training...') WHERE id = ?").bind(jobId).run();
 
     // Fetch training data
-    await db.prepare("UPDATE ml_training_jobs SET progress = 30, logs = json_array(logs, 'Fetching training data...') WHERE id = ?").bind(jobId).run();
+    await db.prepare("UPDATE ml_training_jobs SET progress = 30, logs = json_insert(CASE WHEN json_valid(logs) THEN logs ELSE '[]' END, '$[#]', 'Fetching training data...') WHERE id = ?").bind(jobId).run();
     // In production: execute datasetQuery or use feature store to build dataset
 
     // Train model
-    await db.prepare("UPDATE ml_training_jobs SET progress = 50, logs = json_array(logs, 'Training model...') WHERE id = ?").bind(jobId).run();
+    await db.prepare("UPDATE ml_training_jobs SET progress = 50, logs = json_insert(CASE WHEN json_valid(logs) THEN logs ELSE '[]' END, '$[#]', 'Training model...') WHERE id = ?").bind(jobId).run();
     // In production: call training infrastructure (Kubeflow, MLflow, custom)
 
     // No trainer is integrated in this deployment (no dataset builder or
@@ -694,7 +705,7 @@ async function runTrainingJob(jobId: string, modelId: string, config: Record<str
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : "Unknown error";
     await db.prepare(`
-      UPDATE ml_training_jobs SET status = 'failed', completed_at = ?, error = ?, logs = json_array(logs, ?)
+      UPDATE ml_training_jobs SET status = 'failed', completed_at = ?, error = ?, logs = json_insert(CASE WHEN json_valid(logs) THEN logs ELSE '[]' END, '$[#]', ?)
       WHERE id = ?
     `).bind(nowIso(), errorMsg, `Training failed: ${errorMsg}`, jobId).run();
   }
@@ -703,6 +714,7 @@ async function runTrainingJob(jobId: string, modelId: string, config: Record<str
 export async function handleGetTrainingJob(c: Ctx): Promise<Response> {
   const auth = c.get("user");
   if (!auth) return err("Unauthorized", 401);
+  if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
 
   const jobId = c.req.param("id");
   const db = getDB();
@@ -710,15 +722,20 @@ export async function handleGetTrainingJob(c: Ctx): Promise<Response> {
 
   if (!row) return err("Training job not found", 404);
 
+  const safeJson = <T>(raw: unknown, fallback: T): T => {
+    if (typeof raw !== "string" || !raw) return fallback;
+    try { return JSON.parse(raw) as T; } catch { return fallback; }
+  };
+
   return json(c, {
     id: String(row.id),
     modelId: String(row.model_id),
     status: String(row.status),
     progress: Number(row.progress),
-    logs: JSON.parse(String(row.logs || "[]")),
+    logs: safeJson(row.logs, []),
     startedAt: String(row.started_at),
     completedAt: row.completed_at ? String(row.completed_at) : null,
-    metrics: row.metrics ? JSON.parse(String(row.metrics)) : null,
+    metrics: row.metrics ? safeJson(row.metrics, null) : null,
     error: row.error ? String(row.error) : null,
   });
 }
@@ -893,27 +910,76 @@ async function getMatchRecommendations(uid: string, limit: number, offset: numbe
   const matches = await db.prepare(`
     SELECT m.id, m.users, m.last_message_at, m.created_at
     FROM matches m
-    WHERE m.users LIKE ? AND m.hidden_by NOT LIKE ?
+    WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END) WHERE value = ?)
+      AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.hidden_by) THEN m.hidden_by ELSE '[]' END) WHERE value = ?)
     ORDER BY m.last_message_at DESC NULLS LAST
     LIMIT ? OFFSET ?
-  `).bind(`%${uid}%`, `%${uid}%`, limit, offset).all<Record<string, unknown>>();
+  `).bind(uid, uid, limit, offset).all<Record<string, unknown>>();
 
-  return (matches.results || []).map(m => ({
-    id: String(m.id),
-    score: 1.0,
-    reason: "Existing match",
-    metadata: { users: JSON.parse(String(m.users)), lastMessageAt: m.last_message_at },
-  }));
+  return (matches.results || []).map(m => {
+    let users: string[] = [];
+    try {
+      const parsed = JSON.parse(String(m.users || "[]"));
+      if (Array.isArray(parsed)) users = parsed.map(String);
+    } catch { /* ignore */ }
+    return {
+      id: String(m.id),
+      score: 1.0,
+      reason: "Existing match",
+      metadata: { users, lastMessageAt: m.last_message_at },
+    };
+  });
 }
 
 async function getContentRecommendations(uid: string, limit: number, offset: number): Promise<any[]> {
-  // Recommend stories, posts, etc.
-  return [];
+  const db = getDB();
+  const rows = await db.prepare(`
+    SELECT id, title, type, author_id, published_at, metrics_json
+    FROM content_items
+    WHERE status = 'approved' AND visibility = 'public' AND author_id != ?
+    ORDER BY
+      COALESCE(CAST(json_extract(CASE WHEN json_valid(metrics_json) THEN metrics_json ELSE '{}' END, '$.viral_score') AS REAL), 0) * 10 +
+      COALESCE(CAST(json_extract(CASE WHEN json_valid(metrics_json) THEN metrics_json ELSE '{}' END, '$.likes') AS REAL), 0) * 2 DESC,
+      published_at DESC
+    LIMIT ? OFFSET ?
+  `).bind(uid, limit, offset).all<Record<string, unknown>>().catch(() => ({ results: [] as Record<string, unknown>[] }));
+
+  return (rows.results || []).map((row) => {
+    let metrics: Record<string, unknown> = {};
+    try { metrics = JSON.parse(String(row.metrics_json || "{}")); } catch { /* ignore */ }
+    const viralScore = Number(metrics.viral_score ?? 0);
+    const likes = Number(metrics.likes ?? 0);
+    return {
+      id: String(row.id),
+      score: Math.min(1, Math.max(0.1, (viralScore * 0.1 + likes * 0.02))),
+      reason: likes > 0 ? "Trending in community" : "Fresh community post",
+      metadata: { title: row.title, type: row.type, authorId: row.author_id, publishedAt: row.published_at },
+    };
+  });
 }
 
 async function getEventRecommendations(uid: string, limit: number, offset: number): Promise<Array<{ id: string; score: number; reason: string; metadata?: Record<string, unknown> }>> {
-  // Recommend events
-  return [];
+  const db = getDB();
+  const now = nowIso();
+  const rows = await db.prepare(`
+    SELECT e.id, e.title, e.starts_at, e.venue_type, e.venue_label, e.capacity,
+      (SELECT COUNT(*) FROM event_rsvps r WHERE r.event_id = e.id AND r.status = 'going') AS going_count
+    FROM community_events e
+    WHERE e.status = 'published' AND datetime(e.starts_at) >= datetime(?)
+      AND NOT EXISTS (SELECT 1 FROM event_rsvps r WHERE r.event_id = e.id AND r.uid = ? AND r.status IN ('going', 'waitlist'))
+    ORDER BY datetime(e.starts_at) ASC
+    LIMIT ? OFFSET ?
+  `).bind(now, uid, limit, offset).all<Record<string, unknown>>().catch(() => ({ results: [] as Record<string, unknown>[] }));
+
+  return (rows.results || []).map((row) => {
+    const goingCount = Number(row.going_count ?? 0);
+    return {
+      id: String(row.id),
+      score: Math.min(1, 0.5 + goingCount * 0.03),
+      reason: goingCount > 0 ? `${goingCount} going soon` : "Upcoming event",
+      metadata: { title: row.title, startsAt: row.starts_at, venueType: row.venue_type, venueLabel: row.venue_label, goingCount },
+    };
+  });
 }
 
 function generateRecommendationReason(features: Record<string, unknown>): string {

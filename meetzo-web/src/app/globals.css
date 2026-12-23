@@ -95,6 +95,34 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
 }
 
 @layer utilities {
+  @keyframes page-enter {
+    from { opacity: 0; transform: translate3d(0, 8px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  .page-enter {
+    animation: page-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .welcome-feature {
+    transition: background-color 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+  }
+
+  .welcome-feature:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px rgb(26 26 26 / 0.08);
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary, #1a1a1a);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: rgb(212 175 55 / 0.25);
+    color: var(--color-primary);
+  }
+
   .animate-typing-dot {
     animation: typing-dot 1.2s ease-in-out infinite;
   }
@@ -277,6 +305,21 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .page-enter,
+  .welcome-feature:hover {
+    animation: none !important;
+    transform: none !important;
+  }
+
   .moment-progress { animation: none !important; }
 }
 

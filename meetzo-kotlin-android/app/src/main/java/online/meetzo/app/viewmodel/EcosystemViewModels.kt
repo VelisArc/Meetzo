@@ -165,6 +165,11 @@ class WellnessSafetyViewModel @Inject constructor(
     suspend fun updateRelationshipHealth(c: Int, t: Int, q: Int) = wellnessRepo.updateRelationshipHealth(c, t, q)
 
     // Safety
+    suspend fun getDatingPause() = safetyRepo.getDatingPause()
+    suspend fun startDatingPause(durationDays: Int, noticeToMatches: Boolean) =
+        safetyRepo.startDatingPause(durationDays, noticeToMatches)
+    suspend fun extendDatingPause(addDays: Int) = safetyRepo.extendDatingPause(addDays)
+    suspend fun resumeDatingPause() = safetyRepo.resumeDatingPause()
     suspend fun getDatePlans(matchId: String? = null) = safetyRepo.getDatePlans(matchId)
     suspend fun getSharedDatePlan(token: String) = safetyRepo.getSharedDatePlan(token)
     suspend fun createDatePlan(req: CreateDatePlanRequest) = safetyRepo.createDatePlan(req)
@@ -189,6 +194,13 @@ class WellnessSafetyViewModel @Inject constructor(
     suspend fun endLocationShare(shareId: String) = safetyRepo.endLocationShare(shareId)
 
     // Relationship Hub
+    suspend fun getCoupleRelationships() = relationshipRepo.getCoupleRelationships()
+    suspend fun getCoupleInvitations() = relationshipRepo.getCoupleInvitations()
+    suspend fun getMatchesForCouples() = relationshipRepo.getMatchesForCouples()
+    suspend fun requestCoupleRelationship(uidB: String) = relationshipRepo.requestCoupleRelationship(uidB)
+    suspend fun respondToCoupleInvitation(id: String, response: String) =
+        relationshipRepo.respondToCoupleInvitation(id, response)
+    suspend fun cancelCoupleInvitation(id: String) = relationshipRepo.cancelCoupleInvitation(id)
     suspend fun getRelationshipPrompts() = relationshipRepo.getPrompts()
     suspend fun answerRelationshipPrompt(promptId: String, answer: String) = relationshipRepo.answerPrompt(promptId, answer)
     suspend fun getAlbums() = relationshipRepo.getAlbums()

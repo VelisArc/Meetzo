@@ -115,7 +115,7 @@ export default function WelcomePage() {
   ];
 
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-surface text-primary">
+    <div className="page-enter absolute inset-0 overflow-y-auto bg-surface text-primary">
       {/* Nav — hidden when logged in, because the app already has its own bar. */}
       {!loggedIn && (
         <nav className="fixed top-0 left-0 right-0 z-50 border-b border-black/[0.07] bg-surface/95 backdrop-blur-sm">
@@ -249,7 +249,7 @@ export default function WelcomePage() {
           <p className="mb-10 max-w-xl text-[15px] leading-relaxed text-primary-muted">{t("featuresLead")}</p>
           <div className="grid gap-px border border-black/[0.07] bg-black/[0.07] sm:grid-cols-2 lg:grid-cols-3">
             {features.map((f) => (
-              <div key={f.title} className="bg-surface p-6 transition-colors hover:bg-white">
+              <div key={f.title} className="welcome-feature bg-surface p-6 transition-colors hover:bg-white">
                 <f.icon size={19} className="text-accent" />
                 <h3 className="mt-4 text-[15px] font-semibold">{f.title}</h3>
                 <p className="mt-2 text-[13px] leading-relaxed text-primary-muted">{f.body}</p>

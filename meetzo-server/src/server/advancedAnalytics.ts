@@ -155,10 +155,10 @@ export async function getPlatformHealth(): Promise<{
   const db = getDB();
 
   const [activeUsers, matchCount, messageCount, regionStats, responseMetrics] = await Promise.all([
-    db.prepare("SELECT COUNT(*) as count FROM profiles WHERE last_seen_at > datetime('now', '-24 hours') AND moderation_status != 'banned'")
+    db.prepare("SELECT COUNT(*) as count FROM profiles WHERE datetime(last_seen_at) > datetime('now', '-24 hours') AND moderation_status != 'banned'")
       .first<{ count: number }>(),
     db.prepare("SELECT COUNT(*) as count FROM matches").first<{ count: number }>(),
-    db.prepare("SELECT SUM(LENGTH(content)) as total, COUNT(*) as count FROM messages WHERE timestamp > datetime('now', '-7 days')")
+    db.prepare("SELECT SUM(LENGTH(content)) as total, COUNT(*) as count FROM messages WHERE datetime(timestamp) > datetime('now', '-7 days')")
       .first<{ total: number; count: number }>(),
     db.prepare(`
       SELECT location, COUNT(*) as count 
@@ -174,7 +174,7 @@ export async function getPlatformHealth(): Promise<{
           LAG(sender_uid) OVER (PARTITION BY match_id ORDER BY timestamp, id) AS previous_sender,
           LAG(julianday(timestamp)) OVER (PARTITION BY match_id ORDER BY timestamp, id) AS previous_day
         FROM messages
-        WHERE timestamp >= datetime('now', '-7 days')
+        WHERE datetime(timestamp) >= datetime('now', '-7 days')
           AND julianday(timestamp) <= julianday('now')
       ),
       replies AS (
@@ -193,7 +193,7 @@ export async function getPlatformHealth(): Promise<{
   const messageVolume = await db.prepare(`
     SELECT date(timestamp) as date, COUNT(*) as count 
     FROM messages 
-    WHERE timestamp > datetime('now', '-7 days')
+    WHERE datetime(timestamp) > datetime('now', '-7 days')
     GROUP BY date(timestamp)
     ORDER BY date
   `).all<{ date: string; count: number }>();

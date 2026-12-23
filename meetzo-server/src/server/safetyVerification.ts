@@ -902,7 +902,7 @@ async function submitSafetyReport(
   // Check if already reported recently
   const recent = await db.prepare(`
     SELECT 1 FROM safety_reports
-    WHERE reporter_uid = ? AND reported_uid = ? AND created_at > datetime('now', '-7 days')
+    WHERE reporter_uid = ? AND reported_uid = ? AND datetime(created_at) > datetime('now', '-7 days')
   `).bind(auth.uid, reportedUid).first();
   if (recent) throw new Error("Already reported this user recently");
   

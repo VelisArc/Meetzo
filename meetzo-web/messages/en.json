@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "Saved"
   },
   "discover": {
     "finding": "Finding people near you...",
@@ -474,6 +475,12 @@
     "visibility_private": "Private",
     "visibility_hidden": "Hidden",
     "visibility_invite_only": "Invite only",
+    "messageSearchPlaceholder": "Search messages",
+    "searchMessages": "Search",
+    "pinnedMessages": "Pinned",
+    "allMessages": "All messages",
+    "noSearchResults": "No matching messages found.",
+    "noPinnedMessages": "No pinned messages.",
     "removeAttachment": "Remove attachment"
   },
   "chat": {
@@ -709,6 +716,12 @@
     "passwordWrong": "Current password is incorrect.",
     "passwordTooShort": "New password must be at least 8 characters and include a letter and a number.",
     "passwordMismatch": "New passwords do not match.",
+    "passwordStrength": "Password strength: {strength}",
+    "passwordVeryWeak": "Very weak",
+    "passwordWeak": "Weak",
+    "passwordFair": "Fair",
+    "passwordStrong": "Strong",
+    "passwordExcellent": "Excellent",
     "passwordFailed": "Could not change password. Try again.",
     "exportData": "Export my data",
     "exportDone": "Download started — check your browser downloads.",
@@ -787,7 +800,8 @@
     "tabs": {
       "prompts": "Prompts",
       "albums": "Private albums",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "Couples"
     },
     "prompts": {
       "published": "Your answers",
@@ -857,6 +871,70 @@
       "loadFailed": "Spotlight could not be loaded.",
       "buyFailed": "The spotlight could not be started.",
       "cancelFailed": "The spotlight could not be cancelled."
+    },
+    "couples": {
+      "consentNote": "Send an invitation to a current match. The relationship activates only after they accept. Either person can decline or cancel.",
+      "selectMatch": "Choose a current match",
+      "send": "Send invitation",
+      "active": "Active relationships",
+      "invitations": "Invitations",
+      "accept": "Accept",
+      "decline": "Decline",
+      "cancel": "Cancel invitation",
+      "none": "No relationship invitations.",
+      "sent": "Invitation sent. The other person must accept to activate the relationship.",
+      "accepted": "Invitation accepted. The relationship is now active.",
+      "declined": "Invitation declined.",
+      "cancelled": "Invitation cancelled.",
+      "noMatches": "No current matches are available for an invitation.",
+      "loadFailed": "Relationships and invitations could not be loaded.",
+      "actionFailed": "The invitation action failed.",
+      "incoming": "Received",
+      "outgoing": "Sent",
+      "pending": "Pending",
+      "acceptedStatus": "Accepted",
+      "declinedStatus": "Declined",
+      "cancelledStatus": "Cancelled",
+      "matchedMember": "Matched member",
+      "title": "Couple space"
+    },
+    "health": {
+      "assessmentSaved": "Relationship check-in saved.",
+      "goalCreated": "Shared goal created.",
+      "historyTitle": "Check-in history",
+      "noAssessments": "No check-ins yet.",
+      "goalsTitle": "Shared goals",
+      "goalsSharedNote": "Goals are shared with both partners.",
+      "category": "Category",
+      "categories": {
+        "finances": "Finances"
+      },
+      "goalTitle": "Goal",
+      "goalDescription": "Goal description",
+      "noGoals": "No shared goals yet.",
+      "goalProgress": "Goal progress: {progress}%",
+      "dimensions": {
+        "communication": "Communication",
+        "trust": "Trust",
+        "intimacy": "Intimacy",
+        "conflictResolution": "Conflict resolution",
+        "sharedValues": "Shared values",
+        "support": "Support",
+        "fun": "Fun",
+        "growth": "Growth"
+      },
+      "statuses": {
+        "active": "Active",
+        "completed": "Completed",
+        "paused": "Paused",
+        "abandoned": "Abandoned"
+      },
+      "assessmentTitle": "Check in on your relationship",
+      "notes": "Notes",
+      "notesPlaceholder": "Share how you feel about the relationship",
+      "saveAssessment": "Save check-in",
+      "targetDate": "Target date",
+      "createGoal": "Add shared goal"
     },
     "title": "Profile depth",
     "subtitle": "Answer prompts, keep private albums for your matches, and run a Spotlight when you want to be seen.",
@@ -2092,6 +2170,23 @@
     "setPasswordDesc": "Use a password to sign in without Google",
     "notifSaveFailed": "Couldn't save that preference. Try again.",
     "blockedEmpty": "You haven't blocked anyone.",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "Pause new discovery for a set time. Existing matches and chats stay available.",
+    "datingPauseLoading": "Checking your break status…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "Let my matches know when my break starts and ends.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "Break ends {date}. Remaining days: {days}.",
+    "datingPauseMaxLength": "This break has reached its 90-day limit.",
+    "datingPauseLoadFailed": "Break status could not be loaded.",
+    "datingPauseStartFailed": "Could not start the break. Try again.",
+    "datingPauseExtendFailed": "Could not extend the break. Try again.",
+    "datingPauseResumeFailed": "Could not resume discovery. Try again.",
     "planBilling": "Plan & billing",
     "discovery": "Discovery",
     "preferences": "Preferences",
@@ -2113,7 +2208,8 @@
     "rewardsHub": "Rewards & progress",
     "coupleSpace": "Couple Space",
     "coupleSpaceDesc": "A private place for shared memories, milestones and plans.",
-    "privacyCenterDesc": "Discovery, location, message retention and devices"
+    "privacyCenterDesc": "Discovery, location, message retention and devices",
+    "passwordStrength": "Password strength: {strength}"
   },
   "appeal": {
     "back": "Back",
@@ -2554,7 +2650,10 @@
     "dsarEmpty": "No formal data requests submitted yet.",
     "dsarDeadline": "Response due {date}",
     "consentHeading": "Consent & audit history",
-    "consentEmpty": "No consent changes recorded yet."
+    "consentEmpty": "No consent changes recorded yet.",
+    "securityHeading": "Account security activity",
+    "securityEmpty": "No recent account security events are available.",
+    "securityLoadFailed": "Account security activity could not be loaded."
   },
   "profileCoach": {
     "loadingProfile": "Your profile is still loading. Reopen this page in a moment.",
@@ -4061,7 +4160,9 @@
       "diet": "Diet",
       "exercise": "Exercise",
       "mindfulness": "Mindfulness"
-    }
+    },
+    "healthScoreTitle": "Relationship health",
+    "scoreLabel": "Score: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

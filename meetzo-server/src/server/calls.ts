@@ -41,6 +41,39 @@ function credentialTtlSeconds(): number {
   return Math.min(Math.floor(config.turnCredentialTtlSeconds), 60 * 60);
 }
 
+export function buildIceServers(ttlOverrideSeconds?: number): {
+  iceServers: IceServer[];
+  relayAvailable: boolean;
+  expiresAt: number | null;
+  turnCredential?: { username: string; credential: string; ttlSeconds: number; expiresAtIso: string };
+} {
+  const iceServers: IceServer[] = PUBLIC_STUN_URLS.map((urls) => ({ urls }));
+  const urls = configuredTurnUrls();
+  const sharedSecret = config.turnSharedSecret;
+  let expiresAt: number | null = null;
+  let turnCredential: { username: string; credential: string; ttlSeconds: number; expiresAtIso: string } | undefined;
+
+  if (urls.length > 0 && sharedSecret) {
+    const ttlSeconds = ttlOverrideSeconds
+      ? Math.max(60, Math.min(Math.floor(ttlOverrideSeconds), 60 * 60))
+      : credentialTtlSeconds();
+    expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;
+    // Use an opaque nonce in the TURN username; coturn does not need the
+    // account identifier and should not receive it on every relay allocation.
+    const username = `${expiresAt}:${randomUUID()}`;
+    const credential = createHmac("sha1", sharedSecret).update(username).digest("base64");
+    iceServers.push({ urls, username, credential });
+    turnCredential = {
+      username,
+      credential,
+      ttlSeconds,
+      expiresAtIso: new Date(expiresAt * 1000).toISOString(),
+    };
+  }
+
+  return { iceServers, relayAvailable: expiresAt !== null, expiresAt, turnCredential };
+}
+
 /**
  * Supplies time-limited coturn REST credentials to an authenticated caller.
  * The shared secret stays on the server; only the derived HMAC credential is
@@ -54,23 +87,11 @@ export function registerCallRoutes(app: Hono<{ Variables: AppVariables }>): void
     const limit = await checkRateLimit(getDB(), `call-ice:${user.uid}`, 120, 60 * 60_000);
     if (!limit.allowed) return c.json({ error: "Too many call setup requests. Try again later." }, 429);
 
-    const iceServers: IceServer[] = PUBLIC_STUN_URLS.map((urls) => ({ urls }));
-    const urls = configuredTurnUrls();
-    const sharedSecret = config.turnSharedSecret;
-    let expiresAt: number | null = null;
-
-    if (urls.length > 0 && sharedSecret) {
-      expiresAt = Math.floor(Date.now() / 1000) + credentialTtlSeconds();
-      // Use an opaque nonce in the TURN username; coturn does not need the
-      // account identifier and should not receive it on every relay allocation.
-      const username = `${expiresAt}:${randomUUID()}`;
-      const credential = createHmac("sha1", sharedSecret).update(username).digest("base64");
-      iceServers.push({ urls, username, credential });
-    }
+    const { iceServers, relayAvailable, expiresAt } = buildIceServers();
 
     return c.json({
       iceServers,
-      relayAvailable: expiresAt !== null,
+      relayAvailable,
       expiresAt,
     });
   });

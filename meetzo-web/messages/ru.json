@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "Сохранено"
   },
   "discover": {
     "finding": "Ищем людей рядом с тобой...",
@@ -433,6 +434,12 @@
     "visibility_private": "Приватная",
     "visibility_hidden": "Скрытая",
     "visibility_invite_only": "Только по приглашению",
+    "messageSearchPlaceholder": "Поиск сообщений",
+    "searchMessages": "Найти",
+    "pinnedMessages": "Закреплённые",
+    "allMessages": "Все сообщения",
+    "noSearchResults": "Подходящие сообщения не найдены.",
+    "noPinnedMessages": "Нет закреплённых сообщений.",
     "removeAttachment": "Удалить вложение"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "Награды",
     "coupleSpace": "Общее пространство",
     "coupleSpaceDesc": "Личное место для общих воспоминаний, событий и планов.",
-    "privacyCenterDesc": "Обнаружение, геолокация, хранение сообщений и устройства"
+    "privacyCenterDesc": "Обнаружение, геолокация, хранение сообщений и устройства",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "Приостановите поиск новых людей на время. Текущие пары и чаты останутся доступными.",
+    "datingPauseLoading": "Проверяем статус паузы…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "Сообщать моим парам о начале и окончании паузы.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "Пауза закончится {date}. Осталось дней: {days}.",
+    "datingPauseMaxLength": "Достигнут максимальный срок паузы — 90 дней.",
+    "datingPauseLoadFailed": "Не удалось загрузить статус паузы.",
+    "datingPauseStartFailed": "Не удалось начать паузу. Попробуйте ещё раз.",
+    "datingPauseExtendFailed": "Не удалось продлить паузу. Попробуйте ещё раз.",
+    "datingPauseResumeFailed": "Не удалось возобновить поиск. Попробуйте ещё раз.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "Что-то пошло не так",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "Официальные запросы на данные ещё не отправлялись.",
     "dsarDeadline": "Срок ответа: {date}",
     "consentHeading": "История согласий и аудита",
-    "consentEmpty": "Изменения согласий ещё не зафиксированы."
+    "consentEmpty": "Изменения согласий ещё не зафиксированы.",
+    "securityHeading": "События безопасности аккаунта",
+    "securityEmpty": "Недавних событий безопасности аккаунта нет.",
+    "securityLoadFailed": "Не удалось загрузить события безопасности аккаунта."
   },
   "profileCoach": {
     "loadingProfile": "Ваш профиль все еще загружается. Откройте эту страницу снова через минуту.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "Не удалось обновить запрос доступа.",
       "requestSent": "Ваш запрос отправлен владельцу альбома."
     },
+    "couples": {
+      "consentNote": "Отправьте приглашение текущему совпадению. Отношения станут активными только после согласия. Любой участник может отказать или отменить.",
+      "selectMatch": "Выберите текущее совпадение",
+      "send": "Отправить приглашение",
+      "active": "Активные отношения",
+      "invitations": "Приглашения",
+      "accept": "Принять",
+      "decline": "Отклонить",
+      "cancel": "Отменить приглашение",
+      "none": "Нет приглашений в отношения.",
+      "sent": "Приглашение отправлено. Для активации отношений второй участник должен его принять.",
+      "accepted": "Приглашение принято. Отношения активны.",
+      "declined": "Приглашение отклонено.",
+      "cancelled": "Приглашение отменено.",
+      "noMatches": "Нет текущих совпадений для приглашения.",
+      "loadFailed": "Не удалось загрузить отношения и приглашения.",
+      "actionFailed": "Не удалось выполнить действие.",
+      "incoming": "Входящие",
+      "outgoing": "Исходящие",
+      "pending": "Ожидает",
+      "acceptedStatus": "Принято",
+      "declinedStatus": "Отклонено",
+      "cancelledStatus": "Отменено",
+      "matchedMember": "Пара",
+      "title": "Пространство пары"
+    },
+    "health": {
+      "assessmentSaved": "Отметка о состоянии отношений сохранена.",
+      "goalCreated": "Общая цель создана.",
+      "historyTitle": "История отметок",
+      "noAssessments": "Отметок пока нет.",
+      "goalsTitle": "Общие цели",
+      "goalsSharedNote": "Цели доступны обоим партнёрам.",
+      "category": "Категория",
+      "categories": {
+        "finances": "Финансы"
+      },
+      "goalTitle": "Цель",
+      "goalDescription": "Описание цели",
+      "noGoals": "Общих целей пока нет.",
+      "goalProgress": "Прогресс цели: {progress}%",
+      "dimensions": {
+        "communication": "Общение",
+        "trust": "Доверие",
+        "intimacy": "Близость",
+        "conflictResolution": "Решение конфликтов",
+        "sharedValues": "Общие ценности",
+        "support": "Поддержка",
+        "fun": "Радость",
+        "growth": "Развитие"
+      },
+      "statuses": {
+        "active": "Активна",
+        "completed": "Завершена",
+        "paused": "Приостановлена",
+        "abandoned": "Отменена"
+      },
+      "assessmentTitle": "Обсудите состояние ваших отношений",
+      "notes": "Заметки",
+      "notesPlaceholder": "Поделитесь чувствами по поводу отношений",
+      "saveAssessment": "Сохранить отметку",
+      "targetDate": "Целевая дата",
+      "createGoal": "Добавить общую цель"
+    },
     "title": "Глубина профиля",
     "subtitle": "Отвечайте на вопросы, храните приватные альбомы для мэтчей и запускайте Spotlight, когда хотите быть замеченным.",
     "signIn": "Войдите, чтобы посмотреть.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "Вопросы",
       "albums": "Приватные альбомы",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "Пары"
     },
     "spotlight": {
       "balance": "Доступные монеты: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "Питание",
       "exercise": "Активность",
       "mindfulness": "Осознанность"
-    }
+    },
+    "healthScoreTitle": "Здоровье отношений",
+    "scoreLabel": "Оценка: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

@@ -503,7 +503,7 @@ export async function listContent(filters: {
   const total = countRow?.c || 0;
   
   const sortBy = filters.sortBy || "created";
-  const sortOrder = filters.sortOrder || "desc";
+  const sortOrder = String(filters.sortOrder || "desc").toLowerCase() === "asc" ? "ASC" : "DESC";
   const sortColumn = sortBy === "created" ? "created_at" : 
                      sortBy === "updated" ? "updated_at" :
                      sortBy === "engagement" ? "json_extract(metrics_json, '$.likes') + json_extract(metrics_json, '$.comments') + json_extract(metrics_json, '$.shares')" :
@@ -514,7 +514,7 @@ export async function listContent(filters: {
   
   const rows = await db.prepare(`
     SELECT * FROM content_items ${where}
-    ORDER BY ${sortColumn} ${sortOrder.toUpperCase()}
+    ORDER BY ${sortColumn} ${sortOrder}
     LIMIT ? OFFSET ?
   `).bind(...params, limit, offset).all();
   
@@ -913,7 +913,7 @@ export async function getPersonalizedFeed(
   const offset = Math.max(0, options.offset || 0);
   
   const rows = await db.prepare(`
-    SELECT c.*, p.full_name, p.telegram_username, p.photos, p.verified, p.premium_tier
+    SELECT c.*, p.full_name, p.telegram_username, p.photos, p.verified, COALESCE(NULLIF(p.plan_tier, ''), 'free') AS plan_tier
     FROM content_items c
     JOIN profiles p ON p.uid = c.author_id
     ${where}
@@ -922,38 +922,57 @@ export async function getPersonalizedFeed(
       (CASE WHEN c.author_id IN (${followingIds.size > 0 ? Array.from(followingIds).map(() => "?").join(",") : "NULL"}) THEN 500 ELSE 0 END) + -- Following boost
       (json_extract(c.metrics_json, '$.viral_score') * 10) +
       (json_extract(c.metrics_json, '$.engagement_rate') * 100) +
-      (CASE WHEN c.published_at > datetime('now', '-1 hour') THEN 200 ELSE 0 END) + -- Recency
-      (CASE WHEN c.published_at > datetime('now', '-24 hour') THEN 100 ELSE 0 END)
+      (CASE WHEN datetime(c.published_at) > datetime('now', '-1 hour') THEN 200 ELSE 0 END) + -- Recency
+      (CASE WHEN datetime(c.published_at) > datetime('now', '-24 hour') THEN 100 ELSE 0 END)
     DESC
     LIMIT ? OFFSET ?
   `).bind(userId, ...(followingIds.size > 0 ? Array.from(followingIds) : []), limit, offset).all();
   
+  const contentIds = (rows.results || []).map((r) => String(r.id)).filter(Boolean);
+  const likedSet = new Set<string>();
+  const savedSet = new Set<string>();
+  if (contentIds.length > 0) {
+    const placeholders = contentIds.map(() => "?").join(",");
+    const [likeRows, saveRows] = await Promise.all([
+      db.prepare(`SELECT content_id FROM content_likes WHERE user_id = ? AND content_id IN (${placeholders})`).bind(userId, ...contentIds).all<{ content_id: string }>().catch(() => ({ results: [] as Array<{ content_id: string }> })),
+      db.prepare(`SELECT content_id FROM content_saves WHERE user_id = ? AND content_id IN (${placeholders})`).bind(userId, ...contentIds).all<{ content_id: string }>().catch(() => ({ results: [] as Array<{ content_id: string }> })),
+    ]);
+    for (const r of likeRows.results || []) likedSet.add(String(r.content_id));
+    for (const r of saveRows.results || []) savedSet.add(String(r.content_id));
+  }
+
+  const safePhotos = (raw: unknown): string[] => {
+    if (typeof raw !== "string" || !raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+
   const items: ContentFeedItem[] = (rows.results || []).map(row => {
     const content = mapContentRow(row);
-    const photos = JSON.parse(row.photos || "[]");
+    const photos = safePhotos(row.photos);
     const author: ContentAuthor = {
       uid: row.author_id,
       fullName: row.full_name,
       username: row.telegram_username || row.author_id,
       photoUrl: photos[0],
       verified: row.verified === "verified",
-      premiumTier: row.premium_tier || "free",
-      followerCount: 0, // Would fetch separately
+      premiumTier: row.plan_tier || "free",
+      followerCount: 0,
       isFollowing: followingIds.has(row.author_id),
     };
-    
-    // Check if user liked/saved
-    const liked = false; // Would check likes table
-    const saved = false; // Would check saves table
     
     return {
       ...content,
       author,
-      isLiked: liked,
-      isSaved: saved,
+      isLiked: likedSet.has(String(row.id)),
+      isSaved: savedSet.has(String(row.id)),
       isFollowing: author.isFollowing,
-      mutualConnections: 0, // Would compute
-      rankScore: 0, // Computed above in SQL
+      mutualConnections: 0,
+      rankScore: 0,
     };
   });
   
@@ -981,7 +1000,7 @@ export async function getTrendingContent(
   let where = `
     WHERE c.status = 'approved'
     AND c.visibility = 'public'
-    AND c.published_at >= datetime('now', '-${timeFilter}')
+    AND datetime(c.published_at) >= datetime('now', '-${timeFilter}')
   `;
   const params: unknown[] = [];
   
@@ -997,7 +1016,7 @@ export async function getTrendingContent(
   const limit = Math.min(50, Math.max(1, options.limit || 20));
   
   const rows = await db.prepare(`
-    SELECT c.*, p.full_name, p.telegram_username, p.photos, p.verified, p.premium_tier
+    SELECT c.*, p.full_name, p.telegram_username, p.photos, p.verified, COALESCE(NULLIF(p.plan_tier, ''), 'free') AS plan_tier
     FROM content_items c
     JOIN profiles p ON p.uid = c.author_id
     ${where}
@@ -1013,7 +1032,11 @@ export async function getTrendingContent(
   
   return (rows.results || []).map(row => {
     const content = mapContentRow(row);
-    const photos = JSON.parse(row.photos || "[]");
+    let photos: string[] = [];
+    try {
+      const parsed = JSON.parse(row.photos || "[]");
+      if (Array.isArray(parsed)) photos = parsed.filter((x): x is string => typeof x === "string");
+    } catch { /* ignore malformed photos JSON */ }
     return {
       ...content,
       author: {
@@ -1022,7 +1045,7 @@ export async function getTrendingContent(
         username: row.telegram_username || row.author_id,
         photoUrl: photos[0],
         verified: row.verified === "verified",
-        premiumTier: row.premium_tier || "free",
+        premiumTier: row.plan_tier || "free",
         followerCount: 0,
         isFollowing: false,
       },
@@ -1051,12 +1074,13 @@ export async function toggleLike(contentId: string, userId: string): Promise<{ l
       .bind(contentId, userId).run();
     await db.prepare(`
       UPDATE content_items SET 
-        metrics_json = json_set(metrics_json, '$.likes', json_extract(metrics_json, '$.likes') - 1),
+        metrics_json = json_set(COALESCE(metrics_json, '{}'), '$.likes', MAX(0, COALESCE(CAST(json_extract(COALESCE(metrics_json, '{}'), '$.likes') AS INTEGER), 0) - 1)),
         updated_at = ?
       WHERE id = ?
     `).bind(nowIso(), contentId).run();
     contentCache.delete(contentId);
-    return { liked: false, count: -1 };
+    const countRow = await db.prepare("SELECT COALESCE(CAST(json_extract(COALESCE(metrics_json, '{}'), '$.likes') AS INTEGER), 0) AS likes FROM content_items WHERE id = ?").bind(contentId).first<{ likes: number }>();
+    return { liked: false, count: Number(countRow?.likes ?? 0) };
   } else {
     await db.prepare(`
       INSERT INTO content_likes (id, content_id, user_id, created_at)
@@ -1064,12 +1088,13 @@ export async function toggleLike(contentId: string, userId: string): Promise<{ l
     `).bind(`like_${crypto.randomUUID()}`, contentId, userId, nowIso()).run();
     await db.prepare(`
       UPDATE content_items SET 
-        metrics_json = json_set(metrics_json, '$.likes', json_extract(metrics_json, '$.likes') + 1),
+        metrics_json = json_set(COALESCE(metrics_json, '{}'), '$.likes', COALESCE(CAST(json_extract(COALESCE(metrics_json, '{}'), '$.likes') AS INTEGER), 0) + 1),
         updated_at = ?
       WHERE id = ?
     `).bind(nowIso(), contentId).run();
     contentCache.delete(contentId);
-    return { liked: true, count: 1 };
+    const countRow = await db.prepare("SELECT COALESCE(CAST(json_extract(COALESCE(metrics_json, '{}'), '$.likes') AS INTEGER), 0) AS likes FROM content_items WHERE id = ?").bind(contentId).first<{ likes: number }>();
+    return { liked: true, count: Number(countRow?.likes ?? 0) };
   }
 }
 
@@ -1440,12 +1465,12 @@ export async function getCreatorAnalytics(userId: string, timeWindow: "7d" | "30
       SUM(json_extract(metrics_json, '$.likes') + json_extract(metrics_json, '$.comments') + json_extract(metrics_json, '$.shares')) as total_engagement,
       SUM(json_extract(metrics_json, '$.tips_amount_cents')) as total_tips
     FROM content_items
-    WHERE author_id = ? AND created_at >= datetime('now', '-${timeFilter}')
+    WHERE author_id = ? AND datetime(created_at) >= datetime('now', '-${timeFilter}')
   `).bind(userId).first();
   
   const subStats = await db.prepare(`
     SELECT COUNT(*) as new_subs FROM subscriptions 
-    WHERE creator_id = ? AND created_at >= datetime('now', '-${timeFilter}')
+    WHERE creator_id = ? AND datetime(created_at) >= datetime('now', '-${timeFilter}')
   `).bind(userId).first();
   
   // Content performance
@@ -1455,7 +1480,7 @@ export async function getCreatorAnalytics(userId: string, timeWindow: "7d" | "30
       json_extract(metrics_json, '$.likes') + json_extract(metrics_json, '$.comments') + json_extract(metrics_json, '$.shares') as engagement,
       json_extract(metrics_json, '$.tips_amount_cents') as revenue
     FROM content_items
-    WHERE author_id = ? AND created_at >= datetime('now', '-${timeFilter}')
+    WHERE author_id = ? AND datetime(created_at) >= datetime('now', '-${timeFilter}')
     ORDER BY views DESC
     LIMIT 20
   `).bind(userId).all();

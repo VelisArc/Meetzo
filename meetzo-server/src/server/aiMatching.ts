@@ -267,11 +267,11 @@ async function calculateActivityCompatibility(uidA: string, uidB: string): Promi
   
   // Check recent activity levels
   const activityA = await db.prepare(`
-    SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND created_at > datetime('now', '-7 days')
+    SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND datetime(created_at) > datetime('now', '-7 days')
   `).bind(uidA).first<{ count: number }>();
   
   const activityB = await db.prepare(`
-    SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND created_at > datetime('now', '-7 days')
+    SELECT COUNT(*) as count FROM likes WHERE from_uid = ? AND datetime(created_at) > datetime('now', '-7 days')
   `).bind(uidB).first<{ count: number }>();
   
   const scoreA = Math.min(1, ((activityA?.count || 0) / 50));

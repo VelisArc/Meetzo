@@ -155,7 +155,7 @@ export function initializeRealTimeEvents(wss: WebSocketServer): void {
   });
   
   // Start heartbeat
-  setInterval(broadcastHeartbeat, HEARTBEAT_INTERVAL);
+  setInterval(broadcastHeartbeat, HEARTBEAT_INTERVAL).unref?.();
   
   console.log("[RealTimeEvents] System initialized");
 }

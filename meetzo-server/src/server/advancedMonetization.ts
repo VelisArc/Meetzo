@@ -1899,7 +1899,7 @@ export async function forecastRevenue(
       strftime('%Y-%m-%d', paid_at) as date,
       SUM(total_cents) as revenue
     FROM invoices
-    WHERE status = 'paid' AND paid_at >= datetime('now', '-90 days')
+    WHERE status = 'paid' AND datetime(paid_at) >= datetime('now', '-90 days')
     GROUP BY date
     ORDER BY date
   `).all();

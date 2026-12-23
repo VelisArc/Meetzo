@@ -18,6 +18,34 @@ import type { Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables, type D1DatabaseAdapter } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { isAdminUser } from "./adminAccess.js";
+
+const COHORT_CRITERIA_COLUMNS: ReadonlySet<string> = new Set([
+  "gender", "looking_for", "country", "city", "verified",
+  "plan_tier", "premium_status", "moderation_status", "incognito", "provider", "locale",
+]);
+
+function normalizeCohortTimeWindow(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  const match = trimmed.match(/^(\d{1,4})\s*(minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years|m|h|d|w)$/);
+  if (!match) return null;
+  const amount = Math.max(1, Math.min(3650, Number(match[1])));
+  const unitMap: Record<string, string> = {
+    m: "minutes", minute: "minute", minutes: "minutes",
+    h: "hours", hour: "hour", hours: "hours",
+    d: "days", day: "day", days: "days",
+    w: "weeks", week: "week", weeks: "weeks",
+    month: "month", months: "months",
+    year: "year", years: "years",
+  };
+  return `-${amount} ${unitMap[match[2]]}`;
+}
+
+function safeDaysModifier(days: number): string {
+  const safe = Math.max(1, Math.min(3650, Math.floor(Number(days) || 7)));
+  return `-${safe} days`;
+}
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -242,22 +270,22 @@ export async function extractUserFeatures(userId: string): Promise<Record<string
     db.prepare(`
       SELECT 
         COUNT(*) as total,
-        AVG(LENGTH(content)) as avg_length,
-        SUM(CASE WHEN has_media = 1 THEN 1 ELSE 0 END) as media_count,
-        MAX(created_at) as last_message
+        AVG(LENGTH(COALESCE(content, ''))) as avg_length,
+        SUM(CASE WHEN metadata IS NOT NULL AND metadata != '{}' AND json_valid(metadata) AND json_extract(metadata, '$.mediaUrl') IS NOT NULL THEN 1 ELSE 0 END) as media_count,
+        MAX(timestamp) as last_message
       FROM messages WHERE sender_uid = ?
     `).bind(userId).first(),
     
     db.prepare(`
       SELECT COUNT(*) as total, MAX(created_at) as last_match
-      FROM matches WHERE uid = ? OR matched_uid = ?
-    `).bind(userId, userId).first(),
+      FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)
+    `).bind(userId).first(),
     
     db.prepare(`
       SELECT 
         COUNT(*) as sessions,
-        SUM(duration_seconds) as total_duration,
-        AVG(duration_seconds) as avg_duration,
+        SUM(COALESCE(CAST(json_extract(CASE WHEN json_valid(properties_json) THEN properties_json ELSE '{}' END, '$.durationSeconds') AS REAL), 0)) as total_duration,
+        AVG(COALESCE(CAST(json_extract(CASE WHEN json_valid(properties_json) THEN properties_json ELSE '{}' END, '$.durationSeconds') AS REAL), 0)) as avg_duration,
         MAX(created_at) as last_session
       FROM analytics_events WHERE uid = ? AND event_name = 'session_start'
     `).bind(userId).first(),
@@ -265,7 +293,7 @@ export async function extractUserFeatures(userId: string): Promise<Record<string
     db.prepare(`
       SELECT 
         COUNT(*) as purchases,
-        SUM(price_cents) as total_spent,
+        SUM(total_cents) as total_spent,
         MAX(created_at) as last_purchase
       FROM invoices WHERE user_id = ? AND status = 'paid'
     `).bind(userId).first(),
@@ -304,12 +332,12 @@ export async function extractUserFeatures(userId: string): Promise<Record<string
   const avgSessionDuration = sessionStats?.avg_duration || 0;
   const sessionsLast7d = await db.prepare(`
     SELECT COUNT(*) as c FROM analytics_events
-    WHERE uid = ? AND event_name = 'session_start' AND timestamp >= datetime('now', '-7 days')
+    WHERE uid = ? AND event_name = 'session_start' AND datetime(timestamp) >= datetime('now', '-7 days')
   `).bind(userId).first();
   
   const sessionsLast30d = await db.prepare(`
     SELECT COUNT(*) as c FROM analytics_events
-    WHERE uid = ? AND event_name = 'session_start' AND timestamp >= datetime('now', '-30 days')
+    WHERE uid = ? AND event_name = 'session_start' AND datetime(timestamp) >= datetime('now', '-30 days')
   `).bind(userId).first();
   
   // Feature vector
@@ -317,7 +345,7 @@ export async function extractUserFeatures(userId: string): Promise<Record<string
     // Demographics
     age: profile.age || 0,
     is_verified: profile.verified === "verified" ? 1 : 0,
-    is_premium: profile.premium_tier !== "free" ? 1 : 0,
+    is_premium: profile.premium_status === "active" || (Boolean(profile.plan_tier) && profile.plan_tier !== "free") ? 1 : 0,
     account_age_days: accountAgeDays,
     profile_completeness: calculateProfileCompleteness(profile),
     
@@ -402,27 +430,28 @@ async function getSwipesInWindow(userId: string, days: number): Promise<number> 
   const db = getDB();
   const row = await db.prepare(`
     SELECT COUNT(*) as c FROM swipes
-    WHERE swiper_uid = ? AND created_at >= datetime('now', '-${days} days')
-  `).bind(userId).first();
-  return row?.c || 0;
+    WHERE swiper_uid = ? AND datetime(created_at) >= datetime('now', ?)
+  `).bind(userId, safeDaysModifier(days)).first();
+  return Number(row?.c || 0);
 }
 
 async function getMatchesInWindow(userId: string, days: number): Promise<number> {
   const db = getDB();
   const row = await db.prepare(`
     SELECT COUNT(*) as c FROM matches
-    WHERE (uid = ? OR matched_uid = ?) AND created_at >= datetime('now', '-${days} days')
-  `).bind(userId, userId).first();
-  return row?.c || 0;
+    WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)
+      AND datetime(created_at) >= datetime('now', ?)
+  `).bind(userId, safeDaysModifier(days)).first();
+  return Number(row?.c || 0);
 }
 
 async function getMessagesInWindow(userId: string, days: number): Promise<number> {
   const db = getDB();
   const row = await db.prepare(`
     SELECT COUNT(*) as c FROM messages
-    WHERE sender_uid = ? AND created_at >= datetime('now', '-${days} days')
-  `).bind(userId).first();
-  return row?.c || 0;
+    WHERE sender_uid = ? AND datetime(timestamp) >= datetime('now', ?)
+  `).bind(userId, safeDaysModifier(days)).first();
+  return Number(row?.c || 0);
 }
 
 async function calculateReplyRate(userId: string): Promise<number> {
@@ -435,17 +464,17 @@ async function calculateReplyRate(userId: string): Promise<number> {
       SELECT m.id,
         CASE WHEN EXISTS (
           SELECT 1 FROM messages m2 
-          WHERE m2.sender_uid = ? AND m2.conversation_id = m.conversation_id 
-          AND m2.created_at > m.created_at
+          WHERE m2.sender_uid = ? AND m2.match_id = m.match_id
+          AND m2.timestamp > m.timestamp
         ) THEN 1 ELSE 0 END as replied
       FROM messages m
-      WHERE m.sender_uid != ? AND m.conversation_id IN (
-        SELECT id FROM matches WHERE uid = ? OR matched_uid = ?
+      WHERE m.sender_uid != ? AND m.match_id IN (
+        SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)
       )
     )
-  `).bind(userId, userId, userId, userId).first();
+  `).bind(userId, userId, userId).first();
   
-  return row?.total_received ? (row.replied || 0) / row.total_received : 0;
+  return row?.total_received ? Number(row.replied || 0) / Number(row.total_received) : 0;
 }
 
 async function calculateLoginStreak(userId: string): Promise<number> {
@@ -950,17 +979,28 @@ export async function predictCohort(
 async function getCohortMembers(definition: CohortDefinition): Promise<string[]> {
   const db = getDB();
   
-  // Build query from criteria
+  // Build query from strictly allow-listed criteria columns
   let where = "WHERE 1=1";
   const params: unknown[] = [];
   
-  for (const [key, value] of Object.entries(definition.criteria)) {
+  for (const [key, value] of Object.entries(definition.criteria || {})) {
+    if (!COHORT_CRITERIA_COLUMNS.has(key)) {
+      throw new Error(`Unsupported cohort filter field: ${key}`);
+    }
+    if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+      throw new Error(`Invalid filter value for ${key}`);
+    }
     where += ` AND ${key} = ?`;
-    params.push(value);
+    params.push(typeof value === "boolean" ? (value ? 1 : 0) : value);
   }
   
   if (definition.timeWindow) {
-    where += ` AND created_at >= datetime('now', '-${definition.timeWindow}')`;
+    const timeModifier = normalizeCohortTimeWindow(definition.timeWindow);
+    if (!timeModifier) {
+      throw new Error("Invalid timeWindow format (expected e.g. '7 days', '30d')");
+    }
+    where += ` AND datetime(created_at) >= datetime('now', ?)`;
+    params.push(timeModifier);
   }
   
   const rows = await db.prepare(`
@@ -1095,9 +1135,9 @@ export async function evaluateModelPerformance(
     JOIN (
       SELECT 
         uid,
-        CASE WHEN status = 'deleted' THEN deleted_at END as churned_at,
-        CASE WHEN premium_tier != 'free' THEN upgraded_at END as upgraded_at,
-        (SELECT SUM(price_cents) FROM invoices WHERE user_id = uid AND status = 'paid') as ltv_actual_cents
+        CASE WHEN deletion_scheduled_at IS NOT NULL AND TRIM(deletion_scheduled_at) != '' THEN deletion_scheduled_at END as churned_at,
+        CASE WHEN premium_status = 'active' AND COALESCE(plan_tier, 'free') != 'free' THEN updated_at END as upgraded_at,
+        (SELECT SUM(total_cents) FROM invoices WHERE user_id = uid AND status = 'paid') as ltv_actual_cents
       FROM profiles
     ) u ON u.uid = p.user_id
     WHERE p.model_version LIKE ? AND p.predicted_at >= ? AND p.predicted_at <= ?
@@ -1358,22 +1398,30 @@ export function registerPredictiveLifecycleRoutes(app: any): void {
     return json({ forecast });
   });
   
-  // Cohort predictions
+  // Cohort predictions (admin only)
   app.post("/api/predictions/cohort", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const body = await c.req.json();
-    const prediction = await predictCohort(body);
-    return json({ prediction });
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object") return err("Invalid cohort request", 400);
+    try {
+      const prediction = await predictCohort(body);
+      return json({ prediction });
+    } catch (e) {
+      return err(e instanceof Error ? e.message : "Invalid cohort criteria", 400);
+    }
   });
   
-  // Campaigns
+  // Campaigns (admin only)
   app.post("/api/predictions/campaigns", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const body = await c.req.json();
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object") return err("Invalid campaign payload", 400);
     const campaign = await createInterventionCampaign(body);
     return json({ campaign }, 201);
   });
@@ -1381,6 +1429,7 @@ export function registerPredictiveLifecycleRoutes(app: any): void {
   app.get("/api/predictions/campaigns", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
     const campaigns = await listInterventionCampaigns({
       status: c.req.query("status") as InterventionCampaign["status"],
@@ -1392,19 +1441,28 @@ export function registerPredictiveLifecycleRoutes(app: any): void {
   app.get("/api/predictions/campaigns/:id", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
     const campaign = await getInterventionCampaign(c.req.param("id"));
     if (!campaign) return err("Campaign not found", 404);
     return json({ campaign });
   });
   
-  // Model evaluation
+  // Model evaluation (admin only)
   app.post("/api/predictions/models/evaluate", async (c: AppContext) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
     
-    const { model_id, prediction_type, start_date, end_date } = await c.req.json();
-    const performance = await evaluateModelPerformance(model_id, prediction_type, { start: start_date, end: end_date });
-    return json({ performance });
+    const body = await c.req.json().catch(() => null) as { model_id?: string; prediction_type?: PredictionType; start_date?: string; end_date?: string } | null;
+    if (!body?.model_id || !body?.prediction_type || !body?.start_date || !body?.end_date) {
+      return err("model_id, prediction_type, start_date, and end_date are required", 400);
+    }
+    try {
+      const performance = await evaluateModelPerformance(body.model_id, body.prediction_type, { start: body.start_date, end: body.end_date });
+      return json({ performance });
+    } catch (e) {
+      return err(e instanceof Error ? e.message : "Evaluation failed", 400);
+    }
   });
 }

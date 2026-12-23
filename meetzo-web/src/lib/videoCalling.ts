@@ -73,7 +73,7 @@ export interface CallSignal {
   callId: string;
   fromUid: string;
   toUid: string;
-  signalType: "offer" | "answer" | "ice-candidate" | "join" | "leave" | "mute" | "unmute" | "video-on" | "video-off" | "screen-share-start" | "screen-share-stop" | "recording-start" | "recording-stop" | "kick" | "reconnect";
+  signalType: "offer" | "answer" | "ice-candidate" | "renegotiate" | "mute" | "video-toggle" | "screen-share" | "quality-change" | "hangup";
   payloadJson: string;
   processed: boolean;
   createdAt: string;
@@ -91,6 +91,18 @@ export interface CallQualityMetrics {
   fps?: number;
   cpuUsagePercent?: number;
   memoryUsageMb?: number;
+  mosScore?: number;
+}
+
+export interface CallQualityReport {
+  callId: string;
+  sampleCount: number;
+  avgRttMs: number;
+  avgJitterMs: number;
+  avgPacketLossPercent: number;
+  avgBandwidthKbps: number;
+  avgMosScore: number;
+  samples: CallQualityMetrics[];
 }
 
 export interface CallRecording {
@@ -154,6 +166,15 @@ export async function getPendingSignals(callId: string): Promise<CallSignal[]> {
   const response = await apiFetch(getApiUrl(`/api/calls/${callId}/signals`));
   if (!response.ok) throw new Error("Failed to fetch signals");
   return response.json();
+}
+
+export async function acknowledgeCallSignals(callId: string, signalIds: string[]): Promise<void> {
+  if (signalIds.length === 0) return;
+  const response = await apiFetch(getApiUrl(`/api/calls/${callId}/signals/ack`), {
+    method: "POST",
+    body: JSON.stringify({ signalIds }),
+  });
+  if (!response.ok) throw new Error("Failed to acknowledge call signals");
 }
 
 // Join/Leave call
@@ -258,7 +279,7 @@ export async function submitQualityMetrics(callId: string, metrics: Omit<CallQua
   if (!response.ok) throw new Error("Failed to submit quality metrics");
 }
 
-export async function getQualityReport(callId: string): Promise<CallQualityMetrics[]> {
+export async function getQualityReport(callId: string): Promise<CallQualityReport> {
   const response = await apiFetch(getApiUrl(`/api/calls/${callId}/quality-report`));
   if (!response.ok) throw new Error("Failed to fetch quality report");
   return response.json();

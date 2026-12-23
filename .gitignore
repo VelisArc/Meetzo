@@ -21,6 +21,7 @@ meetzo-kotlin-android/app/build/
 meetzo-kotlin-android/build/
 meetzo-kotlin-android/.gradle/
 meetzo-kotlin-android/.kotlin/
+.gradle-user-home/
 *.jks
 *.keystore
 *.pem

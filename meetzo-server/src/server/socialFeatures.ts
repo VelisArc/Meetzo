@@ -326,10 +326,20 @@ async function getStories(c: Ctx): Promise<Response> {
       byAuthor.get(story.authorUid)!.push(story);
     }
     
+    // Batch-check viewed stories so unreadCount reflects persisted views
+    const allStoryIds = (rows.results || []).map((r) => String(r.id));
+    const viewedStoryIds = new Set<string>();
+    if (allStoryIds.length > 0) {
+      const viewedRows = await db.prepare(
+        `SELECT story_id FROM story_views WHERE viewer_uid = ? AND story_id IN (${allStoryIds.map(() => "?").join(",")})`
+      ).bind(auth.uid, ...allStoryIds).all<{ story_id: string }>().catch(() => ({ results: [] as { story_id: string }[] }));
+      for (const v of viewedRows.results || []) viewedStoryIds.add(String(v.story_id));
+    }
+
     const trays: { authorUid: string; stories: any[]; unreadCount: number; isOwn?: boolean }[] = Array.from(byAuthor.entries()).map(([authorUid, stories]) => ({
       authorUid,
       stories: stories.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
-      unreadCount: stories.filter(s => !hasViewedStory(auth.uid, s.id)).length
+      unreadCount: stories.filter(s => !viewedStoryIds.has(String(s.id))).length
     }));
     
     // Add own stories
@@ -1340,11 +1350,6 @@ function mapRecommendationRow(row: Record<string, unknown>): SocialRecommendatio
     createdAt: row.created_at as string,
     dismissedAt: row.dismissed_at as string | undefined
   };
-}
-
-function hasViewedStory(uid: string, storyId: string): boolean {
-  // In production, check database or cache
-  return false;
 }
 
 // ============================================================================

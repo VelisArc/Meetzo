@@ -546,12 +546,14 @@ class ChatRepository @Inject constructor() : BaseRepository() {
 
 private val voiceVideoApi: VoiceVideoApiService = apiClient.voiceVideoApi()
 
-private suspend fun <T> unwrapVoiceVideo(
+private suspend fun <R, T> unwrapVoiceVideo(
     fallbackError: String,
-    call: suspend () -> retrofit2.Response<ApiResponse<T>>
+    extract: (R) -> T?,
+    call: suspend () -> retrofit2.Response<R>
 ): Result<T> = executeRequest {
     val response = call()
-    val data = response.body()?.data
+    val body = response.body()
+    val data = body?.let(extract)
     if (response.isSuccessful && data != null) {
         Result.success(data)
     } else {
@@ -572,7 +574,7 @@ suspend fun sendVoiceMessage(
     isEphemeral: Boolean = false,
     ephemeralDuration: Int? = null
 ): Result<VoiceMessage> =
-    unwrapVoiceVideo("Failed to send voice message") {
+    unwrapVoiceVideo("Failed to send voice message", { it.message }) {
         voiceVideoApi.sendVoiceMessage(
             SendVoiceMessageRequest(
                 matchId = matchId,
@@ -594,9 +596,9 @@ suspend fun getVoiceMessages(
     limit: Int = 50,
     before: String? = null
 ): Result<List<VoiceMessage>> =
-    unwrapVoiceVideo("Failed to load voice messages") {
+    unwrapVoiceVideo("Failed to load voice messages", { it.messages }) {
         voiceVideoApi.getVoiceMessages(matchId, limit, before)
-    }.map { it.messages }
+    }
 
 suspend fun markVoiceMessageViewed(messageId: String): Result<Unit> =
     safeUnitCall("Failed to mark voice message viewed") {
@@ -619,7 +621,7 @@ suspend fun sendVideoMessage(
     isEphemeral: Boolean = false,
     ephemeralDuration: Int? = null
 ): Result<VideoMessage> =
-    unwrapVoiceVideo("Failed to send video message") {
+    unwrapVoiceVideo("Failed to send video message", { it.message }) {
         voiceVideoApi.sendVideoMessage(
             SendVideoMessageRequest(
                 matchId = matchId,
@@ -644,9 +646,9 @@ suspend fun getVideoMessages(
     limit: Int = 50,
     before: String? = null
 ): Result<List<VideoMessage>> =
-    unwrapVoiceVideo("Failed to load video messages") {
+    unwrapVoiceVideo("Failed to load video messages", { it.messages }) {
         voiceVideoApi.getVideoMessages(matchId, limit, before)
-    }.map { it.messages }
+    }
 
 suspend fun markVideoMessageViewed(messageId: String): Result<Unit> =
     safeUnitCall("Failed to mark video message viewed") {
@@ -684,12 +686,12 @@ suspend fun replyToVoiceVideoMessage(
     messageType: String,
     content: String
 ): Result<String> =
-    unwrapVoiceVideo("Failed to reply") {
+    unwrapVoiceVideo("Failed to reply", { it.replyId }) {
         voiceVideoApi.replyToMessage(
             messageId,
             ReplyRequest(messageType, content)
         )
-    }.map { it.replyId }
+    }
 
 // ==================== CALL OPERATIONS ====================
 
@@ -699,14 +701,14 @@ suspend fun initiateCall(
     matchId: String? = null,
     groupId: String? = null
 ): Result<CallSession> =
-    unwrapVoiceVideo("Failed to initiate call") {
+    unwrapVoiceVideo("Failed to initiate call", { it.session }) {
         voiceVideoApi.initiateCall(
             InitiateCallRequest(type, participantUids, matchId, groupId)
         )
     }
 
 suspend fun answerCall(sessionId: String, accepted: Boolean): Result<CallSession> =
-    unwrapVoiceVideo("Failed to answer call") {
+    unwrapVoiceVideo("Failed to answer call", { it.session }) {
         voiceVideoApi.answerCall(sessionId, AnswerCallRequest(accepted))
     }
 
@@ -716,7 +718,7 @@ suspend fun endCall(sessionId: String, reason: String? = null): Result<Unit> =
     }
 
 suspend fun getCallSession(sessionId: String): Result<CallSessionResponse> =
-    unwrapVoiceVideo("Failed to get call session") {
+    unwrapVoiceVideo("Failed to get call session", { it }) {
         voiceVideoApi.getCallSession(sessionId)
     }
 
@@ -739,11 +741,16 @@ suspend fun requestTranscription(
     messageType: String,
     language: String? = null
 ): Result<TranscriptionJob> =
-    unwrapVoiceVideo("Failed to request transcription") {
+    unwrapVoiceVideo("Failed to request transcription", { it.job }) {
         voiceVideoApi.requestTranscription(
             messageId,
             TranscriptionRequest(messageType, language)
         )
+    }
+
+suspend fun getTranscription(messageId: String): Result<TranscriptionJob> =
+    unwrapVoiceVideo("Failed to load transcription", { it.job }) {
+        voiceVideoApi.getTranscription(messageId)
     }
 
 // ==================== TRANSLATION ====================
@@ -753,17 +760,22 @@ suspend fun requestTranslation(
     messageType: String,
     targetLanguage: String = "en"
 ): Result<TranslationJob> =
-    unwrapVoiceVideo("Failed to request translation") {
+    unwrapVoiceVideo("Failed to request translation", { it.job }) {
         voiceVideoApi.requestTranslation(
             messageId,
             TranslationRequest(messageType, null, targetLanguage)
         )
     }
 
+suspend fun getTranslations(messageId: String): Result<List<TranslationJob>> =
+    unwrapVoiceVideo("Failed to load translations", { it.translations }) {
+        voiceVideoApi.getTranslations(messageId)
+    }
+
 // ==================== SETTINGS ====================
 
 suspend fun getVoiceVideoSettings(): Result<VoiceVideoSettings> =
-    unwrapVoiceVideo("Failed to get settings") {
+    unwrapVoiceVideo("Failed to get settings", { it.settings }) {
         voiceVideoApi.getSettings()
     }
 
@@ -774,7 +786,7 @@ suspend fun updateVoiceVideoSettings(
     translationEnabled: Boolean? = null,
     quality: String? = null
 ): Result<VoiceVideoSettings> =
-    unwrapVoiceVideo("Failed to update settings") {
+    unwrapVoiceVideo("Failed to update settings", { it.settings }) {
         voiceVideoApi.updateSettings(
             UpdateSettingsRequest(
                 autoPlayVoice = autoPlayVoice,

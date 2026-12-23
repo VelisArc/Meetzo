@@ -69,6 +69,13 @@ interface SettingsApiService {
     @Headers("Content-Type: application/json")
     suspend fun getAuthSessions(): Response<AuthSessionsResponse>
 
+    @GET("api/auth/security/events")
+    @Headers("Content-Type: application/json")
+    suspend fun getSecurityEvents(
+        @Query("limit") limit: Int = 25,
+        @Query("offset") offset: Int = 0
+    ): Response<SecurityEventsResponse>
+
     @POST("api/auth/sessions/revoke-others")
     @Headers("Content-Type: application/json")
     suspend fun revokeOtherSessions(): Response<RevokeOtherSessionsResponse>
@@ -277,6 +284,24 @@ data class AuthSessionsResponse(
     @SerialName("sessions") val sessions: List<AuthDeviceSessionDto> = emptyList(),
     @SerialName("activeCount") val activeCount: Int = 0,
     @SerialName("canManageOtherSessions") val canManageOtherSessions: Boolean = false
+)
+
+@Serializable
+data class SecurityEventDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("type") val type: String = "",
+    @SerialName("at") val at: String? = null,
+    @SerialName("ip") val ip: String? = null,
+    @SerialName("device") val device: String? = null,
+    @SerialName("country") val country: String? = null
+)
+
+@Serializable
+data class SecurityEventsResponse(
+    @SerialName("events") val events: List<SecurityEventDto> = emptyList(),
+    @SerialName("total") val total: Int = 0,
+    @SerialName("limit") val limit: Int = 25,
+    @SerialName("offset") val offset: Int = 0
 )
 
 @Serializable

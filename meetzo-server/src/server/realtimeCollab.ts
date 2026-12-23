@@ -260,8 +260,9 @@ async function scheduleVideoDate(c: Ctx): Promise<Response> {
   const conflict = await db.prepare(`
     SELECT id FROM video_dates 
     WHERE match_id = ? AND status IN ('scheduled', 'waiting', 'active')
-      AND (scheduled_at < ? AND datetime(scheduled_at, '+' || settings || ' minutes') > ?)
-  `).bind(matchId, scheduledAt, scheduledAt).first();
+      AND datetime(scheduled_at) < datetime(?, '+' || ? || ' minutes')
+      AND datetime(scheduled_at, '+' || COALESCE(CAST(json_extract(CASE WHEN json_valid(settings) THEN settings ELSE '{}' END, '$.maxDuration') AS INTEGER), 60) || ' minutes') > datetime(?)
+  `).bind(matchId, scheduledAt, Math.max(15, Math.min(240, Number(duration) || 60)), scheduledAt).first();
   
   if (conflict) return fail(c, "Another date already scheduled for this time", 409);
   

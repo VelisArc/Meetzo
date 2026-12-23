@@ -15,9 +15,10 @@ import {
   groupChatMessageAction, inviteToGroupChat,
   joinGroupChat, joinGroupChatCall, kickGroupChatMember, leaveGroupChat, leaveGroupChatCall,
   listGroupChatBans, listGroupChatCalls, listGroupChatLinks, listGroupChatMedia,
+  listPinnedGroupChatMessages,
   listGroupChatMembers, listGroupChatMessages, listGroupChatPolls, listGroupChats,
   markGroupChatRead, muteGroupChatMember, parsePollOptions, parsePollSettings, reportGroupChatContent,
-  scheduleGroupChatCall, sendGroupChatMessage, setGroupChatMemberRole,
+  scheduleGroupChatCall, searchGroupChatMessages, sendGroupChatMessage, setGroupChatMemberRole,
   setGroupChatNotificationLevel, unbanGroupChatMember, unmuteGroupChatMember, updateGroupChat,
   voteGroupChatPoll,
   type GroupChat, type GroupChatBan, type GroupChatCall, type GroupChatLink, type GroupChatMedia,
@@ -524,6 +525,10 @@ function ChatPane({
   const [tab, setTab] = useState<DetailTab>("chat");
   const [detail, setDetail] = useState<GroupChat>(chat);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
+  const [messageView, setMessageView] = useState<"all" | "pinned" | "search">("all");
+  const [messageQuery, setMessageQuery] = useState("");
+  const [toolMessages, setToolMessages] = useState<GroupChatMessage[]>([]);
+  const [loadingToolMessages, setLoadingToolMessages] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(true);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -562,6 +567,34 @@ function ChatPane({
       setLoadingMessages(false);
     }
   }, [chat.id, onNotice]);
+
+  const loadPinnedMessages = useCallback(async () => {
+    setLoadingToolMessages(true);
+    try {
+      const data = await listPinnedGroupChatMessages(chat.id);
+      setToolMessages(data.messages);
+      setMessageView("pinned");
+    } catch (error) {
+      onNotice({ kind: "error", text: errorText(error) });
+    } finally {
+      setLoadingToolMessages(false);
+    }
+  }, [chat.id, onNotice]);
+
+  const searchMessages = useCallback(async () => {
+    const query = messageQuery.trim();
+    if (!query) return;
+    setLoadingToolMessages(true);
+    try {
+      const data = await searchGroupChatMessages(chat.id, query, 50);
+      setToolMessages(data.results);
+      setMessageView("search");
+    } catch (error) {
+      onNotice({ kind: "error", text: errorText(error) });
+    } finally {
+      setLoadingToolMessages(false);
+    }
+  }, [chat.id, messageQuery, onNotice]);
 
   useEffect(() => { void loadMessages(true); }, [loadMessages]);
 
@@ -611,6 +644,8 @@ function ChatPane({
       await groupChatMessageAction(chat.id, messageId, action, body);
       await loadMessages(false);
       if (action === "pin" || action === "unpin") await refreshChat();
+      if (messageView === "pinned") await loadPinnedMessages();
+      if (messageView === "search") await searchMessages();
     } catch (error) {
       onNotice({ kind: "error", text: errorText(error) });
     } finally {
@@ -628,6 +663,8 @@ function ChatPane({
       await groupChatMessageAction(chat.id, editing.id, "edit", { content: text });
       setEditing(null);
       await loadMessages(false);
+      if (messageView === "pinned") await loadPinnedMessages();
+      if (messageView === "search") await searchMessages();
     } catch (error) {
       onNotice({ kind: "error", text: errorText(error) });
     } finally {
@@ -651,6 +688,7 @@ function ChatPane({
   };
 
   const currentNotificationLevel: GroupChatNotificationLevel = detail.myNotificationLevel || "all";
+  const visibleMessages = messageView === "all" ? messages : toolMessages;
 
   const setNotification = async (level: GroupChatNotificationLevel) => {
     try {
@@ -748,12 +786,39 @@ function ChatPane({
       <div className="min-h-0 flex-1">
         {tab === "chat" && (
           <div className="flex h-full min-h-[420px] flex-col">
+            <form
+              className="flex flex-wrap items-center gap-2 border-b border-primary/10 p-3"
+              onSubmit={(event) => { event.preventDefault(); void searchMessages(); }}
+            >
+              <input
+                value={messageQuery}
+                onChange={(event) => setMessageQuery(event.target.value.slice(0, 200))}
+                placeholder={t("messageSearchPlaceholder")}
+                aria-label={t("messageSearchPlaceholder")}
+                className="h-10 min-w-[140px] flex-1 rounded-xl border border-primary/10 px-3 text-sm outline-none focus:border-primary/35"
+              />
+              <button type="submit" disabled={loadingToolMessages || !messageQuery.trim()} className={`${buttonBase} h-10 border border-primary/10 text-primary`}>
+                {loadingToolMessages && messageView === "search" ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+                {t("searchMessages")}
+              </button>
+              <button type="button" onClick={() => { void loadPinnedMessages(); }} disabled={loadingToolMessages} className={`${buttonBase} h-10 border border-primary/10 text-primary`}>
+                {loadingToolMessages && messageView === "pinned" ? <Loader2 size={15} className="animate-spin" /> : <Pin size={15} />}
+                {t("pinnedMessages")}
+              </button>
+              {messageView !== "all" && (
+                <button type="button" onClick={() => { setMessageView("all"); setToolMessages([]); }} className={`${buttonBase} h-10 text-gray-500`}>
+                  {t("allMessages")}
+                </button>
+              )}
+            </form>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-              {loadingMessages ? (
+              {loadingMessages || loadingToolMessages ? (
                 <div className="flex justify-center py-10 text-gray-400"><Loader2 className="animate-spin" size={18} /></div>
-              ) : messages.length === 0 ? (
-                <p className="py-10 text-center text-sm text-gray-500">{t("noMessages")}</p>
-              ) : messages.map((message) => {
+              ) : visibleMessages.length === 0 ? (
+                <p className="py-10 text-center text-sm text-gray-500">
+                  {messageView === "search" ? t("noSearchResults") : messageView === "pinned" ? t("noPinnedMessages") : t("noMessages")}
+                </p>
+              ) : visibleMessages.map((message) => {
                 const mine = message.senderUid === currentUid;
                 const canDelete = mine || canModerate;
                 const reactionEntries = Object.entries(message.reactions).filter(([, users]) => Array.isArray(users) && users.length > 0);

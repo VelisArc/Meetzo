@@ -21,6 +21,106 @@ import { Hono } from "hono";
 import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { config } from "../config.js";
+import { buildIceServers } from "./calls.js";
+
+function isSafeExternalAudioUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      host === "169.254.169.254" ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function verifyVoiceVideoMessageAccess(
+  messageId: string,
+  uid: string,
+  preferredType?: "voice" | "video"
+): Promise<{ messageType: "voice" | "video"; matchId: string; senderUid: string; transcriptLanguage?: string | null } | null> {
+  const db = getDB();
+  const candidates: Array<"voice" | "video"> = preferredType === "voice"
+    ? ["voice", "video"]
+    : preferredType === "video"
+      ? ["video", "voice"]
+      : ["voice", "video"];
+
+  for (const type of candidates) {
+    const table = type === "voice" ? "voice_messages" : "video_messages";
+    const row = await db.prepare(`SELECT match_id, sender_uid, transcript_language FROM ${table} WHERE id = ?`)
+      .bind(messageId)
+      .first<{ match_id: string; sender_uid: string; transcript_language?: string | null }>();
+    if (!row) continue;
+    if (row.sender_uid === uid) {
+      return { messageType: type, matchId: row.match_id, senderUid: row.sender_uid, transcriptLanguage: row.transcript_language };
+    }
+    const member = await db.prepare(
+      "SELECT 1 FROM matches WHERE id = ? AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)"
+    ).bind(row.match_id, uid).first();
+    if (member) {
+      return { messageType: type, matchId: row.match_id, senderUid: row.sender_uid, transcriptLanguage: row.transcript_language };
+    }
+    return null;
+  }
+  return null;
+}
+
+const VOICE_VIDEO_SETTINGS_COLUMN_MAP: Record<string, string> = {
+  autoPlayVoice: "auto_play_voice",
+  autoPlayVideo: "auto_play_video",
+  autoDownloadOnWifi: "auto_download_wifi",
+  autoDownloadWifi: "auto_download_wifi",
+  autoDownloadOnMobile: "auto_download_mobile",
+  autoDownloadMobile: "auto_download_mobile",
+  transcriptionEnabled: "transcription_enabled",
+  translationEnabled: "translation_enabled",
+  defaultTranscriptionLanguage: "default_transcription_language",
+  defaultTranslationLanguage: "default_translation_language",
+  ephemeralDefaultDuration: "ephemeral_default_duration",
+  encryptionEnabled: "encryption_enabled",
+  quality: "quality",
+  noiseSuppression: "noise_suppression",
+  echoCancellation: "echo_cancellation",
+  autoGainControl: "auto_gain_control",
+};
+
+function mapVoiceVideoSettingsRow(row: Record<string, unknown>): VoiceVideoSettings {
+  return {
+    userId: String(row.user_id || ""),
+    autoPlayVoice: Boolean(row.auto_play_voice ?? 1),
+    autoPlayVideo: Boolean(row.auto_play_video ?? 0),
+    autoDownloadOnWifi: Boolean(row.auto_download_wifi ?? 1),
+    autoDownloadOnMobile: Boolean(row.auto_download_mobile ?? 0),
+    transcriptionEnabled: Boolean(row.transcription_enabled ?? 1),
+    translationEnabled: Boolean(row.translation_enabled ?? 1),
+    defaultTranscriptionLanguage: String(row.default_transcription_language || "en"),
+    defaultTranslationLanguage: String(row.default_translation_language || "en"),
+    ephemeralDefaultDuration: Number(row.ephemeral_default_duration ?? 0),
+    encryptionEnabled: Boolean(row.encryption_enabled ?? 1),
+    quality: (String(row.quality || "auto") as VoiceVideoSettings["quality"]),
+    noiseSuppression: Boolean(row.noise_suppression ?? 1),
+    echoCancellation: Boolean(row.echo_cancellation ?? 1),
+    autoGainControl: Boolean(row.auto_gain_control ?? 1),
+    createdAt: String(row.created_at || ""),
+    updatedAt: String(row.updated_at || ""),
+  };
+}
 
 type Ctx = import("hono").Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
@@ -705,11 +805,8 @@ export async function initiateCall(initiatorUid: string, data: {
     matchId: data.matchId,
     groupId: data.groupId,
     status: 'ringing',
-    signalingServer: process.env.SIGNALING_SERVER || 'wss://signaling.meetzo.online',
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'turn:turn.meetzo.online:3478', username: 'meetzo', credential: process.env.TURN_SECRET || '', credentialType: 'password' },
-    ],
+    signalingServer: process.env.SIGNALING_SERVER || config.publicSocketUrl,
+    iceServers: buildIceServers(600).iceServers,
     duration: 0,
     recordingConsent: false,
     quality: { avgBitrate: 0, avgLatency: 0, avgJitter: 0, packetLoss: 0, resolutionChanges: 0, reconnections: 0, qualityScore: 0 },
@@ -906,17 +1003,17 @@ async function processTranscription(jobId: string): Promise<void> {
     if (!speechKey) throw new Error('Speech-to-text provider is not configured');
 
     const audioSource = message.audio_url || message.video_url || "";
-    if (!/^https?:\/\//i.test(audioSource)) throw new Error('Message audio is not available for transcription');
-    const audioResponse = await fetch(audioSource, { signal: AbortSignal.timeout(30_000) });
+    if (!isSafeExternalAudioUrl(audioSource)) throw new Error('Message audio URL is not permitted for transcription');
+    const audioResponse = await fetch(audioSource, { signal: AbortSignal.timeout(30_000), redirect: "error" });
     if (!audioResponse.ok) throw new Error('Message audio could not be fetched for transcription');
     const audioBytes = Buffer.from(await audioResponse.arrayBuffer());
     if (!audioBytes.length || audioBytes.length > 10_000_000) throw new Error('Message audio must be 10 MB or smaller');
 
     const mimeType = (audioResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
     const encoding = mimeType === "audio/webm" ? "WEBM_OPUS" : mimeType === "audio/ogg" ? "OGG_OPUS"
-      : mimeType === "audio/mpeg" || mimeType === "audio/mp3" || mimeType === "audio/mp4" || mimeType === "audio/m4a" || mimeType === "audio/x-m4a" ? "MP3"
+      : mimeType === "audio/mpeg" || mimeType === "audio/mp3" ? "MP3"
       : mimeType === "audio/flac" ? "FLAC" : mimeType === "audio/wav" || mimeType === "audio/x-wav" ? "LINEAR16" : "";
-    if (!encoding) throw new Error('Unsupported audio format for transcription');
+    if (!encoding) throw new Error(`Unsupported audio format for transcription: ${mimeType || "unknown"}`);
 
     const rawLanguage = (job.language || "en").trim() || "en";
     const languageCode = /^[a-z]{2,3}$/.test(rawLanguage) ? `${rawLanguage}-${rawLanguage === "en" ? "US" : rawLanguage.toUpperCase()}` : rawLanguage;
@@ -1035,9 +1132,10 @@ async function processTranslation(jobId: string): Promise<void> {
     await db.prepare("UPDATE translation_jobs SET status = 'completed', result = ?, completed_at = ? WHERE id = ?")
       .bind(translated, now, jobId).run();
 
-    // Update message with translation
-    await db.prepare(`UPDATE ${messageTable} SET translations_json = json_set(COALESCE(translations_json, '{}'), '$."${job.target_language}"', ?) WHERE id = ?`)
-      .bind(translated, job.message_id).run();
+    // Update message with translation using parameterized JSON path
+    const jsonPath = `$."${job.target_language}"`;
+    await db.prepare(`UPDATE ${messageTable} SET translations_json = json_set(CASE WHEN json_valid(translations_json) THEN translations_json ELSE '{}' END, ?, ?) WHERE id = ?`)
+      .bind(jsonPath, translated, job.message_id).run();
   } catch (error) {
     await db.prepare("UPDATE translation_jobs SET status = 'failed', error = ? WHERE id = ?")
       .bind(error instanceof Error ? error.message : String(error), jobId).run();
@@ -1048,9 +1146,9 @@ async function processTranslation(jobId: string): Promise<void> {
 
 async function getUserSettings(userId: string): Promise<VoiceVideoSettings> {
   const db = getDB();
-  const settings = await db.prepare("SELECT * FROM voice_video_settings WHERE user_id = ?").bind(userId).first<VoiceVideoSettings>();
+  const row = await db.prepare("SELECT * FROM voice_video_settings WHERE user_id = ?").bind(userId).first<Record<string, unknown>>();
 
-  if (!settings) {
+  if (!row) {
     const now = nowIso();
     const defaultSettings: VoiceVideoSettings = {
       userId,
@@ -1073,34 +1171,30 @@ async function getUserSettings(userId: string): Promise<VoiceVideoSettings> {
     };
 
     await db.prepare(`
-      INSERT INTO voice_video_settings (user_id, auto_play_voice, auto_play_video, auto_download_wifi, auto_download_mobile, transcription_enabled, translation_enabled, default_transcription_language, default_translation_language, ephemeral_default_duration, encryption_enabled, quality, noise_suppression, echo_cancellation, auto_gain_control, created_at, updated_at)
+      INSERT OR IGNORE INTO voice_video_settings (user_id, auto_play_voice, auto_play_video, auto_download_wifi, auto_download_mobile, transcription_enabled, translation_enabled, default_transcription_language, default_translation_language, ephemeral_default_duration, encryption_enabled, quality, noise_suppression, echo_cancellation, auto_gain_control, created_at, updated_at)
       VALUES (?, 1, 0, 1, 0, 1, 1, 'en', 'en', 0, 1, 'auto', 1, 1, 1, ?, ?)
     `).bind(userId, now, now).run();
 
     return defaultSettings;
   }
 
-  return settings;
+  return mapVoiceVideoSettingsRow(row);
 }
 
-async function updateUserSettings(userId: string, updates: Partial<VoiceVideoSettings>): Promise<VoiceVideoSettings> {
+async function updateUserSettings(userId: string, updates: Partial<VoiceVideoSettings> & Record<string, unknown>): Promise<VoiceVideoSettings> {
   const db = getDB();
   const now = nowIso();
-
-  const allowedFields = [
-    'autoPlayVoice', 'autoPlayVideo', 'autoDownloadOnWifi', 'autoDownloadOnMobile',
-    'transcriptionEnabled', 'translationEnabled', 'defaultTranscriptionLanguage',
-    'defaultTranslationLanguage', 'ephemeralDefaultDuration', 'encryptionEnabled',
-    'quality', 'noiseSuppression', 'echoCancellation', 'autoGainControl'
-  ];
+  // Ensure the settings row exists before updating
+  await getUserSettings(userId);
 
   const dbUpdates: string[] = [];
   const params: unknown[] = [];
+  const seenDbFields = new Set<string>();
 
-  for (const field of allowedFields) {
-    const value = updates[field as keyof typeof updates];
-    if (value !== undefined) {
-      const dbField = field.replace(/([A-Z])/g, '_$1').toLowerCase();
+  for (const [field, dbField] of Object.entries(VOICE_VIDEO_SETTINGS_COLUMN_MAP)) {
+    const value = updates[field];
+    if (value !== undefined && !seenDbFields.has(dbField)) {
+      seenDbFields.add(dbField);
       dbUpdates.push(`${dbField} = ?`);
       params.push(typeof value === 'boolean' ? (value ? 1 : 0) : value);
     }
@@ -1126,8 +1220,14 @@ async function notifyMatchParticipants(matchId: string, senderUid: string, type:
   const match = await db.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
   if (!match) return;
 
-  const users = JSON.parse(match.users || '[]');
+  let users: string[] = [];
+  try {
+    const parsed = JSON.parse(match.users || '[]');
+    if (Array.isArray(parsed)) users = parsed.map(String);
+  } catch { return; }
   const recipients = users.filter((uid: string) => uid !== senderUid);
+  const senderProfile = await db.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(senderUid).first<{ full_name?: string }>().catch(() => null);
+  const senderName = (senderProfile?.full_name || "Your match").trim() || "Your match";
 
   for (const uid of recipients) {
     await db.prepare(`
@@ -1137,7 +1237,7 @@ async function notifyMatchParticipants(matchId: string, senderUid: string, type:
       crypto.randomUUID(), uid,
       type,
       'New Voice/Video Message',
-      `${senderUid} sent a ${type.replace('_', ' ')}`,
+      `${senderName} sent a ${type.replace('_', ' ')}`,
       `/matches/${matchId}`,
       senderUid, matchId,
       JSON.stringify(data), now
@@ -1154,12 +1254,6 @@ async function recordPlayback(messageId: string, messageType: 'voice' | 'video',
     INSERT INTO message_playbacks (id, message_id, message_type, user_id, playback_duration, completion_rate, started_at, completed_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(id, messageId, messageType, userId, 0, completionRate, now, completionRate >= 1 ? now : null).run();
-}
-
-async function sendCallSignaling(sessionId: string, fromUid: string, toUid: string, signalType: string, payload: Record<string, unknown>): Promise<void> {
-  // This would send via WebSocket to the recipient
-  // Implementation depends on WebSocket server integration
-  console.log(`[SIGNALING] ${sessionId}: ${fromUid} -> ${toUid} (${signalType})`, payload);
 }
 
 // ==================== ROUTE REGISTRATION ====================
@@ -1322,22 +1416,7 @@ export function registerVoiceVideoRoutes(app: Hono<{ Variables: AppVariables }>)
     return json({ success: true });
   });
 
-  app.get("/api/calls/:sessionId", authMiddleware, async (c) => {
-    const auth = user(c);
-    const { sessionId } = c.req.param();
-    const db = getDB();
-    const session = await db.prepare("SELECT * FROM call_sessions WHERE id = ? AND (initiator_uid = ? OR participants_json LIKE ?)").bind(sessionId, auth.uid, `%"${auth.uid}"%`).first<CallSession & { participants_json: string; ice_servers_json: string; metadata_json: string }>();
-    if (!session) return err("Call not found", 404);
-    return json({ success: true, session: { ...session, participants: JSON.parse(session.participants_json || '[]'), iceServers: JSON.parse(session.ice_servers_json || '[]'), metadata: JSON.parse(session.metadata_json || '{}') } });
-  });
 
-  app.post("/api/calls/:sessionId/quality", authMiddleware, async (c) => {
-    const auth = user(c);
-    const { sessionId } = c.req.param();
-    const body = await c.req.json() as Partial<CallQuality>;
-    await updateCallQuality(sessionId, auth.uid, body);
-    return json({ success: true });
-  });
 
   // ==================== TRANSCRIPTION ====================
   app.post("/api/voice-video-messages/:messageId/transcribe", authMiddleware, async (c) => {
@@ -1361,24 +1440,36 @@ export function registerVoiceVideoRoutes(app: Hono<{ Variables: AppVariables }>)
   });
 
   app.get("/api/voice-video-messages/:messageId/transcription", authMiddleware, async (c) => {
+    const auth = user(c);
     const { messageId } = c.req.param();
+    const access = await verifyVoiceVideoMessageAccess(messageId, auth.uid);
+    if (!access) return err("Transcription not found or unauthorized", 404);
     const db = getDB();
     const job = await db.prepare("SELECT * FROM transcription_jobs WHERE message_id = ? ORDER BY created_at DESC LIMIT 1").bind(messageId).first<TranscriptionJob & { result_json: string }>();
     if (!job) return err("Transcription not found", 404);
-    return json({ success: true, job: { ...job, result: job.result_json ? JSON.parse(job.result_json) : undefined } });
+    let result: unknown = undefined;
+    try { result = job.result_json ? JSON.parse(job.result_json) : undefined; } catch { /* ignore */ }
+    return json({ success: true, job: { ...job, result } });
   });
 
   // ==================== TRANSLATION ====================
   app.post("/api/voice-video-messages/:messageId/translate", authMiddleware, async (c) => {
+    const auth = user(c);
     const { messageId } = c.req.param();
-    const body = await c.req.json() as { messageType: 'voice' | 'video'; sourceLanguage: string; targetLanguage: string };
-    
-    const job = await queueTranslation(messageId, body.messageType, body.sourceLanguage, body.targetLanguage);
+    const body = await c.req.json().catch(() => null) as { messageType?: 'voice' | 'video'; sourceLanguage?: string | null; targetLanguage?: string } | null;
+    if (!body?.messageType || !body?.targetLanguage) return err("messageType and targetLanguage are required", 400);
+    const access = await verifyVoiceVideoMessageAccess(messageId, auth.uid, body.messageType);
+    if (!access) return err("Message not found or unauthorized", 403);
+    const sourceLanguage = (body.sourceLanguage && body.sourceLanguage.trim()) || access.transcriptLanguage || "auto";
+    const job = await queueTranslation(messageId, access.messageType, sourceLanguage, body.targetLanguage);
     return json({ success: true, job });
   });
 
   app.get("/api/voice-video-messages/:messageId/translations", authMiddleware, async (c) => {
+    const auth = user(c);
     const { messageId } = c.req.param();
+    const access = await verifyVoiceVideoMessageAccess(messageId, auth.uid);
+    if (!access) return err("Message not found or unauthorized", 404);
     const db = getDB();
     const jobs = await db.prepare("SELECT * FROM translation_jobs WHERE message_id = ? ORDER BY created_at DESC").bind(messageId).all();
     return json({ success: true, translations: jobs.results || [] });
@@ -1393,7 +1484,7 @@ export function registerVoiceVideoRoutes(app: Hono<{ Variables: AppVariables }>)
 
   const handleUpdateVoiceVideoSettings = async (c: Ctx) => {
     const auth = user(c);
-    const body = await c.req.json() as Partial<VoiceVideoSettings>;
+    const body = await c.req.json().catch(() => ({})) as Partial<VoiceVideoSettings>;
     const settings = await updateUserSettings(auth.uid, body);
     return json({ success: true, settings });
   };
@@ -1404,42 +1495,47 @@ export function registerVoiceVideoRoutes(app: Hono<{ Variables: AppVariables }>)
   app.post("/api/voice-video-messages/:messageId/playback", authMiddleware, async (c) => {
     const auth = user(c);
     const { messageId } = c.req.param();
-    const body = await c.req.json() as { messageType: 'voice' | 'video'; completionRate: number };
-    await recordPlayback(messageId, body.messageType, auth.uid, body.completionRate);
+    const body = await c.req.json().catch(() => null) as { messageType?: 'voice' | 'video'; completionRate?: number } | null;
+    if (!body?.messageType) return err("messageType required", 400);
+    const access = await verifyVoiceVideoMessageAccess(messageId, auth.uid, body.messageType);
+    if (!access) return err("Message not found or unauthorized", 403);
+    const completionRate = Math.max(0, Math.min(1, Number(body.completionRate ?? 0) || 0));
+    await recordPlayback(messageId, access.messageType, auth.uid, completionRate);
     return json({ success: true });
   });
 
-  // ==================== SIGNALING (WebSocket would handle this) ====================
-  app.post("/api/calls/:sessionId/signal", authMiddleware, async (c) => {
-    const auth = user(c);
-    const { sessionId } = c.req.param();
-    const body = await c.req.json() as { toUid: string; signalType: string; payload: Record<string, unknown> };
-    await sendCallSignaling(sessionId, auth.uid, body.toUid, body.signalType, body.payload);
-    return json({ success: true });
-  });
+  // ==================== SIGNALING ====================
 
-  // Background workers
+  // Background workers (guarded against overlaps and DB lifecycle errors)
+  let maintenanceRunning = false;
   setInterval(async () => {
-    // Process pending transcription jobs
-    const db = getDB();
-    const pending = await db.prepare("SELECT id FROM transcription_jobs WHERE status = 'pending' LIMIT 10").all<{ id: string }>();
-    for (const job of pending.results || []) {
-      processTranscription(job.id).catch(console.error);
+    if (maintenanceRunning) return;
+    maintenanceRunning = true;
+    try {
+      const db = getDB();
+      const pending = await db.prepare("SELECT id FROM transcription_jobs WHERE status = 'pending' LIMIT 10").all<{ id: string }>();
+      for (const job of pending.results || []) {
+        processTranscription(job.id).catch(console.error);
+      }
+
+      const pendingTranslations = await db.prepare("SELECT id FROM translation_jobs WHERE status = 'pending' LIMIT 10").all<{ id: string }>();
+      for (const job of pendingTranslations.results || []) {
+        processTranslation(job.id).catch(console.error);
+      }
+
+      // Compare datetime(...) on both sides: SQLite outputs space-separated
+      // timestamps while ISO strings contain 'T' (ASCII ' ' < 'T'), which
+      // previously expired fresh messages and ringing calls immediately.
+      const now = nowIso();
+      await db.prepare("UPDATE voice_messages SET status = 'expired' WHERE is_ephemeral = 1 AND ephemeral_duration IS NOT NULL AND datetime(created_at, '+' || ephemeral_duration || ' seconds') <= datetime(?) AND status NOT IN ('expired', 'played')").bind(now).run();
+      await db.prepare("UPDATE video_messages SET status = 'expired' WHERE is_ephemeral = 1 AND ephemeral_duration IS NOT NULL AND datetime(created_at, '+' || ephemeral_duration || ' seconds') <= datetime(?) AND status NOT IN ('expired', 'played')").bind(now).run();
+
+      await db.prepare("UPDATE call_sessions SET status = 'failed' WHERE status IN ('ringing', 'connecting') AND datetime(created_at, '+5 minutes') <= datetime(?)").bind(now).run();
+    } catch (workerErr) {
+      console.error("[voiceVideoMessages] background worker tick failed:", workerErr);
+    } finally {
+      maintenanceRunning = false;
     }
-
-    // Process pending translation jobs
-    const pendingTranslations = await db.prepare("SELECT id FROM translation_jobs WHERE status = 'pending' LIMIT 10").all<{ id: string }>();
-    for (const job of pendingTranslations.results || []) {
-      processTranslation(job.id).catch(console.error);
-    }
-
-    // Clean up expired ephemeral messages
-    const now = nowIso();
-    await db.prepare("UPDATE voice_messages SET status = 'expired' WHERE is_ephemeral = 1 AND ephemeral_duration IS NOT NULL AND datetime(created_at, '+' || ephemeral_duration || ' seconds') <= ? AND status NOT IN ('expired', 'played')").bind(now).run();
-    await db.prepare("UPDATE video_messages SET status = 'expired' WHERE is_ephemeral = 1 AND ephemeral_duration IS NOT NULL AND datetime(created_at, '+' || ephemeral_duration || ' seconds') <= ? AND status NOT IN ('expired', 'played')").bind(now).run();
-
-    // Expire old call sessions
-    await db.prepare("UPDATE call_sessions SET status = 'failed' WHERE status IN ('ringing', 'connecting') AND datetime(created_at, '+5 minutes') <= ?").bind(now).run();
   }, 30000).unref?.(); // Every 30 seconds
 }
 

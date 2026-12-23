@@ -125,6 +125,7 @@ function seedProfile(uid, email, name) {
     age: 28,
     gender: "woman",
     location: "Mumbai, India",
+    photos: JSON.stringify(["https://api.meetzo.online/photos/qa-avatar.jpg"]),
   };
   const keys = Object.keys(cols);
   db.prepare(`INSERT INTO profiles (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`).run(...keys.map((k) => cols[k]));

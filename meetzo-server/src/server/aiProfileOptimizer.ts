@@ -436,8 +436,8 @@ function analyzeVerification(profile: any): ProfileCategoryAnalysis {
   const recommendations: string[] = [];
   let score = 0;
 
-  const verified = profile.verified === 1;
-  const verificationStatus = profile.verification_status || 'pending';
+  const verified = profile.verified === "verified" || profile.verified === 1 || profile.verified === true;
+  const verificationStatus = profile.verified === "pending" ? "pending" : (profile.verification_status || "unverified");
 
   if (verified) {
     score = 100;
@@ -719,7 +719,7 @@ export async function compareProfile(uid: string, compareTo: 'top_matches' | 'av
                AVG(trust_score) as avg_trust
         FROM profile_analyses pa
         JOIN profiles p ON pa.uid = p.uid
-        WHERE p.premium_tier IS NOT NULL AND p.premium_tier != 'free'
+        WHERE p.premium_status = 'active' AND p.plan_tier IS NOT NULL AND p.plan_tier != 'free'
       `;
       break;
     default: // average

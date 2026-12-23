@@ -22,6 +22,22 @@ import retrofit2.http.Query
  */
 interface SafetyApiService {
 
+    @GET("api/dating-pause")
+    @Headers("Content-Type: application/json")
+    suspend fun getDatingPause(): Response<DatingPauseStateResponse>
+
+    @POST("api/dating-pause/start")
+    @Headers("Content-Type: application/json")
+    suspend fun startDatingPause(@Body request: DatingPauseStartRequest): Response<DatingPauseMutationResponse>
+
+    @POST("api/dating-pause/extend")
+    @Headers("Content-Type: application/json")
+    suspend fun extendDatingPause(@Body request: DatingPauseExtendRequest): Response<DatingPauseMutationResponse>
+
+    @POST("api/dating-pause/resume")
+    @Headers("Content-Type: application/json")
+    suspend fun resumeDatingPause(): Response<JsonElement>
+
     // Date Safety Plans (api.ts & ecosystem.ts)
     @GET("api/safety/date-plans")
     @Headers("Content-Type: application/json")
@@ -208,6 +224,36 @@ data class DatePlanDto(
     @SerialName("checkedInAt") val checkedInAt: String? = null,
     @SerialName("shareExpiresAt") val shareExpiresAt: String? = null,
     @SerialName("createdAt") val createdAt: String = ""
+)
+
+@Serializable
+data class DatingPauseDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("status") val status: String = "active",
+    @SerialName("endsAt") val endsAt: String = "",
+    @SerialName("remainingDays") val remainingDays: Int = 0,
+    @SerialName("durationDays") val durationDays: Int = 0
+)
+
+@Serializable
+data class DatingPauseStateResponse(
+    @SerialName("active") val active: DatingPauseDto? = null
+)
+
+@Serializable
+data class DatingPauseMutationResponse(
+    @SerialName("pause") val pause: DatingPauseDto? = null
+)
+
+@Serializable
+data class DatingPauseStartRequest(
+    @SerialName("durationDays") val durationDays: Int,
+    @SerialName("noticeToMatches") val noticeToMatches: Boolean = false
+)
+
+@Serializable
+data class DatingPauseExtendRequest(
+    @SerialName("addDays") val addDays: Int
 )
 
 @Serializable

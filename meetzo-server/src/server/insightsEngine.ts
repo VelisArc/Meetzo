@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, json, err, requireInternal, checkRateLimit } from "./env.js";
-import { nowIso, parseDbTimestamp } from "../shared/common.js";
+import { nowIso, parseDbTimestamp, parseJsonArray } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -48,7 +48,7 @@ export async function discoverMatchingPatterns(limit = 100): Promise<MatchPatter
                ELSE printf('%s_%s', to_uid, from_uid)
              END as pattern
       FROM likes
-      WHERE created_at > datetime('now', '-30 days')
+      WHERE datetime(created_at) > datetime('now', '-30 days')
     )
     GROUP BY pattern
     ORDER BY count DESC
@@ -71,14 +71,15 @@ async function analyzeUserPreferences(uid: string): Promise<{
 }> {
   const db = getDB();
   
-  // Age range preferences
+  // Age range preferences (derived from liked profiles' actual ages)
   const agePattern = await db.prepare(`
-    SELECT AVG(CAST(target.age_min AS REAL)) as avg_min,
-           AVG(CAST(target.age_max AS REAL)) as avg_max,
-           COUNT(*) as total_swipes
+    SELECT MIN(CAST(target.age AS INTEGER)) as avg_min,
+           MAX(CAST(target.age AS INTEGER)) as avg_max,
+           COUNT(target.age) as total_swipes
     FROM swipes s
     JOIN profiles target ON target.uid = s.target_uid
-    WHERE s.swiper_uid = ? AND s.action = 'right'
+    WHERE s.swiper_uid = ? AND s.action IN ('like', 'super_like')
+      AND target.age BETWEEN 18 AND 60
   `).bind(uid).first<{ avg_min: number | null; avg_max: number | null; total_swipes: number }>();
   
   // Distance preferences
@@ -88,7 +89,7 @@ async function analyzeUserPreferences(uid: string): Promise<{
     FROM swipes s
     JOIN profiles me ON me.uid = s.swiper_uid
     JOIN profiles target ON target.uid = s.target_uid
-    WHERE s.swiper_uid = ? AND s.action = 'right'
+    WHERE s.swiper_uid = ? AND s.action IN ('like', 'super_like')
       AND me.latitude IS NOT NULL AND me.longitude IS NOT NULL
       AND target.latitude IS NOT NULL AND target.longitude IS NOT NULL
     ORDER BY s.created_at DESC
@@ -117,12 +118,12 @@ async function analyzeUserPreferences(uid: string): Promise<{
     FROM (
       SELECT json_each.value as interest
       FROM swipes s
-      CROSS JOIN json_each((SELECT interests FROM profiles WHERE uid = s.target_uid)) json_each
-      WHERE s.swiper_uid = ? AND s.action = 'right'
+      CROSS JOIN json_each(CASE WHEN json_valid((SELECT interests FROM profiles WHERE uid = s.target_uid)) THEN (SELECT interests FROM profiles WHERE uid = s.target_uid) ELSE '[]' END) json_each
+      WHERE s.swiper_uid = ? AND s.action IN ('like', 'super_like')
       UNION ALL
       SELECT json_each.value as interest
       FROM likes l
-      CROSS JOIN json_each((SELECT interests FROM profiles WHERE uid = l.to_uid)) json_each
+      CROSS JOIN json_each(CASE WHEN json_valid((SELECT interests FROM profiles WHERE uid = l.to_uid)) THEN (SELECT interests FROM profiles WHERE uid = l.to_uid) ELSE '[]' END) json_each
       WHERE l.from_uid = ?
     )
   `).bind(uid, uid).first<{ common_interests: string | null; total_interests: number }>();
@@ -154,8 +155,8 @@ async function analyzeUserPreferences(uid: string): Promise<{
       confidence: Math.min(1, (agePattern?.total_swipes || 0) / 50)
     },
     preferredDistance: averageDistance || 50,
-    commonInterests: interestsPattern?.common_interests 
-      ? JSON.parse(interestsPattern.common_interests).slice(0, 10) 
+    commonInterests: interestsPattern?.common_interests
+      ? parseJsonArray(interestsPattern.common_interests).slice(0, 10)
       : [],
     lifestyleAlignmentScore: 0.75,
     responseTimePattern: timePattern?.quick_response_pct && timePattern.quick_response_pct > 50 

@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "Đã lưu"
   },
   "discover": {
     "finding": "Đang tìm người gần bạn...",
@@ -433,6 +434,12 @@
     "visibility_private": "Riêng tư",
     "visibility_hidden": "Ẩn",
     "visibility_invite_only": "Chỉ theo lời mời",
+    "messageSearchPlaceholder": "Tìm tin nhắn",
+    "searchMessages": "Tìm",
+    "pinnedMessages": "Đã ghim",
+    "allMessages": "Tất cả tin nhắn",
+    "noSearchResults": "Không tìm thấy tin nhắn phù hợp.",
+    "noPinnedMessages": "Không có tin nhắn đã ghim.",
     "removeAttachment": "Xóa tệp đính kèm"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "Phần thưởng",
     "coupleSpace": "Không gian chung",
     "coupleSpaceDesc": "Không gian riêng cho kỷ niệm, cột mốc và kế hoạch chung.",
-    "privacyCenterDesc": "Khám phá, vị trí, lưu giữ tin nhắn và thiết bị"
+    "privacyCenterDesc": "Khám phá, vị trí, lưu giữ tin nhắn và thiết bị",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "Tạm dừng khám phá hồ sơ mới trong một khoảng thời gian. Các lượt kết đôi và cuộc trò chuyện hiện có vẫn dùng được.",
+    "datingPauseLoading": "Đang kiểm tra trạng thái tạm dừng…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "Báo cho các lượt kết đôi khi bắt đầu và kết thúc tạm dừng.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "Tạm dừng kết thúc vào {date}. Số ngày còn lại: {days}.",
+    "datingPauseMaxLength": "Thời gian tạm dừng đã đạt giới hạn 90 ngày.",
+    "datingPauseLoadFailed": "Không thể tải trạng thái tạm dừng.",
+    "datingPauseStartFailed": "Không thể bắt đầu tạm dừng. Hãy thử lại.",
+    "datingPauseExtendFailed": "Không thể gia hạn tạm dừng. Hãy thử lại.",
+    "datingPauseResumeFailed": "Không thể tiếp tục khám phá. Hãy thử lại.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "Đã xảy ra lỗi",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "Chưa có yêu cầu dữ liệu chính thức nào.",
     "dsarDeadline": "Hạn phản hồi {date}",
     "consentHeading": "Lịch sử đồng ý & kiểm tra",
-    "consentEmpty": "Chưa có thay đổi đồng ý nào được ghi nhận."
+    "consentEmpty": "Chưa có thay đổi đồng ý nào được ghi nhận.",
+    "securityHeading": "Hoạt động bảo mật tài khoản",
+    "securityEmpty": "Không có sự kiện bảo mật tài khoản gần đây.",
+    "securityLoadFailed": "Không thể tải hoạt động bảo mật tài khoản."
   },
   "profileCoach": {
     "loadingProfile": "Hồ sơ của bạn vẫn đang tải. Mở lại trang này trong giây lát.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "Không cập nhật được yêu cầu truy cập.",
       "requestSent": "Yêu cầu của bạn đã được gửi tới chủ album."
     },
+    "couples": {
+      "consentNote": "Gửi lời mời cho một lượt ghép đôi hiện tại. Mối quan hệ chỉ có hiệu lực sau khi họ chấp nhận. Hai bên đều có thể từ chối hoặc hủy.",
+      "selectMatch": "Chọn lượt ghép đôi hiện tại",
+      "send": "Gửi lời mời",
+      "active": "Mối quan hệ đang hoạt động",
+      "invitations": "Lời mời",
+      "accept": "Chấp nhận",
+      "decline": "Từ chối",
+      "cancel": "Hủy lời mời",
+      "none": "Không có lời mời quan hệ.",
+      "sent": "Đã gửi lời mời. Người kia phải chấp nhận để kích hoạt quan hệ.",
+      "accepted": "Đã chấp nhận lời mời. Quan hệ hiện đang hoạt động.",
+      "declined": "Đã từ chối lời mời.",
+      "cancelled": "Đã hủy lời mời.",
+      "noMatches": "Không có lượt ghép đôi hiện tại để mời.",
+      "loadFailed": "Không thể tải quan hệ và lời mời.",
+      "actionFailed": "Thao tác lời mời thất bại.",
+      "incoming": "Đã nhận",
+      "outgoing": "Đã gửi",
+      "pending": "Đang chờ",
+      "acceptedStatus": "Đã chấp nhận",
+      "declinedStatus": "Đã từ chối",
+      "cancelledStatus": "Đã hủy",
+      "matchedMember": "Người đã ghép đôi",
+      "title": "Không gian đôi"
+    },
+    "health": {
+      "assessmentSaved": "Đã lưu lần kiểm tra mối quan hệ.",
+      "goalCreated": "Đã tạo mục tiêu chung.",
+      "historyTitle": "Lịch sử kiểm tra",
+      "noAssessments": "Chưa có lần kiểm tra nào.",
+      "goalsTitle": "Mục tiêu chung",
+      "goalsSharedNote": "Mục tiêu được chia sẻ với cả hai người.",
+      "category": "Danh mục",
+      "categories": {
+        "finances": "Tài chính"
+      },
+      "goalTitle": "Mục tiêu",
+      "goalDescription": "Mô tả mục tiêu",
+      "noGoals": "Chưa có mục tiêu chung nào.",
+      "goalProgress": "Tiến độ mục tiêu: {progress}%",
+      "dimensions": {
+        "communication": "Giao tiếp",
+        "trust": "Tin tưởng",
+        "intimacy": "Thân mật",
+        "conflictResolution": "Giải quyết mâu thuẫn",
+        "sharedValues": "Giá trị chung",
+        "support": "Hỗ trợ",
+        "fun": "Niềm vui",
+        "growth": "Phát triển"
+      },
+      "statuses": {
+        "active": "Đang hoạt động",
+        "completed": "Hoàn tất",
+        "paused": "Đã tạm dừng",
+        "abandoned": "Đã bỏ"
+      },
+      "assessmentTitle": "Cùng nhìn lại mối quan hệ",
+      "notes": "Ghi chú",
+      "notesPlaceholder": "Chia sẻ cảm nhận của bạn về mối quan hệ",
+      "saveAssessment": "Lưu lần kiểm tra",
+      "targetDate": "Ngày mục tiêu",
+      "createGoal": "Thêm mục tiêu chung"
+    },
     "title": "Chiều sâu hồ sơ",
     "subtitle": "Trả lời câu hỏi, giữ album riêng cho match và bật Spotlight khi bạn muốn được chú ý.",
     "signIn": "Đăng nhập để xem.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "Câu hỏi",
       "albums": "Album riêng tư",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "Cặp đôi"
     },
     "spotlight": {
       "balance": "Xu khả dụng: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "Chế độ ăn",
       "exercise": "Vận động",
       "mindfulness": "Chánh niệm"
-    }
+    },
+    "healthScoreTitle": "Sức khỏe mối quan hệ",
+    "scoreLabel": "Điểm: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

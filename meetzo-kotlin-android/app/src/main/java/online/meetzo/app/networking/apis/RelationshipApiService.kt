@@ -114,6 +114,31 @@ interface RelationshipApiService {
         @Body request: JsonElement
     ): Response<OkResponse>
 
+    @GET("api/relationship/couples")
+    @Headers("Content-Type: application/json")
+    suspend fun getCoupleRelationships(): Response<List<RelationshipCoupleDto>>
+
+    @POST("api/relationship/couple")
+    @Headers("Content-Type: application/json")
+    suspend fun requestCoupleRelationship(
+        @Body request: RelationshipCoupleInvitationRequest
+    ): Response<RelationshipCoupleInvitationActionResponse>
+
+    @GET("api/relationship/couple-invitations")
+    @Headers("Content-Type: application/json")
+    suspend fun getCoupleInvitations(): Response<RelationshipCoupleInvitationsResponse>
+
+    @POST("api/relationship/couple-invitations/{id}/respond")
+    @Headers("Content-Type: application/json")
+    suspend fun respondToCoupleInvitation(
+        @Path("id") id: String,
+        @Body request: RelationshipCoupleInvitationResponseRequest
+    ): Response<RelationshipCoupleInvitationActionResponse>
+
+    @POST("api/relationship/couple-invitations/{id}/cancel")
+    @Headers("Content-Type: application/json")
+    suspend fun cancelCoupleInvitation(@Path("id") id: String): Response<OkResponse>
+
     // Private Albums
     @GET("api/relationship/albums")
     @Headers("Content-Type: application/json")
@@ -234,6 +259,51 @@ data class RelationshipPromptDto(
 @Serializable
 data class RelationshipPromptsResponse(
     @SerialName("prompts") val prompts: List<RelationshipPromptDto> = emptyList()
+)
+
+@Serializable
+data class RelationshipCoupleDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("uid_a") val uidA: String = "",
+    @SerialName("uid_b") val uidB: String = "",
+    @SerialName("status") val status: String = "active",
+    @SerialName("started_at") val startedAt: String = "",
+    @SerialName("updated_at") val updatedAt: String? = null
+)
+
+@Serializable
+data class RelationshipCoupleInvitationDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("requester_uid") val requesterUid: String = "",
+    @SerialName("invitee_uid") val inviteeUid: String = "",
+    @SerialName("other_uid") val otherUid: String = "",
+    @SerialName("direction") val direction: String = "incoming",
+    @SerialName("status") val status: String = "pending",
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("responded_at") val respondedAt: String? = null
+)
+
+@Serializable
+data class RelationshipCoupleInvitationsResponse(
+    @SerialName("invitations") val invitations: List<RelationshipCoupleInvitationDto> = emptyList()
+)
+
+@Serializable
+data class RelationshipCoupleInvitationRequest(
+    @SerialName("uid_b") val uidB: String
+)
+
+@Serializable
+data class RelationshipCoupleInvitationResponseRequest(
+    @SerialName("response") val response: String
+)
+
+@Serializable
+data class RelationshipCoupleInvitationActionResponse(
+    @SerialName("id") val id: String = "",
+    @SerialName("status") val status: String = "pending",
+    @SerialName("couple") val couple: RelationshipCoupleDto? = null
 )
 
 @Serializable

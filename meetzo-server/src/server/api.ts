@@ -1981,6 +1981,26 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     WHERE swipes.action = 'pass' OR excluded.action = 'super_like'
   `).bind(auth.uid, targetUid, action, now).run();
 
+  // Close the most recent AI recommendation impression so future model
+  // training can use the exact feature snapshot shown before this action.
+  await db.prepare(`
+    UPDATE match_recommendations
+    SET acted_at = ?, action = ?
+    WHERE id = (
+      SELECT id FROM match_recommendations
+      WHERE uid = ? AND recommended_uid = ? AND action IS NULL
+      ORDER BY datetime(shown_at) DESC, datetime(created_at) DESC
+      LIMIT 1
+    )
+      AND EXISTS (
+        SELECT 1 FROM swipes ledger
+        WHERE ledger.swiper_uid = ? AND ledger.target_uid = ?
+          AND ledger.action = ? AND ledger.created_at = ?
+      )
+  `).bind(now, action, auth.uid, targetUid, auth.uid, targetUid, action, now).run().catch((error) => {
+    console.warn("matching recommendation action could not be recorded:", error instanceof Error ? error.name : "unknown");
+  });
+
   let match = false;
   let matchId = "";
   let mutualMatch = false;
@@ -2269,6 +2289,20 @@ export async function handleSwipeRewind(c: AppContext): Promise<Response> {
       SELECT ?, ?, ?, ?, 'manual', ?, 1, ?
       WHERE NOT EXISTS (SELECT 1 FROM swipes WHERE id = ?)
     `).bind(crypto.randomUUID(), auth.uid, targetUid, String(latest.id), premium ? 1 : 0, now, latest.id),
+    db.prepare(`
+      UPDATE match_recommendations
+      SET action = 'ignored', acted_at = ?
+      WHERE id = (
+        SELECT id FROM match_recommendations
+        WHERE uid = ? AND recommended_uid = ? AND action = 'pass'
+        ORDER BY datetime(acted_at) DESC
+        LIMIT 1
+      )
+      AND EXISTS (
+        SELECT 1 FROM swipe_rewind_usage_log
+        WHERE uid = ? AND source_swipe_id = ? AND reason = 'manual'
+      )
+    `).bind(now, auth.uid, targetUid, auth.uid, String(latest.id)),
   ]);
   const removed = Number(results[0]?.meta?.changes || 0);
   const claimed = Number(results[1]?.meta?.changes || 0);
@@ -3499,6 +3533,13 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM content_saves WHERE user_id = ?").bind(uid),
       db.prepare("DELETE FROM content_shares WHERE user_id = ?").bind(uid),
       db.prepare("DELETE FROM conversation_analyses WHERE uid = ? OR match_uid = ?").bind(uid, uid),
+      db.prepare("DELETE FROM relationship_couple_invitations WHERE requester_uid = ? OR invitee_uid = ?").bind(uid, uid),
+      db.prepare("DELETE FROM relationship_couple_health_assessments WHERE uid = ? OR couple_id IN (SELECT id FROM couples WHERE uid_a = ? OR uid_b = ?)").bind(uid, uid, uid),
+      db.prepare("DELETE FROM relationship_couple_conflict_events WHERE uid = ? OR couple_id IN (SELECT id FROM couples WHERE uid_a = ? OR uid_b = ?)").bind(uid, uid, uid),
+      db.prepare("DELETE FROM relationship_couple_intimacy_checkins WHERE uid = ? OR couple_id IN (SELECT id FROM couples WHERE uid_a = ? OR uid_b = ?)").bind(uid, uid, uid),
+      db.prepare("DELETE FROM relationship_couple_goals WHERE created_by = ? OR couple_id IN (SELECT id FROM couples WHERE uid_a = ? OR uid_b = ?)").bind(uid, uid, uid),
+      db.prepare("DELETE FROM relationship_couple_checkin_sessions WHERE uid = ? OR couple_id IN (SELECT id FROM couples WHERE uid_a = ? OR uid_b = ?)").bind(uid, uid, uid),
+      db.prepare("DELETE FROM relationship_couple_insights WHERE uid = ? OR couple_id IN (SELECT id FROM couples WHERE uid_a = ? OR uid_b = ?)").bind(uid, uid, uid),
       db.prepare("DELETE FROM couples WHERE uid_a = ? OR uid_b = ?").bind(uid, uid),
       db.prepare("DELETE FROM coupon_redemptions WHERE user_id = ?").bind(uid),
       db.prepare("DELETE FROM coupon_usage WHERE user_id = ?").bind(uid),
@@ -4037,6 +4078,7 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM user_matching_experiments WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM user_matching_preferences WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM user_preferences WHERE uid = ? OR user_id = ?").bind(uid, uid),
+      db.prepare("DELETE FROM user_settings WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM user_session_analytics WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM user_wellness_plans WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM user_wellness_progress WHERE uid = ?").bind(uid),

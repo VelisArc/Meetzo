@@ -7,7 +7,7 @@
 import crypto from "node:crypto";
 import { Hono, type Context } from "hono";
 import { getDB, json, err, type AppVariables } from "./env.js";
-import { nowIso } from "../shared/common.js";
+import { escapeLike, nowIso, parseJsonArray } from "../shared/common.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -218,11 +218,11 @@ export async function checkUsernameAvailability(username: string): Promise<{
     return { available: false };
   }
 
-  // Check if username exists in database (simplified check)
   const db = getDB();
+  const escaped = escapeLike(username.trim());
   const existing = await db.prepare(
-    "SELECT uid FROM profiles WHERE full_name = ? OR email LIKE ?"
-  ).bind(username, `%@${username}%`).first<{ uid: string }>();
+    "SELECT uid FROM profiles WHERE lower(full_name) = lower(?) OR lower(email) LIKE lower(?) ESCAPE '\\' LIMIT 1"
+  ).bind(username.trim(), `${escaped}@%`).first<{ uid: string }>();
 
   if (existing) {
     // Generate suggestions
@@ -262,7 +262,8 @@ export async function generateConversationStarters(
 
   if (!match) return [];
 
-  const userNames = JSON.parse(match.users) as string[];
+  const userNames = parseJsonArray(match.users);
+  if (!userNames.includes(uid)) return [];
   const partnerUid = userNames.find(u => u !== uid);
   if (!partnerUid) return [];
 
@@ -287,7 +288,7 @@ export async function generateConversationStarters(
     });
   }
 
-  const interests = partner?.interests ? JSON.parse(partner.interests) as string[] : [];
+  const interests = parseJsonArray(partner?.interests);
   if (interests.length > 0) {
     const interest = interests[Math.floor(Math.random() * interests.length)];
     starters.push({
@@ -344,7 +345,8 @@ export async function handleGenerateBusinessIdeas(c: AppContext): Promise<Respon
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
 
   const industry = c.req.query("industry")?.trim();
-  const count = Math.min(Number(c.req.query("count") || 10), 20);
+  const rawCount = Number(c.req.query("count") || 10);
+  const count = Number.isFinite(rawCount) ? Math.max(1, Math.min(20, Math.trunc(rawCount))) : 10;
   const style = c.req.query("style") as "modern" | "classic" | "tech" | "luxury" | "eco" | "professional" || "professional";
 
   try {
@@ -363,7 +365,8 @@ export async function handleGenerateConversationStarters(c: AppContext): Promise
   const matchId = c.req.query("matchId")?.trim();
   if (!matchId) return err("matchId is required", 400, c.req.header("origin"));
 
-  const count = Math.min(Number(c.req.query("count") || 3), 10);
+  const rawCount = Number(c.req.query("count") || 3);
+  const count = Number.isFinite(rawCount) ? Math.max(1, Math.min(10, Math.trunc(rawCount))) : 3;
 
   try {
     const starters = await generateConversationStarters(auth.uid, matchId, count);

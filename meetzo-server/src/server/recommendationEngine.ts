@@ -603,7 +603,7 @@ async function getTrendingRecommendations(context: RecommendationContext): Promi
       AND p.moderation_status = 'clear' 
       AND COALESCE(p.incognito, 0) = 0
       AND s.action IN ('like', 'super_like')
-      AND s.created_at >= datetime('now', '-24 hours')
+      AND datetime(s.created_at) >= datetime('now', '-24 hours')
       AND NOT EXISTS (SELECT 1 FROM swipes s2 WHERE s2.swiper_uid = ? AND s2.target_uid = p.uid)
     GROUP BY p.uid
     HAVING recent_likes >= 5

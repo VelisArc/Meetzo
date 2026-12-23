@@ -38,6 +38,7 @@ import online.meetzo.app.utils.PLAY_STORE_APP_URL
 import online.meetzo.app.utils.SecureStorage
 import online.meetzo.app.viewmodel.AuthViewModel
 import online.meetzo.app.viewmodel.SettingsViewModel
+import online.meetzo.app.viewmodel.WellnessSafetyViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +48,7 @@ fun SettingsScreen(
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val authViewModel: AuthViewModel = hiltViewModel()
+    val wellnessSafetyViewModel: WellnessSafetyViewModel = hiltViewModel()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -56,6 +58,7 @@ fun SettingsScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val message by viewModel.message.observeAsState()
     val accountDeleted by viewModel.accountDeleted.observeAsState(false)
+    val passwordStrength by viewModel.passwordStrength.observeAsState()
     val privacyOptionsRequired by AdsConsentManager.privacyOptionsRequired.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -69,6 +72,16 @@ fun SettingsScreen(
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showClearCacheConfirm by remember { mutableStateOf(false) }
     var cacheSizeLabel by remember { mutableStateOf("Calculating...") }
+    var datingPause by remember { mutableStateOf<online.meetzo.app.networking.apis.DatingPauseDto?>(null) }
+    var datingPauseLoading by remember { mutableStateOf(true) }
+    var datingPauseLoaded by remember { mutableStateOf(false) }
+    var datingPauseBusy by remember { mutableStateOf(false) }
+    var datingPauseNotice by remember { mutableStateOf<String?>(null) }
+    var datingPauseDuration by remember { mutableIntStateOf(7) }
+    var datingPauseNotifyMatches by remember { mutableStateOf(false) }
+    var datingPauseExtendDays by remember { mutableIntStateOf(7) }
+    var showPauseDurationMenu by remember { mutableStateOf(false) }
+    var showPauseExtensionMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -79,6 +92,19 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(Unit) { viewModel.load() }
+
+    LaunchedEffect(Unit) {
+        datingPauseLoading = true
+        wellnessSafetyViewModel.getDatingPause()
+            .onSuccess {
+                datingPause = it
+                datingPauseLoaded = true
+            }
+            .onFailure {
+                datingPauseNotice = it.message ?: "Could not load dating break status."
+            }
+        datingPauseLoading = false
+    }
 
     LaunchedEffect(message) {
         message?.let {
@@ -180,6 +206,160 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("Change password") }
+                }
+            }
+
+            item {
+                SettingsCard(title = "Dating break", icon = Icons.Filled.DateRange) {
+                    Text(
+                        "Pause new discovery for a set time. Existing matches and chats stay available.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    when {
+                        datingPauseLoading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        datingPause != null -> {
+                            val activePause = datingPause!!
+                            Text(
+                                "Break ends ${activePause.endsAt.take(10)} · ${activePause.remainingDays} days left",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            val maxAddDays = (90 - activePause.durationDays).coerceIn(0, 30)
+                            val extensionOptions = listOf(7, 14, 30)
+                                .map { it.coerceAtMost(maxAddDays) }
+                                .filter { it > 0 }
+                                .distinct()
+                            val selectedAddDays = extensionOptions.firstOrNull { it == datingPauseExtendDays }
+                                ?: extensionOptions.firstOrNull()
+                                ?: 0
+                            Spacer(Modifier.height(8.dp))
+                            if (extensionOptions.isEmpty()) {
+                                Text("This break has reached its 90-day limit.", style = MaterialTheme.typography.labelSmall)
+                            } else {
+                                Box {
+                                    OutlinedButton(onClick = { showPauseExtensionMenu = true }, enabled = !datingPauseBusy) {
+                                        Text("Extend by $selectedAddDays days")
+                                    }
+                                    DropdownMenu(
+                                        expanded = showPauseExtensionMenu,
+                                        onDismissRequest = { showPauseExtensionMenu = false }
+                                    ) {
+                                        extensionOptions.forEach { days ->
+                                            DropdownMenuItem(
+                                                text = { Text("$days days") },
+                                                onClick = {
+                                                    datingPauseExtendDays = days
+                                                    showPauseExtensionMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            datingPauseBusy = true
+                                            datingPauseNotice = null
+                                            wellnessSafetyViewModel.extendDatingPause(selectedAddDays)
+                                                .onSuccess { updated ->
+                                                    datingPause = updated
+                                                    datingPauseNotice = if (updated == null) "Break extension was not returned." else "Dating break extended."
+                                                }
+                                                .onFailure { datingPauseNotice = it.message ?: "Could not extend the break." }
+                                            datingPauseBusy = false
+                                        }
+                                    },
+                                    enabled = !datingPauseBusy
+                                ) { Text(if (datingPauseBusy) "Saving…" else "Extend") }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        datingPauseBusy = true
+                                        datingPauseNotice = null
+                                        wellnessSafetyViewModel.resumeDatingPause()
+                                            .onSuccess {
+                                                datingPause = null
+                                                datingPauseNotice = "Discovery resumed."
+                                            }
+                                            .onFailure { datingPauseNotice = it.message ?: "Could not resume discovery." }
+                                        datingPauseBusy = false
+                                    }
+                                },
+                                enabled = !datingPauseBusy
+                            ) { Text("Resume discovery") }
+                        }
+                        else -> {
+                            if (!datingPauseLoaded) {
+                                TextButton(
+                                    onClick = {
+                                        scope.launch {
+                                            datingPauseLoading = true
+                                            datingPauseNotice = null
+                                            wellnessSafetyViewModel.getDatingPause()
+                                                .onSuccess {
+                                                    datingPause = it
+                                                    datingPauseLoaded = true
+                                                }
+                                                .onFailure { datingPauseNotice = it.message ?: "Could not load dating break status." }
+                                            datingPauseLoading = false
+                                        }
+                                    },
+                                    enabled = !datingPauseLoading
+                                ) { Text("Retry") }
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box {
+                                        OutlinedButton(onClick = { showPauseDurationMenu = true }, enabled = !datingPauseBusy) {
+                                            Text(if (datingPauseDuration == 1) "1 day" else "$datingPauseDuration days")
+                                        }
+                                        DropdownMenu(
+                                            expanded = showPauseDurationMenu,
+                                            onDismissRequest = { showPauseDurationMenu = false }
+                                        ) {
+                                            listOf(1, 3, 7, 14, 30, 60, 90).forEach { days ->
+                                                DropdownMenuItem(
+                                                    text = { Text(if (days == 1) "1 day" else "$days days") },
+                                                    onClick = {
+                                                        datingPauseDuration = days
+                                                        showPauseDurationMenu = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Duration", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = datingPauseNotifyMatches,
+                                        onCheckedChange = { datingPauseNotifyMatches = it },
+                                        enabled = !datingPauseBusy
+                                    )
+                                    Text("Notify matches when the break starts and ends", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            datingPauseBusy = true
+                                            datingPauseNotice = null
+                                            wellnessSafetyViewModel.startDatingPause(datingPauseDuration, datingPauseNotifyMatches)
+                                                .onSuccess { started ->
+                                                    datingPause = started
+                                                    datingPauseNotice = if (started == null) "Break was not returned." else "Dating break started."
+                                                }
+                                                .onFailure { datingPauseNotice = it.message ?: "Could not start the break." }
+                                            datingPauseBusy = false
+                                        }
+                                    },
+                                    enabled = datingPauseLoaded && !datingPauseBusy
+                                ) { Text(if (datingPauseBusy) "Saving…" else "Start break") }
+                            }
+                        }
+                    }
+                    datingPauseNotice?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
                 }
             }
 
@@ -353,7 +533,10 @@ fun SettingsScreen(
         var currentPassword by remember { mutableStateOf("") }
         var newPassword by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { showPasswordDialog = false },
+            onDismissRequest = {
+                showPasswordDialog = false
+                viewModel.clearPasswordStrength()
+            },
             title = { Text("Change password") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -366,11 +549,24 @@ fun SettingsScreen(
                     )
                     OutlinedTextField(
                         value = newPassword,
-                        onValueChange = { newPassword = it },
+                        onValueChange = {
+                            newPassword = it
+                            viewModel.assessPasswordStrength(it)
+                        },
                         label = { Text("New password (8+ chars)") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
                     )
+                    passwordStrength?.let { strength ->
+                        val label = strength.label.replace('_', ' ').replaceFirstChar { it.uppercase() }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Password strength: $label (${strength.score}/100)", style = MaterialTheme.typography.labelSmall)
+                            LinearProgressIndicator(
+                                progress = strength.score.coerceIn(0, 100) / 100f,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -378,11 +574,17 @@ fun SettingsScreen(
                     onClick = {
                         viewModel.changePassword(currentPassword.ifBlank { null }, newPassword)
                         showPasswordDialog = false
+                        viewModel.clearPasswordStrength()
                     },
                     enabled = newPassword.length >= 8
                 ) { Text("Update") }
             },
-            dismissButton = { TextButton(onClick = { showPasswordDialog = false }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    showPasswordDialog = false
+                    viewModel.clearPasswordStrength()
+                }) { Text("Cancel") }
+            }
         )
     }
 

@@ -5,9 +5,16 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { apiFetch } from "@/lib/database";
+import { apiFetch, getMatches, getProfile } from "@/lib/database";
+import {
+  cancelRelationshipCoupleInvitation, createRelationshipCoupleInvitation,
+  listRelationshipCoupleInvitations, listRelationshipCouples,
+  respondToRelationshipCoupleInvitation,
+  type RelationshipCouple, type RelationshipCoupleInvitation,
+} from "@/lib/relationships";
 import { useAuth } from "@/components/AuthProvider";
 import ConnectionReadiness from "@/components/ConnectionReadiness";
+import RelationshipHealthPanel from "@/components/RelationshipHealthPanel";
 /**
  * Relationship depth hub: profile prompts, private albums and Spotlight.
  *
@@ -114,7 +121,7 @@ export default function RelationshipHub() {
   const tci = useTranslations("connectionIntelligence");
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const [tab, setTab] = useState<"prompts" | "albums" | "spotlight">("prompts");
+  const [tab, setTab] = useState<"prompts" | "albums" | "spotlight" | "couples">("prompts");
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [answers, setAnswers] = useState<PromptAnswer[]>([]);
   const [promptsLoading, setPromptsLoading] = useState(true);
@@ -137,6 +144,15 @@ export default function RelationshipHub() {
   const [spotlight, setSpotlight] = useState<SpotlightPayload>({});
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightError, setSpotlightError] = useState("");
+  const [couples, setCouples] = useState<RelationshipCouple[]>([]);
+  const [coupleInvitations, setCoupleInvitations] = useState<RelationshipCoupleInvitation[]>([]);
+  const [matchedPartnerUids, setMatchedPartnerUids] = useState<string[]>([]);
+  const [partnerNames, setPartnerNames] = useState<Record<string, string>>({});
+  const [selectedPartnerUid, setSelectedPartnerUid] = useState("");
+  const [couplesLoading, setCouplesLoading] = useState(false);
+  const [couplesBusy, setCouplesBusy] = useState(false);
+  const [coupleBusyId, setCoupleBusyId] = useState<string | null>(null);
+  const [couplesError, setCouplesError] = useState("");
   const [buying, setBuying] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const spotlightRequestKey = useRef<{ key: string; durationMinutes: number } | null>(null);
@@ -189,9 +205,44 @@ export default function RelationshipHub() {
       setSpotlightLoading(false);
     }
   }, [user, t]);
+  const loadCouples = useCallback(async () => {
+    if (!user) return;
+    setCouplesLoading(true);
+    setCouplesError("");
+    try {
+      const [coupleRows, invitationRows, matches] = await Promise.all([
+        listRelationshipCouples(),
+        listRelationshipCoupleInvitations(),
+        getMatches(user.uid),
+      ]);
+      setCouples(coupleRows.filter((couple) => couple.status === "active"));
+      setCoupleInvitations(invitationRows.invitations);
+      const matchedUids = [...new Set(matches.flatMap((match) => match.users).filter((uid) => uid !== user.uid))];
+      setMatchedPartnerUids(matchedUids);
+      const relatedUids = [...new Set([
+        ...matchedUids,
+        ...invitationRows.invitations.map((invitation) => invitation.other_uid),
+        ...coupleRows.flatMap((couple) => [couple.uid_a, couple.uid_b]).filter((uid) => uid !== user.uid),
+      ])];
+      const profiles = await Promise.all(relatedUids.map(async (uid) => {
+        try {
+          const profile = await getProfile(uid);
+          return profile?.fullName.trim() ? [uid, profile.fullName.trim()] as const : null;
+        } catch {
+          return null;
+        }
+      }));
+      setPartnerNames(Object.fromEntries(profiles.filter((entry): entry is readonly [string, string] => entry !== null)));
+    } catch (error) {
+      setCouplesError(messageOf(error, t("couples.loadFailed")));
+    } finally {
+      setCouplesLoading(false);
+    }
+  }, [user, t]);
   useEffect(() => { void loadPrompts(); }, [loadPrompts]);
   useEffect(() => { void loadSpotlight(); }, [loadSpotlight]);
   useEffect(() => { if (tab === "albums") void loadAlbums(); }, [tab, loadAlbums]);
+  useEffect(() => { if (tab === "couples") void loadCouples(); }, [tab, loadCouples]);
   useEffect(() => { if (!authLoading && !user) router.push("/auth"); }, [authLoading, user, router]);
   const usedPromptIds = useMemo(() => new Set(answers.map((answer) => answer.promptId)), [answers]);
   const availablePrompts = useMemo(
@@ -211,7 +262,7 @@ export default function RelationshipHub() {
   }
   async function savePrompt(promptId: string) {
     const existing = answers.find((answer) => answer.promptId === promptId);
-    const text = (existing ? edits[promptId] : drafts[promptId] || "").trim();
+    const text = (existing ? (edits[promptId] ?? existing.answerText) : (drafts[promptId] ?? "")).trim();
     if (!text) { setPromptsError(t("prompts.emptyAnswer")); return; }
     setSaving(true);
     setPromptsError("");
@@ -413,8 +464,66 @@ export default function RelationshipHub() {
       setCancelling(false);
     }
   }
+  async function sendCoupleInvitation() {
+    if (!selectedPartnerUid) return;
+    setCouplesBusy(true);
+    setCouplesError("");
+    setMessage("");
+    try {
+      await createRelationshipCoupleInvitation(selectedPartnerUid);
+      setSelectedPartnerUid("");
+      setMessage(t("couples.sent"));
+      await loadCouples();
+    } catch (error) {
+      setCouplesError(messageOf(error, t("couples.actionFailed")));
+    } finally {
+      setCouplesBusy(false);
+    }
+  }
+  async function respondToCoupleInvitation(invitation: RelationshipCoupleInvitation, response: "accept" | "decline") {
+    setCoupleBusyId(invitation.id);
+    setCouplesError("");
+    setMessage("");
+    try {
+      await respondToRelationshipCoupleInvitation(invitation.id, response);
+      setMessage(t(response === "accept" ? "couples.accepted" : "couples.declined"));
+      await loadCouples();
+    } catch (error) {
+      setCouplesError(messageOf(error, t("couples.actionFailed")));
+    } finally {
+      setCoupleBusyId(null);
+    }
+  }
+  async function cancelCoupleInvitation(invitation: RelationshipCoupleInvitation) {
+    setCoupleBusyId(invitation.id);
+    setCouplesError("");
+    setMessage("");
+    try {
+      await cancelRelationshipCoupleInvitation(invitation.id);
+      setMessage(t("couples.cancelled"));
+      await loadCouples();
+    } catch (error) {
+      setCouplesError(messageOf(error, t("couples.actionFailed")));
+    } finally {
+      setCoupleBusyId(null);
+    }
+  }
   const active = spotlight.active;
   const busy = saving || promptsLoading;
+  const unavailablePartnerUids = new Set([
+    ...couples.flatMap((couple) => [couple.uid_a, couple.uid_b].filter((uid) => uid !== user?.uid)),
+    ...coupleInvitations.filter((invitation) => invitation.status === "pending").map((invitation) => invitation.other_uid),
+  ]);
+  const availablePartnerUids = matchedPartnerUids.filter((uid) => !unavailablePartnerUids.has(uid));
+  function partnerLabel(uid: string) {
+    return partnerNames[uid] || t("couples.matchedMember");
+  }
+  function invitationStatusLabel(status: RelationshipCoupleInvitation["status"]) {
+    if (status === "pending") return t("couples.pending");
+    if (status === "accepted") return t("couples.acceptedStatus");
+    if (status === "declined") return t("couples.declinedStatus");
+    return t("couples.cancelledStatus");
+  }
   if (!authLoading && !user) return null;
   if (authLoading) return <p className="mx-auto max-w-3xl p-4 text-sm text-primary-muted">{tc("loading")}</p>;
   return (
@@ -429,6 +538,7 @@ export default function RelationshipHub() {
           ["prompts", t("tabs.prompts"), Sparkles],
           ["albums", t("tabs.albums"), Album],
           ["spotlight", t("tabs.spotlight"), ImagePlus],
+          ["couples", t("tabs.couples"), Lock],
         ] as const).map(([key, label, Icon]) => (
           <button
             key={key}
@@ -741,6 +851,78 @@ export default function RelationshipHub() {
             ))}
           </div>
           <p className="text-xs text-primary-muted">{t("spotlight.disclaimer")}</p>
+        </section>
+      ) : null}
+      {tab === "couples" ? (
+        <section className="space-y-4" aria-label={t("tabs.couples")}>
+          <div className="rounded-2xl border border-black/[0.07] bg-surface p-4">
+            <h2 className="text-sm font-semibold text-primary">{t("couples.title")}</h2>
+            <p className="mt-1 text-xs text-primary-muted">{t("couples.consentNote")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <select
+                value={selectedPartnerUid}
+                onChange={(event) => setSelectedPartnerUid(event.target.value)}
+                disabled={couplesLoading || couplesBusy}
+                aria-label={t("couples.selectMatch")}
+                className="min-w-0 flex-1 rounded-xl border border-black/[0.07] bg-white px-3 py-2 text-sm text-primary"
+              >
+                <option value="">{t("couples.selectMatch")}</option>
+                {availablePartnerUids.map((uid) => (
+                  <option key={uid} value={uid}>{partnerLabel(uid)}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => void sendCoupleInvitation()}
+                disabled={!selectedPartnerUid || couplesBusy || couplesLoading}
+                className="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {couplesBusy ? tc("saving") : t("couples.send")}
+              </button>
+            </div>
+            {!couplesLoading && matchedPartnerUids.length === 0 ? (
+              <p className="mt-2 text-xs text-primary-muted">{t("couples.noMatches")}</p>
+            ) : null}
+          </div>
+          {couplesError ? <p role="alert" className="text-sm text-rose-700">{couplesError}</p> : null}
+          {couplesLoading ? <p className="text-sm text-primary-muted">{tc("loading")}</p> : null}
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-primary-muted">{t("couples.active")}</h3>
+            {couples.map((couple) => {
+              const partnerUid = couple.uid_a === user?.uid ? couple.uid_b : couple.uid_a;
+              return (
+                <article key={couple.id} className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                  {partnerLabel(partnerUid)}
+                </article>
+              );
+            })}
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-primary-muted">{t("couples.invitations")}</h3>
+            {coupleInvitations.length === 0 && !couplesLoading ? (
+              <p className="rounded-xl border border-black/[0.07] bg-surface p-3 text-sm text-primary-muted">{t("couples.none")}</p>
+            ) : null}
+            {coupleInvitations.map((invitation) => (
+              <article key={invitation.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-black/[0.07] bg-surface p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-primary">{partnerLabel(invitation.other_uid)}</p>
+                  <p className="text-xs text-primary-muted">{t(invitation.direction === "incoming" ? "couples.incoming" : "couples.outgoing")} · {invitationStatusLabel(invitation.status)}</p>
+                </div>
+                {invitation.status === "pending" && invitation.direction === "incoming" ? (
+                  <>
+                    <button type="button" onClick={() => void respondToCoupleInvitation(invitation, "accept")} disabled={coupleBusyId === invitation.id} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{t("couples.accept")}</button>
+                    <button type="button" onClick={() => void respondToCoupleInvitation(invitation, "decline")} disabled={coupleBusyId === invitation.id} className="rounded-full border border-black/[0.07] px-3 py-1.5 text-xs text-primary-muted disabled:opacity-50">{t("couples.decline")}</button>
+                  </>
+                ) : null}
+                {invitation.status === "pending" && invitation.direction === "outgoing" ? (
+                  <button type="button" onClick={() => void cancelCoupleInvitation(invitation)} disabled={coupleBusyId === invitation.id} className="rounded-full border border-black/[0.07] px-3 py-1.5 text-xs text-primary-muted disabled:opacity-50">{t("couples.cancel")}</button>
+                ) : null}
+              </article>
+            ))}
+          </div>
+          {couples.map((couple) => {
+            return <RelationshipHealthPanel key={`health-${couple.id}`} coupleId={couple.id} />;
+          })}
         </section>
       ) : null}
       <p className="text-xs text-primary-muted">{t("privacyNote")}</p>

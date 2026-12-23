@@ -446,16 +446,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Session management
   useEffect(() => {
     isMountedRef.current = true;
+    const authController = new AbortController();
+    const authTimeout = window.setTimeout(() => {
+      authController.abort();
+      if (isMountedRef.current) setLoading(false);
+    }, 10_000);
 
     const initAuth = async () => {
       try {
-        const res = await fetch(getApiUrl("/api/auth/me"), { credentials: "include" });
+        const res = await fetch(getApiUrl("/api/auth/me"), {
+          credentials: "include",
+          signal: authController.signal,
+        });
         if (res.ok) {
           const data = await res.json();
           if (data.user) {
             setUser(wrapUser(data.user));
             await loadUserProfileImpl(data.user.uid, isMountedRef, localeRef.current, setProfile, setMatches, setNeedsOnboarding, setAuthenticated);
-            setLoading(false);
             return;
           }
         }
@@ -463,16 +470,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
           setAuthenticated(false);
         }
-        setLoading(false);
       } catch {
-        setLoading(false);
+        // A missing or unreachable API must not leave every route behind the
+        // auth bootstrap spinner indefinitely.
+      } finally {
+        window.clearTimeout(authTimeout);
+        if (isMountedRef.current) setLoading(false);
       }
     };
 
-    initAuth();
+    void initAuth();
 
     return () => {
       isMountedRef.current = false;
+      window.clearTimeout(authTimeout);
+      authController.abort();
       clearMeetzoRealtime();
     };
   }, [setAuthenticated, setMatches, setProfile, wrapUser]);

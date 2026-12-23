@@ -11,6 +11,10 @@ export function localizedMetadata(
   title: string,
   description: string
 ): Metadata {
+  // The locale layout appends the Meetzo brand to page titles. Some legal
+  // pages already include it in their source copy, so strip only that trailing
+  // brand here to keep exported titles from ending in "Meetzo | Meetzo".
+  const pageTitle = title.replace(/\s+(?:\||-|–)\s*Meetzo\s*$/i, "").trim();
   const languages: Record<string, string> = {};
   for (const l of LOCALES) {
     languages[l] = `${SITE_URL}/${l}${href}`;
@@ -18,7 +22,7 @@ export function localizedMetadata(
 
   return {
     metadataBase: new URL(SITE_URL),
-    title,
+    title: pageTitle,
     description,
     alternates: {
       canonical: `${SITE_URL}/${locale}${href}`,

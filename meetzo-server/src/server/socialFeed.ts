@@ -6,7 +6,7 @@ import type { Context } from "hono";
 import type { Hono } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
-import { nowIso, parseJsonArray } from "../shared/common.js";
+import { escapeLike, nowIso, parseJsonArray } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
 import { dispatchOrQueuePushNotification } from "./pushDispatch.js";
 import { emitWebhookEvent } from "./webhookDeliveries.js";
@@ -62,16 +62,76 @@ async function updateFeedAlgorithmSignal(
   `).bind(uid, signalType, targetType, targetId, weight, JSON.stringify(metadata), nowIso()).run();
 }
 
-function mapFeedPost(row: Record<string, unknown>, currentUid?: string) {
-  const author = parseJson<Record<string, unknown>>(row.author_json, null);
-  return {
-    id: row.id,
-    author: author ? {
+async function getActorDisplayName(db: ReturnType<typeof getDB>, uid: string): Promise<string> {
+  const row = await db.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(uid).first<{ full_name: string | null }>();
+  const name = typeof row?.full_name === "string" ? row.full_name.trim() : "";
+  return name || "Someone";
+}
+
+function resolveAuthor(row: Record<string, unknown>) {
+  const author = parseJson<Record<string, unknown> | null>(row.author_json, null);
+  if (author) {
+    return {
       uid: author.uid,
       fullName: author.full_name,
       avatarUrl: author.photos ? parseJson<unknown[]>(author.photos, [])[0] ?? null : null,
       verified: author.verified,
-    } : null,
+    };
+  }
+  if (row.author_uid && (row.full_name !== undefined || row.photos !== undefined || row.verified !== undefined)) {
+    const photos = Array.isArray(row.photos) ? row.photos : parseJson<unknown[]>(row.photos, []);
+    return {
+      uid: row.author_uid,
+      fullName: row.full_name ?? null,
+      avatarUrl: photos[0] ?? null,
+      verified: row.verified ?? null,
+    };
+  }
+  return null;
+}
+
+async function canViewerSeeFeedPost(
+  db: ReturnType<typeof getDB>,
+  post: { visibility?: unknown; author_uid?: unknown; circle_id?: unknown },
+  viewerUid: string
+): Promise<boolean> {
+  const visibility = String(post.visibility || "public");
+  const authorUid = String(post.author_uid || "");
+  if (authorUid && authorUid === viewerUid) return true;
+  if (visibility === "public") return true;
+  if (visibility === "followers") {
+    const follows = await db.prepare("SELECT 1 FROM follows WHERE follower_uid = ? AND following_uid = ?")
+      .bind(viewerUid, authorUid).first();
+    return Boolean(follows);
+  }
+  if (visibility === "close_friends") {
+    const closeFriend = await db.prepare("SELECT 1 FROM follows WHERE follower_uid = ? AND following_uid = ? AND is_close_friend = 1")
+      .bind(viewerUid, authorUid).first();
+    return Boolean(closeFriend);
+  }
+  if (visibility === "matches") {
+    const match = await db.prepare(`
+      SELECT 1 FROM match_participants mine
+      JOIN match_participants theirs ON theirs.match_id = mine.match_id AND theirs.uid = ?
+      WHERE mine.uid = ?
+      LIMIT 1
+    `).bind(authorUid, viewerUid).first();
+    return Boolean(match);
+  }
+  if (visibility === "circle") {
+    const circleId = typeof post.circle_id === "string" ? post.circle_id : "";
+    if (!circleId) return false;
+    const member = await db.prepare("SELECT 1 FROM circle_members WHERE circle_id = ? AND uid = ? AND status = 'active'")
+      .bind(circleId, viewerUid).first();
+    return Boolean(member);
+  }
+  return false;
+}
+
+function mapFeedPost(row: Record<string, unknown>, currentUid?: string) {
+  return {
+    id: row.id,
+    author: resolveAuthor(row),
     content: row.content,
     contentType: row.content_type,
     mediaUrls: parseJson<string[]>(row.media_urls_json, []),
@@ -116,14 +176,16 @@ function mapFeedPost(row: Record<string, unknown>, currentUid?: string) {
 }
 
 function mapStory(row: Record<string, unknown>, currentUid?: string) {
+  const authorUid = row.author_uid ?? row.uid;
   return {
     id: row.id,
-    authorUid: row.author_uid,
-    contentType: row.content_type,
+    authorUid,
+    author: resolveAuthor({ ...row, author_uid: authorUid }),
+    contentType: row.content_type ?? row.media_type,
     mediaUrl: row.media_url,
-    mediaThumbnailUrl: row.media_thumbnail_url,
+    mediaThumbnailUrl: row.media_thumbnail_url ?? row.thumbnail_url,
     mediaMetadata: parseJson<unknown>(row.media_metadata_json, null),
-    textContent: row.text_content,
+    textContent: row.text_content ?? row.caption,
     backgroundColor: row.background_color,
     backgroundGradient: row.background_gradient,
     fontFamily: row.font_family,
@@ -132,10 +194,10 @@ function mapStory(row: Record<string, unknown>, currentUid?: string) {
     hashtags: parseJson<string[]>(row.hashtags_json, []),
     location: parseJson<unknown>(row.location_json, null),
     music: parseJson<unknown>(row.music_json, null),
-    pollData: row.poll_data_json ? JSON.parse(row.poll_data_json as string) : null,
-    questionData: row.question_data_json ? JSON.parse(row.question_data_json as string) : null,
-    countdownData: row.countdown_data_json ? JSON.parse(row.countdown_data_json as string) : null,
-    linkData: row.link_data_json ? JSON.parse(row.link_data_json as string) : null,
+    pollData: parseJson<unknown>(row.poll_data_json, null),
+    questionData: parseJson<unknown>(row.question_data_json, null),
+    countdownData: parseJson<unknown>(row.countdown_data_json, null),
+    linkData: parseJson<unknown>(row.link_data_json, null),
     visibility: row.visibility,
     circleId: row.circle_id,
     closeFriendsOnly: Boolean(row.close_friends_only),
@@ -185,15 +247,15 @@ async function handleFeedPosts(c: AppContext): Promise<Response> {
     params.push(auth.uid, auth.uid);
   } else if (filter === "for_you") {
     // Algorithmic feed - use signals for ranking
-    sql += ` AND fp.published_at > datetime('now', '-7 days')`;
+    sql += ` AND datetime(fp.published_at) > datetime('now', '-7 days')`;
   } else if (filter === "trending") {
-    sql += ` AND fp.published_at > datetime('now', '-24 hours') AND fp.view_count > 10`;
+    sql += ` AND datetime(fp.published_at) > datetime('now', '-24 hours') AND fp.view_count > 10`;
   } else if (filter === "topic" && topicId) {
-    sql += ` AND fp.topics_json LIKE ?`;
-    params.push(`%"${topicId}"%`);
+    sql += ` AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(fp.topics_json) THEN fp.topics_json ELSE '[]' END) jt WHERE jt.value = ?)`;
+    params.push(topicId);
   } else if (filter === "hashtag" && hashtag) {
-    sql += ` AND fp.hashtags_json LIKE ?`;
-    params.push(`%"${hashtag.toLowerCase()}"%`);
+    sql += ` AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(fp.hashtags_json) THEN fp.hashtags_json ELSE '[]' END) jh WHERE lower(jh.value) = ?)`;
+    params.push(hashtag.toLowerCase());
   } else if (filter === "author" && authorUid && ID_RE.test(authorUid)) {
     sql += ` AND fp.author_uid = ?`;
     params.push(authorUid);
@@ -202,9 +264,15 @@ async function handleFeedPosts(c: AppContext): Promise<Response> {
   // Visibility filtering
   sql += ` AND (fp.visibility = 'public'
     OR (fp.visibility = 'followers' AND fp.author_uid IN (SELECT following_uid FROM follows WHERE follower_uid = ?))
-    OR (fp.visibility = 'matches' AND fp.author_uid IN (SELECT uid FROM matches m JOIN json_each(m.users) WHERE value = ?))
+    OR (fp.visibility = 'close_friends' AND fp.author_uid IN (SELECT following_uid FROM follows WHERE follower_uid = ? AND is_close_friend = 1))
+    OR (fp.visibility = 'circle' AND fp.circle_id IN (SELECT circle_id FROM circle_members WHERE uid = ? AND status = 'active'))
+    OR (fp.visibility = 'matches' AND EXISTS (
+      SELECT 1 FROM match_participants mine
+      JOIN match_participants theirs ON theirs.match_id = mine.match_id AND theirs.uid = fp.author_uid
+      WHERE mine.uid = ?
+    ))
     OR fp.author_uid = ?)`;
-  params.push(auth.uid, auth.uid, auth.uid);
+  params.push(auth.uid, auth.uid, auth.uid, auth.uid, auth.uid);
 
   if (sort === "chronological") {
     sql += ` ORDER BY fp.published_at DESC`;
@@ -249,7 +317,11 @@ async function handleFeedPostCreate(c: AppContext): Promise<Response> {
   const allowComments = body.allowComments !== false;
   const allowShares = body.allowShares !== false;
   const allowReactions = body.allowReactions !== false;
-  const scheduledAt = typeof body.scheduledAt === "string" ? body.scheduledAt : null;
+  const rawScheduledAt = typeof body.scheduledAt === "string" && body.scheduledAt.trim() ? body.scheduledAt.trim() : null;
+  if (rawScheduledAt && !Number.isFinite(Date.parse(rawScheduledAt))) {
+    return err("Invalid scheduledAt timestamp.", 400);
+  }
+  const scheduledAt = rawScheduledAt ? new Date(Date.parse(rawScheduledAt)).toISOString() : null;
   const topics = Array.isArray(body.topics) ? body.topics.filter((t): t is string => typeof t === "string" && ID_RE.test(t)).slice(0, 10) : [];
 
   // Validation
@@ -271,6 +343,11 @@ async function handleFeedPostCreate(c: AppContext): Promise<Response> {
   const publishedAt = scheduledAt ? null : stamp;
 
   const db = getDB();
+  if (visibility === 'circle' && circleId) {
+    const member = await db.prepare("SELECT 1 FROM circle_members WHERE circle_id = ? AND uid = ? AND status = 'active'")
+      .bind(circleId, auth.uid).first();
+    if (!member) return err("You must be an active member of this circle to post.", 403);
+  }
   await db.batch([
     db.prepare(`
       INSERT INTO feed_posts (id, author_uid, content, content_type, media_urls_json, media_metadata_json, link_metadata_json, poll_data_json, location_json,
@@ -291,15 +368,18 @@ async function handleFeedPostCreate(c: AppContext): Promise<Response> {
   await upsertHashtags(db, hashtags);
 
   // Notify mentions
+  const actorName = mentions.length > 0 ? await getActorDisplayName(db, auth.uid) : "";
+  const mentionedUids: string[] = [];
   for (const mention of mentions) {
     const mentionedUser = await db.prepare("SELECT uid FROM profiles WHERE full_name = ? OR uid = ?").bind(mention, mention).first<{ uid: string }>();
-    if (mentionedUser) {
+    if (mentionedUser && mentionedUser.uid !== auth.uid) {
+      mentionedUids.push(mentionedUser.uid);
       await createNotification({
         uid: mentionedUser.uid,
         category: 'social',
         kind: 'mention',
         title: `You were mentioned`,
-        body: `${auth.uid} mentioned you in a post`,
+        body: `${actorName} mentioned you in a post`,
         url: `/feed/post/${postId}`,
         actorUid: auth.uid,
         entityType: 'feed_post',
@@ -318,7 +398,7 @@ async function handleFeedPostCreate(c: AppContext): Promise<Response> {
     hashtags,
     mentions,
     createdAt: stamp,
-  }, [auth.uid, ...mentions], `feed:post:${postId}`).catch(() => {});
+  }, [...new Set([auth.uid, ...mentionedUids])], `feed:post:${postId}`).catch(() => {});
 
   // Gamification
   await recordGamificationActivity(auth.uid, "post_created", postId).catch(() => {});
@@ -345,18 +425,8 @@ async function handleFeedPostDetail(c: AppContext): Promise<Response> {
   if (!post) return err("Post not found.", 404);
 
   // Check visibility
-  const visibility = post.visibility as string;
-  const authorUid = post.author_uid as string;
-  if (visibility !== 'public' && authorUid !== auth.uid) {
-    if (visibility === 'followers') {
-      const follows = await db.prepare("SELECT 1 FROM follows WHERE follower_uid = ? AND following_uid = ?").bind(auth.uid, authorUid).first();
-      if (!follows) return err("Post not found.", 404);
-    } else if (visibility === 'matches') {
-      const match = await db.prepare("SELECT 1 FROM matches m JOIN json_each(m.users) j1 ON j1.value = ? JOIN json_each(m.users) j2 ON j2.value = ? WHERE j1.value != j2.value").bind(auth.uid, authorUid).first();
-      if (!match) return err("Post not found.", 404);
-    } else if (visibility === 'private') {
-      return err("Post not found.", 404);
-    }
+  if (!(await canViewerSeeFeedPost(db, post, auth.uid))) {
+    return err("Post not found.", 404);
   }
 
   // Increment view count
@@ -413,7 +483,8 @@ async function handleFeedPostUpdate(c: AppContext): Promise<Response> {
 
   if (updates.length === 0) return err("No valid fields to update.", 400);
 
-  params.push(postId);
+  updates.push("updated_at = ?");
+  params.push(nowIso(), postId);
   await db.prepare(`UPDATE feed_posts SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
 
   const updated = await db.prepare("SELECT * FROM feed_posts WHERE id = ?").bind(postId).first<Record<string, unknown>>();
@@ -451,7 +522,7 @@ async function handleFeedPostReact(c: AppContext): Promise<Response> {
 
   const db = getDB();
   const post = await db.prepare("SELECT * FROM feed_posts WHERE id = ? AND status = 'published'").bind(postId).first<Record<string, unknown>>();
-  if (!post) return err("Post not found.", 404);
+  if (!post || !(await canViewerSeeFeedPost(db, post, auth.uid))) return err("Post not found.", 404);
 
   if (!post.allow_reactions) return err("Reactions not allowed on this post.", 403);
 
@@ -472,12 +543,13 @@ async function handleFeedPostReact(c: AppContext): Promise<Response> {
 
   // Notify author
   if (!existing && post.author_uid !== auth.uid) {
+    const actorName = await getActorDisplayName(db, auth.uid);
     await createNotification({
       uid: String(post.author_uid),
       category: 'social',
       kind: 'reaction',
       title: `New reaction on your post`,
-      body: `${auth.uid} reacted with ${emoji}`,
+      body: `${actorName} reacted with ${emoji}`,
       url: `/feed/post/${postId}`,
       actorUid: auth.uid,
       entityType: 'feed_post',
@@ -506,7 +578,7 @@ async function handleFeedPostShare(c: AppContext): Promise<Response> {
 
   const db = getDB();
   const post = await db.prepare("SELECT * FROM feed_posts WHERE id = ? AND status = 'published'").bind(postId).first<Record<string, unknown>>();
-  if (!post) return err("Post not found.", 404);
+  if (!post || !(await canViewerSeeFeedPost(db, post, auth.uid))) return err("Post not found.", 404);
   if (!post.allow_shares) return err("Sharing not allowed on this post.", 403);
 
   const shareId = crypto.randomUUID();
@@ -532,8 +604,8 @@ async function handleFeedPostBookmark(c: AppContext): Promise<Response> {
   const collectionId = typeof body.collectionId === "string" && ID_RE.test(body.collectionId) ? body.collectionId : null;
 
   const db = getDB();
-  const post = await db.prepare("SELECT id FROM feed_posts WHERE id = ? AND status = 'published'").bind(postId).first();
-  if (!post) return err("Post not found.", 404);
+  const post = await db.prepare("SELECT id, visibility, author_uid, circle_id FROM feed_posts WHERE id = ? AND status = 'published'").bind(postId).first<Record<string, unknown>>();
+  if (!post || !(await canViewerSeeFeedPost(db, post, auth.uid))) return err("Post not found.", 404);
 
   const existing = await db.prepare("SELECT id FROM feed_post_bookmarks WHERE post_id = ? AND uid = ?").bind(postId, auth.uid).first();
 
@@ -562,23 +634,10 @@ async function handleFeedComments(c: AppContext): Promise<Response> {
   const sort = c.req.query("sort") || "top"; // top, newest, oldest
 
   const db = getDB();
-  const post = await db.prepare("SELECT allow_comments, visibility, author_uid, status FROM feed_posts WHERE id = ?").bind(postId).first<{ allow_comments: number; visibility: string; author_uid: string; status: string }>();
+  const post = await db.prepare("SELECT allow_comments, visibility, author_uid, circle_id, status FROM feed_posts WHERE id = ?").bind(postId).first<{ allow_comments: number; visibility: string; author_uid: string; circle_id: string | null; status: string }>();
   if (!post || post.status !== 'published') return err("Post not found.", 404);
+  if (!(await canViewerSeeFeedPost(db, post, auth.uid))) return err("Post not found.", 404);
   if (!post.allow_comments) return err("Comments disabled on this post.", 403);
-
-  // Same visibility gate as the post detail handler: comments must not leak
-  // the existence or content of a post the viewer cannot see.
-  if (post.visibility !== 'public' && post.author_uid !== auth.uid) {
-    if (post.visibility === 'followers') {
-      const follows = await db.prepare("SELECT 1 FROM follows WHERE follower_uid = ? AND following_uid = ?").bind(auth.uid, post.author_uid).first();
-      if (!follows) return err("Post not found.", 404);
-    } else if (post.visibility === 'matches') {
-      const match = await db.prepare("SELECT 1 FROM matches m JOIN json_each(m.users) j1 ON j1.value = ? JOIN json_each(m.users) j2 ON j2.value = ? WHERE j1.value != j2.value").bind(auth.uid, post.author_uid).first();
-      if (!match) return err("Post not found.", 404);
-    } else if (post.visibility === 'private') {
-      return err("Post not found.", 404);
-    }
-  }
 
   let sql = `
     SELECT fpc.*, p.full_name, p.photos, p.verified, p.uid as author_uid
@@ -604,14 +663,14 @@ async function handleFeedComments(c: AppContext): Promise<Response> {
       author: {
         uid: row.author_uid,
         fullName: row.full_name,
-        avatarUrl: row.photos ? JSON.parse(row.photos as string)[0] : null,
+        avatarUrl: row.photos ? parseJson<unknown[]>(row.photos, [])[0] ?? null : null,
         verified: row.verified,
       },
       parentCommentId: row.parent_comment_id,
       content: row.content,
       contentType: row.content_type,
       mediaUrl: row.media_url,
-      mediaMetadata: row.media_metadata_json ? JSON.parse(row.media_metadata_json as string) : null,
+      mediaMetadata: parseJson<unknown>(row.media_metadata_json, null),
       mentions: parseJson<string[]>(row.mentions_json, []),
       isEdited: Boolean(row.is_edited),
       isPinned: Boolean(row.is_pinned),
@@ -647,8 +706,9 @@ async function handleFeedCommentCreate(c: AppContext): Promise<Response> {
   if (content.length === 0 && contentType === 'text') return err("Comment cannot be empty.", 400);
 
   const db = getDB();
-  const post = await db.prepare("SELECT allow_comments, author_uid FROM feed_posts WHERE id = ? AND status = 'published'").bind(postId).first<{ allow_comments: number; author_uid: string }>();
-  if (!post || !post.allow_comments) return err("Comments disabled on this post.", 403);
+  const post = await db.prepare("SELECT allow_comments, visibility, author_uid, circle_id FROM feed_posts WHERE id = ? AND status = 'published'").bind(postId).first<{ allow_comments: number; visibility: string; author_uid: string; circle_id: string | null }>();
+  if (!post || !(await canViewerSeeFeedPost(db, post, auth.uid))) return err("Post not found.", 404);
+  if (!post.allow_comments) return err("Comments disabled on this post.", 403);
 
   if (parentCommentId) {
     const parent = await db.prepare("SELECT id FROM feed_post_comments WHERE id = ? AND post_id = ? AND is_deleted = 0").bind(parentCommentId, postId).first();
@@ -684,6 +744,7 @@ async function handleFeedCommentCreate(c: AppContext): Promise<Response> {
   }
 
   // Notify mentions
+  const actorName = mentions.length > 0 ? await getActorDisplayName(db, auth.uid) : "";
   for (const mention of mentions) {
     const mentionedUser = await db.prepare("SELECT uid FROM profiles WHERE full_name = ? OR uid = ?").bind(mention, mention).first<{ uid: string }>();
     if (mentionedUser && mentionedUser.uid !== auth.uid) {
@@ -692,7 +753,7 @@ async function handleFeedCommentCreate(c: AppContext): Promise<Response> {
         category: 'social',
         kind: 'mention',
         title: `You were mentioned in a comment`,
-        body: `${auth.uid} mentioned you`,
+        body: `${actorName} mentioned you`,
         url: `/feed/post/${postId}`,
         actorUid: auth.uid,
         entityType: 'feed_comment',
@@ -713,7 +774,7 @@ async function handleFeedCommentCreate(c: AppContext): Promise<Response> {
     content: comment!.content,
     contentType: comment!.content_type,
     mediaUrl: comment!.media_url,
-    mediaMetadata: comment!.media_metadata_json ? JSON.parse(comment!.media_metadata_json as string) : null,
+    mediaMetadata: parseJson<unknown>(comment!.media_metadata_json, null),
     mentions: parseJson<string[]>(comment!.mentions_json, []),
     isEdited: Boolean(comment!.is_edited),
     isPinned: Boolean(comment!.is_pinned),
@@ -764,16 +825,20 @@ async function handleStoriesTray(c: AppContext): Promise<Response> {
   const db = getDB();
   // Get stories from followed users + own stories
   const rows = await db.prepare(`
-    SELECT s.*, p.full_name, p.photos, p.verified, p.uid as author_uid
+    SELECT s.*, p.full_name, p.photos, p.verified, COALESCE(s.author_uid, s.uid) as author_uid
     FROM stories s
-    JOIN profiles p ON p.uid = s.author_uid
-    WHERE s.status = 'active' AND s.expires_at > ? AND p.moderation_status = 'clear'
+    JOIN profiles p ON p.uid = COALESCE(s.author_uid, s.uid)
+    WHERE s.status = 'active' AND datetime(s.expires_at) > datetime(?) AND p.moderation_status = 'clear'
       AND (s.visibility = 'public'
-        OR (s.visibility = 'followers' AND s.author_uid IN (SELECT following_uid FROM follows WHERE follower_uid = ?))
-        OR (s.visibility = 'close_friends' AND s.author_uid IN (SELECT following_uid FROM follows WHERE follower_uid = ? AND is_close_friend = 1))
-        OR (s.visibility = 'matches' AND s.author_uid IN (SELECT uid FROM matches m JOIN json_each(m.users) WHERE value = ?))
-        OR (s.visibility = 'selected' AND ? IN (SELECT value FROM json_each(s.selected_uids_json)))
-        OR s.author_uid = ?)
+        OR (s.visibility = 'followers' AND COALESCE(s.author_uid, s.uid) IN (SELECT following_uid FROM follows WHERE follower_uid = ?))
+        OR (s.visibility = 'close_friends' AND COALESCE(s.author_uid, s.uid) IN (SELECT following_uid FROM follows WHERE follower_uid = ? AND is_close_friend = 1))
+        OR (s.visibility = 'matches' AND EXISTS (
+          SELECT 1 FROM match_participants mine
+          JOIN match_participants theirs ON theirs.match_id = mine.match_id AND theirs.uid = COALESCE(s.author_uid, s.uid)
+          WHERE mine.uid = ?
+        ))
+        OR (s.visibility = 'selected' AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(s.selected_uids_json) THEN s.selected_uids_json ELSE '[]' END) js WHERE js.value = ?))
+        OR COALESCE(s.author_uid, s.uid) = ?)
     ORDER BY s.created_at DESC
   `).bind(nowIso(), auth.uid, auth.uid, auth.uid, auth.uid, auth.uid).all<Record<string, unknown>>();
 
@@ -897,103 +962,6 @@ async function handleStoryCreate(c: AppContext): Promise<Response> {
   return json( mapStory(story!), 201);
 }
 
-async function handleStoryView(c: AppContext): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
-
-  const storyId = c.req.param("id");
-  if (!storyId || !ID_RE.test(storyId)) return err("Story not found.", 404);
-
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const viewDuration = Number.isInteger(body.viewDuration) ? body.viewDuration : 0;
-  const reactionEmoji = typeof body.reaction === "string" ? cleanText(body.reaction, 8) : null;
-
-  const db = getDB();
-  const story = await db.prepare("SELECT author_uid FROM stories WHERE id = ? AND status = 'active' AND expires_at > ?").bind(storyId, nowIso()).first<{ author_uid: string }>();
-  if (!story) return err("Story not found or expired.", 404);
-
-  // Record view
-  await db.batch([
-    db.prepare(`
-      INSERT INTO story_views (id, story_id, viewer_uid, author_uid, viewed_at, view_duration_ms, reaction_emoji)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(story_id, viewer_uid) DO UPDATE SET viewed_at = excluded.viewed_at, view_duration_ms = excluded.view_duration_ms, reaction_emoji = excluded.reaction_emoji
-    `).bind(crypto.randomUUID(), storyId, auth.uid, story.author_uid, nowIso(), viewDuration, reactionEmoji),
-    db.prepare("UPDATE stories SET view_count = view_count + 1 WHERE id = ?").bind(storyId),
-  ]);
-
-  // Notify author if first view
-  if (story.author_uid !== auth.uid) {
-    const existing = await db.prepare("SELECT 1 FROM story_views WHERE story_id = ? AND viewer_uid = ?").bind(storyId, auth.uid).first();
-    if (!existing) {
-      await createNotification({
-        uid: story.author_uid,
-        category: 'social',
-        kind: 'story_view',
-        title: `Someone viewed your story`,
-        body: `${auth.uid} viewed your story`,
-        url: `/story/${storyId}`,
-        actorUid: auth.uid,
-        entityType: 'story',
-        entityId: storyId,
-        push: true,
-      }).catch(() => {});
-    }
-  }
-
-  return json( { ok: true });
-}
-
-async function handleStoryReply(c: AppContext): Promise<Response> {
-  const auth = user(c);
-  if (!auth) return err("Unauthorized", 401);
-  if (!(await isProfileSetupComplete(auth.uid))) return c.json(profileIncompletePayload(), 403);
-
-  const storyId = c.req.param("id");
-  if (!storyId || !ID_RE.test(storyId)) return err("Story not found.", 404);
-
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const content = cleanText(body.content, 2000);
-  const contentType = typeof body.contentType === "string" && ['text', 'image', 'sticker', 'gif', 'voice'].includes(body.contentType) ? body.contentType : 'text';
-  const mediaUrl = typeof body.mediaUrl === "string" && body.mediaUrl.startsWith("https://") ? body.mediaUrl : null;
-  const mediaMetadata = typeof body.mediaMetadata === "object" ? body.mediaMetadata : null;
-  const reactionEmoji = typeof body.reaction === "string" ? cleanText(body.reaction, 8) : null;
-
-  if (content.length === 0 && contentType === 'text') return err("Reply cannot be empty.", 400);
-
-  const db = getDB();
-  const story = await db.prepare("SELECT author_uid, allow_replies FROM stories WHERE id = ? AND status = 'active' AND expires_at > ?").bind(storyId, nowIso()).first<{ author_uid: string; allow_replies: number }>();
-  if (!story) return err("Story not found or expired.", 404);
-  if (!story.allow_replies) return err("Replies not allowed on this story.", 403);
-
-  const replyId = crypto.randomUUID();
-  await db.batch([
-    db.prepare(`
-      INSERT INTO story_replies (id, story_id, author_uid, content, content_type, media_url, media_metadata_json, reaction_emoji, status, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?)
-    `).bind(replyId, storyId, auth.uid, content, contentType, mediaUrl, mediaMetadata ? JSON.stringify(mediaMetadata) : null, reactionEmoji, nowIso()),
-    db.prepare("UPDATE stories SET reply_count = reply_count + 1 WHERE id = ?").bind(storyId),
-  ]);
-
-  // Notify story author
-  if (story.author_uid !== auth.uid) {
-    await createNotification({
-      uid: story.author_uid,
-      category: 'social',
-      kind: 'story_reply',
-      title: `New reply to your story`,
-      body: content.slice(0, 100),
-      url: `/story/${storyId}`,
-      actorUid: auth.uid,
-      entityType: 'story_reply',
-      entityId: replyId,
-      push: true,
-    }).catch(() => {});
-  }
-
-  return json( { ok: true, replyId }, 201);
-}
-
 async function handleStoryHighlights(c: AppContext): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
@@ -1027,7 +995,7 @@ async function handleStoryHighlightCreate(c: AppContext): Promise<Response> {
 
   // Verify ownership of stories
   const db = getDB();
-  const stories = await db.prepare(`SELECT id FROM stories WHERE id IN (${storyIds.map(() => '?').join(',')}) AND author_uid = ? AND status != 'deleted'`).bind(...storyIds, auth.uid).all<{ id: string }>();
+  const stories = await db.prepare(`SELECT id FROM stories WHERE id IN (${storyIds.map(() => '?').join(',')}) AND COALESCE(author_uid, uid) = ? AND status != 'deleted'`).bind(...storyIds, auth.uid).all<{ id: string }>();
   if (stories.results?.length !== storyIds.length) return err("Some stories not found or not owned.", 400);
 
   const coverMediaUrl = coverStoryId
@@ -1058,7 +1026,7 @@ async function handleTrendingHashtags(c: AppContext): Promise<Response> {
   const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, Math.trunc(rawLimit))) : 20;
   const category = c.req.query("category") || "";
 
-  let sql = `SELECT * FROM hashtags WHERE is_blocked = 0 AND last_used_at > datetime('now', '-7 days')`;
+  let sql = `SELECT * FROM hashtags WHERE is_blocked = 0 AND datetime(last_used_at) > datetime('now', '-7 days')`;
   const params: unknown[] = [];
 
   if (category) {
@@ -1177,26 +1145,41 @@ async function handleFeedPreferences(c: AppContext): Promise<Response> {
     'hiddenHashtags', 'mutedKeywords', 'sortOrder', 'reducedMotion', 'autoPlayVideos', 'showViewCounts'
   ];
 
+  const jsonFields = new Set(['contentLanguages', 'contentRegions', 'hiddenAuthors', 'hiddenTopics', 'hiddenHashtags', 'mutedKeywords']);
+  const validSortOrders = new Set(['algorithmic', 'chronological', 'popular']);
+  const cols: string[] = [];
+
   for (const field of allowedFields) {
     const snakeField = field.replace(/[A-Z]/g, m => `_${m.toLowerCase()}`);
     if (body[field] !== undefined) {
-      if (['contentLanguages', 'contentRegions', 'hiddenAuthors', 'hiddenTopics', 'hiddenHashtags', 'mutedKeywords'].includes(field)) {
-        updates.push(`${snakeField}_json = ?`);
+      if (field === 'sortOrder') {
+        const sortOrder = String(body[field]);
+        if (!validSortOrders.has(sortOrder)) return err("Invalid sortOrder.", 400);
+        cols.push(snakeField);
+        updates.push(`${snakeField} = excluded.${snakeField}`);
+        params.push(sortOrder);
+      } else if (jsonFields.has(field)) {
+        const col = `${snakeField}_json`;
+        cols.push(col);
+        updates.push(`${col} = excluded.${col}`);
         params.push(JSON.stringify(Array.isArray(body[field]) ? body[field] : []));
       } else {
-        updates.push(`${snakeField} = ?`);
-        params.push(typeof body[field] === 'boolean' ? (body[field] ? 1 : 0) : body[field]);
+        cols.push(snakeField);
+        updates.push(`${snakeField} = excluded.${snakeField}`);
+        params.push(typeof body[field] === 'boolean' ? (body[field] ? 1 : 0) : (body[field] ? 1 : 0));
       }
     }
   }
 
-  if (updates.length === 0) return err("No valid fields to update.", 400);
+  if (cols.length === 0) return err("No valid fields to update.", 400);
 
-  updates.push("updated_at = ?");
+  cols.push("updated_at");
+  updates.push("updated_at = excluded.updated_at");
   params.push(nowIso());
-  params.push(auth.uid);
 
-  await db.prepare(`INSERT INTO feed_preferences (uid, ${updates.map(u => u.split(" = ")[0]).join(", ")}, updated_at) VALUES (?, ${updates.map(() => "?").join(", ")}, ?) ON CONFLICT(uid) DO UPDATE SET ${updates.join(", ")}`).bind(auth.uid, ...params).run();
+  await db.prepare(
+    `INSERT INTO feed_preferences (uid, ${cols.join(", ")}) VALUES (?, ${cols.map(() => "?").join(", ")}) ON CONFLICT(uid) DO UPDATE SET ${updates.join(", ")}`
+  ).bind(auth.uid, ...params).run();
 
   return json( { ok: true });
 }
@@ -1215,27 +1198,30 @@ async function handleFeedSearch(c: AppContext): Promise<Response> {
   const db = getDB();
 
   if (type === "posts") {
+    const ftsQuery = `"${query.replace(/"/g, '""')}"`;
     const rows = await db.prepare(`
       SELECT fp.*, p.full_name, p.photos, p.verified, p.uid as author_uid,
-        snippet(feed_posts_fts, '<mark>', '</mark>', '...', 2, 80) as snippet
+        snippet(feed_posts_fts, 2, '<mark>', '</mark>', '...', 80) as snippet
       FROM feed_posts_fts
       JOIN feed_posts fp ON fp.id = feed_posts_fts.post_id
       JOIN profiles p ON p.uid = fp.author_uid
       WHERE feed_posts_fts.content MATCH ? AND fp.status = 'published' AND p.moderation_status = 'clear'
         AND (fp.visibility = 'public' OR fp.author_uid = ?)
       ORDER BY rank LIMIT ?
-    `).bind(query, auth.uid, limit).all<Record<string, unknown>>();
+    `).bind(ftsQuery, auth.uid, limit).all<Record<string, unknown>>();
 
     return json( { results: rows.results?.map(r => ({ ...mapFeedPost(r, auth.uid), snippet: r.snippet })) || [] });
   }
 
   if (type === "hashtags") {
-    const rows = await db.prepare("SELECT * FROM hashtags WHERE normalized_tag LIKE ? AND is_blocked = 0 ORDER BY post_count DESC LIMIT ?").bind(`${query.toLowerCase()}%`, limit).all<Record<string, unknown>>();
+    const safeLike = escapeLike(query.toLowerCase());
+    const rows = await db.prepare("SELECT * FROM hashtags WHERE normalized_tag LIKE ? ESCAPE '\\' AND is_blocked = 0 ORDER BY post_count DESC LIMIT ?").bind(`${safeLike}%`, limit).all<Record<string, unknown>>();
     return json( { results: rows.results || [] });
   }
 
   if (type === "topics") {
-    const rows = await db.prepare("SELECT * FROM feed_topics WHERE is_active = 1 AND (name LIKE ? OR key LIKE ?) ORDER BY follower_count DESC LIMIT ?").bind(`%${query}%`, `%${query}%`, limit).all<Record<string, unknown>>();
+    const safeLike = escapeLike(query);
+    const rows = await db.prepare("SELECT * FROM feed_topics WHERE is_active = 1 AND (name LIKE ? ESCAPE '\\' OR key LIKE ? ESCAPE '\\') ORDER BY follower_count DESC LIMIT ?").bind(`%${safeLike}%`, `%${safeLike}%`, limit).all<Record<string, unknown>>();
     return json( { results: rows.results || [] });
   }
 
@@ -1262,8 +1248,6 @@ export function registerSocialFeedRoutes(app: Hono<{ Variables: AppVariables }>)
 
   // Stories (`POST /api/stories` is owned by videoProfiles.ts)
   app.get("/api/stories/tray", handleStoriesTray);
-  app.post("/api/stories/:id/view", handleStoryView);
-  app.post("/api/stories/:id/reply", handleStoryReply);
   app.get("/api/stories/highlights", handleStoryHighlights);
   app.post("/api/stories/highlights", handleStoryHighlightCreate);
 

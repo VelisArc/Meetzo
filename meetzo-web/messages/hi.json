@@ -157,7 +157,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "सहेजा गया"
   },
   "discover": {
     "finding": "आपके आस-पास लोग ढूंढे जा रहे हैं...",
@@ -385,6 +386,12 @@
     "visibility_private": "निजी",
     "visibility_hidden": "छिपा हुआ",
     "visibility_invite_only": "केवल निमंत्रण",
+    "messageSearchPlaceholder": "संदेश खोजें",
+    "searchMessages": "खोजें",
+    "pinnedMessages": "पिन किए गए",
+    "allMessages": "सभी संदेश",
+    "noSearchResults": "कोई मेल खाता संदेश नहीं मिला।",
+    "noPinnedMessages": "कोई पिन किया हुआ संदेश नहीं है।",
     "removeAttachment": "अटैचमेंट हटाएँ"
   },
   "chat": {
@@ -1967,7 +1974,25 @@
     "rewardsHub": "पुरस्कार",
     "coupleSpace": "साझा स्पेस",
     "coupleSpaceDesc": "साझा यादों, पड़ावों और योजनाओं के लिए निजी जगह।",
-    "privacyCenterDesc": "खोज, स्थान, मैसेज संरक्षण और डिवाइस"
+    "privacyCenterDesc": "खोज, स्थान, मैसेज संरक्षण और डिवाइस",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "कुछ समय के लिए नए प्रोफ़ाइल देखना रोकें। मौजूदा मैच और चैट उपलब्ध रहेंगे।",
+    "datingPauseLoading": "ब्रेक की स्थिति जाँची जा रही है…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "ब्रेक शुरू और खत्म होने पर मेरे मैचों को बताएँ।",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "ब्रेक {date} को खत्म होगा। बाकी दिन: {days}।",
+    "datingPauseMaxLength": "यह ब्रेक 90 दिनों की अधिकतम सीमा तक पहुँच गया है।",
+    "datingPauseLoadFailed": "ब्रेक की स्थिति लोड नहीं हो सकी।",
+    "datingPauseStartFailed": "ब्रेक शुरू नहीं हो सका। फिर कोशिश करें।",
+    "datingPauseExtendFailed": "ब्रेक बढ़ाया नहीं जा सका। फिर कोशिश करें।",
+    "datingPauseResumeFailed": "डिस्कवरी फिर शुरू नहीं हो सकी। फिर कोशिश करें।",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "कुछ गलत हो गया",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "अभी तक कोई औपचारिक डेटा अनुरोध नहीं भेजा गया है।",
     "dsarDeadline": "उत्तर की अंतिम तिथि {date}",
     "consentHeading": "सहमति और ऑडिट इतिहास",
-    "consentEmpty": "अभी तक कोई सहमति परिवर्तन दर्ज नहीं है।"
+    "consentEmpty": "अभी तक कोई सहमति परिवर्तन दर्ज नहीं है।",
+    "securityHeading": "खाते की सुरक्षा गतिविधि",
+    "securityEmpty": "खाते की सुरक्षा से जुड़ी कोई हालिया घटना उपलब्ध नहीं है।",
+    "securityLoadFailed": "खाते की सुरक्षा गतिविधि लोड नहीं की जा सकी।"
   },
   "profileCoach": {
     "loadingProfile": "आपकी प्रोफ़ाइल अभी भी लोड हो रही है. एक क्षण में इस पृष्ठ को पुनः खोलें.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "पहुँच अनुरोध अपडेट नहीं किया जा सका।",
       "requestSent": "आपकी अनुरोध एल्बम मालिक को भेज दिया गया।"
     },
+    "couples": {
+      "consentNote": "किसी मौजूदा मैच को आमंत्रण भेजें। उनके स्वीकार करने के बाद ही रिश्ता सक्रिय होगा। दोनों में से कोई भी मना या रद्द कर सकता है।",
+      "selectMatch": "मौजूदा मैच चुनें",
+      "send": "आमंत्रण भेजें",
+      "active": "सक्रिय रिश्ते",
+      "invitations": "आमंत्रण",
+      "accept": "स्वीकार करें",
+      "decline": "अस्वीकार करें",
+      "cancel": "आमंत्रण रद्द करें",
+      "none": "रिश्ते के कोई आमंत्रण नहीं हैं।",
+      "sent": "आमंत्रण भेजा गया। रिश्ता सक्रिय करने के लिए दूसरे व्यक्ति को इसे स्वीकार करना होगा।",
+      "accepted": "आमंत्रण स्वीकार हुआ। रिश्ता अब सक्रिय है।",
+      "declined": "आमंत्रण अस्वीकार हुआ।",
+      "cancelled": "आमंत्रण रद्द हुआ।",
+      "noMatches": "आमंत्रण के लिए कोई मौजूदा मैच उपलब्ध नहीं है।",
+      "loadFailed": "रिश्ते और आमंत्रण लोड नहीं हो सके।",
+      "actionFailed": "आमंत्रण पर कार्रवाई विफल हुई।",
+      "incoming": "प्राप्त",
+      "outgoing": "भेजे गए",
+      "pending": "लंबित",
+      "acceptedStatus": "स्वीकार किया",
+      "declinedStatus": "अस्वीकार किया",
+      "cancelledStatus": "रद्द किया",
+      "matchedMember": "मैच सदस्य",
+      "title": "जोड़े का स्थान"
+    },
+    "health": {
+      "assessmentSaved": "रिश्ते की जाँच सहेजी गई।",
+      "goalCreated": "साझा लक्ष्य बनाया गया।",
+      "historyTitle": "जाँच का इतिहास",
+      "noAssessments": "अभी तक कोई जाँच नहीं।",
+      "goalsTitle": "साझा लक्ष्य",
+      "goalsSharedNote": "लक्ष्य दोनों साथियों के साथ साझा होते हैं।",
+      "category": "श्रेणी",
+      "categories": {
+        "finances": "वित्त"
+      },
+      "goalTitle": "लक्ष्य",
+      "goalDescription": "लक्ष्य का विवरण",
+      "noGoals": "अभी तक कोई साझा लक्ष्य नहीं।",
+      "goalProgress": "लक्ष्य की प्रगति: {progress}%",
+      "dimensions": {
+        "communication": "बातचीत",
+        "trust": "भरोसा",
+        "intimacy": "निकटता",
+        "conflictResolution": "मतभेद सुलझाना",
+        "sharedValues": "साझा मूल्य",
+        "support": "सहयोग",
+        "fun": "मौज-मस्ती",
+        "growth": "विकास"
+      },
+      "statuses": {
+        "active": "सक्रिय",
+        "completed": "पूरा हुआ",
+        "paused": "रुका हुआ",
+        "abandoned": "छोड़ा गया"
+      },
+      "assessmentTitle": "अपने रिश्ते का हाल जानें",
+      "notes": "नोट्स",
+      "notesPlaceholder": "रिश्ते के बारे में अपनी भावनाएँ साझा करें",
+      "saveAssessment": "जाँच सहेजें",
+      "targetDate": "लक्ष्य की तारीख",
+      "createGoal": "साझा लक्ष्य जोड़ें"
+    },
     "title": "प्रोफ़ाइल गहराई",
     "subtitle": "प्रॉम्प्ट के जवाब दें, अपने मैचों के लिए निजी एल्बम रखें, और जब चाहें स्पॉटलाइट चलाएँ।",
     "signIn": "देखने के लिए साइन इन करें।",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "प्रॉम्प्ट",
       "albums": "निजी एल्बम",
-      "spotlight": "स्पॉटलाइट"
+      "spotlight": "स्पॉटलाइट",
+      "couples": "जोड़े"
     },
     "spotlight": {
       "balance": "उपलब्ध सिक्के: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "खान-पान",
       "exercise": "व्यायाम",
       "mindfulness": "माइंडफ़ुलनेस"
-    }
+    },
+    "healthScoreTitle": "रिश्ते की सेहत",
+    "scoreLabel": "स्कोर: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

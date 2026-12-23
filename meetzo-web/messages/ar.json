@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "تم الحفظ"
   },
   "discover": {
     "finding": "جارٍ البحث عن أشخاص بالقرب منك...",
@@ -433,6 +434,12 @@
     "visibility_private": "خاصة",
     "visibility_hidden": "مخفية",
     "visibility_invite_only": "بالدعوة فقط",
+    "messageSearchPlaceholder": "ابحث في الرسائل",
+    "searchMessages": "بحث",
+    "pinnedMessages": "مثبتة",
+    "allMessages": "كل الرسائل",
+    "noSearchResults": "لم يتم العثور على رسائل مطابقة.",
+    "noPinnedMessages": "لا توجد رسائل مثبتة.",
     "removeAttachment": "إزالة المرفق"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "المكافآت",
     "coupleSpace": "مساحة مشتركة",
     "coupleSpaceDesc": "مكان خاص للذكريات والمحطات والخطط المشتركة.",
-    "privacyCenterDesc": "الاكتشاف والموقع والاحتفاظ بالرسائل والأجهزة"
+    "privacyCenterDesc": "الاكتشاف والموقع والاحتفاظ بالرسائل والأجهزة",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "أوقف اكتشاف أشخاص جدد لفترة محددة. ستظل المطابقات والمحادثات الحالية متاحة.",
+    "datingPauseLoading": "جارٍ التحقق من حالة التوقف…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "أخبر المطابقات عند بدء التوقف وانتهائه.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "ينتهي التوقف في {date}. الأيام المتبقية: {days}.",
+    "datingPauseMaxLength": "وصل هذا التوقف إلى الحد الأقصى، وهو 90 يومًا.",
+    "datingPauseLoadFailed": "تعذر تحميل حالة التوقف.",
+    "datingPauseStartFailed": "تعذر بدء التوقف. حاول مرة أخرى.",
+    "datingPauseExtendFailed": "تعذر تمديد التوقف. حاول مرة أخرى.",
+    "datingPauseResumeFailed": "تعذر استئناف الاكتشاف. حاول مرة أخرى.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "حدث خطأ ما",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "لم يتم تقديم أي طلبات رسمية للبيانات بعد.",
     "dsarDeadline": "موعد الرد المتوقع {date}",
     "consentHeading": "سجل الموافقات والتدقيق",
-    "consentEmpty": "لم يتم تسجيل أي تغييرات في الموافقة بعد."
+    "consentEmpty": "لم يتم تسجيل أي تغييرات في الموافقة بعد.",
+    "securityHeading": "نشاط أمان الحساب",
+    "securityEmpty": "لا توجد أحداث أمان حديثة للحساب.",
+    "securityLoadFailed": "تعذّر تحميل نشاط أمان الحساب."
   },
   "profileCoach": {
     "loadingProfile": "ملفك الشخصي لا يزال قيد التحميل. أعد فتح هذه الصفحة بعد قليل.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "تعذر تحديث طلب الوصول.",
       "requestSent": "تم إرسال طلبك إلى مالك الألبوم."
     },
+    "couples": {
+      "consentNote": "أرسل دعوة إلى تطابق حالي. لا تصبح العلاقة نشطة إلا بعد موافقته. يمكن للطرفين الرفض أو الإلغاء.",
+      "selectMatch": "اختر تطابقًا حاليًا",
+      "send": "إرسال دعوة",
+      "active": "العلاقات النشطة",
+      "invitations": "الدعوات",
+      "accept": "قبول",
+      "decline": "رفض",
+      "cancel": "إلغاء الدعوة",
+      "none": "لا توجد دعوات علاقات.",
+      "sent": "تم إرسال الدعوة. يجب على الطرف الآخر قبولها لتفعيل العلاقة.",
+      "accepted": "تم قبول الدعوة وأصبحت العلاقة نشطة.",
+      "declined": "تم رفض الدعوة.",
+      "cancelled": "تم إلغاء الدعوة.",
+      "noMatches": "لا توجد تطابقات حالية متاحة للدعوة.",
+      "loadFailed": "تعذر تحميل العلاقات والدعوات.",
+      "actionFailed": "تعذر تنفيذ الإجراء.",
+      "incoming": "واردة",
+      "outgoing": "صادرة",
+      "pending": "قيد الانتظار",
+      "acceptedStatus": "مقبولة",
+      "declinedStatus": "مرفوضة",
+      "cancelledStatus": "ملغاة",
+      "matchedMember": "عضو مطابق",
+      "title": "مساحة الأزواج"
+    },
+    "health": {
+      "assessmentSaved": "تم حفظ متابعة العلاقة.",
+      "goalCreated": "تم إنشاء هدف مشترك.",
+      "historyTitle": "سجل المتابعات",
+      "noAssessments": "لا توجد متابعات بعد.",
+      "goalsTitle": "الأهداف المشتركة",
+      "goalsSharedNote": "الأهداف مشتركة بين الشريكين.",
+      "category": "الفئة",
+      "categories": {
+        "finances": "الشؤون المالية"
+      },
+      "goalTitle": "الهدف",
+      "goalDescription": "وصف الهدف",
+      "noGoals": "لا توجد أهداف مشتركة بعد.",
+      "goalProgress": "تقدم الهدف: {progress}%",
+      "dimensions": {
+        "communication": "التواصل",
+        "trust": "الثقة",
+        "intimacy": "الحميمية",
+        "conflictResolution": "حل الخلافات",
+        "sharedValues": "القيم المشتركة",
+        "support": "الدعم",
+        "fun": "المرح",
+        "growth": "النمو"
+      },
+      "statuses": {
+        "active": "نشط",
+        "completed": "مكتمل",
+        "paused": "متوقف مؤقتًا",
+        "abandoned": "متروك"
+      },
+      "assessmentTitle": "تفقّدا علاقتكما",
+      "notes": "ملاحظات",
+      "notesPlaceholder": "شاركا ما تشعران به تجاه العلاقة",
+      "saveAssessment": "حفظ المتابعة",
+      "targetDate": "التاريخ المستهدف",
+      "createGoal": "إضافة هدف مشترك"
+    },
     "title": "عمق الملف الشخصي",
     "subtitle": "أجب عن الأسئلة، واحفظ ألبومات خاصة لمطابقاتك، وشغّل Spotlight عندما تريد أن يَرَاك الآخرون.",
     "signIn": "سجّل الدخول لعرضه.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "الأسئلة",
       "albums": "ألبومات خاصة",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "الأزواج"
     },
     "spotlight": {
       "balance": "العملات المتاحة: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "غذاء",
       "exercise": "رياضة",
       "mindfulness": "يقظة ذهنية"
-    }
+    },
+    "healthScoreTitle": "صحة العلاقة",
+    "scoreLabel": "النتيجة: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

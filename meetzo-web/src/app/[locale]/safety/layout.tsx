@@ -9,7 +9,7 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "safety" });
   return {
-    title: `${t("title")} | Meetzo`,
+    title: t("title"),
     description: t("description"),
   };
 }

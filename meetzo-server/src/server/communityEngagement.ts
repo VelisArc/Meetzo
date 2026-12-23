@@ -327,8 +327,8 @@ export async function handleSocialProof(c: Cx): Promise<Response> {
   // Get community reputation
   const reputation = await db.prepare(`
     SELECT 
-      (SELECT COUNT(*) FROM likes WHERE to_uid = ? AND created_at > datetime('now', '-30 days')) AS recent_likes,
-      (SELECT COUNT(*) FROM compliments WHERE to_uid = ? AND created_at > datetime('now', '-30 days')) AS recent_compliments,
+      (SELECT COUNT(*) FROM likes WHERE to_uid = ? AND datetime(created_at) > datetime('now', '-30 days')) AS recent_likes,
+      (SELECT COUNT(*) FROM compliments WHERE to_uid = ? AND datetime(created_at) > datetime('now', '-30 days')) AS recent_compliments,
       (SELECT COUNT(*) FROM matches WHERE users LIKE '%' || ? || '%' AND users LIKE '%' || ? || '%') AS mutual_matches
     FROM profiles
   `).bind(targetUid, targetUid, targetUid, targetUid).first<Record<string, number>>();

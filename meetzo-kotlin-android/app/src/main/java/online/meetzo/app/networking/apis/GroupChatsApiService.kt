@@ -135,6 +135,18 @@ interface GroupChatsApiService {
         @Query("limit") limit: Int = 50
     ): Response<GroupChatMessageListResponse>
 
+    @GET("api/group-chats/{id}/search")
+    @Headers("Content-Type: application/json")
+    suspend fun searchMessages(
+        @Path("id") id: String,
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 50
+    ): Response<GroupChatSearchResponse>
+
+    @GET("api/group-chats/{id}/pinned")
+    @Headers("Content-Type: application/json")
+    suspend fun pinnedMessages(@Path("id") id: String): Response<GroupChatPinnedMessagesResponse>
+
     @POST("api/group-chats/{id}/messages")
     @Headers("Content-Type: application/json")
     suspend fun sendMessage(
@@ -188,6 +200,45 @@ interface GroupChatsApiService {
         @Query("limit") limit: Int = 60
     ): Response<GroupChatMediaListResponse>
 
+    @GET("api/group-chats/{id}/links")
+    @Headers("Content-Type: application/json")
+    suspend fun links(
+        @Path("id") id: String,
+        @Query("limit") limit: Int = 60
+    ): Response<GroupChatLinkListResponse>
+
+    @GET("api/group-chats/{id}/calls")
+    @Headers("Content-Type: application/json")
+    suspend fun calls(@Path("id") id: String): Response<GroupChatCallListResponse>
+
+    @POST("api/group-chats/{id}/calls")
+    @Headers("Content-Type: application/json")
+    suspend fun scheduleCall(
+        @Path("id") id: String,
+        @Body request: ScheduleGroupChatCallRequest
+    ): Response<ScheduleGroupChatCallResponse>
+
+    @POST("api/group-chats/{id}/calls/{callId}/join")
+    @Headers("Content-Type: application/json")
+    suspend fun joinCall(
+        @Path("id") id: String,
+        @Path("callId") callId: String
+    ): Response<JoinGroupChatCallResponse>
+
+    @POST("api/group-chats/{id}/calls/{callId}/leave")
+    @Headers("Content-Type: application/json")
+    suspend fun leaveCall(
+        @Path("id") id: String,
+        @Path("callId") callId: String
+    ): Response<OkResponse>
+
+    @POST("api/group-chats/{id}/calls/{callId}/end")
+    @Headers("Content-Type: application/json")
+    suspend fun endCall(
+        @Path("id") id: String,
+        @Path("callId") callId: String
+    ): Response<OkResponse>
+
     @GET("api/group-chats/{id}/notifications")
     @Headers("Content-Type: application/json")
     suspend fun notificationLevel(@Path("id") id: String): Response<GroupChatNotificationLevelResponse>
@@ -233,12 +284,25 @@ data class GroupChatDto(
     @SerialName("myNotificationLevel") val myNotificationLevel: String? = null,
     @SerialName("myMutedUntil") val myMutedUntil: String? = null,
     @SerialName("myCustomNickname") val myCustomNickname: String? = null,
-    @SerialName("isPinned") val isPinned: Boolean = false
+    @SerialName("isPinned") val isPinned: Boolean = false,
+    @SerialName("settings") val settings: GroupChatSettingsDto = GroupChatSettingsDto()
 ) {
     val isPublic: Boolean get() = visibility == "public"
     val canModerate: Boolean get() = myRole in listOf("owner", "admin", "moderator")
     val isOwner: Boolean get() = myRole == "owner"
 }
+
+@Serializable
+data class GroupChatSettingsDto(
+    @SerialName("allowInvites") val allowInvites: Boolean = true,
+    @SerialName("allowMedia") val allowMedia: Boolean = true,
+    @SerialName("allowPolls") val allowPolls: Boolean = true,
+    @SerialName("allowVoice") val allowVoice: Boolean = true,
+    @SerialName("muteNotifications") val muteNotifications: Boolean = false,
+    @SerialName("requireApproval") val requireApproval: Boolean = false,
+    @SerialName("ephemeralMessages") val ephemeralMessages: Boolean = false,
+    @SerialName("ephemeralDuration") val ephemeralDuration: Int = 86400
+)
 
 @Serializable
 data class GroupChatListResponse(
@@ -314,6 +378,16 @@ data class GroupChatMessageListResponse(
 )
 
 @Serializable
+data class GroupChatSearchResponse(
+    @SerialName("results") val results: List<GroupChatMessageDto> = emptyList()
+)
+
+@Serializable
+data class GroupChatPinnedMessagesResponse(
+    @SerialName("messages") val messages: List<GroupChatMessageDto> = emptyList()
+)
+
+@Serializable
 data class GroupChatPollDto(
     @SerialName("id") val id: String = "",
     @SerialName("group_chat_id") val groupChatId: String = "",
@@ -365,6 +439,73 @@ data class GroupChatMediaDto(
 data class GroupChatMediaListResponse(
     @SerialName("media") val media: List<GroupChatMediaDto> = emptyList(),
     @SerialName("hasMore") val hasMore: Boolean = false
+)
+
+@Serializable
+data class GroupChatLinkDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("messageId") val messageId: String = "",
+    @SerialName("senderUid") val senderUid: String = "",
+    @SerialName("senderName") val senderName: String? = null,
+    @SerialName("url") val url: String = "",
+    @SerialName("title") val title: String? = null,
+    @SerialName("description") val description: String? = null,
+    @SerialName("thumbnailUrl") val thumbnailUrl: String? = null,
+    @SerialName("domain") val domain: String? = null,
+    @SerialName("createdAt") val createdAt: String = ""
+)
+
+@Serializable
+data class GroupChatLinkListResponse(
+    @SerialName("links") val links: List<GroupChatLinkDto> = emptyList(),
+    @SerialName("hasMore") val hasMore: Boolean = false
+)
+
+@Serializable
+data class GroupChatCallDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("group_chat_id") val groupChatId: String = "",
+    @SerialName("host_uid") val hostUid: String = "",
+    @SerialName("host_name") val hostName: String? = null,
+    @SerialName("call_type") val callType: String = "voice",
+    @SerialName("title") val title: String? = null,
+    @SerialName("status") val status: String = "scheduled",
+    @SerialName("max_participants") val maxParticipants: Int = 50,
+    @SerialName("participant_count") val participantCount: Int = 0,
+    @SerialName("scheduled_at") val scheduledAt: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("ended_at") val endedAt: String? = null,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class GroupChatCallListResponse(
+    @SerialName("calls") val calls: List<GroupChatCallDto> = emptyList()
+)
+
+@Serializable
+data class ScheduleGroupChatCallRequest(
+    @SerialName("callType") val callType: String,
+    @SerialName("title") val title: String? = null,
+    @SerialName("maxParticipants") val maxParticipants: Int = 50
+)
+
+@Serializable
+data class ScheduleGroupChatCallResponse(
+    @SerialName("callId") val callId: String = ""
+)
+
+@Serializable
+data class GroupChatIceConfig(
+    @SerialName("iceServers") val iceServers: List<JsonElement> = emptyList(),
+    @SerialName("relayAvailable") val relayAvailable: Boolean = false,
+    @SerialName("expiresAt") val expiresAt: Long? = null
+)
+
+@Serializable
+data class JoinGroupChatCallResponse(
+    @SerialName("ok") val ok: Boolean = false,
+    @SerialName("iceServers") val iceServers: GroupChatIceConfig = GroupChatIceConfig()
 )
 
 @Serializable

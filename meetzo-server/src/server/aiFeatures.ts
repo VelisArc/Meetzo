@@ -93,7 +93,7 @@ export async function generateConversationSuggestion(
   
   // Check if user already has a recent suggestion
   const existing = await db.prepare(
-    "SELECT prompt, suggested_reply, confidence, created_at FROM ai_conversation_suggestions WHERE sender_uid = ? AND match_id = ? AND created_at > datetime('now', '-1 hour') ORDER BY created_at DESC LIMIT 1"
+    "SELECT prompt, suggested_reply, confidence, created_at FROM ai_conversation_suggestions WHERE sender_uid = ? AND match_id = ? AND datetime(created_at) > datetime('now', '-1 hour') ORDER BY created_at DESC LIMIT 1"
   ).bind(uid, matchId).first<{ prompt: string; suggested_reply: string; confidence: number; created_at: string }>();
   if (existing) return {
     matchId,

@@ -75,6 +75,36 @@ class ApiSerializationTest {
     }
 
     @Test
+    fun `group chat decodes settings used by call controls`() {
+        val chat = json.decodeFromString<GroupChatDto>(
+            """{"id":"gc_1","name":"Friends","settings":{"allowInvites":false,"allowVoice":false,"allowPolls":true,"ephemeralDuration":3600}}"""
+        )
+        assertFalse(chat.settings.allowInvites)
+        assertFalse(chat.settings.allowVoice)
+        assertTrue(chat.settings.allowPolls)
+        assertEquals(3600, chat.settings.ephemeralDuration)
+    }
+
+    @Test
+    fun `call signal request encodes nested WebRTC payload`() {
+        val req = online.meetzo.app.networking.models.CallSignalRequest(
+            toUid = "bob",
+            signalType = "ice-candidate",
+            payload = kotlinx.serialization.json.buildJsonObject {
+                put("candidate", kotlinx.serialization.json.buildJsonObject {
+                    put("candidate", kotlinx.serialization.json.JsonPrimitive("candidate:1 1 UDP 2122252543 192.0.2.1 50000 typ host"))
+                    put("sdpMLineIndex", kotlinx.serialization.json.JsonPrimitive(0))
+                })
+            }
+        )
+        val encoded = json.encodeToString(online.meetzo.app.networking.models.CallSignalRequest.serializer(), req)
+        val decoded = json.decodeFromString<online.meetzo.app.networking.models.CallSignalRequest>(encoded)
+        assertEquals("ice-candidate", decoded.signalType)
+        assertEquals("bob", decoded.toUid)
+        assertTrue(encoded.contains("\"sdpMLineIndex\":0"))
+    }
+
+    @Test
     fun `referral program decodes trial fields cleanly`() {
         val raw = """{"eligible":true,"referralCode":"MEET99","requiredInvites":3,"qualifiedCount":3,"trialActive":true,"trialExpiresAt":"2026-05-01T00:00:00Z","trialDays":7,"needsCelebration":true}"""
         val resp = json.decodeFromString<ReferralProgramResponse>(raw)

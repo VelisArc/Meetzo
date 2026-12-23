@@ -71,7 +71,7 @@ export async function getUserRateLimits(uid: string): Promise<UserRateLimits> {
       db.prepare(`
         SELECT requests, remaining, limit_value, last_reset
         FROM rate_limit_usage
-        WHERE uid = ? AND scope = ? AND window_start >= datetime('now', '-' || ? / 1000 || ' seconds')
+        WHERE uid = ? AND scope = ? AND datetime(window_start) >= datetime('now', '-' || ? / 1000 || ' seconds')
       `).bind(uid, config.scope, config.windowMs).first<{
         requests: number;
         remaining: number;

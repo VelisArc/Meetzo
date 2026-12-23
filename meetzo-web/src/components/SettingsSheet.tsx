@@ -23,7 +23,7 @@ import { saveLocale } from "@/lib/localePref";
 import {
   X, User, KeyRound, FileDown, Trash2, EyeOff, Mail,
   MessageCircle, Ban, Bell, ChevronRight, Loader2, Languages, Check,
-  Heart, Star, UserX, Compass, SlidersHorizontal, Database,
+  Heart, Star, UserX, Compass, SlidersHorizontal, Database, Moon,
 } from "lucide-react";
 
 // Only the kinds the server actually sends. Boosts and promotions had switches
@@ -35,6 +35,19 @@ const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
   superLikes: true,
 };
 const DEFAULT_QUIET_HOURS: NotificationQuietHours = { enabled: false, start: "22:00", end: "08:00", timeZone: "UTC" };
+type PasswordStrengthResponse = {
+  score: number;
+  label: "very_weak" | "weak" | "fair" | "strong" | "excellent";
+};
+type DatingPause = { id: string; status: string; endsAt: string; remainingDays: number; durationDays: number };
+type DatingPauseStateResponse = { active: DatingPause | null };
+const PASSWORD_STRENGTH_LABELS = {
+  very_weak: "passwordVeryWeak",
+  weak: "passwordWeak",
+  fair: "passwordFair",
+  strong: "passwordStrong",
+  excellent: "passwordExcellent",
+} as const;
 
 function Toggle({ on, onChange, accent = "primary", label }: { on: boolean; onChange: () => void; accent?: "primary" | "emerald"; label: string }) {
   return (
@@ -146,6 +159,15 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const [pwConfirm, setPwConfirm] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
   const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pwStrength, setPwStrength] = useState<PasswordStrengthResponse | null>(null);
+  const [datingPause, setDatingPause] = useState<DatingPause | null>(null);
+  const [datingPauseLoading, setDatingPauseLoading] = useState(false);
+  const [datingPauseLoaded, setDatingPauseLoaded] = useState(false);
+  const [datingPauseBusy, setDatingPauseBusy] = useState(false);
+  const [datingPauseError, setDatingPauseError] = useState<string | null>(null);
+  const [datingPauseDuration, setDatingPauseDuration] = useState(7);
+  const [datingPauseNotifyMatches, setDatingPauseNotifyMatches] = useState(false);
+  const [datingPauseExtendDays, setDatingPauseExtendDays] = useState(7);
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -156,6 +178,64 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const [deleteEmail, setDeleteEmail] = useState("");
   const [deleteCode, setDeleteCode] = useState("");
   const [deleteProof, setDeleteProof] = useState("");
+
+  useEffect(() => {
+    if (!pwOpen || !pwNew || pwNew.length > 256) {
+      setPwStrength(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setPwStrength(null);
+    const timeout = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const response = await apiFetch("/api/auth/password/strength", {
+            method: "POST",
+            body: JSON.stringify({ password: pwNew }),
+            signal: controller.signal,
+          });
+          if (!response.ok) throw new Error("Password strength request failed");
+          setPwStrength(await response.json() as PasswordStrengthResponse);
+        } catch {
+          if (!controller.signal.aborted) setPwStrength(null);
+        }
+      })();
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [pwNew, pwOpen]);
+
+  useEffect(() => {
+    if (!open || !user?.uid) {
+      setDatingPause(null);
+      setDatingPauseError(null);
+      setDatingPauseLoading(false);
+      setDatingPauseLoaded(false);
+      return;
+    }
+    const controller = new AbortController();
+    setDatingPauseLoading(true);
+    setDatingPauseLoaded(false);
+    setDatingPauseError(null);
+    void apiFetch("/api/dating-pause", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Dating break request failed");
+        const data = await response.json() as DatingPauseStateResponse;
+        setDatingPause(data.active || null);
+        setDatingPauseLoaded(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDatingPauseError(t("datingPauseLoadFailed"));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setDatingPauseLoading(false);
+      });
+    return () => controller.abort();
+  }, [open, user?.uid, t]);
   const [deleteSendingCode, setDeleteSendingCode] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -287,6 +367,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 
   const isPremium = isPremiumActive(profile);
   const isIncognito = !!profile?.incognito;
+  const maxPauseExtensionDays = datingPause ? Math.min(30, Math.max(0, 90 - datingPause.durationDays)) : 0;
+  const pauseExtensionOptions = [...new Set([7, 14, 30].map((days) => Math.min(days, maxPauseExtensionDays)).filter((days) => days > 0))];
+  const selectedPauseExtensionDays = pauseExtensionOptions.includes(datingPauseExtendDays)
+    ? datingPauseExtendDays
+    : pauseExtensionOptions[0] ?? 0;
 
   const handleIncognito = () => {
     if (!user) return;
@@ -349,6 +434,59 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       setPwMsg({ ok: false, text: code === "auth/wrong-password" || code === "auth/invalid-credential" ? t("passwordWrong") : t("passwordFailed") });
     }
     setPwBusy(false);
+  };
+
+  const handleStartDatingPause = async () => {
+    if (datingPauseBusy) return;
+    setDatingPauseBusy(true);
+    setDatingPauseError(null);
+    try {
+      const response = await apiFetch("/api/dating-pause/start", {
+        method: "POST",
+        body: JSON.stringify({ durationDays: datingPauseDuration, noticeToMatches: datingPauseNotifyMatches }),
+      });
+      const data = await response.json().catch(() => ({})) as { pause?: DatingPause; error?: string };
+      if (!response.ok || !data.pause) throw new Error(data.error || "Could not start dating break");
+      setDatingPause(data.pause);
+    } catch {
+      setDatingPauseError(t("datingPauseStartFailed"));
+    } finally {
+      setDatingPauseBusy(false);
+    }
+  };
+
+  const handleResumeDatingPause = async () => {
+    if (datingPauseBusy) return;
+    setDatingPauseBusy(true);
+    setDatingPauseError(null);
+    try {
+      const response = await apiFetch("/api/dating-pause/resume", { method: "POST", body: "{}" });
+      if (!response.ok) throw new Error("Could not resume dating");
+      setDatingPause(null);
+    } catch {
+      setDatingPauseError(t("datingPauseResumeFailed"));
+    } finally {
+      setDatingPauseBusy(false);
+    }
+  };
+
+  const handleExtendDatingPause = async (addDays: number) => {
+    if (datingPauseBusy) return;
+    setDatingPauseBusy(true);
+    setDatingPauseError(null);
+    try {
+      const response = await apiFetch("/api/dating-pause/extend", {
+        method: "POST",
+        body: JSON.stringify({ addDays }),
+      });
+      const data = await response.json().catch(() => ({})) as { pause?: DatingPause; error?: string };
+      if (!response.ok || !data.pause) throw new Error(data.error || "Could not extend dating break");
+      setDatingPause(data.pause);
+    } catch {
+      setDatingPauseError(t("datingPauseExtendFailed"));
+    } finally {
+      setDatingPauseBusy(false);
+    }
   };
 
   const openDeleteFlow = () => {
@@ -487,6 +625,27 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                     <input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} placeholder={t("currentPassword")} autoComplete="current-password" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
                   )}
                   <input type="password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} placeholder={t("newPassword")} autoComplete="new-password" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
+                  {pwNew && pwStrength && (
+                    <div className="space-y-1" aria-live="polite">
+                      <div className="flex justify-between text-[11px] font-medium text-primary-muted">
+                        <span>{t("passwordStrength", { strength: t(PASSWORD_STRENGTH_LABELS[pwStrength.label]) })}</span>
+                        <span>{pwStrength.score}/100</span>
+                      </div>
+                      <div
+                        role="meter"
+                        aria-label={t("passwordStrength", { strength: t(PASSWORD_STRENGTH_LABELS[pwStrength.label]) })}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={pwStrength.score}
+                        className="h-1.5 overflow-hidden rounded-full bg-primary/10"
+                      >
+                        <div
+                          className={`h-full rounded-full transition-all ${pwStrength.score < 40 ? "bg-rose-500" : pwStrength.score < 60 ? "bg-amber-500" : "bg-emerald-500"}`}
+                          style={{ width: `${pwStrength.score}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
                   <input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} placeholder={t("confirmPassword")} autoComplete="new-password" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
                   {pwMsg && <p className={`text-xs font-medium ${pwMsg.ok ? "text-emerald-600" : "text-rose-600"}`}>{pwMsg.text}</p>}
                   <button
@@ -527,6 +686,94 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <p className="text-[10px] text-primary-muted">{t("ghostModeDesc")}</p>
                 </div>
                 <Toggle on={isIncognito} onChange={handleIncognito} label={t("ghostMode")} />
+              </div>
+              <div className="mb-2 rounded-xl border border-primary/10 bg-primary/[0.025] p-3">
+                <div className="flex items-start gap-2.5">
+                  <Moon size={15} className="mt-0.5 shrink-0 text-primary/55" />
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-xs font-semibold text-primary">{t("datingPauseTitle")}</h4>
+                    <p className="mt-1 text-[10px] leading-relaxed text-primary-muted">{t("datingPauseDescription")}</p>
+                  </div>
+                </div>
+                {datingPauseLoading ? (
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-[10px] text-primary-muted"><Loader2 size={11} className="animate-spin" />{t("datingPauseLoading")}</p>
+                ) : datingPause ? (
+                  <div className="mt-3 space-y-2">
+                    <p className="text-[10px] leading-relaxed text-primary-muted">
+                      {t("datingPauseActive", {
+                        date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(datingPause.endsAt)),
+                        days: datingPause.remainingDays,
+                      })}
+                    </p>
+                    {pauseExtensionOptions.length > 0 ? (
+                      <div className="flex items-center gap-2">
+                        <label className="flex min-w-0 flex-1 items-center justify-between gap-2 text-[10px] font-medium text-primary">
+                          <span>{t("datingPauseExtendBy")}</span>
+                          <select
+                            value={selectedPauseExtensionDays}
+                            onChange={(event) => setDatingPauseExtendDays(Number(event.target.value))}
+                            disabled={datingPauseBusy}
+                            className="min-h-8 rounded-lg border border-primary/15 bg-white px-2 text-[10px]"
+                          >
+                            {pauseExtensionOptions.map((days) => <option key={days} value={days}>{days === 1 ? t("datingPauseOneDay") : t("datingPauseManyDays", { days })}</option>)}
+                          </select>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => void handleExtendDatingPause(selectedPauseExtensionDays)}
+                          disabled={datingPauseBusy}
+                          className="shrink-0 rounded-lg border border-primary/15 bg-white px-3 py-2 text-[10px] font-semibold text-primary disabled:opacity-50"
+                        >
+                          {datingPauseBusy ? <Loader2 size={12} className="animate-spin" /> : t("datingPauseExtend")}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-primary-muted">{t("datingPauseMaxLength")}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleResumeDatingPause()}
+                      disabled={datingPauseBusy}
+                      className="min-h-8 rounded-lg border border-primary/15 bg-white px-3 text-[10px] font-semibold text-primary disabled:opacity-50"
+                    >
+                      {datingPauseBusy ? <Loader2 size={12} className="animate-spin" /> : t("datingPauseResume")}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <label className="flex items-center justify-between gap-3 text-[10px] font-medium text-primary">
+                      <span>{t("datingPauseDuration")}</span>
+                      <select
+                        value={datingPauseDuration}
+                        onChange={(event) => setDatingPauseDuration(Number(event.target.value))}
+                        disabled={datingPauseBusy}
+                        className="min-h-8 rounded-lg border border-primary/15 bg-white px-2 text-[10px]"
+                      >
+                        {[1, 3, 7, 14, 30, 60, 90].map((days) => <option key={days} value={days}>{days === 1 ? t("datingPauseOneDay") : t("datingPauseManyDays", { days })}</option>)}
+                      </select>
+                    </label>
+                    <label className="flex items-start gap-2 text-[10px] leading-relaxed text-primary-muted">
+                      <input
+                        type="checkbox"
+                        checked={datingPauseNotifyMatches}
+                        onChange={(event) => setDatingPauseNotifyMatches(event.target.checked)}
+                        disabled={datingPauseBusy}
+                        className="mt-0.5 accent-primary"
+                      />
+                      <span>{t("datingPauseNotifyMatches")}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleStartDatingPause()}
+                      disabled={datingPauseBusy || !datingPauseLoaded}
+                      className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[10px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {datingPauseBusy && <Loader2 size={12} className="animate-spin" />}
+                      {t("datingPauseStart")}
+                    </button>
+                  </div>
+                )}
+                {datingPauseError && <p role="alert" className="mt-2 text-[10px] font-medium text-rose-600">{datingPauseError}</p>}
               </div>
             </div>
           </section>

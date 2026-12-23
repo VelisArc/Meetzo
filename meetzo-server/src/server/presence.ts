@@ -787,7 +787,7 @@ export function registerPresenceRoutes(app: {
     
     // Verify user is in this match
     const db = getDB();
-    const match = await db.prepare("SELECT 1 FROM matches WHERE id = ? AND (uid = ? OR matched_uid = ?)").bind(matchId, auth.uid, auth.uid).first();
+    const match = await db.prepare("SELECT 1 FROM matches WHERE id = ? AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)").bind(matchId, auth.uid).first();
     if (!match) return err("Not a participant in this match", 403);
     
     const profile = await db.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(auth.uid).first<{ full_name: string }>();
@@ -817,7 +817,7 @@ export function registerPresenceRoutes(app: {
     
     // Verify participation
     const db = getDB();
-    const match = await db.prepare("SELECT 1 FROM matches WHERE id = ? AND (uid = ? OR matched_uid = ?)").bind(matchId, auth.uid, auth.uid).first();
+    const match = await db.prepare("SELECT 1 FROM matches WHERE id = ? AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)").bind(matchId, auth.uid).first();
     if (!match) return err("Not a participant in this match", 403);
     
     const indicators = getTypingIndicators(matchId).filter(t => t.userId !== auth.uid);

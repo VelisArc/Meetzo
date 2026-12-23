@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import online.meetzo.app.networking.apis.*
 import online.meetzo.app.ui.components.*
@@ -166,10 +168,22 @@ fun WellnessScreen(onBack: () -> Unit) {
 @Composable
 fun RelationshipHubScreen(onBack: () -> Unit) {
     val vm: WellnessSafetyViewModel = hiltViewModel()
+    val authVm: online.meetzo.app.viewmodel.AuthViewModel = hiltViewModel()
+    val userVm: UserViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
+    val currentUser by authVm.userData.observeAsState()
     var spotlight by remember { mutableStateOf<SpotlightStatusResponse?>(null) }
     var prompts by remember { mutableStateOf<List<RelationshipPromptDto>>(emptyList()) }
     var albums by remember { mutableStateOf<List<PrivateAlbumDto>>(emptyList()) }
+    var couples by remember { mutableStateOf<List<RelationshipCoupleDto>>(emptyList()) }
+    var coupleInvitations by remember { mutableStateOf<List<RelationshipCoupleInvitationDto>>(emptyList()) }
+    var matchedPartnerUids by remember { mutableStateOf<List<String>>(emptyList()) }
+    var partnerProfiles by remember { mutableStateOf<Map<String, ProfileUserData>>(emptyMap()) }
+    var selectedPartnerUid by remember { mutableStateOf("") }
+    var coupleLoading by remember { mutableStateOf(false) }
+    var coupleSaving by remember { mutableStateOf(false) }
+    var coupleBusyId by remember { mutableStateOf<String?>(null) }
+    var partnerMenuExpanded by remember { mutableStateOf(false) }
     var albumTitle by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf<String?>(null) }
     var readiness by remember { mutableStateOf<ConnectionReadinessLatest?>(null) }
@@ -197,7 +211,30 @@ fun RelationshipHubScreen(onBack: () -> Unit) {
         }
     }
 
+    fun loadCoupleConsent() {
+        val uid = currentUser?.uid ?: return
+        scope.launch {
+            coupleLoading = true
+            vm.getCoupleRelationships().onSuccess { couples = it }
+                .onFailure { notice = it.message ?: "Could not load couple relationships." }
+            vm.getCoupleInvitations().onSuccess { coupleInvitations = it }
+                .onFailure { notice = it.message ?: "Could not load couple invitations." }
+            val matchesResult = vm.getMatchesForCouples()
+            matchesResult.onFailure { notice = it.message ?: "Could not load your matches." }
+            matchesResult.getOrNull()?.let { matches ->
+                val partnerUids = matches.map { it.resolvePartnerUid(uid) }
+                    .filter { it.isNotBlank() && it != uid }.distinct()
+                matchedPartnerUids = partnerUids
+                partnerProfiles = partnerUids.map { partnerUid ->
+                    async { partnerUid to userVm.getProfile(partnerUid).getOrNull() }
+                }.awaitAll().mapNotNull { (partnerUid, profile) -> profile?.let { partnerUid to it } }.toMap()
+            }
+            coupleLoading = false
+        }
+    }
+
     LaunchedEffect(Unit) { loadAll() }
+    LaunchedEffect(currentUser?.uid) { if (!currentUser?.uid.isNullOrBlank()) loadCoupleConsent() }
 
     Scaffold(
         topBar = {
@@ -255,6 +292,104 @@ fun RelationshipHubScreen(onBack: () -> Unit) {
                             enabled = readinessAnswers.all { it in 1..5 } && !readinessSaving,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (readinessSaving) "Saving…" else "Save check-in") }
+                    }
+                }
+            }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Couple Connection", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            "A couple relationship starts only after both matched members agree. Sending an invitation does not activate it.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val uid = currentUser?.uid.orEmpty()
+                        val unavailable = couples.filter { it.status == "active" }.map {
+                            if (it.uidA == uid) it.uidB else it.uidA
+                        }.toSet() + coupleInvitations.filter { it.status == "pending" }.map { it.otherUid }
+                        val available = matchedPartnerUids.filterNot { it in unavailable }
+                        Box {
+                            OutlinedButton(
+                                onClick = { partnerMenuExpanded = true },
+                                enabled = !coupleLoading && !coupleSaving && available.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                val selectedName = partnerProfiles[selectedPartnerUid]?.fullName?.takeIf { it.isNotBlank() }
+                                Text(selectedName ?: if (available.isEmpty()) "No available matches" else "Choose a matched partner")
+                            }
+                            DropdownMenu(expanded = partnerMenuExpanded, onDismissRequest = { partnerMenuExpanded = false }) {
+                                available.forEach { partnerUid ->
+                                    DropdownMenuItem(
+                                        text = { Text(partnerProfiles[partnerUid]?.fullName?.takeIf { it.isNotBlank() } ?: "Matched profile") },
+                                        onClick = { selectedPartnerUid = partnerUid; partnerMenuExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                val partnerUid = selectedPartnerUid
+                                if (partnerUid.isNotBlank()) scope.launch {
+                                    coupleSaving = true
+                                    vm.requestCoupleRelationship(partnerUid)
+                                        .onSuccess { notice = "Invitation sent. Your couple connection will start after they accept."; selectedPartnerUid = ""; loadCoupleConsent() }
+                                        .onFailure { notice = it.message ?: "Could not send the invitation." }
+                                    coupleSaving = false
+                                }
+                            },
+                            enabled = selectedPartnerUid.isNotBlank() && !coupleSaving && !coupleLoading,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (coupleSaving) "Sending…" else "Send invitation") }
+                        if (coupleLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (couples.any { it.status == "active" }) {
+                            Text("Active connections", fontWeight = FontWeight.SemiBold)
+                            couples.filter { it.status == "active" }.forEach { couple ->
+                                val partnerUid = if (couple.uidA == uid) couple.uidB else couple.uidA
+                                Text(partnerProfiles[partnerUid]?.fullName?.takeIf { it.isNotBlank() } ?: "Active couple connection", fontSize = 13.sp)
+                            }
+                        }
+                        if (coupleInvitations.isNotEmpty()) {
+                            Text("Invitations", fontWeight = FontWeight.SemiBold)
+                            coupleInvitations.forEach { invitation ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(partnerProfiles[invitation.otherUid]?.fullName?.takeIf { it.isNotBlank() } ?: "Matched member", fontWeight = FontWeight.Medium)
+                                        Text("${invitation.direction.replaceFirstChar { it.uppercase() }} · ${invitation.status}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (invitation.status == "pending" && invitation.direction == "incoming") {
+                                        TextButton(enabled = coupleBusyId != invitation.id, onClick = {
+                                            scope.launch {
+                                                coupleBusyId = invitation.id
+                                                vm.respondToCoupleInvitation(invitation.id, "accept")
+                                                    .onSuccess { notice = "Couple invitation accepted."; loadCoupleConsent() }
+                                                    .onFailure { notice = it.message ?: "Could not accept invitation." }
+                                                coupleBusyId = null
+                                            }
+                                        }) { Text("Accept") }
+                                        TextButton(enabled = coupleBusyId != invitation.id, onClick = {
+                                            scope.launch {
+                                                coupleBusyId = invitation.id
+                                                vm.respondToCoupleInvitation(invitation.id, "decline")
+                                                    .onSuccess { notice = "Couple invitation declined."; loadCoupleConsent() }
+                                                    .onFailure { notice = it.message ?: "Could not decline invitation." }
+                                                coupleBusyId = null
+                                            }
+                                        }) { Text("Decline") }
+                                    } else if (invitation.status == "pending" && invitation.direction == "outgoing") {
+                                        TextButton(enabled = coupleBusyId != invitation.id, onClick = {
+                                            scope.launch {
+                                                coupleBusyId = invitation.id
+                                                vm.cancelCoupleInvitation(invitation.id)
+                                                    .onSuccess { notice = "Couple invitation cancelled."; loadCoupleConsent() }
+                                                    .onFailure { notice = it.message ?: "Could not cancel invitation." }
+                                                coupleBusyId = null
+                                            }
+                                        }) { Text("Cancel") }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -6,6 +6,7 @@
  */
 
 import { Context } from "hono";
+import { randomUUID } from "node:crypto";
 import { getDB, json, err, checkRateLimit } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { isAdminUser } from "./adminAccess.js";
@@ -61,6 +62,62 @@ export interface MatchingModelMetrics {
   featureImportance: Record<string, number>;
 }
 
+const MATCHING_MODEL_FEATURES = [
+  "embedding_similarity",
+  "conflict_resolution",
+  "values_alignment",
+  "growth_mindset",
+  "supportiveness",
+  "lifestyle_compatibility",
+  "interest_overlap",
+  "personality_match",
+  "attachment_style",
+  "long_term_goals",
+] as const;
+const MATCHING_EMBEDDING_MODEL_VERSION = "v2.1.0";
+
+type MatchingModelParameters = {
+  bias: number;
+  weights: Record<string, number>;
+  modelVersion: string;
+};
+
+let matchingModelCache: { expiresAt: number; parameters: MatchingModelParameters | null } | null = null;
+
+function sigmoid(value: number): number {
+  if (value >= 0) return 1 / (1 + Math.exp(-value));
+  const exp = Math.exp(value);
+  return exp / (1 + exp);
+}
+
+async function getMatchingModelParameters(): Promise<MatchingModelParameters | null> {
+  if (matchingModelCache && matchingModelCache.expiresAt > Date.now()) return matchingModelCache.parameters;
+  const row = await getDB()
+    .prepare("SELECT model_version, model_parameters FROM matching_model_metrics ORDER BY trained_at DESC LIMIT 1")
+    .first<{ model_version: string; model_parameters: string }>();
+  if (!row?.model_parameters) {
+    matchingModelCache = { expiresAt: Date.now() + 30_000, parameters: null };
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(row.model_parameters) as { bias?: unknown; weights?: Record<string, unknown> };
+    const bias = Number(parsed.bias);
+    const weights: Record<string, number> = {};
+    for (const feature of MATCHING_MODEL_FEATURES) {
+      const value = Number(parsed.weights?.[feature]);
+      if (!Number.isFinite(value)) throw new Error("Invalid matching model weight");
+      weights[feature] = value;
+    }
+    if (!Number.isFinite(bias)) throw new Error("Invalid matching model bias");
+    const parameters = { bias, weights, modelVersion: String(row.model_version) };
+    matchingModelCache = { expiresAt: Date.now() + 30_000, parameters };
+    return parameters;
+  } catch {
+    matchingModelCache = { expiresAt: Date.now() + 30_000, parameters: null };
+    return null;
+  }
+}
+
 export interface UserPreferences {
   uid: string;
   ageRange: { min: number; max: number };
@@ -82,7 +139,7 @@ export interface UserPreferences {
 export interface SwipeFeedback {
   uid: string;
   targetUid: string;
-  action: "like" | "pass" | "superlike";
+  action: "like" | "pass" | "super_like" | "superlike";
   timestamp: string;
   matchResult?: "matched" | "unmatched" | "pending";
   conversationStarted?: boolean;
@@ -117,25 +174,27 @@ export async function generateUserEmbedding(uid: string): Promise<UserEmbedding 
     db.prepare("SELECT interest FROM user_interests WHERE uid = ?").bind(uid).all<{ interest: string }>(),
     db.prepare("SELECT question_id, answer FROM profile_prompt_answers WHERE uid = ?").bind(uid).all<{ question_id: string; answer: string }>(),
     db.prepare(`
-      SELECT target_uid, action, created_at 
-      FROM swipes 
-      WHERE uid = ? AND created_at > datetime('now', '-90 days')
+      SELECT target_uid, action, created_at
+      FROM swipes
+      WHERE swiper_uid = ? AND datetime(created_at) > datetime('now', '-90 days')
       ORDER BY created_at DESC LIMIT 500
     `).bind(uid).all<{ target_uid: string; action: string; created_at: string }>(),
     db.prepare(`
-      SELECT m.matched_uid, m.created_at,
+      SELECT other.uid AS matched_uid, m.created_at,
              (SELECT COUNT(*) FROM messages WHERE match_id = m.id) as msg_count
-      FROM matches m
-      WHERE m.uid = ? OR m.matched_uid = ?
+      FROM match_participants mine
+      JOIN match_participants other ON other.match_id = mine.match_id AND other.uid != mine.uid
+      JOIN matches m ON m.id = mine.match_id
+      WHERE mine.uid = ?
       ORDER BY m.created_at DESC LIMIT 100
-    `).bind(uid, uid).all<{ matched_uid: string; created_at: string; msg_count: number }>(),
+    `).bind(uid).all<{ matched_uid: string; created_at: string; msg_count: number }>(),
     db.prepare(`
       SELECT m.match_id, COUNT(*) as count, AVG(LENGTH(content)) as avg_length
       FROM messages m
-      JOIN matches ma ON m.match_id = ma.id
-      WHERE (ma.uid = ? OR ma.matched_uid = ?) AND m.sender_uid = ?
+      JOIN match_participants participant ON participant.match_id = m.match_id
+      WHERE participant.uid = ? AND m.sender_uid = ?
       GROUP BY m.match_id
-    `).bind(uid, uid, uid).all<{ match_id: string; count: number; avg_length: number }>()
+    `).bind(uid, uid).all<{ match_id: string; count: number; avg_length: number }>()
   ]);
   
   // Create feature vector (128 dimensions)
@@ -147,7 +206,7 @@ export async function generateUserEmbedding(uid: string): Promise<UserEmbedding 
     embedding,
     version: 1,
     updatedAt: nowIso(),
-    modelVersion: "v2.0.0"
+    modelVersion: MATCHING_EMBEDDING_MODEL_VERSION
   };
   
   // Store embedding
@@ -358,11 +417,11 @@ function analyzeBehavior(
   const behavior = new Array(24).fill(0);
   
   if (swipes.length > 0) {
-    const likes = swipes.filter(s => s.action === "like" || s.action === "superlike").length;
+    const likes = swipes.filter(s => s.action === "like" || s.action === "super_like" || s.action === "superlike").length;
     const passes = swipes.filter(s => s.action === "pass").length;
     behavior[0] = likes / swipes.length;                    // Like rate
     behavior[1] = passes / swipes.length;                   // Pass rate
-    behavior[2] = swipes.filter(s => s.action === "superlike").length / swipes.length; // Superlike rate
+    behavior[2] = swipes.filter(s => s.action === "super_like" || s.action === "superlike").length / swipes.length; // Superlike rate
     
     // Time patterns
     const hours = swipes.map(s => new Date(s.created_at).getHours());
@@ -515,7 +574,7 @@ export async function calculateCompatibility(uidA: string, uidB: string): Promis
   if (!embA || !embB) return null;
   
   // Cosine similarity of embeddings
-  const embeddingSimilarity = cosineSimilarity(embA.embedding, embB.embedding);
+  const embeddingSimilarity = profileEmbeddingSimilarity(embA.embedding, embB.embedding);
   
   // Get explicit profile data for factor analysis
   const [profileA, profileB, prefsA, prefsB] = await Promise.all([
@@ -543,7 +602,7 @@ export async function calculateCompatibility(uidA: string, uidB: string): Promis
     personality: 0.02
   };
   
-  const compatibilityScore = Math.round(
+  let compatibilityScore = Math.round(
     embeddingSimilarity * 100 * weights.embedding +
     factors.communicationStyle * weights.communication +
     factors.conflictResolution * weights.conflict +
@@ -554,6 +613,16 @@ export async function calculateCompatibility(uidA: string, uidB: string): Promis
     factors.interestOverlap * weights.interests +
     factors.personalityMatch * weights.personality
   );
+
+  // Use the latest evaluated model when one exists; the deterministic
+  // compatibility formula remains the cold-start fallback before training.
+  const rankingFeatures = computeRankingFeatures(uidA, uidB, factors, embeddingSimilarity);
+  const modelParameters = await getMatchingModelParameters();
+  if (modelParameters) {
+    const logit = modelParameters.bias + Object.entries(modelParameters.weights)
+      .reduce((sum, [feature, weight]) => sum + (rankingFeatures[feature] || 0) * weight, 0);
+    compatibilityScore = Math.round(sigmoid(logit) * 100);
+  }
   
   // Confidence based on data completeness
   const confidence = calculateConfidence(profileA, profileB, embA, embB);
@@ -574,9 +643,6 @@ export async function calculateCompatibility(uidA: string, uidB: string): Promis
   // Deal breakers
   const dealBreakers = checkDealBreakers(profileA, profileB, prefsA, prefsB);
   
-  // Ranking features for ML model
-  const rankingFeatures = computeRankingFeatures(uidA, uidB, factors, embeddingSimilarity);
-  
   return {
     targetUid: uidB,
     compatibilityScore: Math.max(0, Math.min(100, compatibilityScore)),
@@ -596,8 +662,8 @@ async function getOrGenerateEmbedding(uid: string): Promise<UserEmbedding | null
   const db = getDB();
   
   const existing = await db.prepare(`
-    SELECT * FROM user_embeddings WHERE uid = ? AND model_version = 'v2.0.0'
-  `).bind(uid).first<{ embedding: string; version: number; updated_at: string; model_version: string }>();
+    SELECT * FROM user_embeddings WHERE uid = ? AND model_version = ?
+  `).bind(uid, MATCHING_EMBEDDING_MODEL_VERSION).first<{ embedding: string; version: number; updated_at: string; model_version: string }>();
   
   if (existing) {
     return {
@@ -625,6 +691,18 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return (normA > 0 && normB > 0) ? dotProduct / (Math.sqrt(normA) * Math.sqrt(normB)) : 0;
 }
 
+function profileEmbeddingSimilarity(a: number[], b: number[]): number {
+  // Behavioral (64-87), communication (104-111), and activity (120-127)
+  // dimensions contain post-interaction data. Keep recommendation scoring and
+  // retrospective evaluation on profile features that can exist at swipe time.
+  const stableIndices = [
+    ...Array.from({ length: 64 }, (_, index) => index),
+    ...Array.from({ length: 16 }, (_, index) => index + 88),
+    ...Array.from({ length: 8 }, (_, index) => index + 112),
+  ];
+  return cosineSimilarity(stableIndices.map((index) => a[index] || 0), stableIndices.map((index) => b[index] || 0));
+}
+
 function calculateDetailedFactors(
   profileA: Record<string, unknown>,
   profileB: Record<string, unknown>,
@@ -633,22 +711,24 @@ function calculateDetailedFactors(
   embA: UserEmbedding,
   embB: UserEmbedding
 ): CompatibilityFactors {
-  // Communication style from embeddings (dimensions 88-111)
-  const commA = embA.embedding.slice(88, 112);
-  const commB = embB.embedding.slice(88, 112);
+  // The 128-vector layout is demographics/location 0-11, personality 12-43,
+  // interests 44-63, behavior 64-87, goals 88-103, communication 104-111,
+  // lifestyle 112-119, and activity 120-127.
+  const commA = embA.embedding.slice(104, 112);
+  const commB = embB.embedding.slice(104, 112);
   const communicationStyle = Math.round(cosineSimilarity(commA, commB) * 100);
   
   // Conflict resolution from personality traits
-  const personalityA = embA.embedding.slice(8, 44);
-  const personalityB = embB.embedding.slice(8, 44);
+  const personalityA = embA.embedding.slice(12, 44);
+  const personalityB = embB.embedding.slice(12, 44);
   const conflictResolution = Math.round(cosineSimilarity(
     personalityA.slice(2, 4), // Conscientiousness + Emotional stability
     personalityB.slice(2, 4)
   ) * 100);
   
-  // Values alignment from goals (dimensions 64-103)
-  const goalsA = embA.embedding.slice(64, 104);
-  const goalsB = embB.embedding.slice(64, 104);
+  // Values and relationship goals (dimensions 88-103)
+  const goalsA = embA.embedding.slice(88, 104);
+  const goalsB = embB.embedding.slice(88, 104);
   const valuesAlignment = Math.round(cosineSimilarity(goalsA, goalsB) * 100);
   
   // Growth mindset from personality
@@ -922,8 +1002,17 @@ export async function getMatchRecommendations(
     WHERE p.uid != ? 
     AND u.banned = 0
     AND p.incognito = 0
-    AND p.uid NOT IN (SELECT matched_uid FROM matches WHERE uid = ?)
-    AND p.uid NOT IN (SELECT target_uid FROM swipes WHERE uid = ? AND action = 'pass' AND created_at > datetime('now', '-30 days'))
+    AND NOT EXISTS (
+      SELECT 1
+      FROM match_participants mine
+      JOIN match_participants candidate ON candidate.match_id = mine.match_id
+      WHERE mine.uid = ? AND candidate.uid = p.uid
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM swipes s
+      WHERE s.swiper_uid = ? AND s.target_uid = p.uid
+        AND s.action = 'pass' AND datetime(s.created_at) > datetime('now', '-30 days')
+    )
   `;
   
   const params: unknown[] = [uid, uid, uid];
@@ -966,6 +1055,33 @@ export async function getMatchRecommendations(
   return recommendations.slice(0, limit);
 }
 
+async function recordRecommendationImpressions(uid: string, recommendations: MatchRecommendation[]): Promise<void> {
+  if (!recommendations.length) return;
+  const db = getDB();
+  const retention = await checkRateLimit(db, "ai-recommendation-retention", 1, 24 * 60 * 60_000);
+  if (retention.allowed) {
+    await db.prepare(`
+      DELETE FROM match_recommendations
+      WHERE (action IS NOT NULL AND datetime(acted_at) < datetime('now', '-180 days'))
+         OR (action IS NULL AND datetime(created_at) < datetime('now', '-30 days'))
+    `).run().catch((error) => console.error("[ai-matching] Impression retention cleanup failed", error));
+  }
+  const shownAt = nowIso();
+  await db.batch(recommendations.map((recommendation) => db.prepare(`
+    INSERT INTO match_recommendations
+      (id, uid, recommended_uid, score, factors, match_type, shown_at, created_at)
+    VALUES (?, ?, ?, ?, ?, 'recommended', ?, ?)
+  `).bind(
+    randomUUID(),
+    uid,
+    recommendation.targetUid,
+    Math.max(0, Math.min(100, Math.round(recommendation.compatibilityScore))),
+    JSON.stringify(recommendation.rankingFeatures),
+    shownAt,
+    shownAt,
+  )));
+}
+
 /**
  * Batch compute compatibility for multiple pairs (for ML training)
  */
@@ -996,64 +1112,148 @@ export async function batchComputeCompatibility(pairs: { uidA: string; uidB: str
  */
 export async function trainMatchingModel(): Promise<MatchingModelMetrics> {
   const db = getDB();
-  
-  // Get training data: swipes with outcomes
+
+  // Train from acted recommendation impressions so each row contains the
+  // exact feature snapshot the model served before the swipe. Only include
+  // actions and match outcomes that had a full seven-day window to mature.
   const trainingData = await db.prepare(`
-    SELECT 
-      s.uid as uid_a,
-      s.target_uid as uid_b,
-      s.action,
-      CASE WHEN m.id IS NOT NULL THEN 1 ELSE 0 END as matched,
-      CASE WHEN msg.count > 0 THEN 1 ELSE 0 END as conversation_started,
-      msg.count as message_count,
-      m.created_at as match_date
-    FROM swipes s
-    LEFT JOIN matches m ON (m.uid = s.uid AND m.matched_uid = s.target_uid) 
-                         OR (m.uid = s.target_uid AND m.matched_uid = s.uid)
-    LEFT JOIN (
-      SELECT match_id, COUNT(*) as count
-      FROM messages
-      GROUP BY match_id
-    ) msg ON m.id = msg.match_id
-    WHERE s.created_at > datetime('now', '-180 days')
-    AND s.action IN ('like', 'superlike', 'pass')
-    LIMIT 100000
+    SELECT
+      recommendation.uid AS uid_a,
+      recommendation.recommended_uid AS uid_b,
+      recommendation.action,
+      recommendation.acted_at,
+      recommendation.factors,
+      CASE WHEN recommendation.action IN ('like', 'super_like') AND EXISTS (
+        SELECT 1
+        FROM match_participants mine
+        JOIN match_participants candidate ON candidate.match_id = mine.match_id AND candidate.uid = recommendation.recommended_uid
+        JOIN matches m ON m.id = mine.match_id
+        WHERE mine.uid = recommendation.uid
+          AND datetime(m.created_at) >= datetime(recommendation.acted_at)
+          AND datetime(m.created_at) <= datetime(recommendation.acted_at, '+7 days')
+      ) THEN 1 ELSE 0 END AS matched
+    FROM match_recommendations recommendation
+    WHERE recommendation.action IN ('like', 'super_like', 'pass')
+      AND recommendation.acted_at IS NOT NULL
+      AND datetime(recommendation.acted_at) <= datetime('now', '-7 days')
+      AND datetime(recommendation.shown_at) >= datetime('now', '-180 days')
+      AND datetime(recommendation.shown_at) <= datetime('now', '-7 days')
+    ORDER BY datetime(recommendation.acted_at) DESC
+    LIMIT 10000
   `).all<{
-    uid_a: string; uid_b: string; action: string;
-    matched: number; conversation_started: number; message_count: number; match_date: string | null
+    uid_a: string;
+    uid_b: string;
+    action: string;
+    acted_at: string;
+    factors: string;
+    matched: number;
   }>();
-  
-  // In production, this would train a proper ML model
-  // For now, we simulate training metrics
-  const metrics: MatchingModelMetrics = {
-    modelVersion: `v2.0.${Date.now()}`,
-    accuracy: 0.82,
-    precision: 0.78,
-    recall: 0.75,
-    f1Score: 0.76,
-    auc: 0.85,
-    trainingSamples: trainingData.results?.length || 0,
-    lastTrained: nowIso(),
-    featureImportance: {
-      embedding_similarity: 0.35,
-      values_alignment: 0.18,
-      communication_style: 0.15,
-      interest_overlap: 0.10,
-      lifestyle_compatibility: 0.08,
-      personality_match: 0.06,
-      growth_mindset: 0.04,
-      supportiveness: 0.03,
-      conflict_resolution: 0.02,
-      attachment_style: 0.01
+
+  const seenPairs = new Set<string>();
+  const samples: { createdAt: string; label: number; features: number[] }[] = [];
+  for (const row of trainingData.results || []) {
+    try {
+      const pairKey = `${row.uid_a}:${row.uid_b}`;
+      if (seenPairs.has(pairKey)) continue;
+      const storedFeatures = JSON.parse(row.factors) as Record<string, unknown>;
+      const features = MATCHING_MODEL_FEATURES.map((name) => Number(storedFeatures[name]));
+      if (features.some((value) => !Number.isFinite(value))) continue;
+      seenPairs.add(pairKey);
+      samples.push({
+        createdAt: row.acted_at,
+        label: Number(row.matched) === 1 ? 1 : 0,
+        features,
+      });
+    } catch {
+      continue;
     }
+  }
+  samples.reverse();
+
+  const splitIndex = Math.floor(samples.length * 0.8);
+  const trainingSamples = samples.slice(0, splitIndex);
+  const evaluationSamples = samples.slice(splitIndex);
+  const classCounts = (rows: typeof samples) => ({
+    positive: rows.reduce((count, sample) => count + sample.label, 0),
+    negative: rows.reduce((count, sample) => count + (1 - sample.label), 0),
+  });
+  const trainingClasses = classCounts(trainingSamples);
+  const evaluationClasses = classCounts(evaluationSamples);
+  if (trainingSamples.length < 40 || evaluationSamples.length < 10 ||
+      trainingClasses.positive === 0 || trainingClasses.negative === 0 ||
+      evaluationClasses.positive === 0 || evaluationClasses.negative === 0) {
+    throw new Error("Matching model training needs at least 50 mature swipe outcomes with positive and negative examples in both the training and holdout sets.");
+  }
+
+  let bias = Math.log((trainingClasses.positive + 1) / (trainingClasses.negative + 1));
+  const weights = MATCHING_MODEL_FEATURES.map(() => 0);
+  const learningRate = 0.15;
+  const regularization = 0.02;
+  for (let iteration = 0; iteration < 250; iteration++) {
+    let biasGradient = 0;
+    const weightGradients = weights.map((weight) => regularization * weight);
+    for (const sample of trainingSamples) {
+      const probability = sigmoid(bias + sample.features.reduce((sum, value, index) => sum + value * weights[index], 0));
+      const error = probability - sample.label;
+      biasGradient += error;
+      for (let index = 0; index < weights.length; index++) weightGradients[index] += error * sample.features[index];
+    }
+    bias -= learningRate * biasGradient / trainingSamples.length;
+    for (let index = 0; index < weights.length; index++) {
+      weights[index] -= learningRate * weightGradients[index] / trainingSamples.length;
+    }
+  }
+
+  const predictions = evaluationSamples.map((sample) => ({
+    label: sample.label,
+    probability: sigmoid(bias + sample.features.reduce((sum, value, index) => sum + value * weights[index], 0)),
+  }));
+  const truePositive = predictions.filter((sample) => sample.label === 1 && sample.probability >= 0.5).length;
+  const trueNegative = predictions.filter((sample) => sample.label === 0 && sample.probability < 0.5).length;
+  const falsePositive = predictions.filter((sample) => sample.label === 0 && sample.probability >= 0.5).length;
+  const falseNegative = predictions.filter((sample) => sample.label === 1 && sample.probability < 0.5).length;
+  const precision = truePositive / (truePositive + falsePositive || 1);
+  const recall = truePositive / (truePositive + falseNegative || 1);
+  const f1Score = precision + recall ? 2 * precision * recall / (precision + recall) : 0;
+  const ranked = [...predictions].sort((a, b) => a.probability - b.probability);
+  let positiveRankSum = 0;
+  for (let start = 0; start < ranked.length;) {
+    let end = start + 1;
+    while (end < ranked.length && ranked[end].probability === ranked[start].probability) end++;
+    const averageRank = ((start + 1) + end) / 2;
+    for (let index = start; index < end; index++) if (ranked[index].label === 1) positiveRankSum += averageRank;
+    start = end;
+  }
+  const auc = (positiveRankSum - evaluationClasses.positive * (evaluationClasses.positive + 1) / 2) /
+    (evaluationClasses.positive * evaluationClasses.negative);
+  const modelVersion = `v3.0.${Date.now()}`;
+  const featureImportance = Object.fromEntries(MATCHING_MODEL_FEATURES.map((name, index) => [name, Math.abs(weights[index])]));
+  const importanceTotal = Object.values(featureImportance).reduce((sum, value) => sum + value, 0);
+  if (importanceTotal > 0) {
+    for (const name of MATCHING_MODEL_FEATURES) featureImportance[name] /= importanceTotal;
+  }
+  const modelParameters = {
+    bias,
+    weights: Object.fromEntries(MATCHING_MODEL_FEATURES.map((name, index) => [name, weights[index]])),
   };
-  
-  // Store model metrics
+  const metrics: MatchingModelMetrics = {
+    modelVersion,
+    accuracy: (truePositive + trueNegative) / predictions.length,
+    precision,
+    recall,
+    f1Score,
+    auc,
+    trainingSamples: trainingSamples.length,
+    lastTrained: nowIso(),
+    featureImportance,
+  };
+
   await db.prepare(`
-    INSERT INTO matching_model_metrics (model_version, accuracy, precision, recall, f1_score, auc, 
-                                        training_samples, trained_at, feature_importance)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO matching_model_metrics (id, model_version, accuracy, precision, recall, f1_score, auc,
+                                        training_samples, trained_at, feature_importance, model_parameters)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
+    randomUUID(),
     metrics.modelVersion,
     metrics.accuracy,
     metrics.precision,
@@ -1062,23 +1262,14 @@ export async function trainMatchingModel(): Promise<MatchingModelMetrics> {
     metrics.auc,
     metrics.trainingSamples,
     metrics.lastTrained,
-    JSON.stringify(metrics.featureImportance)
+    JSON.stringify(metrics.featureImportance),
+    JSON.stringify(modelParameters)
   ).run();
-  
-  // Update embeddings for active users
-  const activeUsers = await db.prepare(`
-    SELECT DISTINCT uid FROM (
-      SELECT uid FROM swipes WHERE created_at > datetime('now', '-30 days')
-      UNION
-      SELECT uid FROM matches WHERE created_at > datetime('now', '-30 days')
-      UNION
-      SELECT sender_uid FROM messages WHERE created_at > datetime('now', '-30 days')
-    )
-  `).all<{ uid: string }>();
-  
-  for (const user of activeUsers.results || []) {
-    await generateUserEmbedding(user.uid);
-  }
+
+  matchingModelCache = {
+    expiresAt: Date.now() + 30_000,
+    parameters: { bias, weights: modelParameters.weights, modelVersion },
+  };
   
   return metrics;
 }
@@ -1091,6 +1282,7 @@ export async function getModelMetrics(): Promise<MatchingModelMetrics | null> {
   
   const row = await db.prepare(`
     SELECT * FROM matching_model_metrics 
+    WHERE model_version LIKE 'v3.0.%' AND model_parameters != '{}'
     ORDER BY trained_at DESC LIMIT 1
   `).first<{
     model_version: string; accuracy: number; precision: number; recall: number;
@@ -1212,6 +1404,8 @@ export function registerAIMatchingEngineRoutes(app: {
   app.get("/api/ai/matches/recommendations", async (c) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
+    const limitCheck = await checkRateLimit(getDB(), `ai-recommendations:${auth.uid}`, 60, 60_000);
+    if (!limitCheck.allowed) return err("Too many recommendation requests. Try again shortly.", 429);
     
     const limit = Math.min(50, Math.max(1, parseInt(c.req.query("limit") || "20")));
     const offset = Math.max(0, parseInt(c.req.query("offset") || "0"));
@@ -1219,6 +1413,10 @@ export function registerAIMatchingEngineRoutes(app: {
     
     const recommendations = await getMatchRecommendations(auth.uid, limit, offset, {
       minCompatibility: minCompat
+    });
+
+    await recordRecommendationImpressions(auth.uid, recommendations).catch((error) => {
+      console.error("[ai-matching] Recommendation impression write failed", error);
     });
     
     return json({ recommendations });
@@ -1256,6 +1454,31 @@ export function registerAIMatchingEngineRoutes(app: {
     return json({ preferences: prefs });
   });
   
+  // Check embedding freshness status
+  app.get("/api/ai/embeddings/status", async (c) => {
+    const auth = c.get("user");
+    if (!auth) return err("Unauthorized", 401);
+
+    const maxAgeHoursRaw = Number(c.req.query("maxAgeHours") || 24);
+    const maxAgeHours = Number.isFinite(maxAgeHoursRaw) ? Math.max(1, Math.min(720, maxAgeHoursRaw)) : 24;
+    const row = await getDB()
+      .prepare("SELECT version, model_version, updated_at FROM user_embeddings WHERE uid = ?")
+      .bind(auth.uid)
+      .first<{ version: number; model_version: string; updated_at: string }>();
+    if (!row?.updated_at) {
+      return json({ needsRefresh: true, ageHours: null, version: null, modelVersion: null, updatedAt: null });
+    }
+    const ageMs = Date.now() - Date.parse(row.updated_at);
+    const ageHours = Number.isFinite(ageMs) && ageMs >= 0 ? Math.round((ageMs / 3_600_000) * 100) / 100 : maxAgeHours + 1;
+    return json({
+      needsRefresh: ageHours >= maxAgeHours,
+      ageHours,
+      version: Number(row.version ?? 1),
+      modelVersion: String(row.model_version || ""),
+      updatedAt: String(row.updated_at),
+    });
+  });
+
   // Trigger embedding regeneration
   app.post("/api/ai/embeddings/refresh", async (c) => {
     const auth = c.get("user");
@@ -1284,9 +1507,18 @@ export function registerAIMatchingEngineRoutes(app: {
     if (!auth) return err("Unauthorized", 401);
     
     if (!(await isAdminUser(auth.uid))) return err("Forbidden", 403);
+    const rateLimit = await checkRateLimit(getDB(), `ai-matching-training:${auth.uid}`, 1, 60 * 60_000);
+    if (!rateLimit.allowed) return err("Model training is limited to one run per hour.", 429);
 
-    const metrics = await trainMatchingModel();
-    return json({ metrics, message: "Model retraining completed" });
+    try {
+      const metrics = await trainMatchingModel();
+      return json({ metrics, message: "Model training and holdout evaluation completed" });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Matching model training failed";
+      if (reason.startsWith("Matching model training needs")) return err(reason, 422);
+      console.error("[ai-matching] Model training failed", error);
+      return err("Matching model training failed", 500);
+    }
   });
   
   // Record swipe feedback for ML training

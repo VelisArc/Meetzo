@@ -157,7 +157,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "محفوظ"
   },
   "discover": {
     "finding": "آپ کے قریب لوگوں کو تلاش کیا جا رہا ہے...",
@@ -385,6 +386,12 @@
     "visibility_private": "نجی",
     "visibility_hidden": "پوشیدہ",
     "visibility_invite_only": "صرف دعوت",
+    "messageSearchPlaceholder": "پیغامات تلاش کریں",
+    "searchMessages": "تلاش",
+    "pinnedMessages": "پن کیے گئے",
+    "allMessages": "تمام پیغامات",
+    "noSearchResults": "کوئی مماثل پیغام نہیں ملا۔",
+    "noPinnedMessages": "کوئی پن کیا ہوا پیغام نہیں ہے۔",
     "removeAttachment": "منسلکہ ہٹائیں"
   },
   "chat": {
@@ -1967,7 +1974,25 @@
     "rewardsHub": "انعامات",
     "coupleSpace": "مشترکہ جگہ",
     "coupleSpaceDesc": "مشترکہ یادوں، سنگِ میل اور منصوبوں کے لیے نجی جگہ۔",
-    "privacyCenterDesc": "دریافت، مقام، پیغام برقرار رکھنا اور آلات"
+    "privacyCenterDesc": "دریافت، مقام، پیغام برقرار رکھنا اور آلات",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "مقررہ وقت کے لیے نئے پروفائلز دیکھنا روکیں۔ موجودہ میچز اور چیٹس دستیاب رہیں گے۔",
+    "datingPauseLoading": "وقفے کی حالت دیکھی جا رہی ہے…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "وقفہ شروع اور ختم ہونے پر میرے میچز کو بتائیں۔",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "وقفہ {date} کو ختم ہوگا۔ باقی دن: {days}۔",
+    "datingPauseMaxLength": "یہ وقفہ 90 دن کی زیادہ سے زیادہ حد تک پہنچ گیا ہے۔",
+    "datingPauseLoadFailed": "وقفے کی حالت لوڈ نہیں ہو سکی۔",
+    "datingPauseStartFailed": "وقفہ شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+    "datingPauseExtendFailed": "وقفہ بڑھایا نہیں جا سکا۔ دوبارہ کوشش کریں۔",
+    "datingPauseResumeFailed": "تلاش دوبارہ شروع نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "کچھ غلط ہو گیا",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "ابھی تک کوئی باضابطہ ڈیٹا درخواست جمع نہیں کرائی گئی۔",
     "dsarDeadline": "جواب کی آخری تاریخ {date}",
     "consentHeading": "رضامندی اور آڈٹ کی تاریخ",
-    "consentEmpty": "ابھی تک رضامندی میں کوئی تبدیلی ریکارڈ نہیں ہوئی۔"
+    "consentEmpty": "ابھی تک رضامندی میں کوئی تبدیلی ریکارڈ نہیں ہوئی۔",
+    "securityHeading": "اکاؤنٹ کی سیکیورٹی سرگرمیاں",
+    "securityEmpty": "اکاؤنٹ کی حالیہ کوئی سیکیورٹی سرگرمی دستیاب نہیں ہے۔",
+    "securityLoadFailed": "اکاؤنٹ کی سیکیورٹی سرگرمیاں لوڈ نہیں ہو سکیں۔"
   },
   "profileCoach": {
     "loadingProfile": "آپ کا پروفائل اب بھی لوڈ ہو رہا ہے۔ ایک لمحے میں اس صفحہ کو دوبارہ کھولیں۔",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "رسائی کی درخواست اپ ڈیٹ نہیں ہو سکی۔",
       "requestSent": "آپ کی درخواست البم مالک کو بھیج دی گئی۔"
     },
+    "couples": {
+      "consentNote": "کسی موجودہ میچ کو دعوت بھیجیں۔ رشتہ صرف اس کی منظوری کے بعد فعال ہوگا۔ دونوں میں سے کوئی بھی انکار یا منسوخ کر سکتا ہے۔",
+      "selectMatch": "موجودہ میچ منتخب کریں",
+      "send": "دعوت بھیجیں",
+      "active": "فعال رشتے",
+      "invitations": "دعوتیں",
+      "accept": "قبول کریں",
+      "decline": "مسترد کریں",
+      "cancel": "دعوت منسوخ کریں",
+      "none": "رشتے کی کوئی دعوت نہیں۔",
+      "sent": "دعوت بھیج دی گئی۔ رشتہ فعال کرنے کے لیے دوسرے شخص کو قبول کرنا ہوگا۔",
+      "accepted": "دعوت قبول ہوئی۔ رشتہ اب فعال ہے۔",
+      "declined": "دعوت مسترد ہوئی۔",
+      "cancelled": "دعوت منسوخ ہوئی۔",
+      "noMatches": "دعوت کے لیے کوئی موجودہ میچ دستیاب نہیں۔",
+      "loadFailed": "رشتے اور دعوتیں لوڈ نہیں ہو سکیں۔",
+      "actionFailed": "دعوت کی کارروائی ناکام ہوئی۔",
+      "incoming": "موصول",
+      "outgoing": "بھیجی گئی",
+      "pending": "زیر التوا",
+      "acceptedStatus": "قبول شدہ",
+      "declinedStatus": "مسترد",
+      "cancelledStatus": "منسوخ",
+      "matchedMember": "میچ ہونے والا رکن",
+      "title": "جوڑے کی جگہ"
+    },
+    "health": {
+      "assessmentSaved": "رشتے کا جائزہ محفوظ ہو گیا۔",
+      "goalCreated": "مشترکہ ہدف بنا دیا گیا۔",
+      "historyTitle": "جائزوں کی تاریخ",
+      "noAssessments": "ابھی کوئی جائزہ نہیں۔",
+      "goalsTitle": "مشترکہ اہداف",
+      "goalsSharedNote": "اہداف دونوں ساتھیوں کے ساتھ مشترک ہوتے ہیں۔",
+      "category": "زمرہ",
+      "categories": {
+        "finances": "مالی امور"
+      },
+      "goalTitle": "ہدف",
+      "goalDescription": "ہدف کی تفصیل",
+      "noGoals": "ابھی کوئی مشترکہ ہدف نہیں۔",
+      "goalProgress": "ہدف کی پیش رفت: {progress}%",
+      "dimensions": {
+        "communication": "بات چیت",
+        "trust": "اعتماد",
+        "intimacy": "قربت",
+        "conflictResolution": "اختلافات کا حل",
+        "sharedValues": "مشترکہ اقدار",
+        "support": "مدد",
+        "fun": "خوشی",
+        "growth": "ترقی"
+      },
+      "statuses": {
+        "active": "فعال",
+        "completed": "مکمل",
+        "paused": "رکا ہوا",
+        "abandoned": "ترک شدہ"
+      },
+      "assessmentTitle": "اپنے رشتے کا جائزہ لیں",
+      "notes": "نوٹس",
+      "notesPlaceholder": "رشتے کے بارے میں اپنے احساسات بتائیں",
+      "saveAssessment": "جائزہ محفوظ کریں",
+      "targetDate": "ہدف کی تاریخ",
+      "createGoal": "مشترکہ ہدف شامل کریں"
+    },
     "title": "پروفائل کی گہرائی",
     "subtitle": "سوالات کے جواب دیں، اپنے میچز کے لیے نجی البم رکھیں، اور جب نمایاں ہونا چاہیں تو سپاٹ لائٹ چلائیں۔",
     "signIn": "دیکھنے کے لیے سائن ان کریں۔",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "سوالات",
       "albums": "نجی البم",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "جوڑے"
     },
     "spotlight": {
       "balance": "دستیاب سکے: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "غذا",
       "exercise": "ورزش",
       "mindfulness": "ذہنی آگاہی"
-    }
+    },
+    "healthScoreTitle": "رشتے کی صحت",
+    "scoreLabel": "اسکور: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

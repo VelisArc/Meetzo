@@ -157,7 +157,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "సేవ్ అయింది"
   },
   "discover": {
     "finding": "మీ దగ్గర ఉన్న వ్యక్తులను కనుగొంటోంది...",
@@ -385,6 +386,12 @@
     "visibility_private": "ప్రైవేట్",
     "visibility_hidden": "దాచిన",
     "visibility_invite_only": "ఆహ్వానం మాత్రమే",
+    "messageSearchPlaceholder": "సందేశాలను శోధించండి",
+    "searchMessages": "శోధించండి",
+    "pinnedMessages": "పిన్ చేసినవి",
+    "allMessages": "అన్ని సందేశాలు",
+    "noSearchResults": "సరిపోలే సందేశాలు కనబడలేదు.",
+    "noPinnedMessages": "పిన్ చేసిన సందేశాలు లేవు.",
     "removeAttachment": "జోడింపును తీసివేయండి"
   },
   "chat": {
@@ -1967,7 +1974,25 @@
     "rewardsHub": "బహుమతులు",
     "coupleSpace": "షేర్ చేసిన స్థలం",
     "coupleSpaceDesc": "పంచుకున్న జ్ఞాపకాలు, మైలురాళ్లు, ప్రణాళికల కోసం ప్రైవేట్ స్థలం.",
-    "privacyCenterDesc": "ఆవిష్కరణ, స్థానం, సందేశ నిలుపుదల మరియు పరికరాలు"
+    "privacyCenterDesc": "ఆవిష్కరణ, స్థానం, సందేశ నిలుపుదల మరియు పరికరాలు",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "కొంతకాలం కొత్త ప్రొఫైళ్లను చూడటం ఆపండి. ఇప్పటికే ఉన్న మ్యాచ్‌లు, చాట్‌లు అందుబాటులో ఉంటాయి.",
+    "datingPauseLoading": "విరామ స్థితిని తనిఖీ చేస్తోంది…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "విరామం మొదలైనప్పుడు, ముగిసినప్పుడు నా మ్యాచ్‌లకు తెలియజేయండి.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "విరామం {date}న ముగుస్తుంది. మిగిలిన రోజులు: {days}.",
+    "datingPauseMaxLength": "ఈ విరామం 90 రోజుల గరిష్ఠ పరిమితికి చేరుకుంది.",
+    "datingPauseLoadFailed": "విరామ స్థితిని లోడ్ చేయలేకపోయాం.",
+    "datingPauseStartFailed": "విరామాన్ని ప్రారంభించలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
+    "datingPauseExtendFailed": "విరామాన్ని పొడిగించలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
+    "datingPauseResumeFailed": "ప్రొఫైల్‌ల అన్వేషణను తిరిగి ప్రారంభించలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "ఏదో తప్పు జరిగింది",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "ఇంకా అధికారిక డేటా అభ్యర్థనలు సమర్పించబడలేదు.",
     "dsarDeadline": "ప్రతిస్పందన గడువు {date}",
     "consentHeading": "సమ్మతి & ఆడిట్ చరిత్ర",
-    "consentEmpty": "సమ్మతి మార్పులు ఇంకా నమోదు కాలేదు."
+    "consentEmpty": "సమ్మతి మార్పులు ఇంకా నమోదు కాలేదు.",
+    "securityHeading": "ఖాతా భద్రతా కార్యకలాపాలు",
+    "securityEmpty": "ఖాతాకు సంబంధించిన ఇటీవలి భద్రతా ఘటనలు లేవు.",
+    "securityLoadFailed": "ఖాతా భద్రతా కార్యకలాపాలను లోడ్ చేయలేకపోయాము."
   },
   "profileCoach": {
     "loadingProfile": "మీ ప్రొఫైల్ ఇప్పటికీ లోడ్ అవుతోంది. ఒక క్షణంలో ఈ పేజీని మళ్లీ తెరవండి.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "యాక్సెస్ అభ్యర్థన అప్‌డేట్ చేయబడలేదు.",
       "requestSent": "మీ అభ్యర్థన ఆల్బమ్ యజమానికి పంపబడింది."
     },
+    "couples": {
+      "consentNote": "ప్రస్తుత మ్యాచ్‌కు ఆహ్వానం పంపండి. వారు అంగీకరించిన తర్వాతే సంబంధం ప్రారంభమవుతుంది. ఇద్దరిలో ఎవరైనా తిరస్కరించవచ్చు లేదా రద్దు చేయవచ్చు.",
+      "selectMatch": "ప్రస్తుత మ్యాచ్‌ను ఎంచుకోండి",
+      "send": "ఆహ్వానం పంపండి",
+      "active": "సక్రియ సంబంధాలు",
+      "invitations": "ఆహ్వానాలు",
+      "accept": "అంగీకరించండి",
+      "decline": "తిరస్కరించండి",
+      "cancel": "ఆహ్వానాన్ని రద్దు చేయండి",
+      "none": "సంబంధ ఆహ్వానాలు లేవు.",
+      "sent": "ఆహ్వానం పంపబడింది. సంబంధాన్ని ప్రారంభించడానికి అవతలి వ్యక్తి అంగీకరించాలి.",
+      "accepted": "ఆహ్వానం అంగీకరించబడింది. సంబంధం ఇప్పుడు సక్రియంగా ఉంది.",
+      "declined": "ఆహ్వానం తిరస్కరించబడింది.",
+      "cancelled": "ఆహ్వానం రద్దు చేయబడింది.",
+      "noMatches": "ఆహ్వానించడానికి ప్రస్తుత మ్యాచ్‌లు లేవు.",
+      "loadFailed": "సంబంధాలు, ఆహ్వానాలు లోడ్ కాలేదు.",
+      "actionFailed": "ఆహ్వాన చర్య విఫలమైంది.",
+      "incoming": "అందినవి",
+      "outgoing": "పంపినవి",
+      "pending": "పెండింగ్‌లో",
+      "acceptedStatus": "ఆమోదించబడింది",
+      "declinedStatus": "తిరస్కరించబడింది",
+      "cancelledStatus": "రద్దు చేయబడింది",
+      "matchedMember": "మ్యాచ్ సభ్యుడు",
+      "title": "జంట స్థలం"
+    },
+    "health": {
+      "assessmentSaved": "సంబంధ స్థితి నమోదు సేవ్ అయింది.",
+      "goalCreated": "పంచుకున్న లక్ష్యం సృష్టించబడింది.",
+      "historyTitle": "స్థితి నమోదు చరిత్ర",
+      "noAssessments": "ఇంకా స్థితి నమోదులు లేవు.",
+      "goalsTitle": "పంచుకున్న లక్ష్యాలు",
+      "goalsSharedNote": "లక్ష్యాలు ఇద్దరు భాగస్వాములతో పంచబడతాయి.",
+      "category": "వర్గం",
+      "categories": {
+        "finances": "ఆర్థికాలు"
+      },
+      "goalTitle": "లక్ష్యం",
+      "goalDescription": "లక్ష్య వివరణ",
+      "noGoals": "ఇంకా పంచుకున్న లక్ష్యాలు లేవు.",
+      "goalProgress": "లక్ష్య పురోగతి: {progress}%",
+      "dimensions": {
+        "communication": "సంభాషణ",
+        "trust": "నమ్మకం",
+        "intimacy": "సాన్నిహిత్యం",
+        "conflictResolution": "విభేదాల పరిష్కారం",
+        "sharedValues": "పంచుకున్న విలువలు",
+        "support": "మద్దతు",
+        "fun": "ఆనందం",
+        "growth": "వృద్ధి"
+      },
+      "statuses": {
+        "active": "చురుకుగా ఉంది",
+        "completed": "పూర్తయింది",
+        "paused": "తాత్కాలికంగా నిలిపివేశారు",
+        "abandoned": "వదిలివేశారు"
+      },
+      "assessmentTitle": "మీ సంబంధ స్థితిని కలిసి తెలుసుకోండి",
+      "notes": "గమనికలు",
+      "notesPlaceholder": "సంబంధం గురించి మీ భావాలను పంచుకోండి",
+      "saveAssessment": "స్థితి నమోదును సేవ్ చేయండి",
+      "targetDate": "లక్ష్య తేదీ",
+      "createGoal": "పంచుకున్న లక్ష్యాన్ని జోడించండి"
+    },
     "title": "ప్రొఫైల్ లోతు",
     "subtitle": "ప్రశ్నలకు సమాధానం ఇవ్వండి, మీ మ్యాచ్‌ల కోసం ప్రైవేట్ ఆల్బమ్‌లు ఉంచండి, మీరు కనిపించాలనుకున్నప్పుడు స్పాట్‌లైట్ పని చేయండి.",
     "signIn": "చూడటానికి సైన్ ఇన్ చేయండి.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "ప్రశ్నలు",
       "albums": "ప్రైవేట్ ఆల్బమ్‌లు",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "జంటలు"
     },
     "spotlight": {
       "balance": "అందుబాటులో ఉన్న నాణెలు: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "ఆహారం",
       "exercise": "వ్యాయామం",
       "mindfulness": "మైండ్‌ఫుల్‌నెస్"
-    }
+    },
+    "healthScoreTitle": "సంబంధ ఆరోగ్యం",
+    "scoreLabel": "స్కోర్: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

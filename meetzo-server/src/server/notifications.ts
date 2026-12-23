@@ -713,12 +713,12 @@ async function handlePreferences(c: Ctx): Promise<Response> {
 const AUDIENCE_SQL: Record<string, string> = {
   all: "1=1",
   premium:
-    "p.premium_status='active' AND (p.premium_expires_at IS NULL OR p.premium_expires_at>datetime('now'))",
+    "p.premium_status='active' AND (p.premium_expires_at IS NULL OR datetime(p.premium_expires_at) > datetime('now'))",
   free:
-    "(p.premium_status<>'active' OR (p.premium_expires_at IS NOT NULL AND p.premium_expires_at<=datetime('now')))",
+    "(p.premium_status<>'active' OR (p.premium_expires_at IS NOT NULL AND datetime(p.premium_expires_at) <= datetime('now')))",
   verified: "p.verified='verified'",
-  active_7d: "p.last_seen_at IS NOT NULL AND p.last_seen_at>=datetime('now','-7 days')",
-  inactive_30d: "(p.last_seen_at IS NULL OR p.last_seen_at<datetime('now','-30 days'))",
+  active_7d: "p.last_seen_at IS NOT NULL AND datetime(p.last_seen_at) >= datetime('now','-7 days')",
+  inactive_30d: "(p.last_seen_at IS NULL OR datetime(p.last_seen_at) < datetime('now','-30 days'))",
 };
 
 async function handleBroadcastCreate(c: Ctx): Promise<Response> {

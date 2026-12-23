@@ -246,7 +246,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "บันทึกแล้ว"
   },
   "discover": {
     "finding": "กำลังค้นหาคนใกล้ตัวคุณ...",
@@ -433,6 +434,12 @@
     "visibility_private": "ส่วนตัว",
     "visibility_hidden": "ซ่อน",
     "visibility_invite_only": "เฉพาะคำเชิญ",
+    "messageSearchPlaceholder": "ค้นหาข้อความ",
+    "searchMessages": "ค้นหา",
+    "pinnedMessages": "ปักหมุด",
+    "allMessages": "ข้อความทั้งหมด",
+    "noSearchResults": "ไม่พบข้อความที่ตรงกัน",
+    "noPinnedMessages": "ไม่มีข้อความที่ปักหมุด",
     "removeAttachment": "ลบไฟล์แนบ"
   },
   "matches": {
@@ -2056,7 +2063,25 @@
     "rewardsHub": "รางวัล",
     "coupleSpace": "พื้นที่ร่วมกัน",
     "coupleSpaceDesc": "พื้นที่ส่วนตัวสำหรับความทรงจำ หมุดหมาย และแผนที่ทำร่วมกัน",
-    "privacyCenterDesc": "การค้นพบ ตำแหน่ง การเก็บรักษาข้อความ และอุปกรณ์"
+    "privacyCenterDesc": "การค้นพบ ตำแหน่ง การเก็บรักษาข้อความ และอุปกรณ์",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "หยุดค้นหาโปรไฟล์ใหม่ชั่วคราวตามระยะเวลาที่กำหนด แมตช์และแชตเดิมยังใช้งานได้",
+    "datingPauseLoading": "กำลังตรวจสอบสถานะการพัก…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "แจ้งแมตช์เมื่อเริ่มและสิ้นสุดการพัก",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "การพักสิ้นสุดวันที่ {date} เหลือ {days} วัน",
+    "datingPauseMaxLength": "การพักนี้ถึงขีดจำกัด 90 วันแล้ว",
+    "datingPauseLoadFailed": "โหลดสถานะการพักไม่สำเร็จ",
+    "datingPauseStartFailed": "เริ่มพักไม่สำเร็จ โปรดลองอีกครั้ง",
+    "datingPauseExtendFailed": "ต่อเวลาพักไม่สำเร็จ โปรดลองอีกครั้ง",
+    "datingPauseResumeFailed": "กลับไปค้นหาโปรไฟล์ไม่สำเร็จ โปรดลองอีกครั้ง",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "เกิดข้อผิดพลาด",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "ยังไม่มีคำขอข้อมูลอย่างเป็นทางการ",
     "dsarDeadline": "กำหนดตอบกลับ {date}",
     "consentHeading": "ประวัติความยินยอมและการตรวจสอบ",
-    "consentEmpty": "ยังไม่มีการบันทึกการเปลี่ยนแปลงความยินยอม"
+    "consentEmpty": "ยังไม่มีการบันทึกการเปลี่ยนแปลงความยินยอม",
+    "securityHeading": "กิจกรรมความปลอดภัยของบัญชี",
+    "securityEmpty": "ไม่มีกิจกรรมความปลอดภัยล่าสุดของบัญชี",
+    "securityLoadFailed": "โหลดกิจกรรมความปลอดภัยของบัญชีไม่ได้"
   },
   "profileCoach": {
     "loadingProfile": "โปรไฟล์ของคุณยังคงโหลดอยู่ เปิดหน้านี้อีกครั้งในอีกสักครู่",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "ไม่สามารถอัปเดตคำขอเข้าถึงได้",
       "requestSent": "ส่งคำขอไปยังเจ้าของอัลบั้มแล้ว"
     },
+    "couples": {
+      "consentNote": "ส่งคำเชิญให้คู่แมตช์ปัจจุบัน ความสัมพันธ์จะเริ่มเมื่ออีกฝ่ายยอมรับเท่านั้น ทั้งสองฝ่ายปฏิเสธหรือยกเลิกได้",
+      "selectMatch": "เลือกคู่แมตช์ปัจจุบัน",
+      "send": "ส่งคำเชิญ",
+      "active": "ความสัมพันธ์ที่ใช้งานอยู่",
+      "invitations": "คำเชิญ",
+      "accept": "ยอมรับ",
+      "decline": "ปฏิเสธ",
+      "cancel": "ยกเลิกคำเชิญ",
+      "none": "ไม่มีคำเชิญความสัมพันธ์",
+      "sent": "ส่งคำเชิญแล้ว อีกฝ่ายต้องยอมรับเพื่อเปิดความสัมพันธ์",
+      "accepted": "ยอมรับคำเชิญแล้ว ความสัมพันธ์ใช้งานอยู่",
+      "declined": "ปฏิเสธคำเชิญแล้ว",
+      "cancelled": "ยกเลิกคำเชิญแล้ว",
+      "noMatches": "ไม่มีคู่แมตช์ปัจจุบันให้เชิญ",
+      "loadFailed": "โหลดความสัมพันธ์และคำเชิญไม่ได้",
+      "actionFailed": "ดำเนินการคำเชิญไม่สำเร็จ",
+      "incoming": "ได้รับ",
+      "outgoing": "ส่งแล้ว",
+      "pending": "รอดำเนินการ",
+      "acceptedStatus": "ยอมรับแล้ว",
+      "declinedStatus": "ปฏิเสธแล้ว",
+      "cancelledStatus": "ยกเลิกแล้ว",
+      "matchedMember": "สมาชิกที่จับคู่",
+      "title": "พื้นที่คู่รัก"
+    },
+    "health": {
+      "assessmentSaved": "บันทึกการเช็กอินความสัมพันธ์แล้ว",
+      "goalCreated": "สร้างเป้าหมายร่วมแล้ว",
+      "historyTitle": "ประวัติการเช็กอิน",
+      "noAssessments": "ยังไม่มีการเช็กอิน",
+      "goalsTitle": "เป้าหมายร่วมกัน",
+      "goalsSharedNote": "เป้าหมายจะแชร์กับคู่รักทั้งสองคน",
+      "category": "หมวดหมู่",
+      "categories": {
+        "finances": "การเงิน"
+      },
+      "goalTitle": "เป้าหมาย",
+      "goalDescription": "รายละเอียดเป้าหมาย",
+      "noGoals": "ยังไม่มีเป้าหมายร่วมกัน",
+      "goalProgress": "ความคืบหน้าเป้าหมาย: {progress}%",
+      "dimensions": {
+        "communication": "การสื่อสาร",
+        "trust": "ความไว้วางใจ",
+        "intimacy": "ความใกล้ชิด",
+        "conflictResolution": "การแก้ไขความขัดแย้ง",
+        "sharedValues": "ค่านิยมร่วมกัน",
+        "support": "การสนับสนุน",
+        "fun": "ความสนุก",
+        "growth": "การเติบโต"
+      },
+      "statuses": {
+        "active": "กำลังดำเนินการ",
+        "completed": "เสร็จแล้ว",
+        "paused": "หยุดชั่วคราว",
+        "abandoned": "ยกเลิก"
+      },
+      "assessmentTitle": "พูดคุยทบทวนความสัมพันธ์",
+      "notes": "บันทึก",
+      "notesPlaceholder": "แชร์ความรู้สึกที่มีต่อความสัมพันธ์",
+      "saveAssessment": "บันทึกการเช็กอิน",
+      "targetDate": "วันที่เป้าหมาย",
+      "createGoal": "เพิ่มเป้าหมายร่วม"
+    },
     "title": "ความลึกของโปรไฟล์",
     "subtitle": "ตอบคำถาม เก็บอัลบั้มแบบส่วนตัวสำหรับแมตช์ และเปิด Spotlight เมื่อคุณต้องการให้เห็น",
     "signIn": "เข้าสู่ระบบเพื่อดู",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "คำถาม",
       "albums": "อัลบั้มส่วนตัว",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "คู่รัก"
     },
     "spotlight": {
       "balance": "เหรียญที่มีอยู่: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "อาหาร",
       "exercise": "การออกกำลังกาย",
       "mindfulness": "สติ"
-    }
+    },
+    "healthScoreTitle": "สุขภาพความสัมพันธ์",
+    "scoreLabel": "คะแนน: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

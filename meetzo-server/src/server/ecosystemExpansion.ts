@@ -319,7 +319,7 @@ export async function analyzeMatchingBehavior(uid: string): Promise<AIMatchingSi
       GROUP BY signals.uid
     `).bind(uid).first<Record<string, unknown>>(),
     db.prepare(`
-      SELECT COUNT(*) as total, SUM(CASE WHEN action IN ('like', 'superlike', 'right') THEN 1 ELSE 0 END) as rightSwipes
+      SELECT COUNT(*) as total, SUM(CASE WHEN action IN ('like', 'super_like', 'superlike', 'right') THEN 1 ELSE 0 END) as rightSwipes
       FROM swipes WHERE swiper_uid = ?
     `).bind(uid).first<{ total: number; rightSwipes: number | null }>(),
     db.prepare(`

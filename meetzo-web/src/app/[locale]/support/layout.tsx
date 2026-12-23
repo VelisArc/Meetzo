@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Support - Meetzo",
+  title: "Support",
   description: "Meetzo customer, privacy, safety, and billing support.",
 };
 

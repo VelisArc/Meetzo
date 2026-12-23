@@ -451,7 +451,7 @@ function analyzeProfileForEnhancement(profile: Profile & Record<string, any>): a
   }
 
   // Quick wins
-  if (!profile.verified) {
+  if (profile.verified !== "verified") {
     quickWins.push({
       id: "verify_profile",
       title: "Get Verified",

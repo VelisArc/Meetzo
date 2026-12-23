@@ -1439,9 +1439,14 @@ export function registerAnalyticsRoutes(app: any): void {
       const rows = result.events.map(e => [
         e.eventId, e.userId, e.sessionId, e.eventName, e.eventCategory, e.timestamp, e.platform
       ]);
-      const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+      const csvCell = (value: unknown): string => {
+        const raw = String(value ?? "");
+        const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+        return `"${neutralized.replace(/"/g, '""')}"`;
+      };
+      const csv = [headers.join(","), ...rows.map(r => r.map(csvCell).join(","))].join("\n");
       return new Response(csv, {
-        headers: { "Content-Type": "text/csv", "Content-Disposition": "attachment; filename=events.csv" },
+        headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=events.csv" },
       });
     }
     
@@ -1452,7 +1457,7 @@ export function registerAnalyticsRoutes(app: any): void {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     const row = await getDB()
-      .prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS orders FROM payments WHERE uid = ? AND status = 'paid'")
+      .prepare("SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS orders FROM payments WHERE uid = ? AND status IN ('captured', 'partially_refunded') AND amount > 0")
       .bind(auth.uid)
       .first<{ total: number; orders: number }>()
       .catch(() => ({ total: 0, orders: 0 }));

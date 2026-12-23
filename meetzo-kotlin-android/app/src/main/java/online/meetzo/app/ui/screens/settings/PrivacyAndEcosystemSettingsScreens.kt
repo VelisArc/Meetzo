@@ -58,6 +58,8 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val center by vm.privacyCenter.observeAsState()
     val authSessions by vm.authSessions.observeAsState()
+    val securityEvents by vm.securityEvents.observeAsState(emptyList())
+    val securityEventsError by vm.securityEventsError.observeAsState()
     val devices by vm.pushDevices.observeAsState(emptyList())
     val saving by vm.isSaving.observeAsState(false)
     val loading by vm.isLoading.observeAsState(false)
@@ -195,6 +197,31 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { confirmEverywhere = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
                         Text("Sign out everywhere", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
+            item {
+                SettingsCard("Account Security Activity (${securityEvents.size})", Icons.Filled.Security) {
+                    if (securityEventsError != null) {
+                        Text(securityEventsError.orEmpty(), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    } else if (securityEvents.isEmpty()) {
+                        Text("No recent account security events are available.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        securityEvents.take(10).forEach { event ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                Text(
+                                    event.type.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() },
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                val details = listOfNotNull(event.device, event.country, event.ip).filter(String::isNotBlank)
+                                if (details.isNotEmpty()) {
+                                    Text(details.joinToString(" · "), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(event.at?.take(19)?.replace('T', ' ') ?: "Unknown time", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }

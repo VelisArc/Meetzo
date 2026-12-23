@@ -21,7 +21,6 @@ export const viewport: Viewport = {
   themeColor: "#FFFFFF",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";

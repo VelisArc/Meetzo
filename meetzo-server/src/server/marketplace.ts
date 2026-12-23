@@ -975,13 +975,18 @@ async function fulfillDigitalOrder(orderId: string, itemId: string): Promise<voi
   const product = await getProduct(item.productId);
   if (!product) return;
   
-  // Generate download URLs for digital assets
+  const licenseAsset = product.digitalAssets.find(a => a.isLicenseKey && Array.isArray(a.licenseKeys) && a.licenseKeys.length > 0);
+  const licenseKey = licenseAsset?.licenseKeys?.pop();
+  if (licenseAsset && licenseKey) {
+    await db.prepare("UPDATE products SET digital_assets = ?, updated_at = ? WHERE id = ?")
+      .bind(JSON.stringify(product.digitalAssets), now, product.id).run();
+  }
   const digitalDelivery: DigitalDelivery = {
     downloadUrl: `${process.env.CDN_URL || "https://cdn.meetzo.online"}/orders/${orderId}/${itemId}/download`,
     downloadCount: 0,
     downloadLimit: product.digitalAssets[0]?.downloadLimit || 5,
     expiresAt: new Date(Date.now() + (product.digitalAssets[0]?.expiryDays || 30) * 24 * 60 * 60 * 1000).toISOString(),
-    licenseKey: product.digitalAssets.find(a => a.isLicenseKey)?.licenseKeys?.pop()
+    licenseKey
   };
   
   // Update order item (JSON array index must be part of the SQLite JSON path literal)

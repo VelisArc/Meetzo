@@ -157,7 +157,8 @@
     "duration": "Duration",
     "host": "Host",
     "skip": "Skip",
-    "timeUntil": "Time until"
+    "timeUntil": "Time until",
+    "saved": "சேமிக்கப்பட்டது"
   },
   "discover": {
     "finding": "உங்களுக்கு அருகில் உள்ளவர்களைத் தேடுகிறது...",
@@ -385,6 +386,12 @@
     "visibility_private": "தனிப்பட்ட",
     "visibility_hidden": "மறைக்கப்பட்டது",
     "visibility_invite_only": "அழைப்பு மட்டும்",
+    "messageSearchPlaceholder": "செய்திகளைத் தேடு",
+    "searchMessages": "தேடு",
+    "pinnedMessages": "பின் செய்யப்பட்டவை",
+    "allMessages": "அனைத்து செய்திகள்",
+    "noSearchResults": "பொருந்தும் செய்திகள் எதுவும் இல்லை.",
+    "noPinnedMessages": "பின் செய்யப்பட்ட செய்திகள் இல்லை.",
     "removeAttachment": "இணைப்பை நீக்கு"
   },
   "chat": {
@@ -1967,7 +1974,25 @@
     "rewardsHub": "வெகுமதிகள்",
     "coupleSpace": "பகிரப்பட்ட இடம்",
     "coupleSpaceDesc": "பகிர்ந்த நினைவுகள், மைல்கற்கள், திட்டங்களுக்கான தனிப்பட்ட இடம்.",
-    "privacyCenterDesc": "கண்டுபிடிப்பு, இருப்பிடம், செய்தித் தக்கவைப்பு மற்றும் சாதனங்கள்"
+    "privacyCenterDesc": "கண்டுபிடிப்பு, இருப்பிடம், செய்தித் தக்கவைப்பு மற்றும் சாதனங்கள்",
+    "datingPauseTitle": "Dating break",
+    "datingPauseDescription": "குறிப்பிட்ட காலத்திற்கு புதிய சுயவிவரங்களைப் பார்ப்பதை நிறுத்துங்கள். ஏற்கனவே உள்ள மேட்ச்களும் உரையாடல்களும் தொடரும்.",
+    "datingPauseLoading": "இடைநிறுத்த நிலையைச் சரிபார்க்கிறது…",
+    "datingPauseDuration": "Pause for",
+    "datingPauseOneDay": "1 day",
+    "datingPauseManyDays": "{days} days",
+    "datingPauseNotifyMatches": "இடைநிறுத்தம் தொடங்கும்போதும் முடிவடையும்போதும் மேட்ச்களுக்குத் தெரிவிக்கவும்.",
+    "datingPauseStart": "Start break",
+    "datingPauseExtendBy": "Extend by",
+    "datingPauseExtend": "Extend",
+    "datingPauseResume": "Resume discovery",
+    "datingPauseActive": "இடைநிறுத்தம் {date} அன்று முடியும். மீதமுள்ள நாட்கள்: {days}.",
+    "datingPauseMaxLength": "இந்த இடைநிறுத்தம் 90 நாள் வரம்பை எட்டியுள்ளது.",
+    "datingPauseLoadFailed": "இடைநிறுத்த நிலையை ஏற்ற முடியவில்லை.",
+    "datingPauseStartFailed": "இடைநிறுத்தத்தைத் தொடங்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "datingPauseExtendFailed": "இடைநிறுத்தத்தை நீட்டிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "datingPauseResumeFailed": "சுயவிவரத் தேடலை மீண்டும் தொடங்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    "passwordStrength": "Password strength: {strength}"
   },
   "error": {
     "title": "ஏதோ தவறு நடந்தது",
@@ -2479,7 +2504,10 @@
     "dsarEmpty": "இதுவரை முறையான தரவு கோரிக்கைகள் எதுவும் இல்லை.",
     "dsarDeadline": "பதில் காலக்கெடு {date}",
     "consentHeading": "ஒப்புதல் மற்றும் தணிக்கை வரலாறு",
-    "consentEmpty": "ஒப்புதல் மாற்றங்கள் எதுவும் பதிவு செய்யப்படவில்லை."
+    "consentEmpty": "ஒப்புதல் மாற்றங்கள் எதுவும் பதிவு செய்யப்படவில்லை.",
+    "securityHeading": "கணக்கு பாதுகாப்புச் செயல்பாடுகள்",
+    "securityEmpty": "கணக்கில் சமீபத்திய பாதுகாப்பு நிகழ்வுகள் எதுவும் இல்லை.",
+    "securityLoadFailed": "கணக்கு பாதுகாப்புச் செயல்பாடுகளை ஏற்ற முடியவில்லை."
   },
   "profileCoach": {
     "loadingProfile": "உங்கள் சுயவிவரம் இன்னும் ஏற்றப்படுகிறது. சிறிது நேரத்தில் இந்தப் பக்கத்தை மீண்டும் திறக்கவும்.",
@@ -3194,6 +3222,70 @@
       "decisionFailed": "அணுகல் கோரிக்கையை மேம்படுத்த முடியவில்லை.",
       "requestSent": "உங்கள் கோரிக்கை ஆல்ப உரிமையாளருக்கு அனுப்பப்பட்டது."
     },
+    "couples": {
+      "consentNote": "தற்போதைய பொருத்தத்திற்கு அழைப்பை அனுப்புங்கள். அவர்கள் ஏற்றுக்கொண்ட பிறகே உறவு செயல்படும். இருவரும் மறுக்கவோ ரத்து செய்யவோலாம்.",
+      "selectMatch": "தற்போதைய பொருத்தத்தைத் தேர்ந்தெடுக்கவும்",
+      "send": "அழைப்பை அனுப்பு",
+      "active": "செயலில் உள்ள உறவுகள்",
+      "invitations": "அழைப்புகள்",
+      "accept": "ஏற்கவும்",
+      "decline": "மறுக்கவும்",
+      "cancel": "அழைப்பை ரத்து செய்",
+      "none": "உறவு அழைப்புகள் இல்லை.",
+      "sent": "அழைப்பு அனுப்பப்பட்டது. உறவைச் செயல்படுத்த மற்றவர் ஏற்க வேண்டும்.",
+      "accepted": "அழைப்பு ஏற்கப்பட்டது. உறவு இப்போது செயலில் உள்ளது.",
+      "declined": "அழைப்பு மறுக்கப்பட்டது.",
+      "cancelled": "அழைப்பு ரத்து செய்யப்பட்டது.",
+      "noMatches": "அழைக்க தற்போதைய பொருத்தங்கள் இல்லை.",
+      "loadFailed": "உறவுகள் மற்றும் அழைப்புகளை ஏற்ற முடியவில்லை.",
+      "actionFailed": "அழைப்பு நடவடிக்கை தோல்வியடைந்தது.",
+      "incoming": "பெறப்பட்டவை",
+      "outgoing": "அனுப்பப்பட்டவை",
+      "pending": "நிலுவையில்",
+      "acceptedStatus": "ஏற்கப்பட்டது",
+      "declinedStatus": "நிராகரிக்கப்பட்டது",
+      "cancelledStatus": "ரத்து செய்யப்பட்டது",
+      "matchedMember": "பொருந்திய உறுப்பினர்",
+      "title": "இணையர் இடம்"
+    },
+    "health": {
+      "assessmentSaved": "உறவு நிலை பதிவு சேமிக்கப்பட்டது.",
+      "goalCreated": "பகிரப்பட்ட இலக்கு உருவாக்கப்பட்டது.",
+      "historyTitle": "நிலைப் பதிவுகள்",
+      "noAssessments": "இன்னும் நிலைப் பதிவுகள் இல்லை.",
+      "goalsTitle": "பகிரப்பட்ட இலக்குகள்",
+      "goalsSharedNote": "இலக்குகள் இரு இணையர்களுடனும் பகிரப்படும்.",
+      "category": "வகை",
+      "categories": {
+        "finances": "நிதி"
+      },
+      "goalTitle": "இலக்கு",
+      "goalDescription": "இலக்கு விளக்கம்",
+      "noGoals": "இன்னும் பகிரப்பட்ட இலக்குகள் இல்லை.",
+      "goalProgress": "இலக்கு முன்னேற்றம்: {progress}%",
+      "dimensions": {
+        "communication": "தொடர்பு",
+        "trust": "நம்பிக்கை",
+        "intimacy": "நெருக்கம்",
+        "conflictResolution": "மோதல் தீர்வு",
+        "sharedValues": "பகிர்ந்த மதிப்புகள்",
+        "support": "ஆதரவு",
+        "fun": "மகிழ்ச்சி",
+        "growth": "வளர்ச்சி"
+      },
+      "statuses": {
+        "active": "செயலில்",
+        "completed": "நிறைவு",
+        "paused": "இடைநிறுத்தம்",
+        "abandoned": "கைவிடப்பட்டது"
+      },
+      "assessmentTitle": "உறவைப் பற்றி இணைந்து பேசுங்கள்",
+      "notes": "குறிப்புகள்",
+      "notesPlaceholder": "உறவைப் பற்றிய உங்கள் உணர்வுகளைப் பகிருங்கள்",
+      "saveAssessment": "நிலைப் பதிவைச் சேமி",
+      "targetDate": "இலக்கு தேதி",
+      "createGoal": "பகிரப்பட்ட இலக்கைச் சேர்"
+    },
     "title": "சுயவிவர ஆழம்",
     "subtitle": "கேள்விகளுக்கு பதிலளி, உங்கள் போட்டிகளுக்கான தனிப்பட்ட ஆல்பங்களை வைத்துக் கொள்ளுங்கள், தெரிய விரும்பும் போது ச்பாட்லைட்டை இயக்குங்கள்.",
     "signIn": "பார்க்க உள்நுழையவும்.",
@@ -3201,7 +3293,8 @@
     "tabs": {
       "prompts": "கேள்விகள்",
       "albums": "தனிப்பட்ட ஆல்பங்கள்",
-      "spotlight": "Spotlight"
+      "spotlight": "Spotlight",
+      "couples": "இணைகள்"
     },
     "spotlight": {
       "balance": "கிடைக்கும் நாணயங்கள்: {coins}",
@@ -4339,7 +4432,9 @@
       "diet": "உணவு",
       "exercise": "உடற்பயிற்சி",
       "mindfulness": "மனவிழிப்புணர்வு"
-    }
+    },
+    "healthScoreTitle": "உறவு நலம்",
+    "scoreLabel": "மதிப்பெண்: {score}%"
   },
   "profileOptimizer": {
     "title": "Profile Optimizer",

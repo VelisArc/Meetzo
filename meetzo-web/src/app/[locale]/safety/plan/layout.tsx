@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Shared date safety plan | Meetzo",
+  title: "Shared date safety plan",
   robots: { index: false, follow: false, noarchive: true },
   referrer: "no-referrer",
 };
