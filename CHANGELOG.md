@@ -2,6 +2,17 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.36.8 (2026-01-15)
+
+- **TypeScript Import Fixes:** Consolidated Hono type-only imports across 8 server files
+  (`accountSecurity.ts`, `activityLog.ts`, `advancedAnalytics.ts`, `aiFeatures.ts`,
+  `aiMatching.ts`, `aiProfileOptimizerRoutes.ts`, `aliasGenerator.ts`, `insightsEngine.ts`)
+  from separate `import type { Hono }` + `import type { Context }` to combined
+  `import { Hono, type Context } from "hono"` pattern.
+- Resolved duplicate import declarations in `aiMatching.ts` and `insightsEngine.ts`.
+- Verified clean TypeScript compilation (`tsc --noEmit` zero errors).
+- No functional changes — purely code quality/maintenance.
+
 ## v2.35.7 (2026-12-16)
 
 - **CI/CD Auto-Deploy (2026-12-17):** Added `.github/workflows/deploy.yml` to automatically deploy `meetzo-web` static exports to **Cloudflare Pages** (`deploy-web` via Wrangler v4) and `meetzo-server` to the **Oracle VM** (`deploy-server` over SSH running `tools/deploy-api.sh`), connected the VM read-only deploy key (`meetzo-vm-readonly`), and removed `.github/workflows/android-build.yml` in favor of local Gradle Android builds.
