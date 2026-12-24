@@ -14,14 +14,22 @@ import { useAuth } from "@/components/AuthProvider";
 import { isPremiumActive } from "@/lib/plans";
 import NotificationBell from "@/components/NotificationBell";
 
-const navItems = [
+const primaryNavItems = [
   { href: "/" as const, icon: Flame, labelKey: "discover" },
   { href: "/activity" as const, icon: Activity, labelKey: "activity" },
   { href: "/moments" as const, icon: Camera, labelKey: "moments" },
   { href: "/chat" as const, icon: MessageCircle, labelKey: "chat" },
-  { href: "/coach" as const, icon: Brain, labelKey: "coach" },
-  { href: "/capsules" as const, icon: CalendarDays, labelKey: "capsules" },
   { href: "/profile" as const, icon: User, labelKey: "profile" },
+];
+
+const desktopNavItems = [
+  { href: "/" as const, icon: Flame, labelKey: "discover", xlOnly: false },
+  { href: "/activity" as const, icon: Activity, labelKey: "activity", xlOnly: false },
+  { href: "/moments" as const, icon: Camera, labelKey: "moments", xlOnly: false },
+  { href: "/chat" as const, icon: MessageCircle, labelKey: "chat", xlOnly: false },
+  { href: "/coach" as const, icon: Brain, labelKey: "coach", xlOnly: true },
+  { href: "/capsules" as const, icon: CalendarDays, labelKey: "capsules", xlOnly: true },
+  { href: "/profile" as const, icon: User, labelKey: "profile", xlOnly: false },
 ];
 
 export default function Navigation() {
@@ -59,26 +67,26 @@ export default function Navigation() {
   return (
     <>
       {/* Top Navbar — Clean, Borderless */}
-      <nav className="fixed top-0 left-0 right-0 h-16 bg-surface/95 backdrop-blur-xl z-50 transition-all">
-        <div className="max-w-7xl mx-auto h-full flex items-center justify-between px-4 sm:px-6">
+      <nav className="fixed top-0 left-0 right-0 h-16 max-w-full overflow-x-clip bg-surface/95 backdrop-blur-xl z-50 transition-all">
+        <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-2 px-3 sm:px-6">
           {/* Left: Classic Luxury Brand Mark */}
-          <Link href="/welcome" className="flex items-center gap-2.5 group transition-all duration-300 shrink-0">
-            <div className="relative w-8 h-8 flex items-center justify-center transition-transform group-hover:scale-105 duration-300">
+          <Link href="/welcome" className="flex items-center gap-2 sm:gap-2.5 group transition-all duration-300 shrink-0">
+            <div className="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center transition-transform group-hover:scale-105 duration-300">
               <Image src="/icon.png?v=2" alt="Meetzo" width={32} height={32} className="object-contain" priority />
             </div>
             <div className="flex flex-col">
-              <span className="font-serif text-xl tracking-tight text-primary leading-none group-hover:text-black transition-colors font-medium">
+              <span className="font-serif text-lg sm:text-xl tracking-tight text-primary leading-none group-hover:text-black transition-colors font-medium">
                 Meetzo
               </span>
-              <span className="text-[7.5px] uppercase tracking-[0.25em] text-primary-muted font-semibold leading-tight mt-0.5">
+              <span className="text-[7px] sm:text-[7.5px] uppercase tracking-[0.22em] sm:tracking-[0.25em] text-primary-muted font-semibold leading-tight mt-0.5">
                 Exclusive
               </span>
             </div>
           </Link>
 
           {/* Center: Desktop Navigation Segment Pills */}
-          <div className="hidden lg:flex items-center gap-1 p-1 bg-primary/[0.04] rounded-full">
-            {navItems.map((item) => {
+          <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 bg-primary/[0.04] rounded-full min-w-0">
+            {desktopNavItems.map((item) => {
               const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
               const Icon = item.icon;
               const label = t(item.labelKey);
@@ -90,7 +98,9 @@ export default function Navigation() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative flex items-center gap-2 px-4 py-1.5 text-xs transition-all duration-200 rounded-full ${
+                  className={`relative items-center gap-1.5 xl:gap-2 px-3 xl:px-3.5 py-1.5 text-xs whitespace-nowrap transition-all duration-200 rounded-full shrink-0 ${
+                    item.xlOnly ? "hidden xl:flex" : "flex"
+                  } ${
                     isActive
                       ? "text-primary bg-white shadow-xs font-semibold"
                       : "text-primary-muted hover:text-primary hover:bg-white/60 font-medium"
@@ -107,7 +117,7 @@ export default function Navigation() {
           </div>
 
           {/* Right: Actions — Classic, Clean, Premium */}
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
             <NotificationBell onCountChange={setNotificationCount} />
             {/* Likes Quota — opens the like-actions popup (Super Like, likes, premium) */}
             <div className="relative">
@@ -238,12 +248,12 @@ export default function Navigation() {
             {/* Premium */}
             <Link
               href="/premium"
-              className="flex items-center gap-1.5 h-8.5 px-3 sm:px-3.5 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 text-[10px] font-bold uppercase tracking-[0.15em] rounded-full transition-all duration-200 shrink-0"
+              className="flex items-center gap-1.5 h-8.5 px-2 sm:px-3 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 text-[10px] font-bold uppercase tracking-[0.15em] rounded-full transition-all duration-200 shrink-0"
             >
               <Crown size={12} strokeWidth={2.5} />
               {/* `xs:` is not a default Tailwind breakpoint, so the label
                   never rendered at any width. */}
-              <span className="hidden min-[420px]:inline">{t("premium")}</span>
+              <span className="hidden min-[440px]:inline">{t("premium")}</span>
             </Link>
 
             {/* App features and navigation */}
@@ -277,10 +287,10 @@ export default function Navigation() {
       />
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
-      {/* Mobile Bottom Tab Bar — borderless */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-2xl pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] lg:hidden shadow-lg">
-        <div className="flex items-center px-1 max-w-md mx-auto">
-          {navItems.map((item) => {
+      {/* Mobile Bottom Tab Bar — 5 core tabs; Coach & Time Capsules live in Menu */}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 max-w-full overflow-x-clip bg-surface/95 backdrop-blur-2xl pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] lg:hidden shadow-lg">
+        <div className="flex items-center px-2 max-w-md mx-auto">
+          {primaryNavItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
             const Icon = item.icon;
             const label = t(item.labelKey);

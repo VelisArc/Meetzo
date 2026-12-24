@@ -2,6 +2,14 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.36.14 (2026-12-24)
+
+- **Service Worker & Groups 503 fix (`sw.js`, `GroupsHub.tsx`):** Bumped SW cache to `meetzo-v14`, let `/api/` and Next.js `_rsc` prefetch requests bypass `event.respondWith` so cancelled prefetches and flaky connections never produce synthetic 503 errors, added authenticated app routes (`/groups`, `/group-chats`, `/communities`, `/coach`, `/capsules`, `/auth`) to `PRIVATE_PAGE_PREFIXES`, gated `GroupsHub` API calls on auth state, and disabled eager prefetching on cross-hub links.
+- **Auth screen & Moments viewer modal fix (`globals.css`, `ShellMain.tsx`, `MomentsHub.tsx`):** Changed `.page-enter` animation fill mode to `backwards` ending at `transform: none` so `position: fixed` overlays are never trapped inside `<main>`; skipped shell top/bottom padding and banner on `/auth` so the split login layout fills `100dvh` cleanly; portaled Moments story viewer, close-friends, and delete confirmation dialogs to `document.body` above the navbar.
+- **Admin Users table & badge fix (`admin/ui.tsx`, `admin/users/page.tsx`):** Added `whitespace-nowrap` to `Chip`, tightened `DataTable` cell padding, optimized Member Directory column widths with `xs` row buttons and a sticky `Actions` column so `Ban`/`Delete` never clip off-screen.
+- **Mobile navigation & layout optimization (`Navigation.tsx`, `AppFeaturesDrawer.tsx`, `AIDatingCoach.tsx`):** Reduced the mobile bottom bar to 5 core tabs (matching Android `MainScreen.kt`), placed `Coach` and `Time Capsules` in the Menu drawer (and `xl:`-only on desktop to prevent 1024px–1280px overflow), tightened mobile navbar spacing, used single-column drawer grids on narrow phones (`<420px`), and moved AI Coach toasts below the fixed header within mobile bounds.
+- **Cross-platform release:** Synchronized web, server, and Android to 2.36.14 (`versionCode` 23614).
+
 ## v2.36.13 (2026-12-24)
 
 - **Auth responsive layout:** Anchored the sign-in screen to the viewport and kept tall forms scrollable on short mobile screens; Chrome autofill now matches the form theme.

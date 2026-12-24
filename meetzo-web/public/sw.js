@@ -7,7 +7,7 @@
 //   • Pages → Network First with offline fallback
 // ---------------------------------------------------------------------------
 
-const CACHE_VERSION = "meetzo-v13";
+const CACHE_VERSION = "meetzo-v14";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -67,7 +67,6 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith("/api/")) {
-    event.respondWith(networkOnly(request));
     return;
   }
 
@@ -86,16 +85,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   // ---- Pages: Network First with offline fallback ----
-  // Never persist authenticated app shells (profile, chat, matches, admin):
-  // their RSC payloads can contain personal data on a shared device. The same
-  // goes for Next's RSC/prefetch requests, which are keyed by query string and
-  // can carry a shared-profile payload.
+  // Never intercept or cache Next.js RSC/prefetch payloads: letting the browser
+  // manage them natively prevents stale payloads and avoids synthetic 503s when
+  // Next cancels a background prefetch on navigation or flaky networks.
   if (isRscRequest(request, url)) {
-    event.respondWith(networkOnly(request));
     return;
   }
   if (!isCacheablePage(url.pathname)) {
-    event.respondWith(networkOnly(request));
     return;
   }
   event.respondWith(networkFirstWithFallback(request));
@@ -118,6 +114,12 @@ const PRIVATE_PAGE_PREFIXES = [
   "/purchases",
   "/referral",
   "/wallet",
+  "/groups",
+  "/group-chats",
+  "/communities",
+  "/coach",
+  "/capsules",
+  "/auth",
 ];
 
 function isCacheablePage(pathname) {
@@ -271,19 +273,6 @@ async function staleWhileRevalidate(request) {
 
   const fresh = await refresh;
   return fresh || new Response("Offline", { status: 503 });
-}
-
-async function networkOnly(request) {
-  try {
-    return await fetch(request);
-  } catch {
-    // A failed navigation must render the offline page, not a raw JSON body.
-    if (request.mode === "navigate") return offlinePage();
-    return new Response(JSON.stringify({ error: "offline" }), {
-      status: 503,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
 }
 
 function offlinePage() {

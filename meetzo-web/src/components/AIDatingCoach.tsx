@@ -1332,17 +1332,17 @@ export default function AIDatingCoach() {
 
       {/* Notifications */}
       {error && (
-        <div className="fixed top-4 right-4 z-50 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 animate-in slide-in-from-top-2">
-          <AlertTriangle className="w-5 h-5" />
-          <span>{error}</span>
-          <button onClick={() => setError(null)} className="ml-2 text-red-500 hover:text-red-700"><X className="w-4 h-4" /></button>
+        <div className="fixed left-4 right-4 top-20 z-[120] flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700 shadow-lg animate-in slide-in-from-top-2 sm:left-auto sm:max-w-sm">
+          <AlertTriangle className="w-5 h-5 shrink-0" />
+          <span className="min-w-0 flex-1 text-sm">{error}</span>
+          <button onClick={() => setError(null)} className="ml-2 shrink-0 text-red-500 hover:text-red-700"><X className="w-4 h-4" /></button>
         </div>
       )}
       {success && (
-        <div className="fixed top-4 right-4 z-50 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 animate-in slide-in-from-top-2">
-          <Check className="w-5 h-5" />
-          <span>{success}</span>
-          <button onClick={() => setSuccess(null)} className="ml-2 text-green-500 hover:text-green-700"><X className="w-4 h-4" /></button>
+        <div className="fixed left-4 right-4 top-20 z-[120] flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-green-700 shadow-lg animate-in slide-in-from-top-2 sm:left-auto sm:max-w-sm">
+          <Check className="w-5 h-5 shrink-0" />
+          <span className="min-w-0 flex-1 text-sm">{success}</span>
+          <button onClick={() => setSuccess(null)} className="ml-2 shrink-0 text-green-500 hover:text-green-700"><X className="w-4 h-4" /></button>
         </div>
       )}
 

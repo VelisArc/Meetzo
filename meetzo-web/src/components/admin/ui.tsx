@@ -309,7 +309,7 @@ export function Chip({
     : tone;
   const content = label ?? children;
   return (
-    <span title={title} className={`admin-chip inline-flex items-center gap-1.5 rounded-full border ${size === "sm" ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]"} font-semibold leading-normal ${TONE_CLASS[resolvedTone]}`}>
+    <span title={title} className={`admin-chip inline-flex whitespace-nowrap items-center gap-1.5 rounded-full border ${size === "sm" ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-[11px]"} font-semibold leading-normal ${TONE_CLASS[resolvedTone]}`}>
       {dot && <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${TONE_DOT[resolvedTone]}`} />}
       {content}
     </span>
@@ -729,8 +729,8 @@ export function DataTable<T>({
 }) {
   if (rows.length === 0) return <>{empty}</>;
   return (
-    <div className="admin-table-scroll">
-      <table className="admin-table w-full min-w-[560px] text-start text-[13px]">
+    <div className="admin-table-scroll w-full max-w-full">
+      <table className="admin-table w-full min-w-[640px] text-start text-[13px]">
         <thead>
           <tr>
             {columns.map((column) => (
@@ -738,7 +738,7 @@ export function DataTable<T>({
                 key={column.key}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`whitespace-nowrap border-b border-border px-4 py-2.5 text-[12px] font-semibold ${column.align === "right" ? "text-end" : column.align === "center" ? "text-center" : "text-start"}`}
+                className={`whitespace-nowrap border-b border-border px-3 py-2.5 text-[12px] font-semibold ${column.align === "right" ? "text-end" : column.align === "center" ? "text-center" : "text-start"} ${column.key === "actions" ? "sticky end-0 z-10 bg-surface-muted" : ""}`}
               >
                 {column.label}
               </th>
@@ -767,7 +767,7 @@ export function DataTable<T>({
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  className={`border-b border-border px-4 ${DENSITY_ROW[density]} ${column.align === "right" ? "text-end" : column.align === "center" ? "text-center" : ""} ${column.className || ""}`}
+                  className={`border-b border-border px-3 ${DENSITY_ROW[density]} ${column.align === "right" ? "text-end" : column.align === "center" ? "text-center" : ""} ${column.className || ""}`}
                 >
                   {column.render(row)}
                 </td>

@@ -28,6 +28,7 @@ type FeaturePath =
   | "/gamification"
   | "/gifts"
   | "/couple"
+  | "/coach"
   | "/capsules"
   | "/connection-intelligence"
   | "/travel"
@@ -136,6 +137,7 @@ export default function AppFeaturesDrawer({
   const tf = useTranslations("feedback");
   const tci = useTranslations("connectionIntelligence");
   const ttm = useTranslations("travelMode");
+  const tac = useTranslations("aiCoach");
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
@@ -287,6 +289,8 @@ export default function AppFeaturesDrawer({
   ];
 
   const featureItems: MenuEntry[] = [
+    { href: "/coach", icon: Brain, label: tn("coach"), description: tac("subtitle") },
+    { href: "/capsules", icon: Mail, label: tn("capsules"), description: "Seal a letter or photo for a match, or your future self, and let it open later." },
     { href: "/search", icon: Search, label: tc("search") },
     { href: "/profile", icon: UserRound, label: t("editProfile") },
     { href: "/profile", icon: CheckCircle2, label: t("verification"), active: false },
@@ -294,7 +298,6 @@ export default function AppFeaturesDrawer({
     { href: "/gifts", icon: Gift, label: tg("title") },
     { href: "/referral", icon: _UserPlus, label: "Invite Friends & Earn", description: "Invite friends with your code and share the Meetzo Android app." },
     { href: "/couple", icon: Heart, label: t("coupleSpace"), description: t("coupleSpaceDesc") },
-    { href: "/capsules", icon: Mail, label: "Time Capsules", description: "Seal a letter or photo for a match, or your future self, and let it open later." },
     { href: "/connection-intelligence", icon: Brain, label: tci("title"), description: tci("subtitle") },
     { href: "/travel", icon: Globe, label: ttm("title"), description: ttm("subtitle") },
     { href: "/groups", icon: Users, label: "Groups", description: "Group chats, communities and circles — live conversations, posts, polls, events and calls in one place." },
@@ -496,21 +499,21 @@ export default function AppFeaturesDrawer({
                     <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 text-amber-700"><Crown size={14} aria-hidden="true" /></span>
                     {t("planBilling")}
                   </h3>
-                  <div className="grid grid-cols-2 gap-1">{renderItems(membershipItems)}</div>
+                  <div className="grid grid-cols-1 gap-1 min-[420px]:grid-cols-2">{renderItems(membershipItems)}</div>
                 </section>
                 <section aria-labelledby="drawer-features-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
                   <h3 id="drawer-features-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted">
                     <span className="grid h-7 w-7 place-items-center rounded-lg bg-sky-50 text-sky-700"><UserRound size={14} aria-hidden="true" /></span>
                     {t("account")}
                   </h3>
-                  <div className="grid grid-cols-2 gap-1">{renderItems(featureItems)}</div>
+                  <div className="grid grid-cols-1 gap-1 min-[420px]:grid-cols-2">{renderItems(featureItems)}</div>
                 </section>
                 <section aria-labelledby="drawer-help-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
                   <h3 id="drawer-help-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted">
                     <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><ShieldCheck size={14} aria-hidden="true" /></span>
                     {t("helpLegal")}
                   </h3>
-                  <div className="grid grid-cols-2 gap-1">{renderItems(helpItems)}</div>
+                  <div className="grid grid-cols-1 gap-1 min-[420px]:grid-cols-2">{renderItems(helpItems)}</div>
                 </section>
               </div>
 

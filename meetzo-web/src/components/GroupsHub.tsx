@@ -104,6 +104,11 @@ export default function GroupsHub() {
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
+    if (!user) {
+      setLoading(false);
+      setFailed(false);
+      return;
+    }
     setLoading(true);
     setFailed(false);
     const [mine, discover, comms, circ] = await Promise.allSettled([
@@ -125,9 +130,12 @@ export default function GroupsHub() {
       setFailed(true);
     }
     setLoading(false);
-  }, []);
+  }, [user]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (authLoading) return;
+    void load();
+  }, [authLoading, load]);
 
   const totalUnread = myChats.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0);
   const jumpBackIn = myChats.slice(0, 6);
@@ -145,16 +153,18 @@ export default function GroupsHub() {
             <p className="text-sm text-primary-muted">{t("subtitle")}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/group-chats"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            prefetch={false}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 sm:px-4"
           >
             <Plus size={16} /> <span className="hidden min-[420px]:inline">{t("newGroupChat")}</span>
           </Link>
           <Link
             href="/communities/groups"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/5"
+            prefetch={false}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-3.5 py-2.5 text-sm font-semibold text-primary hover:bg-primary/5 sm:px-4"
           >
             <span className="hidden min-[420px]:inline">{t("newCommunity")}</span><span className="min-[420px]:hidden">Community</span>
           </Link>
@@ -188,6 +198,7 @@ export default function GroupsHub() {
           <Link
             key={feature.title}
             href={feature.href}
+            prefetch={false}
             className="group flex flex-col rounded-2xl border border-primary/10 bg-white p-5 shadow-sm transition hover:border-primary/25 hover:shadow-md"
           >
             <div className="flex items-center justify-between">
@@ -243,7 +254,7 @@ export default function GroupsHub() {
               <h2 id="jump-back-in" className="flex items-center gap-2 font-semibold text-primary">
                 <MessageCircle size={17} /> Jump back in
               </h2>
-              <Link href="/group-chats" className="text-sm font-semibold text-primary hover:underline">{t("viewAll")}</Link>
+              <Link href="/group-chats" prefetch={false} className="text-sm font-semibold text-primary hover:underline">{t("viewAll")}</Link>
             </div>
             {jumpBackIn.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-primary-muted">
@@ -284,7 +295,7 @@ export default function GroupsHub() {
               <h2 id="active-communities" className="flex items-center gap-2 font-semibold text-primary">
                 <Users size={17} /> Active communities
               </h2>
-              <Link href="/communities/groups" className="text-sm font-semibold text-primary hover:underline">{t("viewAll")}</Link>
+              <Link href="/communities/groups" prefetch={false} className="text-sm font-semibold text-primary hover:underline">{t("viewAll")}</Link>
             </div>
             {topCommunities.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-primary-muted">
@@ -321,7 +332,7 @@ export default function GroupsHub() {
               <h2 id="discover-chats" className="flex items-center gap-2 font-semibold text-primary">
                 <Globe size={17} /> Discover group chats
               </h2>
-              <Link href="/group-chats" className="text-sm font-semibold text-primary hover:underline">Discover</Link>
+              <Link href="/group-chats" prefetch={false} className="text-sm font-semibold text-primary hover:underline">Discover</Link>
             </div>
             {discovered.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-primary-muted">{t("noPublicChats")}</p>
@@ -350,7 +361,7 @@ export default function GroupsHub() {
               <h2 id="circles-preview" className="flex items-center gap-2 font-semibold text-primary">
                 <Shield size={17} /> Circles to explore
               </h2>
-              <Link href="/communities/groups" className="text-sm font-semibold text-primary hover:underline">{t("browseCommunities")}</Link>
+              <Link href="/communities/groups" prefetch={false} className="text-sm font-semibold text-primary hover:underline">{t("browseCommunities")}</Link>
             </div>
             {circles.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-primary-muted">

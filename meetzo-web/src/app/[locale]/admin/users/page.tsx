@@ -272,13 +272,12 @@ function UsersInner() {
     columns.push({
       key: "member",
       label: "Member",
-      width: "32%",
       render: (row) => (
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <Avatar size="sm" src={row.photos?.[0]} name={row.fullName} />
           <div className="min-w-0">
-            <p className="max-w-[220px] truncate text-[13px] font-semibold text-primary">{row.fullName || "Unnamed"}</p>
-            <p className="max-w-[220px] truncate text-[12px] text-primary-muted">{row.email || row.uid}</p>
+            <p className="max-w-[180px] truncate text-[13px] font-semibold text-primary">{row.fullName || "Unnamed"}</p>
+            <p className="max-w-[180px] truncate text-[11px] text-primary-muted">{row.email || row.uid}</p>
           </div>
         </div>
       ),
@@ -288,7 +287,6 @@ function UsersInner() {
     columns.push({
       key: "plan",
       label: "Plan",
-      width: "92px",
       render: (row) => <Chip tone={row.planTier !== "free" ? "gold" : "neutral"}>{row.planTier.replace(/_/g, " ")}</Chip>,
     });
   }
@@ -296,14 +294,13 @@ function UsersInner() {
     columns.push({
       key: "location",
       label: "Location",
-      width: "18%",
       render: (row) => {
         const location = formatProfileLocation(row);
         const hasLocation = Boolean(row.city || row.location);
         const bad = hasLocation && !COUNTRY_SET.has(row.country || "");
         return (
           <div className="flex items-center gap-1.5">
-            <span className="max-w-[170px] truncate text-[12px] text-primary-muted">{location || "—"}</span>
+            <span className="max-w-[120px] truncate text-[12px] text-primary-muted">{location || "—"}</span>
             {bad && <Chip tone="warn" title={`"${row.country || "empty"}" is not a country — discovery filters skip this row`}>⚠ loc</Chip>}
           </div>
         );
@@ -314,14 +311,13 @@ function UsersInner() {
     columns.push({
       key: "status",
       label: "Status",
-      width: "180px",
       render: (row) => (
         <div className="flex flex-wrap gap-1">
           {(!row.fullName?.trim() || row.fullName.trim().toLowerCase() === "new user" ||
             row.age === null || !row.gender || !row.location || !row.photos?.length) &&
-            <Chip tone="warn" dot>Setup incomplete</Chip>}
-          <Chip tone={row.verified === "verified" ? "info" : "neutral"} dot>{row.verified}</Chip>
-          <Chip tone={row.moderationStatus === "banned" ? "danger" : row.moderationStatus === "warned" ? "warn" : "ok"} dot>{row.moderationStatus}</Chip>
+            <Chip tone="warn" size="sm" dot>Incomplete</Chip>}
+          <Chip tone={row.verified === "verified" ? "info" : "neutral"} size="sm" dot>{row.verified}</Chip>
+          <Chip tone={row.moderationStatus === "banned" ? "danger" : row.moderationStatus === "warned" ? "warn" : "ok"} size="sm" dot>{row.moderationStatus}</Chip>
         </div>
       ),
     });
@@ -330,7 +326,6 @@ function UsersInner() {
     columns.push({
       key: "joined",
       label: "Joined",
-      width: "104px",
       render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{fmtDate(row.createdAt)}</span>,
     });
   }
@@ -338,7 +333,6 @@ function UsersInner() {
     columns.push({
       key: "lastSeen",
       label: "Last seen",
-      width: "118px",
       render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{fmtDateTime(row.lastSeenAt)}</span>,
     });
   }
@@ -347,11 +341,13 @@ function UsersInner() {
       key: "actions",
       label: "Actions",
       align: "right",
+      className: "whitespace-nowrap sticky end-0 bg-surface",
       render: (row) => {
         const banned = row.moderationStatus === "banned";
         return (
           <div className="inline-flex items-center gap-1.5">
             <ConfirmButton
+              size="xs"
               variant={banned ? "successSoft" : "dangerSoft"}
               icon={<Ban size={11} />}
               onConfirm={async () => {
@@ -374,6 +370,7 @@ function UsersInner() {
               {banned ? "Unban" : "Ban"}
             </ConfirmButton>
             <ConfirmButton
+              size="xs"
               variant="danger"
               icon={<Trash2 size={11} />}
               onConfirm={async () => {

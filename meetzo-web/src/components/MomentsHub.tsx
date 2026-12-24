@@ -1679,14 +1679,14 @@ export default function MomentsHub() {
       )}
 
       {/* Redesigned Unified 9:16 Story Viewer */}
-      {activeStory && activeGroup && (
+      {activeStory && activeGroup && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-0 text-white sm:p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/95 p-0 text-white sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label={t("storyDialog", { name: activeStory.user_name || t("storyOwner") })}
         >
-          <div className="relative flex h-[100dvh] w-full max-w-md flex-col justify-between overflow-hidden bg-black sm:h-[min(840px,94dvh)] sm:rounded-[28px] sm:ring-1 sm:ring-white/15">
+          <div className="relative flex h-[100dvh] w-full max-w-md flex-col justify-between overflow-hidden bg-black sm:h-[min(820px,92dvh)] sm:rounded-[28px] sm:ring-1 sm:ring-white/15">
             {/* Unified 9:16 Stage matching Editor coordinate space */}
             <div
               onPointerDown={() => setHoldPaused(true)}
@@ -1960,13 +1960,14 @@ export default function MomentsHub() {
               )}
             </div>
 
-            <button type="button" onClick={() => moveStory(-1)} aria-label={t("previousStory")} className="absolute left-3 top-1/2 z-30 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/35 sm:grid"><ArrowLeft size={17} /></button>
-            <button type="button" onClick={() => moveStory(1)} aria-label={t("nextStory")} className="absolute right-3 top-1/2 z-30 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/35 sm:grid"><ArrowRight size={17} /></button>
+            <button type="button" onClick={() => moveStory(-1)} aria-label={t("previousStory")} className="absolute left-3 top-1/2 z-30 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70 sm:grid"><ArrowLeft size={17} /></button>
+            <button type="button" onClick={() => moveStory(1)} aria-label={t("nextStory")} className="absolute right-3 top-1/2 z-30 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70 sm:grid"><ArrowRight size={17} /></button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {closeFriendsOpen && (
+      {closeFriendsOpen && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 p-4" role="presentation" onClick={() => { if (!closeFriendsSaving) setCloseFriendsOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="moment-close-friends-title" className="flex max-h-[min(680px,90dvh)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <header className="flex items-start justify-between gap-3 border-b border-gray-100 p-5">
@@ -2017,10 +2018,11 @@ export default function MomentsHub() {
               </div>
             </footer>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {deleteTarget && (
+      {deleteTarget && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 p-4" role="presentation" onClick={() => setDeleteTarget(null)}>
           <section role="dialog" aria-modal="true" aria-labelledby="moment-delete-title" className="w-full max-w-sm rounded-3xl bg-white p-5 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-600"><Trash2 size={21} /></span>
@@ -2031,7 +2033,8 @@ export default function MomentsHub() {
               <button type="button" onClick={() => void removeStory()} disabled={deleting} className="min-h-10 flex-1 rounded-full bg-rose-600 text-sm font-bold text-white disabled:opacity-50">{deleting ? t("deleting") : tc("delete")}</button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
     </main>
   );
