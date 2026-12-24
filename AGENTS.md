@@ -65,9 +65,9 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 
 ---
 
-## Android CI
+## Android builds
 
-The GitHub Actions workflow compiles the debug Android app, runs `:app:testDebugUnitTest`, and packages an unsigned release bundle when Android sources or API contracts change. CI does not receive Firebase or release-signing credentials and does not publish an APK or AAB. Release signing and store delivery remain separate operations.
+Build and test the Android app locally with `cd meetzo-kotlin-android` and `./gradlew :app:assembleDebug :app:testDebugUnitTest`. Android sources do not trigger GitHub Actions builds, which keeps Actions usage for the web and server checks.
 
 ## Authentication ownership
 Google sign-in always uses Google-issued credentials and Meetzo-owned sessions. The web app uses the Google Cloud OAuth redirect. Android uses Google Credential Manager through `GoogleSignInHelper.kt`, sends Google's ID token to `POST /api/auth/google/native`, and the backend validates it against Google's JWKS before creating a Meetzo session.
