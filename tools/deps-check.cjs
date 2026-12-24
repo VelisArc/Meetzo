@@ -218,9 +218,11 @@ for (const project of PROJECTS) {
 console.log(`\n### Release version`);
 
 // The release number is written down in more places than anyone remembers:
-// four package.json files (and each lockfile repeats it twice), each client's
-// src/lib/version.ts — the string the UI shows — Android's versionName and
-// iOS's MARKETING_VERSION, the two numbers the app stores publish. They had
+// the root, web and server package.json files, each package-lock.json root
+// field and packages[""].version, the web client's src/lib/version.ts, the
+// server's APP_VERSION template and Android's versionName. The root lockfile
+// used to be omitted here, allowing npm install at the root to retain an old
+// package version unnoticed. They had
 // drifted to 2.18.0 (clients), 2.19.0 (manifests) and 2.20.0 (the APK and the
 // API host) at the same time, so "which version is live" had three answers
 // depending on where you looked. Everything inside the repository must carry
@@ -238,7 +240,7 @@ console.log(`\n### Release version`);
     const src = readText(rel);
     if (src) add(rel, (JSON.parse(src).version || "").trim());
   }
-  for (const rel of PROJECTS.map((p) => `${p}/package-lock.json`)) {
+  for (const rel of ["package-lock.json", ...PROJECTS.map((p) => `${p}/package-lock.json`)]) {
     const src = readText(rel);
     if (!src) continue;
     const lock = JSON.parse(src);

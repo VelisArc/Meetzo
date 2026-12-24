@@ -2,6 +2,11 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.36.12 (2026-12-24)
+
+- **Release metadata and SEO integrity:** Fixed the root `package-lock.json` release version, which had stayed at 2.36.9 while the app and project manifests reported 2.36.11. Extended `deps-check` to validate both version fields in the root lockfile so future release drift fails the repository audit. Regenerated `robots.txt` and the sitemap against the canonical `https://meetzo.online` host used by production.
+- **Cross-platform release:** Synchronized web, server, and Android to 2.36.12 (`versionCode` 23612).
+
 ## v2.36.11 (2026-12-24)
 
 - **Admin Console Redesign (`admin.css`, `AdminShell.tsx`, `admin/ui.tsx`):** Replaced the non-standard `zoom: 0.8` density hack with proper design tokens (rail hover/active/text, unified 14px radius), removed the duplicated page title between toolbar and PageHeader, added a mobile bottom navigation (Overview/Users/Reports/Analytics + Search + Menu, safe-area aware) with content padding so nothing hides under it, unified all hardcoded slate colors onto the token palette, raised touch targets (sidebar links 42px, buttons), and bumped form fields to 16px on small screens to stop iOS focus zoom.
