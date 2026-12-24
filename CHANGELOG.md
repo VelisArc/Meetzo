@@ -2,6 +2,14 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.36.15 (2026-12-24)
+
+- **Chat composer bounds (Web & Android):** Fixed mobile Send button overflow in `ChatWindow.tsx` (`min-w-0 w-full`, tighter mobile spacing, `overflow-x-clip`) and tightened `ChatScreen.kt` composer bounds (`requiredSize(40.dp)` Send button, `weight(1f, fill = true)`).
+- **Discover 24-hour active status (Web & Android):** Added `Online` / `Last seen X min/hours ago` status pill near the profile name strictly limited to users active within the last 24 hours; users offline longer than 24 hours show nothing.
+- **Unified Notifications & Unclaimed Rewards badge (Server, Web & Android):** Extended `GET /api/notifications/unread-count` with `claimableRewards` and `menuTotal`, added closed-loop `gamification` notification automation (`challenge_ready`, `achievement_unlocked`, `challenge_claimed`, `daily_bonus_claimed`, `reward_claimed`) and date-slice normalization in `gamification.ts`, wired Menu (`≡`) badges and Rewards Hub badges across Web & Android with live clear-on-read/claim sync.
+- **Existing Ecosystem Expansion (Web):** Wired `GET /api/me/activity-stats` into `ActivityLog.tsx` (30-day summary with click-to-filter bars) and `GET /api/coach/insights` + `PATCH /api/coach/insights/:id/read` into `AIDatingCoach.tsx`.
+- **Cross-platform release:** Synchronized web, server, and Android to 2.36.15 (`versionCode` 23615).
+
 ## v2.36.14 (2026-12-24)
 
 - **Service Worker & Groups 503 fix (`sw.js`, `GroupsHub.tsx`):** Bumped SW cache to `meetzo-v14`, let `/api/` and Next.js `_rsc` prefetch requests bypass `event.respondWith` so cancelled prefetches and flaky connections never produce synthetic 503 errors, added authenticated app routes (`/groups`, `/group-chats`, `/communities`, `/coach`, `/capsules`, `/auth`) to `PRIVATE_PAGE_PREFIXES`, gated `GroupsHub` API calls on auth state, and disabled eager prefetching on cross-hub links.
