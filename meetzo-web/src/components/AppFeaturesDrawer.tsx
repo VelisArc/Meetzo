@@ -32,6 +32,7 @@ type FeaturePath =
   | "/connection-intelligence"
   | "/travel"
   | "/group-chats"
+  | "/groups"
   | "/debrief"
   | "/dates"
   | "/profile/coach"
@@ -296,8 +297,7 @@ export default function AppFeaturesDrawer({
     { href: "/capsules", icon: Mail, label: "Time Capsules", description: "Seal a letter or photo for a match, or your future self, and let it open later." },
     { href: "/connection-intelligence", icon: Brain, label: tci("title"), description: tci("subtitle") },
     { href: "/travel", icon: Globe, label: ttm("title"), description: ttm("subtitle") },
-    { href: "/group-chats", icon: Users, label: "Group Chats", description: "Private circles, interest groups and community rooms with roles, invites, polls and group calls." },
-    { href: "/communities/groups", icon: Users, label: "Communities", description: "Discover interest groups, share posts and review member requests." },
+    { href: "/groups", icon: Users, label: "Groups", description: "Group chats, communities and circles — live conversations, posts, polls, events and calls in one place." },
     { href: "/debrief", icon: NotebookPen, label: "Date Debriefs", description: "Reflect privately after every date, spot your patterns, and compare notes with a match when you both opt in." },
     { href: "/dates", icon: CalendarDays, label: tm("title"), description: tm("intro") },
     { href: "/profile/coach", icon: Sparkles, label: tpc("title"), description: tpc("intro") },

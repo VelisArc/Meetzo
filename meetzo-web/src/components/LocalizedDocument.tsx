@@ -217,9 +217,11 @@ export default async function LocalizedDocument({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppJsonLd) }}
         />
 
-        {/* Architectural 4-column visible grid lines */}
+        {/* Architectural grid lines, aligned to the same max-w-7xl content
+            column the pages render in — previously a 1600px/px-16 frame that
+            never lined up with any content edge. */}
         <div className="fixed inset-0 pointer-events-none z-0 hidden lg:block" aria-hidden="true">
-          <div className="max-w-[1600px] mx-auto h-full flex justify-between px-16">
+          <div className="max-w-7xl mx-auto h-full flex justify-between px-6">
             <div className="w-px h-full bg-[#1A1A1A]/5" />
             <div className="w-px h-full bg-[#1A1A1A]/5" />
             <div className="w-px h-full bg-[#1A1A1A]/5" />

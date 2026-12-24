@@ -1182,6 +1182,7 @@ fun AppFeaturesDrawer(
                 DrawerMenuItem("Couple Space", "couple", Icons.Filled.Favorite),
                 DrawerMenuItem("Time Capsules", "capsules", Icons.Filled.Mail),
                 DrawerMenuItem("Group Chats", "group-chats", Icons.Filled.Forum),
+                DrawerMenuItem("Community Groups", "community-groups", Icons.Filled.Groups),
                 DrawerMenuItem("Date Debriefs", "debrief", Icons.Filled.MenuBook),
                 DrawerMenuItem("Couple Rankings", "couple/rankings", Icons.Filled.Leaderboard),
                 DrawerMenuItem("Dates & Concierge", "dates", Icons.Filled.EventAvailable),

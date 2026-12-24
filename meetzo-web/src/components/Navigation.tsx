@@ -241,7 +241,9 @@ export default function Navigation() {
               className="flex items-center gap-1.5 h-8.5 px-3 sm:px-3.5 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 text-[10px] font-bold uppercase tracking-[0.15em] rounded-full transition-all duration-200 shrink-0"
             >
               <Crown size={12} strokeWidth={2.5} />
-              <span className="hidden xs:inline">{t("premium")}</span>
+              {/* `xs:` is not a default Tailwind breakpoint, so the label
+                  never rendered at any width. */}
+              <span className="hidden min-[420px]:inline">{t("premium")}</span>
             </Link>
 
             {/* App features and navigation */}
@@ -277,7 +279,7 @@ export default function Navigation() {
 
       {/* Mobile Bottom Tab Bar — borderless */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-2xl pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] lg:hidden shadow-lg">
-        <div className="flex items-center justify-around px-1 max-w-md mx-auto">
+        <div className="flex items-center px-1 max-w-md mx-auto">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
             const Icon = item.icon;
@@ -289,7 +291,8 @@ export default function Navigation() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 transition-all duration-200 rounded-xl ${
+                aria-current={isActive ? "page" : undefined}
+                className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-1.5 transition-all duration-200 rounded-xl ${
                   isActive ? "text-primary font-bold" : "text-primary-muted hover:text-primary"
                 }`}
               >
@@ -299,7 +302,7 @@ export default function Navigation() {
                     <span className={`absolute -top-1 -right-1 w-2 h-2 rounded-full ${hasSetupDot ? "bg-amber-500" : "bg-rose-500"} animate-pulse`} />
                   )}
                 </div>
-                <span className="text-[10px] tracking-tight">{label}</span>
+                <span className="max-w-full truncate text-[10px] tracking-tight">{label}</span>
                 {isActive && (
                   <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-[3px] bg-accent rounded-full" />
                 )}

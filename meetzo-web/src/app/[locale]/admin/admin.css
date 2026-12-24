@@ -8,10 +8,17 @@
   --color-accent-foreground: #fff;
   --admin-accent-hover: #4338bb;
   --admin-accent-soft: #eeecff;
-  --admin-rail: #162034;
-  --admin-rail-border: #2c374b;
+  --admin-rail: #131e33;
+  --admin-rail-border: #263350;
+  --admin-rail-hover: #1d2a44;
+  --admin-rail-active: #2b3260;
+  --admin-rail-active-border: #454975;
+  --admin-rail-text: #d6e0f2;
+  --admin-rail-muted: #93a5c4;
   --admin-shadow: 0 1px 2px rgb(23 32 51 / 4%);
-  --admin-gutter: clamp(16px, 2.5vw, 36px);
+  --admin-shadow-lg: 0 12px 32px rgb(23 32 51 / 10%);
+  --admin-gutter: clamp(14px, 2.5vw, 36px);
+  --admin-radius: 14px;
   color: var(--color-primary);
   color-scheme: light;
   font-family: var(--font-sans);
@@ -64,12 +71,12 @@ html[data-accessibility-high-contrast="true"] .admin-ui {
 
 .admin-sidebar-link {
   display: flex;
-  min-height: 38px;
+  min-height: 42px;
   align-items: center;
   gap: 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  color: #d4def1;
+  border-radius: 10px;
+  color: var(--admin-rail-text);
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.35;
@@ -78,13 +85,13 @@ html[data-accessibility-high-contrast="true"] .admin-ui {
 
 .admin-sidebar-link:hover,
 .admin-sidebar-link:focus-visible {
-  background: #23304a;
+  background: var(--admin-rail-hover);
   color: white;
 }
 
 .admin-sidebar-link[aria-current="page"] {
-  background: #32365d;
-  border-color: #454975;
+  background: var(--admin-rail-active);
+  border-color: var(--admin-rail-active-border);
   color: #fbfaff;
   font-weight: 600;
 }
@@ -163,7 +170,7 @@ html[data-accessibility-high-contrast="true"] .admin-ui {
 .admin-state-card {
   min-width: 0;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--admin-radius);
   background: var(--color-surface);
   box-shadow: var(--admin-shadow);
 }
@@ -207,6 +214,7 @@ button.admin-stat-tile:hover {
 
 .admin-table-scroll {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
 }
@@ -240,9 +248,19 @@ button.admin-stat-tile:hover {
   border-color: var(--admin-rail-border);
 }
 
-@media (min-width: 64rem) {
-  .admin-shell {
-    zoom: 0.8;
+/* Density comes from the tokens above and the fluid gutter — never from
+   `zoom`, which is non-standard, scales fixed-position dialogs against the
+   viewport, and blurs text on most displays. */
+
+/* Mobile bottom navigation (rendered by AdminShell below lg): one thumb
+   zone for the four busiest queues plus search/menu. */
+.admin-mobile-nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (max-width: 63.999rem) {
+  .admin-ui main table {
+    font-size: 13px;
   }
 }
 

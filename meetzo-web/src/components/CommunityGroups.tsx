@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback as _useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { getApiUrl } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import { 
@@ -27,7 +27,6 @@ import {
   Heart,
   MessageSquare,
   Send,
-  Bookmark,
   Edit as _Edit,
   Trash2 as _Trash2,
   UserPlus as _UserPlus,
@@ -37,9 +36,22 @@ import {
   Mail,
   Calendar,
   MapPin as MapPinIcon,
-  Video,
   Image as ImageIcon,
   BarChart2,
+  Briefcase,
+  Sparkles,
+  Gamepad2,
+  Plane,
+  Dumbbell,
+  Utensils,
+  Music,
+  Palette,
+  Cpu,
+  Info,
+  User,
+  CheckCircle2,
+  UserMinus,
+  Link2,
 } from "lucide-react";
 import Image from "next/image";
 
@@ -136,17 +148,6 @@ interface GroupPost {
   liked?: boolean;
 }
 
-// Missing icons
-const Briefcase = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>;
-const Sparkles = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v2m0 14v2m9-9h-2M4 12H2m15.07-4.93l-1.41 1.41M6.34 17.66l-1.41 1.41M17.66 6.34l-1.41-1.41M6.34 6.34l-1.41-1.41"/></svg>;
-const Gamepad2 = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="18" rx="2"/><circle cx="8.5" cy="12" r="1.5"/><circle cx="15.5" cy="12" r="1.5"/><circle cx="12" cy="8.5" r="1.5"/><circle cx="12" cy="15.5" r="1.5"/></svg>;
-const Plane = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 2c0-1-.5-2-1-2-.4 0-.9.2-1.2.5L2 15 1 17l5 1 10.3-10.3c.3-.3.8-.5 1.2-.5 1 0 2 .5 1 2-.5 2.6-2.4 4.5-3.2 5.2"/></svg>;
-const Dumbbell = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 9h6"/><path d="M6 6h.01"/><path d="M18 18h.01"/></svg>;
-const Utensils = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2v-7"/><path d="M17 15v7"/></svg>;
-const Music = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>;
-const Palette = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="13.5" cy="6.5" r="5.5"/><circle cx="18" cy="18" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="6" r="3"/></svg>;
-const Cpu = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v2"/><path d="M15 1v2"/><path d="M9 21v2"/><path d="M15 21v2"/><path d="M1 9h2"/><path d="M1 15h2"/><path d="M21 9h2"/><path d="M21 15h2"/></svg>;
-
 const CATEGORIES = [
   { value: "all", label: "All", icon: Globe },
   { value: "dating", label: "Dating", icon: Heart },
@@ -168,9 +169,9 @@ const CATEGORIES = [
 ];
 
 const PRIVACY_LABELS = {
-  public: { label: "Public", icon: Globe, color: "text-green-600 bg-green-100" },
-  private: { label: "Private", icon: Lock, color: "text-amber-600 bg-amber-100" },
-  secret: { label: "Secret", icon: Shield, color: "text-red-600 bg-red-100" },
+  public: { label: "Public", icon: Globe, color: "text-emerald-700 bg-emerald-50 ring-1 ring-emerald-600/20" },
+  private: { label: "Private", icon: Lock, color: "text-amber-700 bg-amber-50 ring-1 ring-amber-600/20" },
+  secret: { label: "Secret", icon: Shield, color: "text-rose-700 bg-rose-50 ring-1 ring-rose-600/20" },
 };
 
 const MEMBERSHIP_LABELS = {
@@ -215,8 +216,17 @@ export default function CommunityGroups() {
   const [reviewingRequestUid, setReviewingRequestUid] = useState<string | null>(null);
   const [postsLoading, setPostsLoading] = useState(false);
   const [userMember, setUserMember] = useState<GroupMember | null>(null);
-  const [creatingPost, setCreatingPost] = useState(false);
-  const [newPostContent, setNewPostContent] = useState("");
+  const [notice, setNotice] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [confirmLeaveId, setConfirmLeaveId] = useState<string | null>(null);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [membersRefresh, setMembersRefresh] = useState(0);
+
+  // Debounce the directory search: previously every keystroke fired an API
+  // request and slower earlier responses could overwrite newer results.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   useEffect(() => {
     if (!_user?.uid) {
@@ -285,13 +295,13 @@ export default function CommunityGroups() {
       try {
         const params = new URLSearchParams();
         if (selectedCategory !== "all") params.append("category", selectedCategory);
-        if (searchQuery) params.append("search", searchQuery);
+        if (debouncedSearch) params.append("search", debouncedSearch);
         params.append("limit", "20");
-        
+
         const res = await fetch(getApiUrl(`/api/community/groups?${params}`), {
           credentials: "include",
         });
-        
+
         if (!res.ok) throw new Error("Failed to fetch groups");
         const data = await res.json();
         setGroups(data.groups || []);
@@ -302,7 +312,7 @@ export default function CommunityGroups() {
       }
     }
     fetchGroups();
-  }, [selectedCategory, searchQuery, groupRefreshVersion]);
+  }, [selectedCategory, debouncedSearch, groupRefreshVersion]);
 
   // Fetch group details when modal opens
   useEffect(() => {
@@ -326,9 +336,9 @@ export default function CommunityGroups() {
     fetchGroupDetails();
   }, [showGroupModal?.id]);
 
-  // Fetch posts when on feed tab
+  // Fetch posts when on feed tab (events are event posts from the same feed)
   useEffect(() => {
-    if (!showGroupModal || currentTab !== "feed") return;
+    if (!showGroupModal || (currentTab !== "feed" && currentTab !== "events")) return;
     const groupId = showGroupModal.id;
 
     async function fetchPosts() {
@@ -369,7 +379,7 @@ export default function CommunityGroups() {
       }
     }
     fetchMembers();
-  }, [showGroupModal, currentTab]);
+  }, [showGroupModal, currentTab, membersRefresh]);
 
   // Pending requests are private moderation data. Fetch them only for active
   // owners/admins and let the API enforce that authorization again.
@@ -435,8 +445,9 @@ export default function CommunityGroups() {
       
       setShowCreateModal(false);
       setGroups(prev => [result.group, ...prev]);
+      setNotice({ kind: "success", text: `“${result.group?.name || "Group"}” created.` });
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to create group");
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Failed to create group" });
     }
   };
 
@@ -450,9 +461,12 @@ export default function CommunityGroups() {
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "Failed to join group");
       setGroupRefreshVersion((version) => version + 1);
-      
-      alert(result.requiresApproval ? "Join request sent for approval" : "Joined group successfully!");
-      
+
+      setNotice({
+        kind: "success",
+        text: result.requiresApproval ? "Join request sent for approval." : "Joined group successfully!",
+      });
+
       // Refresh group details
       const detailRes = await fetch(getApiUrl(`/api/community/groups/${groupId}`), {
         credentials: "include",
@@ -463,7 +477,7 @@ export default function CommunityGroups() {
         setUserMember(data.userMember);
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to join group");
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Failed to join group" });
     }
   };
 
@@ -551,47 +565,62 @@ export default function CommunityGroups() {
     }
   };
 
-  const handleLeaveGroup = async (groupId: string) => {
-    if (!confirm("Are you sure you want to leave this group?")) return;
-    
+  // Leaving opens an in-app confirmation dialog (rendered below) instead of
+  // the browser's native confirm, which blocks the page and looks off-brand.
+  const handleLeaveGroup = (groupId: string) => {
+    setConfirmLeaveId(groupId);
+  };
+
+  const performLeaveGroup = async () => {
+    const groupId = confirmLeaveId;
+    if (!groupId) return;
+    setConfirmLeaveId(null);
     try {
       const res = await fetch(getApiUrl(`/api/community/groups/${groupId}/leave`), {
         method: "POST",
         credentials: "include",
       });
-      
+
       if (!res.ok) throw new Error("Failed to leave group");
-      
+
       setGroupRefreshVersion((version) => version + 1);
       setShowGroupModal(null);
       setUserMember(null);
+      setNotice({ kind: "success", text: "You left the group." });
     } catch (_err) {
-      alert("Failed to leave group");
+      setNotice({ kind: "error", text: "Failed to leave group" });
     }
   };
 
-  const handleCreatePost = async () => {
-    if (!newPostContent.trim() && !showGroupModal) return;
-    
-    setCreatingPost(true);
+  type CreatePostPayload = {
+    content: string;
+    mediaUrls?: string[];
+    mediaTypes?: string[];
+    pollData?: PollData;
+    eventData?: EventData;
+  };
+
+  const handleCreatePost = async (payload: CreatePostPayload): Promise<boolean> => {
+    if (!showGroupModal?.id) return false;
     try {
-      const res = await fetch(getApiUrl(`/api/community/groups/${showGroupModal!.id}/posts`), {
+      const res = await fetch(getApiUrl(`/api/community/groups/${showGroupModal.id}/posts`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ content: newPostContent }),
+        body: JSON.stringify(payload),
       });
-      
-      if (!res.ok) throw new Error("Failed to create post");
-      
-      setNewPostContent("");
-      // Refresh posts
+
+      if (!res.ok) {
+        const result = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(result.error || "Failed to create post");
+      }
+
       const data = await res.json();
       setPosts(prev => [data.post, ...prev]);
-    } catch (_err) {
-      alert("Failed to create post");
-    } finally {
-      setCreatingPost(false);
+      return true;
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Failed to create post" });
+      return false;
     }
   };
 
@@ -619,35 +648,119 @@ export default function CommunityGroups() {
 
   if (loading && groups.length === 0) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      <div className="mx-auto w-full max-w-7xl px-3 py-6 sm:px-6" aria-busy="true" aria-label="Loading groups">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-primary/10 bg-white">
+              <div className="h-36 bg-primary/10" />
+              <div className="space-y-3 p-4">
+                <div className="h-4 w-2/3 rounded bg-primary/10" />
+                <div className="h-3 w-full rounded bg-primary/10" />
+                <div className="h-3 w-1/2 rounded bg-primary/10" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-primary/10 bg-white sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-purple-100">
-            <Users className="h-6 w-6 text-purple-600" />
+    <div className="mx-auto w-full max-w-7xl px-3 sm:px-6">
+      {/* Header — sticks to the top of the shell scroll area (top-0). The old
+          top-16 assumed the fixed navbar, but the shell already offsets for
+          it, so content scrolled visibly through the gap above this bar. */}
+      <div className="sticky top-0 z-20 -mx-3 border-b border-primary/10 bg-surface/95 px-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="shrink-0 rounded-xl bg-primary p-2">
+              <Users className="h-5 w-5 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold text-primary sm:text-xl">{t("groups")}</h1>
+              <p className="hidden truncate text-xs text-primary-muted sm:block">Interest communities with posts, polls and events</p>
+            </div>
           </div>
-          <h1 className="text-xl font-bold text-primary">{t("groups")}</h1>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/group-chats"
+              className="hidden items-center gap-1.5 rounded-full border border-primary/15 px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/5 md:inline-flex"
+            >
+              <MessageSquare className="h-4 w-4" />
+              Group chats
+            </Link>
+            <Link
+              href="/groups"
+              className="hidden items-center gap-1.5 rounded-full border border-primary/15 px-3 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/5 md:inline-flex"
+            >
+              <Link2 className="h-4 w-4" />
+              All groups
+            </Link>
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden min-[420px]:inline">{t("createGroup")}</span>
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-full text-sm font-medium hover:opacity-90 transition-opacity"
+        {notice && (
+          <div
+            role={notice.kind === "error" ? "alert" : "status"}
+            className={`mt-3 flex items-start justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm ${
+              notice.kind === "error"
+                ? "border-rose-200 bg-rose-50 text-rose-800"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
           >
-            <Plus className="h-4 w-4" />
-            {t("createGroup")}
-          </button>
+            <span className="min-w-0 break-words">{notice.text}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="shrink-0 opacity-70 hover:opacity-100">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+      {/* Search & Filter */}
+      <div className="border-t border-primary/10 py-3">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary-muted" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t("searchGroups")}
+              className="w-full pl-10 pr-4 py-2.5 bg-primary/5 border border-primary/10 rounded-xl text-primary placeholder-primary-muted focus:outline-none focus:border-primary focus:bg-white"
+            />
+          </div>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {CATEGORIES.map(cat => {
+            const Icon = cat.icon;
+            const isActive = selectedCategory === cat.value;
+            return (
+              <button
+                key={cat.value}
+                onClick={() => setSelectedCategory(cat.value)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                  isActive
+                    ? "bg-primary text-white"
+                    : "bg-primary/5 text-primary/70 hover:bg-primary/10 hover:text-primary"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      </div>
+
       {_user?.uid && (invitationsLoading || invitationError || invitations.length > 0) && (
-        <section className="px-4 pt-4 bg-white" aria-labelledby="community-invitations-title">
+        <section className="pt-4" aria-labelledby="community-invitations-title">
           <div className="rounded-2xl border border-primary/10 bg-primary/[0.03] p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 id="community-invitations-title" className="flex items-center gap-2 font-semibold text-primary">
@@ -691,61 +804,46 @@ export default function CommunityGroups() {
         </section>
       )}
 
-      {/* Search & Filter */}
-      <div className="p-4 border-b border-primary/10 bg-white sticky top-16 z-10">
-        <div className="flex items-center gap-3 mb-3">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-primary-muted" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t("searchGroups")}
-              className="w-full pl-10 pr-4 py-2.5 bg-primary/5 border border-primary/10 rounded-xl text-primary placeholder-primary-muted focus:outline-none focus:border-primary focus:bg-white"
-            />
-          </div>
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {CATEGORIES.map(cat => {
-            const Icon = cat.icon;
-            const isActive = selectedCategory === cat.value;
-            return (
-              <button
-                key={cat.value}
-                onClick={() => setSelectedCategory(cat.value)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-                  isActive
-                    ? "bg-primary text-white"
-                    : "bg-primary/5 text-primary/70 hover:bg-primary/10 hover:text-primary"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Groups Grid */}
-      <div className="flex-1 overflow-y-auto p-4">
+      {/* Groups Grid — flows with the shell scroller; the old nested
+          overflow-y-auto trapped touch scrolling inside the page. */}
+      <div className="py-4">
         {error && (
-          <div className="text-center py-12 text-rose-600">
-            {error}
+          <div className="py-12 text-center" role="alert">
+            <p className="text-rose-600">{error}</p>
+            <button
+              type="button"
+              onClick={() => setGroupRefreshVersion((version) => version + 1)}
+              className="mt-4 rounded-full border border-primary/15 px-5 py-2 text-sm font-medium text-primary hover:bg-primary/5"
+            >
+              Try again
+            </button>
           </div>
         )}
 
         {groups.length === 0 && !loading && !error && (
-          <div className="flex flex-col items-center justify-center min-h-[40vh] text-center px-4">
-            <Users className="h-16 w-16 text-primary/20 mb-4" />
-            <h3 className="text-lg font-semibold text-primary mb-2">{t("noGroupsFound")}</h3>
-            <p className="text-primary-muted mb-6">{t("noGroupsFoundDesc")}</p>
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="px-6 py-2.5 bg-primary text-white rounded-full text-sm font-medium"
-            >
-              {t("createFirstGroup")}
-            </button>
+          <div className="flex min-h-[40vh] flex-col items-center justify-center px-4 text-center">
+            <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/5">
+              <Users className="h-8 w-8 text-primary/40" />
+            </span>
+            <h3 className="mb-2 text-lg font-semibold text-primary">{t("noGroupsFound")}</h3>
+            <p className="mb-6 max-w-sm text-sm text-primary-muted">{t("noGroupsFoundDesc")}</p>
+            {(searchQuery || selectedCategory !== "all") ? (
+              <button
+                type="button"
+                onClick={() => { setSearchQuery(""); setSelectedCategory("all"); }}
+                className="rounded-full border border-primary/15 px-6 py-2.5 text-sm font-medium text-primary hover:bg-primary/5"
+              >
+                Clear search &amp; filters
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(true)}
+                className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-white hover:opacity-90"
+              >
+                {t("createFirstGroup")}
+              </button>
+            )}
           </div>
         )}
 
@@ -784,15 +882,13 @@ export default function CommunityGroups() {
           joinRequestsHasMore={joinRequestsHasMore}
           joinRequestsError={joinRequestsError}
           reviewingRequestUid={reviewingRequestUid}
-          newPostContent={newPostContent}
-          setNewPostContent={setNewPostContent}
-          creatingPost={creatingPost}
           onCreatePost={handleCreatePost}
           onLikePost={handleLikePost}
           onReviewJoinRequest={handleReviewJoinRequest}
           onLoadMoreJoinRequests={handleLoadMoreJoinRequests}
           onJoin={handleJoinGroup}
           onLeave={handleLeaveGroup}
+          onMembersChanged={() => setMembersRefresh((version) => version + 1)}
           onClose={() => {
             setShowGroupModal(null);
             setUserMember(null);
@@ -805,6 +901,36 @@ export default function CommunityGroups() {
           }}
         />
       )}
+
+      {confirmLeaveId && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={(event) => { if (event.target === event.currentTarget) setConfirmLeaveId(null); }}
+        >
+          <div role="alertdialog" aria-modal="true" aria-label="Leave group" className="w-full max-w-sm rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-6">
+            <h2 className="text-lg font-bold text-primary">Leave this group?</h2>
+            <p className="mt-2 text-sm text-primary-muted">
+              You will lose access to its posts and events. You can join again later if it is public.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmLeaveId(null)}
+                className="flex-1 rounded-xl border border-primary/20 py-2.5 text-sm font-medium text-primary hover:bg-primary/5"
+              >
+                Stay in group
+              </button>
+              <button
+                type="button"
+                onClick={() => { void performLeaveGroup(); }}
+                className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-medium text-white hover:bg-rose-700"
+              >
+                Leave group
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -816,35 +942,46 @@ function GroupCard({ group, onClick, onJoin }: { group: CommunityGroup; onClick:
   const CatIcon = catInfo.icon;
   const PrivacyIcon = privacyInfo.icon;
 
+  const capacityPct = group.maxMembers && group.maxMembers > 0
+    ? Math.min(100, Math.round((group.memberCount / group.maxMembers) * 100))
+    : null;
+
   return (
-    <button
-      onClick={onClick}
-      className="group relative bg-white rounded-2xl border border-primary/10 overflow-hidden hover:shadow-lg hover:border-primary/20 transition-all cursor-pointer flex flex-col"
-    >
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-primary/10 bg-white shadow-sm transition-all hover:border-primary/25 hover:shadow-lg">
+      {/* Stretched open-button: the card used to be a <button> wrapping the
+          Join <button> — invalid nested interactive HTML that browsers
+          reparent unpredictably. The button now overlays the card and the
+          Join control sits above it. */}
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`Open ${group.name}`}
+        className="absolute inset-0 z-[1] cursor-pointer rounded-2xl focus-visible:outline-2"
+      />
       {/* Cover Image */}
-      <div className="relative h-40 bg-gradient-to-br from-purple-100 to-indigo-100">
+      <div className="relative h-36 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent sm:h-40">
         {group.coverImageUrl ? (
           <Image
             src={group.coverImageUrl}
-            alt={group.name}
+            alt=""
             fill
             className="object-cover"
-            sizes="200px"
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
           />
         ) : (
-          <div className="flex items-center justify-center h-full">
-            <CatIcon className="h-12 w-12 text-primary/30" />
+          <div className="flex h-full items-center justify-center">
+            <CatIcon className="h-12 w-12 text-primary/25" />
           </div>
         )}
-        
+
         {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-          <span className={`px-2 py-1 rounded-full text-xs font-medium ${privacyInfo.color}`}>
-            <PrivacyIcon className="inline h-3 w-3 mr-1" />
+        <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${privacyInfo.color}`}>
+            <PrivacyIcon className="h-3 w-3" />
             {privacyInfo.label}
           </span>
           {group.isVerified && (
-            <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-600 flex items-center gap-1">
+            <span className="flex items-center gap-1 rounded-full bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 ring-1 ring-sky-600/20">
               <ShieldCheck className="h-3 w-3" />
               Verified
             </span>
@@ -852,38 +989,54 @@ function GroupCard({ group, onClick, onJoin }: { group: CommunityGroup; onClick:
         </div>
 
         {/* Category */}
-        <div className="absolute bottom-3 left-3 px-2 py-1 bg-white/90 backdrop-blur rounded-full text-xs font-medium text-primary/70 flex items-center gap-1">
+        <div className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-white/90 px-2 py-1 text-xs font-medium text-primary/70 backdrop-blur">
           <CatIcon className="h-3 w-3" />
           {catInfo.label}
         </div>
       </div>
 
       {/* Content */}
-      <div className="p-4 flex-1 flex flex-col">
-        <h3 className="font-semibold text-primary line-clamp-1 mb-1">{group.name}</h3>
-        <p className="text-sm text-primary-muted line-clamp-2 flex-1 mb-3">{group.description}</p>
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="mb-1 line-clamp-1 font-semibold text-primary">{group.name}</h3>
+        <p className="mb-3 line-clamp-2 min-h-[2.5rem] flex-1 text-sm text-primary-muted">{group.description}</p>
+
+        {group.location && (
+          <p className="mb-2 flex items-center gap-1 truncate text-xs text-primary-muted">
+            <MapPinIcon className="h-3 w-3 shrink-0" />
+            {group.location}
+          </p>
+        )}
 
         {/* Tags */}
         {group.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
+          <div className="mb-3 flex flex-wrap gap-1">
             {group.tags.slice(0, 4).map(tag => (
-              <span key={tag} className="px-2 py-0.5 text-xs bg-primary/5 text-primary/70 rounded-full">
+              <span key={tag} className="rounded-full bg-primary/5 px-2 py-0.5 text-xs text-primary/70">
                 #{tag}
               </span>
             ))}
             {group.tags.length > 4 && (
-              <span className="px-2 py-0.5 text-xs bg-primary/5 text-primary/70 rounded-full">
+              <span className="rounded-full bg-primary/5 px-2 py-0.5 text-xs text-primary/70">
                 +{group.tags.length - 4}
               </span>
             )}
           </div>
         )}
 
+        {capacityPct !== null && (
+          <div className="mb-3">
+            <div className="h-1 overflow-hidden rounded-full bg-primary/10" role="progressbar" aria-valuenow={capacityPct} aria-valuemin={0} aria-valuemax={100} aria-label="Group capacity">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${capacityPct}%` }} />
+            </div>
+          </div>
+        )}
+
         {/* Stats */}
-        <div className="flex items-center gap-4 text-xs text-primary-muted border-t border-primary/10 pt-3">
+        <div className="flex items-center gap-4 border-t border-primary/10 pt-3 text-xs text-primary-muted">
           <span className="flex items-center gap-1">
             <Users className="h-3.5 w-3.5" />
             {group.memberCount.toLocaleString()}
+            {group.maxMembers ? ` / ${group.maxMembers.toLocaleString()}` : ""}
           </span>
           <span className="flex items-center gap-1">
             <MessageSquare className="h-3.5 w-3.5" />
@@ -892,19 +1045,20 @@ function GroupCard({ group, onClick, onJoin }: { group: CommunityGroup; onClick:
         </div>
       </div>
 
-      {/* Join Button for Public Groups */}
+      {/* Join Button for Public Groups — above the stretched open-button */}
       {group.privacy === "public" && (
-        <div className="p-3 border-t border-primary/10">
+        <div className="relative z-[2] border-t border-primary/10 p-3">
           <button
-            onClick={(e) => { e.stopPropagation(); onJoin(group.id); }}
+            type="button"
+            onClick={() => onJoin(group.id)}
             disabled={group.membershipType === "invite_only"}
-            className="w-full py-2 px-4 bg-primary/5 text-primary rounded-xl text-sm font-medium hover:bg-primary/10 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary/10 disabled:text-primary/60 disabled:opacity-100"
           >
             {group.membershipType === "approval" ? "Request to join" : group.membershipType === "invite_only" ? "Invite only" : t("joinGroup")}
           </button>
         </div>
       )}
-    </button>
+    </article>
   );
 }
 
@@ -936,6 +1090,17 @@ function CreateGroupModal({ onClose, onSubmit }: { onClose: () => void; onSubmit
   });
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -952,36 +1117,41 @@ function CreateGroupModal({ onClose, onSubmit }: { onClose: () => void; onSubmit
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom-4 duration-200">
-        <div className="p-6 border-b border-primary/10 flex items-center justify-between sticky top-0 bg-white">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div role="dialog" aria-modal="true" aria-label={t("createGroup")} className="max-h-[96dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-xl sm:max-h-[90vh] sm:rounded-2xl sm:pb-0">
+        <div className="sticky top-0 flex items-center justify-between border-b border-primary/10 bg-white p-5 sm:p-6">
           <h2 className="text-xl font-bold text-primary">{t("createGroup")}</h2>
-          <button onClick={onClose} className="p-2 text-primary-muted hover:text-primary rounded-lg hover:bg-primary/5">
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-primary-muted hover:bg-primary/5 hover:text-primary">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6 p-5 sm:p-6">
           <div>
-            <label className="block text-sm font-medium text-primary mb-1">{t("groupName")}</label>
+            <label htmlFor="cg-name" className="mb-1 block text-sm font-medium text-primary">{t("groupName")}</label>
             <input
+              id="cg-name"
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder={t("groupNamePlaceholder")}
-              className="w-full px-4 py-2.5 border border-primary/20 rounded-xl focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-xl border border-primary/20 px-4 py-2.5 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               maxLength={100}
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-primary mb-1">{t("description")}</label>
+            <label htmlFor="cg-description" className="mb-1 block text-sm font-medium text-primary">{t("description")}</label>
             <textarea
+              id="cg-description"
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder={t("descriptionPlaceholder")}
-              className="w-full px-4 py-2.5 border border-primary/20 rounded-xl focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 min-h-[100px] resize-y"
+              className="min-h-[100px] w-full resize-y rounded-xl border border-primary/20 px-4 py-2.5 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               maxLength={2000}
               required
             />
@@ -1097,15 +1267,19 @@ interface GroupDetailModalProps {
   joinRequestsHasMore: boolean;
   joinRequestsError: string | null;
   reviewingRequestUid: string | null;
-  newPostContent: string;
-  setNewPostContent: (content: string) => void;
-  creatingPost: boolean;
-  onCreatePost: () => void;
+  onCreatePost: (payload: {
+    content: string;
+    mediaUrls?: string[];
+    mediaTypes?: string[];
+    pollData?: PollData;
+    eventData?: EventData;
+  }) => Promise<boolean>;
   onLikePost: (postId: string) => void;
   onReviewJoinRequest: (targetUid: string, action: "approve" | "decline") => void;
   onLoadMoreJoinRequests: () => void;
   onJoin: (groupId: string) => void;
   onLeave: (groupId: string) => void;
+  onMembersChanged: () => void;
   onClose: () => void;
 }
 
@@ -1122,19 +1296,28 @@ function GroupDetailModal({
   joinRequestsHasMore,
   joinRequestsError,
   reviewingRequestUid,
-  newPostContent,
-  setNewPostContent,
-  creatingPost,
   onCreatePost,
   onLikePost,
   onReviewJoinRequest,
   onLoadMoreJoinRequests,
   onJoin,
   onLeave,
+  onMembersChanged,
   onClose,
 }: GroupDetailModalProps) {
   const t = useTranslations("community");
   const _tc = useTranslations("common");
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
   const privacyInfo = PRIVACY_LABELS[group.privacy];
   const isMember = userMember?.status === "active";
   const isAdmin = ["owner", "admin", "moderator"].includes(userMember?.role || "");
@@ -1150,34 +1333,37 @@ function GroupDetailModal({
   ] as const;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden animate-in slide-in-from-bottom-4 duration-200 flex flex-col">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div role="dialog" aria-modal="true" aria-label={group.name} className="flex h-[100dvh] max-h-[100dvh] w-full max-w-4xl flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:rounded-3xl">
         {/* Header */}
-        <div className="relative h-48 bg-gradient-to-br from-purple-500 to-indigo-600">
+        <div className="relative h-44 shrink-0 bg-primary sm:h-52">
           {group.coverImageUrl && (
             <Image
               src={group.coverImageUrl}
-              alt={group.name}
+              alt=""
               fill
               className="object-cover"
-              sizes="400px"
+              sizes="(max-width: 896px) 100vw, 896px"
               priority
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-          
-          <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <h2 className="text-2xl font-bold text-white">{group.name}</h2>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/25 to-transparent" />
+
+          <div className="absolute inset-x-4 bottom-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="mb-1 flex items-center gap-2">
+                <h2 className="min-w-0 truncate text-xl font-bold text-white sm:text-2xl">{group.name}</h2>
                 {group.isVerified && (
-                  <span className="px-2 py-0.5 bg-white/20 text-white text-xs font-medium rounded-full flex items-center gap-1">
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-xs font-medium text-white">
                     <ShieldCheck className="h-3 w-3" />
                     Verified
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-3 text-white/80 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/85">
                 <span className="flex items-center gap-1">
                   <privacyInfo.icon className="h-3.5 w-3.5" />
                   {privacyInfo.label}
@@ -1186,10 +1372,14 @@ function GroupDetailModal({
                   <Users className="h-3.5 w-3.5" />
                   {group.memberCount.toLocaleString()} members
                 </span>
+                <span className="flex items-center gap-1">
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  {group.postCount.toLocaleString()} posts
+                </span>
               </div>
             </div>
-            
-            <div className="flex items-center gap-2 mb-4 mr-4">
+
+            <div className="flex shrink-0 items-center gap-2">
               {isMember ? (
                 <>
                   <button
@@ -1257,14 +1447,11 @@ function GroupDetailModal({
               loading={postsLoading}
               isMember={isMember}
               userMember={userMember}
-              newPostContent={newPostContent}
-              setNewPostContent={setNewPostContent}
-              creatingPost={creatingPost}
               onCreatePost={onCreatePost}
               onLikePost={onLikePost}
             />
           )}
-          
+
           {currentTab === "members" && (
             <GroupMembers
               group={group}
@@ -1272,6 +1459,7 @@ function GroupDetailModal({
               userMember={userMember}
               isAdmin={isAdmin}
               isOwner={isOwner}
+              onMembersChanged={onMembersChanged}
             />
           )}
 
@@ -1293,7 +1481,13 @@ function GroupDetailModal({
           )}
           
           {currentTab === "events" && (
-            <GroupEvents group={group} />
+            <GroupEvents
+              group={group}
+              posts={posts}
+              loading={postsLoading}
+              isMember={isMember}
+              onCreateEvent={() => setCurrentTab("feed")}
+            />
           )}
         </div>
       </div>
@@ -1307,91 +1501,267 @@ interface GroupFeedProps {
   loading: boolean;
   isMember: boolean;
   userMember: GroupMember | null;
-  newPostContent: string;
-  setNewPostContent: (content: string) => void;
-  creatingPost: boolean;
-  onCreatePost: () => void;
+  onCreatePost: (payload: {
+    content: string;
+    mediaUrls?: string[];
+    mediaTypes?: string[];
+    pollData?: PollData;
+    eventData?: EventData;
+  }) => Promise<boolean>;
   onLikePost: (postId: string) => void;
 }
 
+type ComposerMode = "text" | "poll" | "event" | "media";
+
 function GroupFeed({
-  group: _group,
   posts,
   loading,
   isMember,
-  userMember,
-  newPostContent,
-  setNewPostContent,
-  creatingPost,
   onCreatePost,
   onLikePost,
 }: GroupFeedProps) {
   const t = useTranslations("community");
-  const _tc = useTranslations("common");
-  const isAdmin = ["owner", "admin", "moderator"].includes(userMember?.role || "");
+  const [content, setContent] = useState("");
+  const [mode, setMode] = useState<ComposerMode>("text");
+  const [mediaUrl, setMediaUrl] = useState("");
+  const [mediaType, setMediaType] = useState<"image" | "video">("image");
+  const [pollOptionsText, setPollOptionsText] = useState("");
+  const [allowMultiple, setAllowMultiple] = useState(false);
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventStart, setEventStart] = useState("");
+  const [eventLocation, setEventLocation] = useState("");
+  const [eventOnline, setEventOnline] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [composerError, setComposerError] = useState<string | null>(null);
+
+  const resetComposer = () => {
+    setContent("");
+    setMode("text");
+    setMediaUrl("");
+    setMediaType("image");
+    setPollOptionsText("");
+    setAllowMultiple(false);
+    setEventTitle("");
+    setEventStart("");
+    setEventLocation("");
+    setEventOnline(true);
+    setComposerError(null);
+  };
+
+  const submit = async () => {
+    setComposerError(null);
+    let payload: Parameters<GroupFeedProps["onCreatePost"]>[0];
+
+    if (mode === "poll") {
+      const options = pollOptionsText.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 10);
+      if (!content.trim()) { setComposerError("Add a poll question first."); return; }
+      if (options.length < 2) { setComposerError("Add at least two poll options, one per line."); return; }
+      payload = {
+        content: content.trim(),
+        pollData: { question: content.trim(), options, allowMultiple, votes: {} },
+      };
+    } else if (mode === "event") {
+      if (!eventTitle.trim()) { setComposerError("Add an event title."); return; }
+      if (!eventStart) { setComposerError("Pick a start date and time."); return; }
+      payload = {
+        content: content.trim(),
+        eventData: {
+          title: eventTitle.trim(),
+          description: content.trim(),
+          startAt: new Date(eventStart).toISOString(),
+          location: eventOnline ? undefined : (eventLocation.trim() || undefined),
+          isOnline: eventOnline,
+          rsvps: {},
+        },
+      };
+    } else if (mode === "media") {
+      const url = mediaUrl.trim();
+      if (!/^https:\/\//i.test(url)) { setComposerError("Paste an https:// media link."); return; }
+      payload = { content: content.trim(), mediaUrls: [url], mediaTypes: [mediaType] };
+    } else {
+      if (!content.trim()) { setComposerError("Write something first."); return; }
+      payload = { content: content.trim() };
+    }
+
+    setSubmitting(true);
+    const ok = await onCreatePost(payload);
+    setSubmitting(false);
+    if (ok) resetComposer();
+  };
+
+  const modeButton = (id: ComposerMode, label: string, Icon: typeof ImageIcon) => (
+    <button
+      type="button"
+      aria-pressed={mode === id}
+      aria-label={label}
+      title={label}
+      onClick={() => { setMode(mode === id ? "text" : id); setComposerError(null); }}
+      className={`flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors ${
+        mode === id ? "bg-primary text-white" : "text-primary/60 hover:bg-primary/5 hover:text-primary"
+      }`}
+    >
+      <Icon className="h-4 w-4" />
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+
+  const fieldCls = "w-full rounded-xl border border-primary/15 bg-primary/[0.03] px-3.5 py-2.5 text-primary placeholder:text-primary-muted focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15";
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-3 sm:p-4">
       {isMember && (
-        <div className="bg-white rounded-2xl border border-primary/10 p-4">
+        <div className="rounded-2xl border border-primary/10 bg-white p-4 shadow-sm">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
               <User className="h-5 w-5 text-primary" />
             </div>
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
+              <label className="sr-only" htmlFor="group-post-content">
+                {mode === "poll" ? "Poll question" : mode === "event" ? "Event details" : t("writeSomething")}
+              </label>
               <textarea
-                value={newPostContent}
-                onChange={(e) => setNewPostContent(e.target.value)}
-                placeholder={t("writeSomething")}
-                className="w-full bg-primary/5 border border-primary/10 rounded-xl px-4 py-3 text-primary placeholder-primary-muted focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 resize-none min-h-[80px]"
+                id="group-post-content"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={
+                  mode === "poll" ? "Ask a question…" :
+                  mode === "event" ? "Describe the event (optional)…" :
+                  t("writeSomething")
+                }
+                className={`${fieldCls} min-h-[80px] resize-none`}
                 rows={3}
+                maxLength={10000}
               />
-              <div className="flex items-center justify-between mt-3">
-                <div className="flex gap-2">
-                  <button className="p-2 text-primary/60 hover:text-primary hover:bg-primary/5 rounded-xl transition-colors">
-                    <ImageIcon className="h-5 w-5" />
-                  </button>
-                  <button className="p-2 text-primary/60 hover:text-primary hover:bg-primary/5 rounded-xl transition-colors">
-                    <Video className="h-5 w-5" />
-                  </button>
-                  <button className="p-2 text-primary/60 hover:text-primary hover:bg-primary/5 rounded-xl transition-colors">
-                    <BarChart2 className="h-5 w-5" />
-                  </button>
-                  <button className="p-2 text-primary/60 hover:text-primary hover:bg-primary/5 rounded-xl transition-colors">
-                    <Calendar className="h-5 w-5" />
-                  </button>
+
+              {mode === "media" && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <input
+                    value={mediaUrl}
+                    onChange={(e) => setMediaUrl(e.target.value)}
+                    placeholder="https://…"
+                    aria-label="Media URL"
+                    className={`${fieldCls} min-w-[180px] flex-1`}
+                  />
+                  <select
+                    value={mediaType}
+                    onChange={(e) => setMediaType(e.target.value === "video" ? "video" : "image")}
+                    aria-label="Media type"
+                    className="h-[42px] rounded-xl border border-primary/15 bg-white px-2.5 text-sm text-primary focus:border-primary focus:outline-none"
+                  >
+                    <option value="image">Image</option>
+                    <option value="video">Video</option>
+                  </select>
+                </div>
+              )}
+
+              {mode === "poll" && (
+                <div className="mt-3 space-y-2">
+                  <label className="block text-xs font-semibold text-primary-muted" htmlFor="poll-options">
+                    Options — one per line (2–10)
+                  </label>
+                  <textarea
+                    id="poll-options"
+                    value={pollOptionsText}
+                    onChange={(e) => setPollOptionsText(e.target.value)}
+                    placeholder={"Yes, count me in\nMaybe later\nNot this time"}
+                    className={`${fieldCls} resize-y`}
+                    rows={3}
+                    maxLength={2000}
+                  />
+                  <label className="flex items-center gap-2 text-sm text-primary">
+                    <input
+                      type="checkbox"
+                      checked={allowMultiple}
+                      onChange={(e) => setAllowMultiple(e.target.checked)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    Allow multiple answers
+                  </label>
+                </div>
+              )}
+
+              {mode === "event" && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <input
+                    value={eventTitle}
+                    onChange={(e) => setEventTitle(e.target.value)}
+                    placeholder="Event title"
+                    aria-label="Event title"
+                    maxLength={200}
+                    className={fieldCls}
+                  />
+                  <input
+                    type="datetime-local"
+                    value={eventStart}
+                    onChange={(e) => setEventStart(e.target.value)}
+                    aria-label="Event start"
+                    className={fieldCls}
+                  />
+                  {!eventOnline && (
+                    <input
+                      value={eventLocation}
+                      onChange={(e) => setEventLocation(e.target.value)}
+                      placeholder="Location"
+                      aria-label="Event location"
+                      maxLength={200}
+                      className={fieldCls}
+                    />
+                  )}
+                  <label className="flex items-center gap-2 text-sm text-primary">
+                    <input
+                      type="checkbox"
+                      checked={eventOnline}
+                      onChange={(e) => setEventOnline(e.target.checked)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    Online event
+                  </label>
+                </div>
+              )}
+
+              {composerError && (
+                <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{composerError}</p>
+              )}
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1">
+                  {modeButton("media", "Media", ImageIcon)}
+                  {modeButton("poll", "Poll", BarChart2)}
+                  {modeButton("event", "Event", Calendar)}
                 </div>
                 <button
-                  onClick={onCreatePost}
-                  disabled={!newPostContent.trim() || creatingPost}
-                  className="px-6 py-2 bg-primary text-white rounded-full text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+                  type="button"
+                  onClick={() => { void submit(); }}
+                  disabled={submitting || (!content.trim() && mode !== "event" && mode !== "media")}
+                  className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {creatingPost ? <Loader2 className="h-4 w-4 animate-spin mx-auto" /> : t("post")}
+                  {submitting ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : t("post")}
                 </button>
               </div>
+              <p className="mt-2 text-right text-[11px] text-primary-muted">{content.length.toLocaleString()} / 10,000</p>
             </div>
           </div>
         </div>
       )}
 
       {loading ? (
-        <div className="space-y-4">
+        <div className="space-y-4" aria-busy="true">
           {[1, 2, 3].map(i => (
-            <div key={i} className="animate-pulse bg-white rounded-2xl border border-primary/10 p-4">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full bg-primary/10" />
-                <div className="h-4 w-32 bg-primary/10 rounded" />
+            <div key={i} className="animate-pulse rounded-2xl border border-primary/10 bg-white p-4">
+              <div className="mb-3 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-primary/10" />
+                <div className="h-4 w-32 rounded bg-primary/10" />
               </div>
-              <div className="h-4 w-full bg-primary/10 rounded mb-2" />
-              <div className="h-4 w-3/4 bg-primary/10 rounded" />
+              <div className="mb-2 h-4 w-full rounded bg-primary/10" />
+              <div className="h-4 w-3/4 rounded bg-primary/10" />
             </div>
           ))}
         </div>
       ) : posts.length === 0 ? (
-        <div className="text-center py-12">
-          <MessageSquare className="h-12 w-12 text-primary/20 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-primary mb-2">{t("noPostsYet")}</h3>
-          <p className="text-primary-muted">{isMember ? t("beFirstToPost") : t("joinToSeePosts")}</p>
+        <div className="py-12 text-center">
+          <MessageSquare className="mx-auto mb-4 h-12 w-12 text-primary/20" />
+          <h3 className="mb-2 text-lg font-semibold text-primary">{t("noPostsYet")}</h3>
+          <p className="text-sm text-primary-muted">{isMember ? t("beFirstToPost") : t("joinToSeePosts")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -1399,7 +1769,7 @@ function GroupFeed({
             <GroupPostCard
               key={post.id}
               post={post}
-              isAdmin={isAdmin}
+              isMember={isMember}
               onLike={onLikePost}
             />
           ))}
@@ -1409,102 +1779,271 @@ function GroupFeed({
   );
 }
 
+interface GroupCommentData {
+  id: string;
+  authorUid: string;
+  content: string;
+  createdAt: string;
+  replies?: GroupCommentData[];
+}
+
 interface GroupPostCardProps {
   post: GroupPost;
-  isAdmin: boolean;
+  isMember: boolean;
   onLike: (postId: string) => void;
 }
 
-function GroupPostCard({ post, isAdmin, onLike }: GroupPostCardProps) {
-  const _t = useTranslations("community");
+function GroupPostCard({ post, isMember, onLike }: GroupPostCardProps) {
   const timeAgo = formatTimeAgo(post.createdAt);
   const liked = post.liked || false;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [comments, setComments] = useState<GroupCommentData[] | null>(null);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [postingComment, setPostingComment] = useState(false);
+  const [commentCount, setCommentCount] = useState(post.commentCount || 0);
+  const [shared, setShared] = useState(false);
+
+  const loadComments = async () => {
+    setCommentsLoading(true);
+    setCommentsError(null);
+    try {
+      const res = await fetch(getApiUrl(`/api/community/posts/${encodeURIComponent(post.id)}/comments?limit=50`), {
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({})) as { comments?: GroupCommentData[]; error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not load comments.");
+      setComments(data.comments || []);
+    } catch (err) {
+      setCommentsError(err instanceof Error ? err.message : "Could not load comments.");
+    } finally {
+      setCommentsLoading(false);
+    }
+  };
+
+  const toggleComments = () => {
+    const next = !commentsOpen;
+    setCommentsOpen(next);
+    if (next && comments === null) void loadComments();
+  };
+
+  const submitComment = async () => {
+    const content = commentDraft.trim();
+    if (!content || postingComment) return;
+    setPostingComment(true);
+    setCommentsError(null);
+    try {
+      const res = await fetch(getApiUrl(`/api/community/posts/${encodeURIComponent(post.id)}/comments`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ content }),
+      });
+      const data = await res.json().catch(() => ({})) as { comment?: GroupCommentData; error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not post comment.");
+      if (data.comment) setComments((prev) => [...(prev || []), data.comment as GroupCommentData]);
+      setCommentDraft("");
+      setCommentCount((count) => count + 1);
+    } catch (err) {
+      setCommentsError(err instanceof Error ? err.message : "Could not post comment.");
+    } finally {
+      setPostingComment(false);
+    }
+  };
+
+  const sharePost = async () => {
+    const url = `${window.location.origin}${window.location.pathname}?groupId=${encodeURIComponent(post.groupId)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: post.content.slice(0, 80), url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 2000);
+    } catch {
+      /* share sheet dismissed */
+    }
+  };
+
+  const pollVoteEntries = post.pollData
+    ? post.pollData.options.map((option) => ({
+        option,
+        votes: post.pollData?.votes?.[option]?.length || 0,
+      }))
+    : [];
+  const pollVoteTotal = pollVoteEntries.reduce((sum, entry) => sum + entry.votes, 0);
+
+  const renderComment = (comment: GroupCommentData, depth = 0) => (
+    <div key={comment.id} className={depth > 0 ? "ml-8 border-l-2 border-primary/10 pl-3" : ""}>
+      <p className="text-[11px] text-primary-muted">
+        Member {comment.authorUid.slice(0, 8)} · {formatTimeAgo(comment.createdAt)}
+      </p>
+      <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-primary">{comment.content}</p>
+      {comment.replies?.map((reply) => renderComment(reply, depth + 1))}
+    </div>
+  );
 
   return (
-    <div className="bg-white rounded-2xl border border-primary/10 p-4">
+    <article className="rounded-2xl border border-primary/10 bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-primary/10">
           {post.author?.photos?.[0] ? (
-            <Image src={post.author.photos[0]} alt={post.author.fullName} fill className="rounded-full object-cover" sizes="40px" />
+            <Image src={post.author.photos[0]} alt={post.author.fullName} fill className="object-cover" sizes="40px" />
           ) : (
-            <User className="h-5 w-5 text-primary" />
+            <span className="flex h-full w-full items-center justify-center">
+              <User className="h-5 w-5 text-primary" />
+            </span>
           )}
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="font-medium text-primary">{post.author?.fullName || "Unknown"}</span>
-              {post.author?.verified === "verified" && (
-                <CheckCircle className="h-4 w-4 text-blue-500" />
-              )}
-              <span className="text-xs text-primary-muted">{timeAgo}</span>
-            </div>
-            {isAdmin && (
-              <button className="p-1 text-primary-muted hover:text-primary hover:bg-primary/5 rounded-lg">
-                <MoreHorizontal className="h-5 w-5" />
-              </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-primary">{post.author?.fullName || "Unknown"}</span>
+            {post.author?.verified === "verified" && (
+              <CheckCircle2 className="h-4 w-4 text-sky-600" aria-label="Verified" />
+            )}
+            <span className="text-xs text-primary-muted">{timeAgo}</span>
+            {post.isPinned && (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Pinned</span>
+            )}
+            {post.isAnnouncement && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Announcement</span>
             )}
           </div>
-          
-          <p className="text-primary mt-2 whitespace-pre-wrap">{post.content}</p>
-          
+
+          {post.content && <p className="mt-2 whitespace-pre-wrap break-words text-primary">{post.content}</p>}
+
           {post.mediaUrls && post.mediaUrls.length > 0 && (
             <div className="mt-3 grid gap-2 grid-cols-2">
               {post.mediaUrls.slice(0, 4).map((url: string, i: number) => (
-                <div key={i} className="aspect-video rounded-xl overflow-hidden bg-primary/5">
-                  <Image src={url} alt="" fill className="object-cover" sizes="150px" />
+                <div key={i} className="relative aspect-video overflow-hidden rounded-xl bg-primary/5">
+                  <Image src={url} alt="" fill className="object-cover" sizes="(max-width: 640px) 50vw, 300px" />
                 </div>
               ))}
             </div>
           )}
-          
+
           {post.pollData && (
-            <div className="mt-3 p-3 bg-primary/5 rounded-xl">
-              <p className="font-medium text-primary mb-2">{post.pollData.question}</p>
-              <div className="space-y-1">
-                {post.pollData.options.map((opt: string, i: number) => (
-                  <div key={i} className="text-sm text-primary/80">{opt}</div>
-                ))}
+            <div className="mt-3 rounded-xl bg-primary/[0.04] p-3.5">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="font-medium text-primary">{post.pollData.question}</p>
+                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Poll</span>
               </div>
+              <div className="space-y-2">
+                {pollVoteEntries.map(({ option, votes }) => {
+                  const pct = pollVoteTotal > 0 ? Math.round((votes / pollVoteTotal) * 100) : 0;
+                  return (
+                    <div key={option}>
+                      <div className="flex items-center justify-between gap-2 text-sm text-primary/80">
+                        <span className="min-w-0 truncate">{option}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-primary-muted">
+                          {votes} · {pct}%
+                        </span>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-primary/10">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[11px] text-primary-muted">{pollVoteTotal.toLocaleString()} votes</p>
             </div>
           )}
-          
+
           {post.eventData && (
-            <div className="mt-3 p-3 bg-purple-50 rounded-xl border border-purple-100">
-              <div className="flex items-center gap-2 mb-1">
-                <Calendar className="h-4 w-4 text-purple-600" />
-                <span className="font-medium text-purple-800">{post.eventData.title}</span>
+            <div className="mt-3 rounded-xl border border-primary/10 bg-primary/[0.04] p-3.5">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 shrink-0 text-primary" />
+                <span className="font-medium text-primary">{post.eventData.title}</span>
+                <span className="ml-auto shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Event</span>
               </div>
-              <p className="text-sm text-purple-700">{formatTimeAgo(post.eventData.startAt)} • {post.eventData.location || "Online"}</p>
+              <p className="mt-1 text-sm text-primary-muted">
+                {new Date(post.eventData.startAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                {post.eventData.isOnline ? " · Online" : post.eventData.location ? ` · ${post.eventData.location}` : ""}
+              </p>
             </div>
           )}
 
           {/* Actions */}
-          <div className="flex items-center gap-1 mt-3 pt-3 border-t border-primary/10">
+          <div className="mt-3 flex items-center gap-1 border-t border-primary/10 pt-3">
             <button
+              type="button"
               onClick={() => onLike(post.id)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
+              aria-pressed={liked}
+              aria-label={liked ? "Unlike post" : "Like post"}
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
                 liked ? "bg-rose-50 text-rose-600" : "text-primary/60 hover:bg-primary/5 hover:text-primary"
               }`}
             >
               <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
-              {post.likeCount > 0 && <span>{post.likeCount}</span>}
+              {post.likeCount > 0 && <span>{post.likeCount.toLocaleString()}</span>}
             </button>
-            <button className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-primary/60 hover:bg-primary/5 hover:text-primary transition-colors">
+            <button
+              type="button"
+              onClick={toggleComments}
+              aria-expanded={commentsOpen}
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                commentsOpen ? "bg-primary/10 text-primary" : "text-primary/60 hover:bg-primary/5 hover:text-primary"
+              }`}
+            >
               <MessageSquare className="h-4 w-4" />
-              {post.commentCount > 0 && <span>{post.commentCount}</span>}
+              {commentCount > 0 && <span>{commentCount.toLocaleString()}</span>}
+              <span className="hidden sm:inline">Comment</span>
             </button>
-            <button className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-primary/60 hover:bg-primary/5 hover:text-primary transition-colors">
-              <Send className="h-4 w-4" />
-              {post.shareCount > 0 && <span>{post.shareCount}</span>}
-            </button>
-            <button className="flex-1 flex items-center justify-end gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-primary/60 hover:bg-primary/5 hover:text-primary transition-colors">
-              <Bookmark className="h-4 w-4" />
+            <button
+              type="button"
+              onClick={() => { void sharePost(); }}
+              aria-label="Share post"
+              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-primary/60 transition-colors hover:bg-primary/5 hover:text-primary"
+            >
+              {shared ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Send className="h-4 w-4" />}
+              <span className="hidden sm:inline">{shared ? "Link copied" : "Share"}</span>
             </button>
           </div>
+
+          {commentsOpen && (
+            <div className="mt-3 space-y-3 border-t border-primary/10 pt-3">
+              {commentsError && <p role="alert" className="text-sm text-rose-600">{commentsError}</p>}
+              {commentsLoading ? (
+                <p className="flex items-center gap-2 text-sm text-primary-muted" role="status">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading comments…
+                </p>
+              ) : comments && comments.length > 0 ? (
+                comments.map((comment) => renderComment(comment))
+              ) : (
+                !commentsLoading && <p className="text-sm text-primary-muted">No comments yet. Start the conversation.</p>
+              )}
+
+              {isMember && (
+                <div className="flex items-start gap-2">
+                  <label className="sr-only" htmlFor={`comment-${post.id}`}>Add a comment</label>
+                  <input
+                    id={`comment-${post.id}`}
+                    value={commentDraft}
+                    onChange={(e) => setCommentDraft(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submitComment(); } }}
+                    placeholder="Write a comment…"
+                    maxLength={5000}
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-primary/15 bg-primary/[0.03] px-3 text-sm text-primary placeholder:text-primary-muted focus:border-primary focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => { void submitComment(); }}
+                    disabled={!commentDraft.trim() || postingComment}
+                    aria-label="Post comment"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    {postingComment ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -1514,6 +2053,7 @@ interface GroupMembersProps {
   userMember: GroupMember | null;
   isAdmin: boolean;
   isOwner: boolean;
+  onMembersChanged: () => void;
 }
 
 interface GroupJoinRequestsProps {
@@ -1602,7 +2142,7 @@ function GroupJoinRequests({
   );
 }
 
-function GroupMembers({ group, members, userMember, isAdmin, isOwner }: GroupMembersProps) {
+function GroupMembers({ group, members, userMember, isAdmin, isOwner, onMembersChanged }: GroupMembersProps) {
   const t = useTranslations("community");
   
   const sortedMembers = [...members].sort((a, b) => {
@@ -1625,6 +2165,7 @@ function GroupMembers({ group, members, userMember, isAdmin, isOwner }: GroupMem
             isAdmin={isAdmin}
             isOwner={isOwner}
             groupId={group.id}
+            onMembersChanged={onMembersChanged}
           />
         ))}
       </div>
@@ -1638,15 +2179,56 @@ interface MemberRowProps {
   isAdmin: boolean;
   isOwner: boolean;
   groupId: string;
+  onMembersChanged: () => void;
 }
 
-function MemberRow({ member, currentUserMember, isAdmin, isOwner, groupId: _groupId }: MemberRowProps) {
+function MemberRow({ member, currentUserMember, isAdmin, isOwner, groupId, onMembersChanged }: MemberRowProps) {
   const router = useRouter();
+  const [busy, setBusy] = useState<"role" | "remove" | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const roleInfo = ROLE_BADGES[member.role];
   const RoleIcon = roleInfo.icon;
   const isCurrentUser = member.uid === currentUserMember?.uid;
-  const canManage = isAdmin && member.role !== "owner" && (isOwner || ROLE_BADGES[currentUserMember?.role || "member"].color !== ROLE_BADGES.member.color);
+  const canManage = isAdmin && member.role !== "owner" && (isOwner || currentUserMember?.role === "admin");
   const meta = member as unknown as { photo?: string | null; fullName?: string | null };
+
+  const changeRole = async (role: string) => {
+    setBusy("role");
+    setError(null);
+    try {
+      const res = await fetch(getApiUrl(`/api/community/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(member.uid)}/role`), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ role }),
+      });
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not update role.");
+      onMembersChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update role.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removeMember = async () => {
+    setBusy("remove");
+    setError(null);
+    try {
+      const res = await fetch(getApiUrl(`/api/community/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(member.uid)}`), {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not remove member.");
+      onMembersChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove member.");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-primary/10">
@@ -1679,15 +2261,31 @@ function MemberRow({ member, currentUserMember, isAdmin, isOwner, groupId: _grou
         <p className="text-xs text-primary-muted">Joined {formatTimeAgo(member.joinedAt)}</p>
       </div>
       
+      {error && (
+        <p role="alert" className="max-w-[180px] truncate text-xs text-rose-600" title={error}>{error}</p>
+      )}
       {canManage && !isCurrentUser && (
-        <div className="flex items-center gap-1">
-          <select className="px-2 py-1 text-xs border border-primary/20 rounded-lg bg-white text-primary">
+        <div className="flex shrink-0 items-center gap-1">
+          <select
+            aria-label={`Role for ${meta.fullName || member.uid}`}
+            defaultValue={member.role}
+            disabled={busy !== null}
+            onChange={(e) => { void changeRole(e.target.value); }}
+            className="h-9 rounded-lg border border-primary/20 bg-white px-2 text-xs text-primary disabled:opacity-50"
+          >
             <option value="member">Member</option>
             <option value="moderator">Moderator</option>
             <option value="admin">Admin</option>
           </select>
-          <button className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg">
-            <UserMinus className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={() => { void removeMember(); }}
+            disabled={busy !== null}
+            aria-label={`Remove ${meta.fullName || "member"}`}
+            title="Remove member"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 disabled:opacity-50"
+          >
+            {busy === "remove" ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserMinus className="h-4 w-4" />}
           </button>
         </div>
       )}
@@ -1715,8 +2313,8 @@ function GroupAbout({ group }: GroupAboutProps) {
 
       {group.rules && (
         <div className="border-t border-primary/10 pt-6">
-          <h3 className="font-semibold text-primary mb-3">{t("groupRules")}</h3>
-          <div className="prose prose-primary max-w-none text-primary/80">
+          <h3 className="mb-3 font-semibold text-primary">{t("groupRules")}</h3>
+          <div className="max-w-none whitespace-pre-wrap text-primary/80">
             {group.rules.split("\n").map((rule: string, i: number) => (
               <p key={i} className="mb-2">{rule}</p>
             ))}
@@ -1747,19 +2345,104 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 interface GroupEventsProps {
   group: CommunityGroup;
+  posts: GroupPost[];
+  loading: boolean;
+  isMember: boolean;
+  onCreateEvent: () => void;
 }
 
-function GroupEvents({ group: _group }: GroupEventsProps) {
+/** Events are event posts in the same feed — no separate events endpoint
+    exists for community groups, so this tab lists them honestly instead of
+    showing a placeholder with a dead button. */
+function GroupEvents({ posts, loading, isMember, onCreateEvent }: GroupEventsProps) {
   const t = useTranslations("community");
-  
+  const events = posts.filter((post) => post.eventData);
+  const upcoming = events.filter((post) => new Date(post.eventData!.startAt).getTime() >= Date.now());
+  const past = events.filter((post) => new Date(post.eventData!.startAt).getTime() < Date.now());
+
+  const renderEvent = (post: GroupPost) => {
+    const event = post.eventData!;
+    const when = new Date(event.startAt);
+    const isPast = when.getTime() < Date.now();
+    return (
+      <article key={post.id} className="flex gap-3 rounded-2xl border border-primary/10 bg-white p-4 shadow-sm">
+        <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/5 text-primary">
+          <span className="text-[10px] font-bold uppercase tracking-wide">
+            {when.toLocaleDateString(undefined, { month: "short" })}
+          </span>
+          <span className="text-lg font-bold leading-none">{when.getDate()}</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="min-w-0 truncate font-semibold text-primary">{event.title}</h4>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${isPast ? "bg-primary/5 text-primary-muted" : "bg-emerald-50 text-emerald-700"}`}>
+              {isPast ? "Past event" : "Upcoming"}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-primary-muted">
+            {when.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+            {event.isOnline ? " · Online" : event.location ? ` · ${event.location}` : ""}
+          </p>
+          {(event.description || post.content) && (
+            <p className="mt-2 line-clamp-2 text-sm text-primary/80">{event.description || post.content}</p>
+          )}
+          <p className="mt-2 text-xs text-primary-muted">
+            By {post.author?.fullName || "Unknown"} · {formatTimeAgo(post.createdAt)}
+          </p>
+        </div>
+      </article>
+    );
+  };
+
   return (
-    <div className="p-6 text-center">
-      <Calendar className="h-16 w-16 text-primary/20 mx-auto mb-4" />
-      <h3 className="text-lg font-semibold text-primary mb-2">{t("eventsComingSoon")}</h3>
-      <p className="text-primary-muted">{t("eventsComingSoonDesc")}</p>
-      <button className="mt-4 px-6 py-2.5 bg-primary text-white rounded-full text-sm font-medium">
-        {t("createEvent")}
-      </button>
+    <div className="space-y-4 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-semibold text-primary">Events</h3>
+          <p className="text-sm text-primary-muted">{upcoming.length} upcoming · {past.length} past</p>
+        </div>
+        {isMember && (
+          <button
+            type="button"
+            onClick={onCreateEvent}
+            className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          >
+            {t("createEvent")}
+          </button>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="space-y-3" aria-busy="true">
+          {[1, 2].map((i) => (
+            <div key={i} className="flex animate-pulse gap-3 rounded-2xl border border-primary/10 bg-white p-4">
+              <div className="h-14 w-14 rounded-xl bg-primary/10" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-1/2 rounded bg-primary/10" />
+                <div className="h-3 w-2/3 rounded bg-primary/10" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : events.length === 0 ? (
+        <div className="py-12 text-center">
+          <Calendar className="mx-auto mb-4 h-12 w-12 text-primary/20" />
+          <h3 className="mb-2 text-lg font-semibold text-primary">{t("eventsComingSoon")}</h3>
+          <p className="mx-auto max-w-sm text-sm text-primary-muted">
+            No events yet. {isMember ? "Create the first event from the feed composer." : "Join the group to create events."}
+          </p>
+        </div>
+      ) : (
+        <>
+          {upcoming.length > 0 && <div className="space-y-3">{upcoming.map(renderEvent)}</div>}
+          {past.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="text-sm font-semibold text-primary-muted">Past events</h4>
+              {past.map(renderEvent)}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -1787,9 +2470,3 @@ function formatDate(dateString: string): string {
     year: "numeric",
   });
 }
-
-// Missing icons
-const User = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
-const CheckCircle = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>;
-const Info = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>;
-const UserMinus = ({ className }: { className?: string }) => <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="23" y1="11" x2="17" y2="11"/></svg>;

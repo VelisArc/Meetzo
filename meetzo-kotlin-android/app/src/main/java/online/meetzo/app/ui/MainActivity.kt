@@ -66,6 +66,7 @@ import online.meetzo.app.ui.screens.chat.ChatScreen
 import online.meetzo.app.ui.screens.ecosystem.AdminScreen
 import online.meetzo.app.ui.screens.ecosystem.CommunityScreen
 import online.meetzo.app.ui.screens.ecosystem.CoupleRankingsScreen
+import online.meetzo.app.ui.screens.ecosystem.CommunityGroupsScreen
 import online.meetzo.app.ui.screens.ecosystem.GroupChatsScreen
 import online.meetzo.app.ui.screens.ecosystem.CoupleSpaceScreen
 import online.meetzo.app.ui.screens.ecosystem.DebriefScreen
@@ -498,6 +499,16 @@ class MainActivity : ComponentActivity() {
                         composable("couple") { CoupleSpaceScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("capsules") { TimeCapsulesScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("group-chats") { GroupChatsScreen(navController = navController, onBack = { navController.popBackStack() }) }
+                        composable(
+                            route = "community-groups?groupId={groupId}",
+                            arguments = listOf(navArgument("groupId") { type = NavType.StringType; nullable = true; defaultValue = null })
+                        ) { entry ->
+                            CommunityGroupsScreen(
+                                navController = navController,
+                                onBack = { navController.popBackStack() },
+                                initialGroupId = entry.arguments?.getString("groupId")
+                            )
+                        }
                         composable("debrief") { DebriefScreen(navController = navController, onBack = { navController.popBackStack() }) }
                         composable("couple/rankings") {
                             CoupleRankingsScreen(onBack = { navController.popBackStack() },
@@ -798,6 +809,7 @@ class MainActivity : ComponentActivity() {
             DeepLinkTarget.VirtualEvents -> navController.navigate("virtual-events")
             DeepLinkTarget.Marketplace -> navController.navigate("marketplace")
             DeepLinkTarget.GroupChats -> navController.navigate("group-chats")
+                        is DeepLinkTarget.CommunityGroups -> navController.navigate("community-groups?groupId=${Uri.encode(target.groupId.orEmpty())}")
             DeepLinkTarget.Debrief -> navController.navigate("debrief")
             DeepLinkTarget.Capsules -> navController.navigate("capsules")
             DeepLinkTarget.Community -> navController.navigate("community")

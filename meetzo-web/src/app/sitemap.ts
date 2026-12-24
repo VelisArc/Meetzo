@@ -34,6 +34,7 @@ const PUBLIC_ROUTES = [
   { path: "/loyalty", changeFrequency: "monthly" as const, priority: 0.5 },
   { path: "/capsules", changeFrequency: "weekly" as const, priority: 0.7 },
   { path: "/group-chats", changeFrequency: "weekly" as const, priority: 0.7 },
+  { path: "/groups", changeFrequency: "weekly" as const, priority: 0.7 },
   { path: "/wallet", changeFrequency: "monthly" as const, priority: 0.6 },
   { path: "/calls", changeFrequency: "monthly" as const, priority: 0.5 },
   { path: "/debrief", changeFrequency: "monthly" as const, priority: 0.4 },

@@ -57,6 +57,7 @@ sealed interface DeepLinkTarget {
     data object Debrief : DeepLinkTarget
     data object Capsules : DeepLinkTarget
     data object Community : DeepLinkTarget
+    data class CommunityGroups(val groupId: String? = null) : DeepLinkTarget
     data object Mentorship : DeepLinkTarget
     data object Questions : DeepLinkTarget
     data object ActivityLog : DeepLinkTarget
@@ -202,9 +203,14 @@ object DeepLinkParser {
             "virtual-shop" -> DeepLinkTarget.Gamification
             "marketplace" -> DeepLinkTarget.Marketplace
             "group-chats" -> DeepLinkTarget.GroupChats
+            "groups" -> DeepLinkTarget.CommunityGroups(query["groupId"])
             "debrief" -> DeepLinkTarget.Debrief
             "capsules" -> DeepLinkTarget.Capsules
-            "community", "communities" -> DeepLinkTarget.Community
+            "community", "communities" -> if (segments.getOrNull(1) == "groups") {
+                DeepLinkTarget.CommunityGroups(query["groupId"])
+            } else {
+                DeepLinkTarget.Community
+            }
             "mentorship" -> DeepLinkTarget.Mentorship
             "questions" -> DeepLinkTarget.Questions
             "support" -> DeepLinkTarget.Support

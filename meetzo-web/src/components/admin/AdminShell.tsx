@@ -115,7 +115,7 @@ function AdminSidebar({
                           <item.icon size={17} strokeWidth={1.8} aria-hidden="true" className="shrink-0 text-slate-300" />
                           <span className={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
                           {count > 0 && (
-                            <span className={compact ? "sr-only" : `shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${active ? "bg-white/12 text-white" : "bg-[#293851] text-[#e2e9f8]"}`}>
+                            <span className={compact ? "sr-only" : `shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${active ? "bg-white/15 text-white" : "bg-[#293851] text-[#e2e9f8]"}`}>
                               {count > 99 ? "99+" : number(count)}<span className="sr-only"> awaiting review</span>
                             </span>
                           )}
@@ -241,9 +241,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </button>
 
             <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-[13px]">
-              <span className="hidden shrink-0 text-primary-muted sm:inline">{GROUP_LABELS[current?.group ?? "Overview"]}</span>
-              <ChevronRight size={14} aria-hidden="true" className="hidden shrink-0 text-primary-muted sm:block rtl:rotate-180" />
-              <span className="truncate font-semibold text-primary" aria-current="page">{current?.label ?? "Admin console"}</span>
+              {/* The PageHeader below already states the page title as the H1;
+                  repeating it here made every screen show the same heading
+                  twice. The toolbar keeps only the workspace group. */}
+              <span className="truncate font-semibold text-primary-muted">{GROUP_LABELS[current?.group ?? "Overview"]}</span>
+              <span className="sr-only" aria-current="page">{current?.label ?? "Admin console"}</span>
             </nav>
 
             <button type="button" onClick={showSearch} aria-haspopup="dialog" aria-label={canSearchMembers ? "Search pages and members" : "Search pages"} className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-[13px] text-primary-muted hover:border-accent/40 sm:w-52 sm:justify-start sm:px-3">
@@ -262,7 +264,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="admin-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-surface-muted focus:outline-none">
-          <div className="admin-gutter space-y-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:pt-7 lg:space-y-6 lg:pb-12">
+          <div className="admin-gutter space-y-5 pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-5 sm:pt-7 lg:space-y-6 lg:pb-12">
             <PageHeader
               title={current?.label ?? "Admin console"}
               description={current?.blurb}
@@ -298,6 +300,57 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+
+      {/* Mobile bottom navigation — the drawer alone made the busiest queues
+          three taps away on phones. Four destinations admins actually open,
+          plus search and the full menu, all inside the safe area. */}
+      <nav aria-label="Admin quick navigation" className="admin-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur lg:hidden">
+        <div className="flex items-stretch">
+          {["overview", "users", "reports", "analytics"]
+            .flatMap((id) => {
+              const item = ADMIN_NAV.find((entry) => entry.id === id);
+              return item && can(item.permission) ? [item] : [];
+            })
+            .map((item) => {
+              const active = current?.id === item.id;
+              const count = item.countKey ? overview?.queues[item.countKey] ?? 0 : 0;
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold ${active ? "text-accent" : "text-primary-muted hover:text-primary"}`}
+                >
+                  <item.icon size={19} strokeWidth={active ? 2 : 1.8} aria-hidden="true" />
+                  <span className="max-w-full truncate">{item.label}</span>
+                  {count > 0 && (
+                    <span className="absolute end-1/2 top-1 translate-x-3 rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-4 text-white rtl:-translate-x-3">
+                      {count > 99 ? "99+" : format.number(count)}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          <button
+            type="button"
+            onClick={showSearch}
+            aria-label={canSearchMembers ? "Search pages and members" : "Search pages"}
+            className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold text-primary-muted hover:text-primary"
+          >
+            <Search size={19} strokeWidth={1.8} aria-hidden="true" />
+            <span className="max-w-full truncate">Search</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigationDialog.current?.showModal()}
+            aria-label="Open full navigation"
+            className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold text-primary-muted hover:text-primary"
+          >
+            <Menu size={19} strokeWidth={1.8} aria-hidden="true" />
+            <span className="max-w-full truncate">Menu</span>
+          </button>
+        </div>
+      </nav>
 
       <dialog ref={searchDialog} className="admin-search-dialog" aria-labelledby="admin-search-title" onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();

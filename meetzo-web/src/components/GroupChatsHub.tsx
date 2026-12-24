@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bell, BellOff, Check, Copy, Globe, Image as ImageIcon, Link2, Loader2, Lock, MessageCircle,
+  ArrowLeft, Bell, BellOff, Check, Copy, Globe, Image as ImageIcon, Link2, Loader2, Lock, MessageCircle,
   Phone, Pin, Plus, RefreshCw, Search, Send, Shield, Trash2, UserMinus,
   UserPlus, Users, Video, Vote, X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import {
   acceptGroupChatInvite, banGroupChatMember, closeGroupChatPoll, createGroupChat,
@@ -89,6 +89,45 @@ function RoleBadge({ role }: { role: GroupChatRole }) {
           : role === "banned" ? "bg-rose-50 text-rose-700"
             : "bg-slate-100 text-slate-600";
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{role}</span>;
+}
+
+/** In-app confirmation replacing window.confirm — native dialogs block the
+    page, ignore safe-area/theme, and read as browser chrome on mobile. */
+function ConfirmDialog({
+  title, description, confirmLabel, busy, onCancel, onConfirm,
+}: {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  busy?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onCancel(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+      onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}
+    >
+      <div role="alertdialog" aria-modal="true" aria-label={title} className="w-full max-w-sm rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-6">
+        <h2 className="text-lg font-bold text-primary">{title}</h2>
+        <p className="mt-2 text-sm text-gray-500">{description}</p>
+        <div className="mt-5 flex gap-2">
+          <button type="button" onClick={onCancel} disabled={busy} className={`${buttonBase} flex-1 border border-primary/10 text-primary hover:bg-primary/5`}>
+            Cancel
+          </button>
+          <button type="button" onClick={onConfirm} disabled={busy} className={`${buttonBase} flex-1 bg-rose-600 text-white hover:bg-rose-700`}>
+            {busy ? <Loader2 size={15} className="animate-spin" /> : null} {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function Notice({ notice, onClose }: { notice: { kind: "error" | "success"; text: string } | null; onClose: () => void }) {
@@ -178,8 +217,12 @@ export default function GroupChatsHub() {
     }
   }, [user, search]);
 
+  // Debounced: runDiscover identity changes with every keystroke, so the
+  // timer resets per keystroke and only the settled query hits the API.
   useEffect(() => {
-    if (mode === "discover") void runDiscover();
+    if (mode !== "discover") return;
+    const timer = setTimeout(() => { void runDiscover(); }, 400);
+    return () => clearTimeout(timer);
   }, [mode, runDiscover]);
 
   const joinChat = useCallback(async (chat: GroupChat) => {
@@ -258,24 +301,37 @@ export default function GroupChatsHub() {
     <div className="mx-auto w-full max-w-7xl space-y-4 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-primary">{t("title")}</h1>
+          <h1 className="text-xl font-bold tracking-tight text-primary sm:text-2xl">{t("title")}</h1>
           <p className="mt-1 max-w-2xl text-sm text-gray-500">{t("subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/communities/groups"
+            className={`${buttonBase} border border-primary/10 bg-white text-primary hover:bg-primary/5`}
+          >
+            <Users size={15} /> <span className="hidden sm:inline">Communities</span>
+          </Link>
+          <Link
+            href="/groups"
+            className={`${buttonBase} border border-primary/10 bg-white text-primary hover:bg-primary/5`}
+          >
+            <Link2 size={15} /> <span className="hidden sm:inline">All groups</span>
+          </Link>
           <button
             type="button"
             onClick={() => { void loadChats(); if (mode === "discover") void runDiscover(); }}
             className={`${buttonBase} border border-primary/10 bg-white text-primary hover:bg-primary/5`}
             title={t("refresh")}
+            aria-label={t("refresh")}
           >
-            <RefreshCw size={15} /> {t("refresh")}
+            <RefreshCw size={15} /> <span className="hidden sm:inline">{t("refresh")}</span>
           </button>
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
             className={`${buttonBase} bg-primary text-white hover:bg-primary/90`}
           >
-            <Plus size={16} /> {t("newGroup")}
+            <Plus size={16} /> <span className="hidden min-[420px]:inline">{t("newGroup")}</span>
           </button>
         </div>
       </header>
@@ -283,7 +339,10 @@ export default function GroupChatsHub() {
       <Notice notice={notice} onClose={() => setNotice(null)} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(280px,360px)_1fr]">
-        <aside className={`${cardClass} flex max-h-[calc(100vh-11rem)] min-h-[420px] flex-col overflow-hidden`}>
+        {/* On phones the list and the open chat are two screens: selecting a
+            chat hides the list (back button in the pane returns), instead of
+            stacking both at 420px+ heights the user had to scroll between. */}
+        <aside className={`${cardClass} ${selected ? "hidden lg:flex" : "flex"} max-h-[calc(100dvh-11rem)] min-h-[420px] flex-col overflow-hidden`}>
           <div className="flex border-b border-primary/10">
             {(["mine", "discover"] as const).map((tab) => (
               <button
@@ -385,7 +444,7 @@ export default function GroupChatsHub() {
           </div>
         </aside>
 
-        <section className="min-w-0">
+        <section className={`min-w-0 ${selected ? "block" : "hidden lg:block"}`}>
           {selected ? (
             <ChatPane
               key={selected.id}
@@ -395,6 +454,7 @@ export default function GroupChatsHub() {
               onLeft={handleLeft}
               onDeleted={handleDeleted}
               onNotice={setNotice}
+              onBack={() => setSelectedId(null)}
             />
           ) : (
             <div className={`${cardClass} flex min-h-[420px] flex-col items-center justify-center p-10 text-center`}>
@@ -429,6 +489,17 @@ function CreateChatDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onCancel(); };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onCancel]);
+
   const submit = async () => {
     if (!name.trim()) { setError(t("nameRequired")); return; }
     setBusy(true);
@@ -442,8 +513,11 @@ function CreateChatDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}
+    >
+      <div role="dialog" aria-modal="true" aria-label={t("createTitle")} className="max-h-[96dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-primary">{t("createTitle")}</h2>
           <button type="button" onClick={onCancel} aria-label={t("cancel")} className="rounded-lg p-1 text-gray-400 hover:bg-gray-100">
@@ -513,6 +587,7 @@ function ChatPane({
   onLeft,
   onDeleted,
   onNotice,
+  onBack,
 }: {
   chat: GroupChat;
   currentUid: string;
@@ -520,6 +595,7 @@ function ChatPane({
   onLeft: () => void;
   onDeleted: () => void;
   onNotice: (notice: { kind: "error" | "success"; text: string }) => void;
+  onBack: () => void;
 }) {
   const t = useTranslations("groupChats");
   const [tab, setTab] = useState<DetailTab>("chat");
@@ -536,6 +612,18 @@ function ChatPane({
   const [reactingTo, setReactingTo] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [mediaDraft, setMediaDraft] = useState<{ type: "image" | "video" | "file"; url: string } | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [attachUrl, setAttachUrl] = useState("");
+  const [attachType, setAttachType] = useState<"image" | "video" | "file">("image");
+  const [reportTarget, setReportTarget] = useState<GroupChatMessage | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    action: () => void;
+  } | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const onChatUpdatedRef = useRef(onChatUpdated);
 
@@ -672,18 +760,22 @@ function ChatPane({
     }
   };
 
-  const reportMessage = async (message: GroupChatMessage) => {
-    const reason = window.prompt(t("reportPrompt"));
-    if (!reason || !reason.trim()) return;
+  const submitReport = async () => {
+    if (!reportTarget || !reportReason.trim()) return;
+    setReporting(true);
     try {
       await reportGroupChatContent(chat.id, {
-        reportedUid: message.senderUid,
-        messageId: message.id,
-        reason: reason.trim().slice(0, 500),
+        reportedUid: reportTarget.senderUid,
+        messageId: reportTarget.id,
+        reason: reportReason.trim().slice(0, 500),
       });
       onNotice({ kind: "success", text: t("reported") });
+      setReportTarget(null);
+      setReportReason("");
     } catch (error) {
       onNotice({ kind: "error", text: errorText(error) });
+    } finally {
+      setReporting(false);
     }
   };
 
@@ -700,28 +792,48 @@ function ChatPane({
     }
   };
 
-  const leave = async () => {
-    if (!window.confirm(t("leaveConfirm"))) return;
+  const performLeave = async () => {
     setBusy(true);
     try {
       await leaveGroupChat(chat.id);
+      setPendingConfirm(null);
       onLeft();
     } catch (error) {
       onNotice({ kind: "error", text: errorText(error) });
       setBusy(false);
+      setPendingConfirm(null);
     }
   };
 
-  const removeChat = async () => {
-    if (!window.confirm(t("deleteConfirm"))) return;
+  const leave = () => {
+    setPendingConfirm({
+      title: t("leaveGroup"),
+      description: t("leaveConfirm"),
+      confirmLabel: t("leaveGroup"),
+      action: () => { void performLeave(); },
+    });
+  };
+
+  const performDelete = async () => {
     setBusy(true);
     try {
       await deleteGroupChat(chat.id);
+      setPendingConfirm(null);
       onDeleted();
     } catch (error) {
       onNotice({ kind: "error", text: errorText(error) });
       setBusy(false);
+      setPendingConfirm(null);
     }
+  };
+
+  const removeChat = () => {
+    setPendingConfirm({
+      title: t("deleteGroup"),
+      description: t("deleteConfirm"),
+      confirmLabel: t("deleteGroup"),
+      action: () => { void performDelete(); },
+    });
   };
 
   const tabs: Array<{ id: DetailTab; label: string; icon: typeof MessageCircle }> = [
@@ -736,6 +848,14 @@ function ChatPane({
   return (
     <div className={`${cardClass} flex min-h-[520px] flex-col overflow-hidden`}>
       <header className="flex flex-wrap items-center gap-3 border-b border-primary/10 p-4">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to group list"
+          className="rounded-lg p-2 text-primary hover:bg-primary/5 lg:hidden"
+        >
+          <ArrowLeft size={19} className="rtl:rotate-180" />
+        </button>
         <Avatar name={nameOf(detail)} url={detail.avatarUrl} size={46} />
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 truncate text-base font-bold text-primary">
@@ -886,7 +1006,7 @@ function ChatPane({
                           ))}
                         </div>
                       )}
-                      <div className={`mt-0.5 flex items-center gap-2 text-[11px] text-gray-400 ${mine ? "justify-end" : ""} ${reactingTo === message.id ? "" : "opacity-0 transition group-hover:opacity-100"}`}>
+                      <div className={`mt-0.5 flex items-center gap-2 text-[11px] text-gray-400 ${mine ? "justify-end" : ""} ${reactingTo === message.id ? "" : "transition lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100"}`}>
                         <button type="button" onClick={() => setReactingTo((current) => current === message.id ? null : message.id)} className="hover:text-primary">{t("react")}</button>
                         {mine && message.contentType === "text" && (
                           <button type="button" onClick={() => setEditing({ id: message.id, text: message.content })} className="hover:text-primary">{t("edit")}</button>
@@ -900,7 +1020,7 @@ function ChatPane({
                           <button type="button" onClick={() => { void applyAction(message.id, "delete"); }} className="hover:text-rose-600">{t("delete")}</button>
                         )}
                         {!mine && message.senderUid !== currentUid && (
-                          <button type="button" onClick={() => { void reportMessage(message); }} className="hover:text-rose-600">{t("report")}</button>
+                          <button type="button" onClick={() => { setReportTarget(message); setReportReason(""); }} className="hover:text-rose-600">{t("report")}</button>
                         )}
                       </div>
                     </div>
@@ -918,17 +1038,52 @@ function ChatPane({
                   <button type="button" onClick={() => setMediaDraft(null)} aria-label={t("removeAttachment")}><X size={13} /></button>
                 </div>
               )}
+              {attachOpen && (
+                <form
+                  className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-primary/10 bg-gray-50 p-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const url = attachUrl.trim();
+                    if (!/^https:\/\//i.test(url)) {
+                      onNotice({ kind: "error", text: t("mediaUrlPrompt") });
+                      return;
+                    }
+                    setMediaDraft({ type: attachType, url });
+                    setAttachOpen(false);
+                    setAttachUrl("");
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={attachUrl}
+                    onChange={(event) => setAttachUrl(event.target.value)}
+                    placeholder="https://…"
+                    aria-label={t("mediaUrlPrompt")}
+                    className="h-10 min-w-[160px] flex-1 rounded-lg border border-primary/10 bg-white px-3 text-sm outline-none focus:border-primary/35"
+                  />
+                  <select
+                    value={attachType}
+                    onChange={(event) => setAttachType(event.target.value === "video" || event.target.value === "file" ? event.target.value : "image")}
+                    aria-label={t("mediaTypePrompt")}
+                    className="h-10 rounded-lg border border-primary/10 bg-white px-2 text-sm"
+                  >
+                    <option value="image">Image</option>
+                    <option value="video">Video</option>
+                    <option value="file">File</option>
+                  </select>
+                  <button type="submit" className={`${buttonBase} h-10 bg-primary text-white`}>
+                    {t("attachMedia")}
+                  </button>
+                  <button type="button" onClick={() => setAttachOpen(false)} className={`${buttonBase} h-10 text-gray-500`}>
+                    {t("cancel")}
+                  </button>
+                </form>
+              )}
               <div className="flex items-end gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    const url = window.prompt(t("mediaUrlPrompt"));
-                    if (url && /^https:\/\//.test(url.trim())) {
-                      const type = window.prompt(t("mediaTypePrompt"), "image");
-                      const safe = type === "video" || type === "file" ? type : "image";
-                      setMediaDraft({ type: safe, url: url.trim() });
-                    }
-                  }}
+                  onClick={() => setAttachOpen((open) => !open)}
+                  aria-expanded={attachOpen}
                   className="rounded-xl p-2 text-gray-500 hover:bg-gray-100"
                   title={t("attachMedia")}
                 >
@@ -969,11 +1124,54 @@ function ChatPane({
             busy={busy}
             onNotice={onNotice}
             onSaved={(next) => { setDetail(next); onChatUpdated(next); }}
-            onLeave={() => { void leave(); }}
-            onDelete={() => { void removeChat(); }}
+            onLeave={leave}
+            onDelete={removeChat}
           />
         )}
       </div>
+
+      {reportTarget && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          onClick={(event) => { if (event.target === event.currentTarget) setReportTarget(null); }}
+        >
+          <div role="dialog" aria-modal="true" aria-label={t("report")} className="w-full max-w-md rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-6">
+            <h2 className="text-lg font-bold text-primary">{t("report")}</h2>
+            <p className="mt-1 line-clamp-2 text-sm text-gray-500">“{reportTarget.content}”</p>
+            <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-gray-500" htmlFor="report-reason">
+              {t("reportPrompt")}
+            </label>
+            <textarea
+              id="report-reason"
+              autoFocus
+              value={reportReason}
+              onChange={(event) => setReportReason(event.target.value)}
+              rows={3}
+              maxLength={500}
+              className="mt-1.5 w-full rounded-xl border border-primary/10 px-3 py-2 text-sm outline-none focus:border-primary/35 focus:ring-2 focus:ring-primary/10"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setReportTarget(null)} disabled={reporting} className={`${buttonBase} border border-primary/10 text-primary hover:bg-primary/5`}>
+                {t("cancel")}
+              </button>
+              <button type="button" onClick={() => { void submitReport(); }} disabled={!reportReason.trim() || reporting} className={`${buttonBase} bg-rose-600 text-white hover:bg-rose-700`}>
+                {reporting ? <Loader2 size={15} className="animate-spin" /> : null} {t("report")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingConfirm && (
+        <ConfirmDialog
+          title={pendingConfirm.title}
+          description={pendingConfirm.description}
+          confirmLabel={pendingConfirm.confirmLabel}
+          busy={busy}
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={pendingConfirm.action}
+        />
+      )}
     </div>
   );
 }

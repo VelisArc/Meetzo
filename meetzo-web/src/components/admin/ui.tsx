@@ -42,14 +42,16 @@ export const TONE_DOT: Record<Tone, string> = {
   violet: "bg-violet-600",
 };
 
+/* 16px text on touch widths stops iOS Safari zooming on focus; the compact
+   desktop sizes return at sm. Heights stay h-10 so layout never shifts. */
 export const inputCls =
-  "h-10 w-full rounded-lg border border-border bg-surface px-3 text-[14px] text-primary placeholder:text-primary-muted focus:border-accent";
+  "h-11 w-full rounded-lg border border-border bg-surface px-3 text-base text-primary placeholder:text-primary-muted focus:border-accent sm:h-10 sm:text-[14px]";
 
 export const textareaCls =
-  "w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-[14px] leading-relaxed text-primary placeholder:text-primary-muted focus:border-accent";
+  "w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-base leading-relaxed text-primary placeholder:text-primary-muted focus:border-accent sm:text-[14px]";
 
 export const selectCls =
-  "h-10 max-w-full rounded-lg border border-border bg-surface px-2.5 text-[13px] font-medium text-primary focus:border-accent";
+  "h-11 max-w-full rounded-lg border border-border bg-surface px-2.5 text-base font-medium text-primary focus:border-accent sm:h-10 sm:text-[13px]";
 
 export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string> = {
   compact: "py-2",
@@ -172,7 +174,7 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.035em] text-primary sm:text-[32px]">{title}</h1>
+        <h1 className="text-[24px] font-bold leading-tight tracking-[-0.035em] text-primary sm:text-[32px]">{title}</h1>
         {description && <p className="mt-1.5 max-w-[68ch] text-[13px] leading-relaxed text-primary-muted sm:text-[14px]">{description}</p>}
       </div>
       {(meta || actions) && (
@@ -194,7 +196,7 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="tablist" className="-mb-px flex gap-1 overflow-x-auto border-b border-slate-200/70 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div role="tablist" className="-mb-px flex gap-1 overflow-x-auto border-b border-border [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map((item, index) => {
         const active = item.id === value;
         return (
@@ -316,7 +318,7 @@ export function Chip({
 
 export function Badge({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500">
+    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface text-primary-muted">
       <Icon size={14} aria-hidden="true" />
     </span>
   );
@@ -349,9 +351,9 @@ export function Avatar({
     : size === "lg" ? "h-11 w-11 text-sm"
     : size === "xl" ? "h-16 w-16 text-lg"
     : "h-9 w-9 text-xs";
-  const edge = ring ? "ring-1 ring-slate-200 ring-offset-1 ring-offset-white" : "border border-slate-200";
+  const edge = ring ? "ring-1 ring-border ring-offset-1 ring-offset-surface" : "border border-border";
   const fallbackTones = [
-    "bg-slate-100 text-black",
+    "bg-slate-100 text-slate-700",
     "bg-sky-100 text-sky-900",
     "bg-amber-100 text-amber-900",
     "bg-rose-100 text-rose-900",
@@ -387,8 +389,8 @@ const BTN_VARIANTS: Record<BtnVariant, string> = {
 };
 
 const BTN_SIZES = {
-  xs: "min-h-7 gap-1 px-2 text-[11px]",
-  sm: "min-h-8 gap-1.5 px-2.5 text-[12px]",
+  xs: "min-h-8 gap-1 px-2 text-[11px]",
+  sm: "min-h-9 gap-1.5 px-2.5 text-[12px]",
   md: "min-h-10 gap-1.5 px-3.5 text-[13px]",
 } as const;
 
@@ -578,12 +580,12 @@ export function SelectionBar({
 }) {
   if (count <= 0) return null;
   return (
-    <div className={`flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 ${className}`}>
-      <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-900">
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-900 px-1.5 text-[11px] font-semibold tabular-nums text-white">{count}</span>
+    <div className={`flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-muted px-3 py-2 ${className}`}>
+      <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-primary">
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold tabular-nums text-white">{count}</span>
         selected
       </span>
-      <span aria-hidden className="h-4 w-px bg-slate-200" />
+      <span aria-hidden className="h-4 w-px bg-border" />
       {children}
       <Btn size="xs" variant="ghost" className="ms-auto" onClick={onClear}>Clear</Btn>
     </div>
@@ -608,13 +610,13 @@ export function Toggle({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-slate-300"}`}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${checked ? "bg-accent" : "bg-border"}`}
       >
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm ${checked ? "end-0.5" : "start-0.5"}`} />
       </button>
       <span className="min-w-0">
-        <span className="block text-[13px] font-medium text-slate-900">{label}</span>
-        {hint && <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">{hint}</span>}
+        <span className="block text-[13px] font-medium text-primary">{label}</span>
+        {hint && <span className="mt-0.5 block text-[12px] leading-relaxed text-primary-muted">{hint}</span>}
       </span>
     </label>
   );
@@ -695,7 +697,7 @@ export function SkeletonList({ rows = 4 }: { rows?: number }) {
   return (
     <div className="space-y-2">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-[68px] animate-pulse rounded-lg bg-slate-200/60" style={{ animationDelay: `${i * 90}ms` }} />
+        <div key={i} className="admin-skeleton h-[68px] rounded-lg border border-border" style={{ animationDelay: `${i * 90}ms` }} />
       ))}
     </div>
   );
@@ -831,16 +833,16 @@ export function Drawer({
   return (
     <AdminDialog open={open} onClose={onClose} labelledBy={titleId} className={`admin-drawer-dialog w-full ${width}`}>
       <div className="flex h-full min-h-0 flex-col">
-        <div className="shrink-0 border-b border-slate-100 px-5 py-4">
+        <div className="shrink-0 border-b border-border px-5 py-4">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="text-[18px] font-semibold leading-tight tracking-[-0.015em] text-primary">{title}</h2>
-              {subtitle && <div className="mt-1 text-[12px] text-slate-500">{subtitle}</div>}
+              {subtitle && <div className="mt-1 text-[12px] text-primary-muted">{subtitle}</div>}
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-primary-muted transition-colors hover:bg-surface-muted hover:text-primary"
               aria-label="Close"
             >
               <X size={16} />
@@ -868,9 +870,9 @@ export function Modal({
   return (
     <AdminDialog open={open} onClose={onClose} labelledBy={titleId} className="admin-centred-dialog w-[32rem]">
       <div>
-        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <h2 id={titleId} className="min-w-0 flex-1 text-[17px] font-semibold text-primary">{title}</h2>
-          <button type="button" onClick={onClose} className="grid size-8 shrink-0 place-items-center rounded-md text-primary-muted hover:bg-surface-muted" aria-label="Close">
+          <button type="button" onClick={onClose} className="grid size-9 shrink-0 place-items-center rounded-md text-primary-muted hover:bg-surface-muted" aria-label="Close">
             <X size={16} />
           </button>
         </div>
@@ -887,9 +889,9 @@ export function Modal({
 
 export function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-slate-100 py-2.5 last:border-0">
+    <div className="flex items-start justify-between gap-3 border-b border-border py-2.5 last:border-0">
       <span className={`shrink-0 ${LABEL}`}>{label}</span>
-      <span className="min-w-0 break-words text-right text-[13px] font-medium text-slate-900">{value || "—"}</span>
+      <span className="min-w-0 break-words text-end text-[13px] font-medium text-primary">{value || "—"}</span>
     </div>
   );
 }
@@ -919,7 +921,7 @@ export function MiniBars({
         ))}
       </div>
       {labels && (
-        <div className="mt-1.5 flex justify-between text-[10px] text-slate-500">
+        <div className="mt-1.5 flex justify-between text-[10px] text-primary-muted">
           <span>{labels[0]}</span>
           <span>{labels[Math.floor(labels.length / 2)]}</span>
           <span>{labels[labels.length - 1]}</span>
@@ -933,7 +935,7 @@ export function Progress({ value, tone = "info" }: { value: number; tone?: Tone 
   const pct = Math.max(0, Math.min(100, value));
   const color = pct >= 90 ? "bg-rose-500" : pct >= 60 ? "bg-amber-500" : tone === "violet" ? "bg-violet-500" : "bg-emerald-500";
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
       <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
     </div>
   );
@@ -959,13 +961,15 @@ export function Dropdown({ label, children, align = "right" }: { label: ReactNod
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-primary shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-accent/40 hover:bg-surface-muted"
       >
         {label}
-        <ChevronDown size={12} className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown size={12} className={`text-primary-muted transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className={`absolute z-30 mt-1 min-w-[190px] rounded-lg border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/[0.06] ${align === "right" ? "right-0" : "left-0"}`}>
+        <div role="menu" className={`absolute z-30 mt-1 min-w-[190px] rounded-lg border border-border bg-surface p-1 shadow-lg ${align === "right" ? "end-0" : "start-0"}`}>
           {children}
         </div>
       )}
@@ -977,8 +981,9 @@ export function DropdownItem({ onClick, children, danger }: { onClick: () => voi
   return (
     <button
       type="button"
+      role="menuitem"
       onClick={onClick}
-      className={`block w-full rounded-md px-2.5 py-1.5 text-left text-[12px] font-medium transition-colors ${danger ? "text-rose-600 hover:bg-rose-50" : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"}`}
+      className={`block min-h-9 w-full rounded-md px-2.5 py-1.5 text-start text-[12px] font-medium transition-colors ${danger ? "text-rose-600 hover:bg-rose-50" : "text-primary hover:bg-surface-muted"}`}
     >
       {children}
     </button>

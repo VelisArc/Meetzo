@@ -5,6 +5,8 @@ import android.net.Uri
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -154,6 +156,14 @@ fun GroupChatsScreen(
         if (tab == 0) loadMine() else loadDiscover()
     }
 
+    // Debounced discover search: previously typing did nothing until the
+    // trailing search icon was tapped.
+    LaunchedEffect(query, tab) {
+        if (tab != 1) return@LaunchedEffect
+        delay(450)
+        loadDiscover()
+    }
+
     fun join(chat: GroupChatDto) {
         scope.launch {
             vm.join(chat.id)
@@ -238,6 +248,7 @@ fun GroupChatsScreen(
                         selected = null
                         notice = "You left ${openChat.name}."
                     },
+                    onJoin = { join(openChat) },
                     notice = { notice = it }
                 )
             } else {
@@ -303,14 +314,17 @@ fun GroupChatsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(visible, key = { it.id }) { chat ->
-                            RowCard(chat) {
-                                if (tab == 0) {
+                            RowCard(
+                                chat = chat,
+                                onOpen = {
+                                    // Discover previews the group first (joining
+                                    // from inside); the inline Join button joins
+                                    // directly, matching the web hub.
                                     selected = chat
-                                    scope.launch { vm.markRead(chat.id) }
-                                } else {
-                                    join(chat)
-                                }
-                            }
+                                    if (tab == 0) scope.launch { vm.markRead(chat.id) }
+                                },
+                                onJoin = { join(chat) }
+                            )
                         }
                     }
                 }
@@ -346,22 +360,31 @@ fun GroupChatsScreen(
 }
 
 @Composable
-private fun RowCard(chat: GroupChatDto, onClick: () -> Unit) {
+private fun RowCard(chat: GroupChatDto, onOpen: () -> Unit, onJoin: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    chat.name.take(1).uppercase().ifBlank { "G" },
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                if (!chat.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = chat.avatarUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                    )
+                } else {
+                    Text(
+                        chat.name.take(1).uppercase().ifBlank { "G" },
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -407,7 +430,7 @@ private fun RowCard(chat: GroupChatDto, onClick: () -> Unit) {
                 }
             }
             if (chat.visibility == "public" && chat.myRole == null) {
-                TextButton(onClick = onClick) { Text("Join") }
+                TextButton(onClick = onJoin) { Text("Join") }
             }
         }
     }
@@ -428,7 +451,12 @@ private fun CreateGroupDialog(
         onDismissRequest = onDismiss,
         title = { Text("Create a group chat") },
         text = {
-            Column(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(100) },
@@ -489,6 +517,7 @@ private fun ChatDetail(
     navController: NavController,
     onChatUpdated: (GroupChatDto) -> Unit,
     onLeft: () -> Unit,
+    onJoin: () -> Unit,
     notice: (String?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -563,13 +592,19 @@ private fun ChatDetail(
 
     val visibleMessages = if (messageFilter == "all") messages else toolMessages
 
-    LaunchedEffect(chat.id) {
+    // Non-members previewing from Discover only get the group header fetch;
+    // message/member loads are member-only and would just error.
+    LaunchedEffect(chat.id, chat.myRole) {
         refresh()
-        loadMessages(true)
-        vm.markRead(chat.id)
+        if (chat.myRole != null) {
+            loadMessages(true)
+            vm.markRead(chat.id)
+        }
+        loading = false
     }
 
     LaunchedEffect(chat.id, detailTab) {
+        if (chat.myRole == null) return@LaunchedEffect
         if (detailTab == 1) {
             vm.members(chat.id).onSuccess { members = it }.onFailure { notice(it.message) }
         }
@@ -586,8 +621,8 @@ private fun ChatDetail(
 
     // Poll for new messages while the conversation is visible. Group chats have
     // no per-room WebSocket channel yet, so a short poll keeps the thread live.
-    LaunchedEffect(chat.id, detailTab) {
-        if (detailTab != 0) return@LaunchedEffect
+    LaunchedEffect(chat.id, detailTab, chat.myRole) {
+        if (detailTab != 0 || chat.myRole == null) return@LaunchedEffect
         while (isActive) {
             delay(8_000)
             vm.messages(chat.id).onSuccess { fresh ->
@@ -610,6 +645,66 @@ private fun ChatDetail(
                 .onFailure { notice(it.message) }
             sending = false
         }
+    }
+
+    // Preview mode (opened from Discover before joining): group identity and
+    // a Join action only — no member-only tabs, composer or error toasts.
+    if (chat.myRole == null) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                Modifier.size(72.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!chat.avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = chat.avatarUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                    )
+                } else {
+                    Text(
+                        chat.name.take(1).uppercase().ifBlank { "G" },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 24.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+            Text(chat.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = {}, label = { Text(chat.type.replace('_', ' ')) })
+                AssistChip(
+                    onClick = {},
+                    label = { Text(if (chat.isPublic) "Public" else "Private") },
+                    leadingIcon = { Icon(if (chat.isPublic) Icons.Filled.Public else Icons.Filled.Lock, null, Modifier.size(14.dp)) }
+                )
+            }
+            Text(
+                "${chat.memberCount} members · ${chat.messageCount} messages",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            chat.description?.takeIf { it.isNotBlank() }?.let { description ->
+                Text(description, style = MaterialTheme.typography.bodyLarge)
+            }
+            Text(
+                "Join to read the conversation and send messages.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(onClick = onJoin, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Group, null, Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Join group")
+            }
+        }
+        return
     }
 
     Column(Modifier.fillMaxSize()) {

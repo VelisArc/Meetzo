@@ -91,6 +91,16 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
     margin: 0;
     padding: 0;
     min-height: 100vh;
+    overflow-x: clip;
+  }
+
+  /* iOS Safari zooms into any focused field under 16px, shifting the whole
+     layout on tap. Bump text fields to 16px on small screens regardless of
+     the size utility they carry; desktop keeps the designed density. */
+  @media (max-width: 639px) {
+    :where(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
+      font-size: 16px !important;
+    }
   }
 }
 
@@ -349,14 +359,14 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
   min-height: 2.5rem;
   padding: 0.5rem 1.1rem;
   border-radius: 0.75rem;
-  border: 1px solid #d1d5db;
-  background-color: #ffffff;
-  color: #111827;
+  border: 1px solid var(--color-border, #e5e7eb);
+  background-color: var(--color-surface, #ffffff);
+  color: var(--color-primary, #1a1a1a);
   font-size: 0.875rem;
   font-weight: 600;
   transition: background-color 150ms ease;
 }
-.btn-secondary:hover:not(:disabled) { background-color: #f3f4f6; }
+.btn-secondary:hover:not(:disabled) { background-color: var(--color-surface-muted, #f7f6f4); }
 .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .input-field,
@@ -365,16 +375,16 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
   min-height: 2.5rem;
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
-  border: 1px solid #d1d5db;
-  background-color: #ffffff;
-  color: #111827;
+  border: 1px solid var(--color-border, #e5e7eb);
+  background-color: var(--color-surface, #ffffff);
+  color: var(--color-primary, #1a1a1a);
   font-size: 0.875rem;
   outline: none;
 }
 .input-field:focus,
 .select-input:focus {
-  border-color: var(--color-primary, #171924);
-  box-shadow: 0 0 0 2px rgba(23, 25, 36, 0.08);
+  border-color: var(--color-primary, #1a1a1a);
+  box-shadow: 0 0 0 2px rgb(26 26 26 / 0.08);
 }
 
 .label-input {
@@ -382,7 +392,7 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
   margin-bottom: 0.35rem;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-primary-muted, #6c6863);
 }
 
 .radio-input {
