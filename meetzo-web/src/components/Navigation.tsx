@@ -41,6 +41,7 @@ export default function Navigation() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
+  const [claimableRewardsCount, setClaimableRewardsCount] = useState(0);
   const [likesMenuOpen, setLikesMenuOpen] = useState(false);
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const router = useRouter();
@@ -59,8 +60,9 @@ export default function Navigation() {
   const activeFilterCount = countActiveFilters(filters);
 
   const unreadMatchesCount = matches.filter((m) => (m.unreadBy || []).includes(profile?.uid || "")).length;
-  const unreadBadgeLabel = notificationCount > 99 ? "99+" : String(notificationCount);
-  const moreButtonLabel = notificationCount > 0
+  const menuBadgeCount = notificationCount + claimableRewardsCount;
+  const unreadBadgeLabel = menuBadgeCount > 99 ? "99+" : String(menuBadgeCount);
+  const moreButtonLabel = menuBadgeCount > 0
     ? `${t("more")} · ${tnc("title")} (${unreadBadgeLabel})`
     : t("more");
 
@@ -118,7 +120,10 @@ export default function Navigation() {
 
           {/* Right: Actions — Classic, Clean, Premium */}
           <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
-            <NotificationBell onCountChange={setNotificationCount} />
+            <NotificationBell
+              onCountChange={setNotificationCount}
+              onClaimableRewardsChange={setClaimableRewardsCount}
+            />
             {/* Likes Quota — opens the like-actions popup (Super Like, likes, premium) */}
             <div className="relative">
               <button
@@ -266,7 +271,7 @@ export default function Navigation() {
               className={`relative flex items-center justify-center w-8.5 h-8.5 rounded-full transition-all duration-200 shrink-0 ${moreOpen ? "bg-primary/10 text-primary" : "text-primary/70 hover:text-primary hover:bg-primary/5"}`}
             >
               <Menu size={16} aria-hidden="true" />
-              {notificationCount > 0 && (
+              {menuBadgeCount > 0 && (
                 <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-4 text-white shadow-sm">
                   {unreadBadgeLabel}
                 </span>
@@ -280,6 +285,7 @@ export default function Navigation() {
         open={moreOpen}
         onClose={closeMoreMenu}
         onUnreadCountChange={setNotificationCount}
+        claimableRewardsCount={claimableRewardsCount}
         onOpenSettings={() => {
           closeMoreMenu();
           setSettingsOpen(true);

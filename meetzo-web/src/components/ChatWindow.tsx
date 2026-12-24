@@ -1816,12 +1816,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           Only ONE safe-area padding lives here (plus the native window
           inset), so no doubled gap appears below the input. */}
       <div
-        className="shrink-0 bg-surface border-t border-black/5 px-3 pt-2 pb-[calc(6px+env(safe-area-inset-bottom,0px))]"
+        className="shrink-0 overflow-x-clip bg-surface border-t border-black/5 px-2.5 sm:px-3 pt-2 pb-[calc(6px+env(safe-area-inset-bottom,0px))]"
       >
         {isUnavailable ? (
           <p className="text-center text-xs text-gray-400 py-2">{t("userUnavailableHint")}</p>
         ) : (
-          <div className="max-w-3xl mx-auto w-full">
+          <div className="max-w-3xl mx-auto w-full min-w-0">
             {/* Reply bar (Telegram-style) */}
             <AnimatePresence>
               {replyTo && (
@@ -1890,7 +1890,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             {scheduleOpen && chatTools.scheduled && <div className="mb-2 grid gap-2 rounded-2xl border bg-white p-3 sm:grid-cols-[1fr_auto]"><label className="text-[10px] font-semibold text-gray-500">{t("deliverAt")}<input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border px-3 text-xs text-gray-900" /></label><button type="button" disabled={scheduleBusy || !input.trim()} onClick={() => void scheduleCurrentMessage()} className="self-end rounded-full bg-gray-900 px-4 py-3 text-xs font-bold text-white disabled:opacity-40">{scheduleBusy ? <Loader2 size={14} className="animate-spin" /> : t("schedulePlaintext")}</button><p className="sm:col-span-2 text-[10px] leading-relaxed text-gray-500">{t("schedulePlaintextNote")}</p></div>}
             {scheduledMessages.length > 0 && <div className="mb-2 space-y-2">{scheduledMessages.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2"><span className="min-w-0 truncate text-[10px] text-gray-600">{new Date(item.deliver_at).toLocaleString()} · {item.content}</span><button type="button" disabled={scheduleBusy} onClick={() => void cancelScheduledMessage(item.id)} className="shrink-0 rounded-full border bg-white px-2 py-1 text-[10px] font-semibold text-rose-700">{t("cancelScheduled")}</button></div>)}</div>}
             {actionError && <p role="alert" className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800">{actionError}</p>}
-            <div className="flex items-end gap-2 w-full">
+            <div className="flex items-end gap-1.5 sm:gap-2 w-full min-w-0">
               <input
                 id="chat-image-file-input"
                 ref={imageInputRef}
@@ -1911,7 +1911,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} aria-hidden="true" />}
               </button>
 
-              <div className="flex-1 flex items-center bg-[#F4F4F6] focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20 rounded-full px-4 py-2 border border-black/[0.04] transition-all">
+              <div className="flex-1 min-w-0 flex items-center bg-[#F4F4F6] focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20 rounded-full px-3 sm:px-4 py-2 border border-black/[0.04] transition-all">
                 <input
                   type="text"
                   value={input}
@@ -1931,7 +1931,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           ? recordingError
                           : t("typeMessage")
                   }
-                  className={`flex-1 bg-transparent text-sm placeholder-gray-400 outline-none ${
+                  className={`flex-1 min-w-0 w-full bg-transparent text-sm placeholder-gray-400 outline-none ${
                     isRecordingAudio ? "text-rose-500 font-semibold animate-pulse" : "text-gray-900"
                   }`}
                   disabled={isRecordingAudio || uploadingAudio}

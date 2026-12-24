@@ -70,6 +70,7 @@ type MenuEntry = {
   description?: string;
   href?: FeaturePath;
   active?: boolean;
+  badgeCount?: number;
   onSelect?: () => void;
 };
 
@@ -114,11 +115,13 @@ export default function AppFeaturesDrawer({
   open,
   onClose,
   onUnreadCountChange,
+  claimableRewardsCount = 0,
   onOpenSettings,
 }: {
   open: boolean;
   onClose: () => void;
   onUnreadCountChange: (count: number) => void;
+  claimableRewardsCount?: number;
   onOpenSettings: () => void;
 }) {
   const t = useTranslations("settings");
@@ -294,7 +297,7 @@ export default function AppFeaturesDrawer({
     { href: "/search", icon: Search, label: tc("search") },
     { href: "/profile", icon: UserRound, label: t("editProfile") },
     { href: "/profile", icon: CheckCircle2, label: t("verification"), active: false },
-    { href: "/gamification", icon: Trophy, label: t("rewardsHub") },
+    { href: "/gamification", icon: Trophy, label: t("rewardsHub"), badgeCount: claimableRewardsCount },
     { href: "/gifts", icon: Gift, label: tg("title") },
     { href: "/referral", icon: _UserPlus, label: "Invite Friends & Earn", description: "Invite friends with your code and share the Meetzo Android app." },
     { href: "/couple", icon: Heart, label: t("coupleSpace"), description: t("coupleSpaceDesc") },
@@ -341,6 +344,11 @@ export default function AppFeaturesDrawer({
         <span className="min-w-0 flex-1">
           <span title={item.description} className="block truncate text-[12px] font-semibold leading-tight">{item.label}</span>
         </span>
+        {(item.badgeCount ?? 0) > 0 && (
+          <span className="shrink-0 min-w-5 rounded-full bg-rose-500 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none tabular-nums text-white">
+            {(item.badgeCount ?? 0) > 99 ? "99+" : item.badgeCount}
+          </span>
+        )}
         <ChevronRight size={13} className="shrink-0 text-primary/25 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
       </>
     );

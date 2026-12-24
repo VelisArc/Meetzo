@@ -17,6 +17,7 @@ import { useHardwareBack } from "@/lib/hardwareBack";
 import { labelKey } from "@/lib/labelKeys";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import { formatProfileLocation } from "@/lib/profileLocation";
+import { getRecentActiveStatus } from "@/lib/lastSeen";
 import ProfileImage from "@/components/ProfileImage";
 import ProfileUid from "@/components/ProfileUid";
 
@@ -87,6 +88,7 @@ export default function ProfileDetailSheet({
   const tl = useTranslations("labels");
   const tr = useTranslations("report");
   const tc = useTranslations("common");
+  const tChat = useTranslations("chat");
   const distanceUnit = useDistanceUnit();
   const memberUid = currentUid || myProfile?.uid || "";
   const profileUidRef = useRef(profile.uid);
@@ -147,6 +149,16 @@ export default function ProfileDetailSheet({
   const photos = profile.photos?.length > 0 ? profile.photos : [];
   const locationLabel = formatProfileLocation(profile);
   const hasMultiplePhotos = photos.length > 1;
+  const activeStatus = getRecentActiveStatus(profile.lastSeenAt);
+  const activeStatusLabel = activeStatus
+    ? activeStatus.kind === "online"
+      ? tChat("online")
+      : activeStatus.kind === "justNow"
+        ? tChat("lastSeenJustNow")
+        : activeStatus.kind === "minutes"
+          ? tChat("lastSeenMinutesAgo", { count: activeStatus.count })
+          : tChat("lastSeenHoursAgo", { count: activeStatus.count })
+    : null;
 
   const mutualInterests = (myProfile?.interests && profile?.interests)
     ? profile.interests.filter((i) => myProfile.interests.includes(i))
@@ -407,6 +419,27 @@ export default function ProfileDetailSheet({
                       <div className="flex h-5 w-5 items-center justify-center bg-amber-500 rounded-full shrink-0 shadow-sm">
                         <Crown size={10} className="text-white" strokeWidth={2.5} />
                       </div>
+                    )}
+                    {activeStatus && activeStatusLabel && (
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${
+                          activeStatus.kind === "online"
+                            ? "bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/50"
+                            : "bg-black/40 text-white/90 ring-1 ring-white/20"
+                        }`}
+                      >
+                        <span className="relative flex h-1.5 w-1.5 shrink-0">
+                          {activeStatus.kind === "online" && (
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
+                          )}
+                          <span
+                            className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
+                              activeStatus.kind === "online" ? "bg-emerald-400" : "bg-emerald-300/80"
+                            }`}
+                          />
+                        </span>
+                        <span className="whitespace-nowrap">{activeStatusLabel}</span>
+                      </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 text-white/80 text-sm mt-1 flex-wrap">

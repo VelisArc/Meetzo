@@ -8,6 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useOnboarding } from "@/components/onboarding/OnboardingContext";
 import { apiFetch } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
+import { notifyNotificationsChanged } from "@/lib/notificationEvents";
 import MessageDialog from "@/components/MessageDialog";
 
 type Challenge = {
@@ -157,6 +158,7 @@ export default function GamificationHub() {
       await request(path, { method: "POST", body: "{}" });
       setNoticeTone("ok");
       setNotice(t(successKey));
+      notifyNotificationsChanged();
       await load(true);
     } catch {
       setNoticeTone("error");
@@ -223,6 +225,7 @@ export default function GamificationHub() {
       });
       setNoticeTone("ok");
       setNotice(t("rewardClaimed"));
+      notifyNotificationsChanged();
       await load(true);
     } catch (error) {
       setPurchaseError({ title: reward.name, message: error instanceof Error && error.message !== "request_failed" ? error.message : t("claimFailed") });

@@ -7,6 +7,7 @@ import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap } from "lucide-rea
 import type { UserProfile } from "@/types/profile";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import { formatProfileLocation } from "@/lib/profileLocation";
+import { getRecentActiveStatus } from "@/lib/lastSeen";
 import ProfileImage from "@/components/ProfileImage";
 
 interface SwipeCardProps {
@@ -25,8 +26,19 @@ interface SwipeCardProps {
 
 export default function SwipeCard({ profile, onSwipe, isTop, onTap, browseOnly = false, resetSignal = 0 }: SwipeCardProps) {
   const t = useTranslations("discover");
+  const tChat = useTranslations("chat");
   const distanceUnit = useDistanceUnit();
   const locationLabel = formatProfileLocation(profile);
+  const activeStatus = useMemo(() => getRecentActiveStatus(profile.lastSeenAt), [profile.lastSeenAt]);
+  const activeStatusLabel = activeStatus
+    ? activeStatus.kind === "online"
+      ? tChat("online")
+      : activeStatus.kind === "justNow"
+        ? tChat("lastSeenJustNow")
+        : activeStatus.kind === "minutes"
+          ? tChat("lastSeenMinutesAgo", { count: activeStatus.count })
+          : tChat("lastSeenHoursAgo", { count: activeStatus.count })
+    : null;
   const [exitX, setExitX] = useState(0);
   // A member whose first upload is gone should still show a face: the deck
   // falls through to the next photo instead of an empty card.
@@ -169,7 +181,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, browseOnly =
 
         {/* Profile Info Overlay */}
         <div className="absolute bottom-0 left-0 right-0 p-4 pb-4 sm:p-5 sm:pb-5 bg-gradient-to-t from-black/85 via-black/40 to-transparent text-white">
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
             <h2 className="text-xl sm:text-2xl font-bold text-white leading-tight" style={{ textShadow: "0 2px 12px rgba(0,0,0,0.5)" }}>
               {profile.fullName}{profile.age ? `, ${profile.age}` : ""}
             </h2>
@@ -182,6 +194,27 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, browseOnly =
               <div className="flex h-4.5 w-4.5 items-center justify-center bg-amber-500 rounded-full shrink-0 shadow-sm">
                 <Crown size={10} className="text-white" strokeWidth={2.5} />
               </div>
+            )}
+            {activeStatus && activeStatusLabel && (
+              <span
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${
+                  activeStatus.kind === "online"
+                    ? "bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/50"
+                    : "bg-black/35 text-white/90 ring-1 ring-white/20"
+                }`}
+              >
+                <span className="relative flex h-1.5 w-1.5 shrink-0">
+                  {activeStatus.kind === "online" && (
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
+                  )}
+                  <span
+                    className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
+                      activeStatus.kind === "online" ? "bg-emerald-400" : "bg-emerald-300/80"
+                    }`}
+                  />
+                </span>
+                <span className="whitespace-nowrap">{activeStatusLabel}</span>
+              </span>
             )}
           </div>
 

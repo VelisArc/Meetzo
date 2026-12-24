@@ -6,6 +6,32 @@
 // lastSeenYesterday / lastSeenDate).
 
 export const ONLINE_GRACE_MS = 90_000; // last_seen fresher than this ⇒ online
+export const ACTIVE_RECENT_WINDOW_MS = 24 * 60 * 60 * 1000; // show active status only up to 24h
+
+export type RecentActiveStatus =
+  | { kind: "online" }
+  | { kind: "justNow" }
+  | { kind: "minutes"; count: number }
+  | { kind: "hours"; count: number };
+
+/**
+ * Returns active/last-seen status only for users active within the last 24 hours.
+ * Users offline longer than 24 hours (or without a valid timestamp) return null.
+ */
+export function getRecentActiveStatus(
+  lastSeenAt: string | null | undefined,
+  now = Date.now()
+): RecentActiveStatus | null {
+  if (!lastSeenAt) return null;
+  const ms = new Date(lastSeenAt).getTime();
+  if (Number.isNaN(ms)) return null;
+  const elapsed = now - ms;
+  if (elapsed > ACTIVE_RECENT_WINDOW_MS) return null;
+  if (elapsed < ONLINE_GRACE_MS) return { kind: "online" };
+  const minutes = Math.floor(elapsed / 60_000);
+  if (minutes < 60) return { kind: "minutes", count: Math.max(1, minutes) };
+  return { kind: "hours", count: Math.min(24, Math.floor(minutes / 60)) };
+}
 
 export type LastSeenParts =
   | { kind: "justNow" }
