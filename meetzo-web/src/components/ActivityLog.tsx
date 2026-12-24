@@ -1,13 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Calendar, History } from "lucide-react";
+import { BarChart3, Calendar, History } from "lucide-react";
 import { useActivityLog } from "@/hooks/useActivityLog";
+import { apiFetch } from "@/lib/database";
 
 interface ActivityLogProps {
   title?: string;
   limit?: number;
+}
+
+interface ActivityStats {
+  actionCounts: Record<string, number>;
+  total: number;
+  period: string;
 }
 
 const ACTION_ICONS: Record<string, string> = {
@@ -39,12 +46,34 @@ function humanizeAction(action: string): string {
 export function ActivityLog({ title, limit = 50 }: ActivityLogProps) {
   const t = useTranslations("settingsHub.activity");
   const [actionFilter, setActionFilter] = useState<string | null>(null);
+  const [stats, setStats] = useState<ActivityStats | null>(null);
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useActivityLog(actionFilter || undefined, true, limit);
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch("/api/me/activity-stats")
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json() as Promise<ActivityStats>;
+      })
+      .then((payload) => {
+        if (active && payload && typeof payload.total === "number") setStats(payload);
+      })
+      .catch(() => { /* stats strip is progressive enhancement */ });
+    return () => { active = false; };
+  }, []);
 
   const activities = data?.pages?.flatMap((page) => page.activities) || [];
   const hasMore = hasNextPage ?? false;
-  const uniqueActions = Array.from(new Set(activities.map((activity) => activity.action)));
+  const uniqueActions = Array.from(new Set([
+    ...activities.map((activity) => activity.action),
+    ...Object.keys(stats?.actionCounts || {}),
+  ]));
   const filteredActivities = actionFilter ? activities.filter((activity) => activity.action === actionFilter) : activities;
+  const topStatEntries = stats
+    ? Object.entries(stats.actionCounts || {}).sort((a, b) => b[1] - a[1]).slice(0, 4)
+    : [];
+  const maxStatCount = Math.max(1, ...topStatEntries.map(([, count]) => count));
 
   const actionLabel = (action: string): string => {
     try {
@@ -55,11 +84,52 @@ export function ActivityLog({ title, limit = 50 }: ActivityLogProps) {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <div className="mb-4 flex items-center justify-between">
+    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-slate-900">{title ?? t("title")}</h3>
-        <History className="h-5 w-5 text-slate-400" />
+        <History className="h-5 w-5 shrink-0 text-slate-400" />
       </div>
+
+      {stats && stats.total > 0 && (
+        <section aria-label={t("title")} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+              <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
+              30d
+            </span>
+            <span className="text-sm font-bold tabular-nums text-slate-900">{stats.total.toLocaleString()}</span>
+          </div>
+          {topStatEntries.length > 0 && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {topStatEntries.map(([action, count]) => {
+                const pct = Math.max(6, Math.round((count / maxStatCount) * 100));
+                const active = actionFilter === action;
+                return (
+                  <button
+                    key={action}
+                    type="button"
+                    onClick={() => setActionFilter(active ? null : action)}
+                    className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                      active ? "border-slate-900 bg-white" : "border-slate-200/80 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 truncate font-medium text-slate-700">
+                        <span aria-hidden className="mr-1">{ACTION_ICONS[action] ?? "📋"}</span>
+                        {actionLabel(action)}
+                      </span>
+                      <span className="shrink-0 font-bold tabular-nums text-slate-900">{count}</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-slate-800 transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="mb-4 flex flex-wrap gap-2">
         <button

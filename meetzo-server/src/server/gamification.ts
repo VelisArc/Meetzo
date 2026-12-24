@@ -5,6 +5,28 @@ import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { isPremiumActive, nowIso, parseDbTimestamp, PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { createNotification } from "./notifications.js";
+
+function notifyRewardEvent(input: {
+  uid: string;
+  kind: string;
+  title: string;
+  body: string;
+  dedupeKey: string;
+  metadata?: Record<string, unknown>;
+}): void {
+  void createNotification({
+    uid: input.uid,
+    category: "gamification",
+    kind: input.kind,
+    title: input.title,
+    body: input.body,
+    url: "/gamification",
+    dedupeKey: input.dedupeKey,
+    priority: 2,
+    metadata: input.metadata,
+  }).catch(() => {});
+}
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
@@ -102,6 +124,31 @@ export async function recordGamificationActivity(uid: string, action: ActivityAc
   const results = await db.batch(statements);
   if (Number(results[0]?.meta?.changes ?? 0) === 0) return;
 
+  for (const challenge of matchingChallenges) {
+    const criteria = safeObject(challenge.criteria_json);
+    const required = Math.max(1, Math.floor(Number(criteria.count || 1)));
+    const row = await db.prepare(
+      "SELECT p.progress, p.completions, c.max_completions, c.name, c.xp_reward, c.coin_reward FROM user_challenge_progress p JOIN challenges c ON c.id = p.challenge_id WHERE p.uid = ? AND p.challenge_id = ?"
+    ).bind(uid, challenge.id).first<{ progress: number; completions: number; max_completions: number; name: string; xp_reward: number; coin_reward: number }>();
+    if (!row) continue;
+    const progress = Number(row.progress || 0);
+    const completions = Number(row.completions || 0);
+    const maxCompletions = Math.max(1, Number(row.max_completions ?? 1));
+    if (progress === required && completions < maxCompletions) {
+      const parts: string[] = [];
+      if (Number(row.xp_reward || 0) > 0) parts.push(`+${Number(row.xp_reward)} XP`);
+      if (Number(row.coin_reward || 0) > 0) parts.push(`+${Number(row.coin_reward)} coins`);
+      notifyRewardEvent({
+        uid,
+        kind: "challenge_ready",
+        title: `Reward ready: ${row.name || "Challenge complete"}`,
+        body: parts.length ? `Claim ${parts.join(" · ")} in Rewards Hub.` : "Open Rewards Hub to claim your reward.",
+        dedupeKey: `challenge_ready:${challenge.id}:${completions}`,
+        metadata: { challengeId: challenge.id, xp: Number(row.xp_reward || 0), coins: Number(row.coin_reward || 0) },
+      });
+    }
+  }
+
   if (streakType) {
     const streakField = `${streakType}_streak`;
     const streaks = await db.prepare(`SELECT ${streakField} AS current_streak FROM user_streaks WHERE uid = ?`)
@@ -109,8 +156,8 @@ export async function recordGamificationActivity(uid: string, action: ActivityAc
     if (streaks) await checkStreakAchievements(uid, streakType, Number(streaks.current_streak || 0));
   }
 
-  const earned = await db.prepare("SELECT id, criteria_json, xp_reward, coin_reward FROM achievements")
-    .all<{ id: string; criteria_json: string; xp_reward: number; coin_reward: number }>();
+  const earned = await db.prepare("SELECT id, name, criteria_json, xp_reward, coin_reward FROM achievements")
+    .all<{ id: string; name?: string; criteria_json: string; xp_reward: number; coin_reward: number }>();
   const matchingAchievements = (earned.results || []).filter((achievement) => safeObject(achievement.criteria_json).action === action);
   for (const achievement of matchingAchievements) {
     const required = Math.max(1, Math.floor(Number(safeObject(achievement.criteria_json).count || 1)));
@@ -123,6 +170,17 @@ export async function recordGamificationActivity(uid: string, action: ActivityAc
     if (Number(inserted.meta?.changes ?? 0) === 0) continue;
     if (Number(achievement.xp_reward) > 0) await grantXP(uid, Number(achievement.xp_reward));
     if (Number(achievement.coin_reward) > 0) await grantCoins(uid, Number(achievement.coin_reward), `achievement:${achievement.id}`);
+    const rewardParts: string[] = [];
+    if (Number(achievement.xp_reward) > 0) rewardParts.push(`+${Number(achievement.xp_reward)} XP`);
+    if (Number(achievement.coin_reward) > 0) rewardParts.push(`+${Number(achievement.coin_reward)} coins`);
+    notifyRewardEvent({
+      uid,
+      kind: "achievement_unlocked",
+      title: `Achievement unlocked: ${achievement.name || "New milestone"}`,
+      body: rewardParts.length ? `You earned ${rewardParts.join(" · ")}.` : "Check your Rewards Hub to view it.",
+      dedupeKey: `achievement:${achievement.id}`,
+      metadata: { achievementId: achievement.id, xp: Number(achievement.xp_reward || 0), coins: Number(achievement.coin_reward || 0) },
+    });
   }
 }
 
@@ -135,9 +193,9 @@ export async function grantAchievementByKey(uid: string, key: string, source = "
   if (!uid || !key) return false;
   const db = getDB();
   const achievement = await db
-    .prepare("SELECT id, xp_reward, coin_reward FROM achievements WHERE key = ?")
+    .prepare("SELECT id, name, xp_reward, coin_reward FROM achievements WHERE key = ?")
     .bind(key)
-    .first<{ id: string; xp_reward: number; coin_reward: number }>();
+    .first<{ id: string; name?: string; xp_reward: number; coin_reward: number }>();
   if (!achievement) return false;
   const inserted = await db
     .prepare("INSERT OR IGNORE INTO user_achievements (uid, achievement_id, earned_at, progress_json) VALUES (?, ?, ?, ?)")
@@ -148,6 +206,17 @@ export async function grantAchievementByKey(uid: string, key: string, source = "
   if (Number(achievement.coin_reward) > 0) {
     await grantCoins(uid, Number(achievement.coin_reward), `achievement:${achievement.id}`);
   }
+  const rewardParts: string[] = [];
+  if (Number(achievement.xp_reward) > 0) rewardParts.push(`+${Number(achievement.xp_reward)} XP`);
+  if (Number(achievement.coin_reward) > 0) rewardParts.push(`+${Number(achievement.coin_reward)} coins`);
+  notifyRewardEvent({
+    uid,
+    kind: "achievement_unlocked",
+    title: `Achievement unlocked: ${achievement.name || key.replace(/_/g, " ")}`,
+    body: rewardParts.length ? `You earned ${rewardParts.join(" · ")}.` : "Check your Rewards Hub to view it.",
+    dedupeKey: `achievement:${achievement.id}`,
+    metadata: { achievementId: achievement.id, key, xp: Number(achievement.xp_reward || 0), coins: Number(achievement.coin_reward || 0) },
+  });
   return true;
 }
 
@@ -437,6 +506,18 @@ export async function handleClaimChallengeReward(c: Ctx): Promise<Response> {
     await grantVirtualGift(auth.uid, reward.virtual_gift);
   }
 
+  const claimedParts: string[] = [];
+  if (xpReward > 0) claimedParts.push(`+${xpReward} XP`);
+  if (coinReward > 0) claimedParts.push(`+${coinReward} coins`);
+  notifyRewardEvent({
+    uid: auth.uid,
+    kind: "challenge_claimed",
+    title: `Challenge reward claimed`,
+    body: claimedParts.length ? `Added ${claimedParts.join(" · ")} to your account.` : "Reward added to your account.",
+    dedupeKey: `challenge_claimed:${challengeId}:${completions}`,
+    metadata: { challengeId, xp: xpReward, coins: coinReward },
+  });
+
   return json({ ok: true, rewards: { xp: xpReward, coins: coinReward, ...reward } });
 }
 
@@ -659,12 +740,12 @@ export async function handleClaimDailyBonus(c: Ctx): Promise<Response> {
   if (!wallet) return err("Wallet not found", 404);
 
   const today = new Date().toISOString().slice(0, 10);
-  const lastBonus = wallet.last_daily_bonus_at as string;
+  const lastBonus = String(wallet.last_daily_bonus_at || "").slice(0, 10);
 
   if (lastBonus === today) return err("Daily bonus already claimed", 409);
 
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  const streak = lastBonus === yesterday ? (wallet.daily_bonus_streak as number) + 1 : 1;
+  const streak = lastBonus === yesterday ? Number(wallet.daily_bonus_streak || 0) + 1 : 1;
 
   // Calculate bonus (base + streak bonus, capped)
   const baseBonus = 50;
@@ -675,12 +756,21 @@ export async function handleClaimDailyBonus(c: Ctx): Promise<Response> {
   const claimed = await getDB().prepare(`
     UPDATE user_wallets
     SET last_daily_bonus_at = ?, daily_bonus_streak = ?, updated_at = ?
-    WHERE uid = ? AND (last_daily_bonus_at IS NULL OR last_daily_bonus_at <> ?)
+    WHERE uid = ? AND (last_daily_bonus_at IS NULL OR substr(last_daily_bonus_at, 1, 10) <> ?)
   `).bind(today, streak, nowIso(), auth.uid, today).run();
   if (Number(claimed.meta?.changes ?? 0) === 0) return err("Daily bonus already claimed", 409);
 
   // Grant coins
   await grantCoins(auth.uid, totalBonus, 'daily_bonus');
+
+  notifyRewardEvent({
+    uid: auth.uid,
+    kind: "daily_bonus_claimed",
+    title: `Daily bonus claimed (+${totalBonus} coins)`,
+    body: `You are on a ${streak}-day bonus streak.`,
+    dedupeKey: `daily_bonus:${today}`,
+    metadata: { bonus: totalBonus, streak, baseBonus, streakBonus },
+  });
 
   return json({ bonus: totalBonus, streak, baseBonus, streakBonus });
 }
@@ -1052,7 +1142,16 @@ export async function handleClaimReward(c: Ctx): Promise<Response> {
         claimed_at = excluded.claimed_at, cost_paid_json = excluded.cost_paid_json, claim_count = claim_count + 1
     `).run(uid, rewardId, stamp, JSON.stringify({ xp: costXp, coins: costCoins }));
     grantReward(uid, reward.type, data);
-    return json(c, { ok: true, reward: data, claimedCount: reward.claimed_count + 1 });
+    const nextClaimedCount = reward.claimed_count + 1;
+    notifyRewardEvent({
+      uid,
+      kind: "reward_claimed",
+      title: `Reward redeemed: ${reward.name}`,
+      body: `Redeemed from your Rewards Hub.`,
+      dedupeKey: `reward_claimed:${rewardId}:${nextClaimedCount}`,
+      metadata: { rewardId, type: reward.type, claimedCount: nextClaimedCount },
+    });
+    return json(c, { ok: true, reward: data, claimedCount: nextClaimedCount });
   }).immediate();
 }
 

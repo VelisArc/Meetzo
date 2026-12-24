@@ -131,6 +131,16 @@ interface CoachMessage {
   createdAt: string;
 }
 
+interface CoachInsight {
+  id: string;
+  insight_type?: string;
+  title: string;
+  content: string;
+  strength?: string | null;
+  is_read: number | boolean;
+  created_at: string;
+}
+
 type CoachTab = "dashboard" | "profile" | "chat" | "dates" | "advice" | "sessions";
 
 const TAB_CONFIG: { id: CoachTab; label: string; icon: React.ReactNode }[] = [
@@ -178,6 +188,7 @@ function Coffee({ size = 16, className }: { size?: number; className?: string })
 
 export default function AIDatingCoach() {
   const t = useTranslations("aiCoach");
+  const tnc = useTranslations("notificationsCenter");
   const _tc = useTranslations("common");
   const { user } = useAuth();
   
@@ -228,13 +239,43 @@ export default function AIDatingCoach() {
   const [sendingMessage, setSendingMessage] = useState(false);
   const [loadingSessions, setLoadingSessions] = useState(false);
 
-  // Fetch matches for selectors
+  // Personalized Coach Insights (/api/coach/insights)
+  const [insights, setInsights] = useState<CoachInsight[]>([]);
+  const [markingInsightId, setMarkingInsightId] = useState<string | null>(null);
+
+  // Fetch matches, sessions, and insights
   useEffect(() => {
     if (user) {
       fetchMatches();
       fetchSessions();
+      void fetchInsights();
     }
   }, [user]);
+
+  const fetchInsights = async () => {
+    try {
+      const res = await apiFetch("/api/coach/insights?limit=10");
+      if (!res.ok) return;
+      const data = await res.json() as CoachInsight[] | { insights?: CoachInsight[] };
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.insights) ? data.insights : []);
+      setInsights(list);
+    } catch { /* insights panel degrades gracefully */ }
+  };
+
+  const markInsightRead = async (insightId: string) => {
+    setMarkingInsightId(insightId);
+    try {
+      const res = await apiFetch(`/api/coach/insights/${encodeURIComponent(insightId)}/read`, {
+        method: "PATCH",
+      });
+      if (res.ok) {
+        setInsights((prev) => prev.map((item) => item.id === insightId ? { ...item, is_read: 1 } : item));
+      }
+    } catch { /* ignore transient failure */ }
+    finally {
+      setMarkingInsightId(null);
+    }
+  };
 
   const fetchMatches = async () => {
     try {
@@ -612,6 +653,51 @@ export default function AIDatingCoach() {
             <StatCard label={t("completeness")} value={`${profileAnalysis.completeness}%`} icon={<Check className="w-5 h-5" />} color="green" />
             <StatCard label={t("strengths")} value={profileAnalysis.strengths.length} icon={<Star className="w-5 h-5" />} color="amber" />
             <StatCard label={t("improvements")} value={profileAnalysis.improvements.length} icon={<Lightbulb className="w-5 h-5" />} color="blue" />
+          </div>
+        </div>
+      )}
+
+      {insights.length > 0 && (
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-base font-bold flex items-center gap-2 text-gray-900">
+              <Lightbulb className="w-4 h-4 text-amber-500" />
+              {t("trackProgress")}
+            </h3>
+            {insights.some((item) => !item.is_read) && (
+              <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                {insights.filter((item) => !item.is_read).length}
+              </span>
+            )}
+          </div>
+          <div className="space-y-2.5">
+            {insights.map((insight) => {
+              const unread = !insight.is_read;
+              return (
+                <article
+                  key={insight.id}
+                  className={`rounded-xl border p-3.5 transition-colors ${unread ? "border-amber-200 bg-amber-50/50" : "border-gray-100 bg-gray-50/60"}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-semibold text-gray-900">{insight.title}</h4>
+                      <p className="mt-1 text-xs leading-relaxed text-gray-600">{insight.content}</p>
+                    </div>
+                    {unread && (
+                      <button
+                        type="button"
+                        disabled={markingInsightId === insight.id}
+                        onClick={() => void markInsightRead(insight.id)}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-gray-200 bg-white text-gray-600 transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+                        aria-label={tnc("markRead")}
+                      >
+                        {markingInsightId === insight.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       )}
