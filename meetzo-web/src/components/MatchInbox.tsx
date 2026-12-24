@@ -33,7 +33,7 @@ import type { Match, UserProfile } from "@/types";
 const LEGACY_PIN_STORAGE_KEY = "meetzo_pinned_matches";
 const PIN_STORAGE_PREFIX = "meetzo_pinned_matches:";
 
-type InboxCategory = "all" | "unread" | "new" | "online";
+type InboxCategory = "all" | "unread" | "new" | "online" | "pinned";
 type InboxSort = "recent" | "newest" | "alpha";
 
 interface MatchInboxProps {
@@ -190,6 +190,7 @@ export default function MatchInbox({
       if (category === "unread" && !hasMatchUnread(match, currentUid)) return false;
       if (category === "new" && match.lastMessageAt) return false;
       if (category === "online" && !isUserOnline(partnerUid, partner)) return false;
+      if (category === "pinned" && !pinnedMatchIds.includes(match.id)) return false;
 
       if (query) {
         const name = (partner?.fullName || "").toLowerCase();
@@ -238,6 +239,7 @@ export default function MatchInbox({
     const partnerUid = getPartnerUid(match, currentUid);
     return isUserOnline(partnerUid, partnerUid ? partnerProfiles.get(partnerUid) : null);
   }).length;
+  const pinnedMatchesTotal = visibleMatches.filter((match) => pinnedMatchIds.includes(match.id)).length;
   const isFreePlan = !isPremiumActive(myProfile);
 
   const formatMatchTime = (isoString?: string | null) => {
@@ -342,14 +344,14 @@ export default function MatchInbox({
               <button
                 type="button"
                 onClick={() => setCategory("all")}
-                className={`shrink-0 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "all" ? "bg-rose-700 text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
+                className={`shrink-0 min-h-11 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "all" ? "bg-rose-700 text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
               >
                 {t("allMatches", { count: visibleMatches.length })}
               </button>
               <button
                 type="button"
                 onClick={() => setCategory("unread")}
-                className={`flex shrink-0 items-center gap-1.5 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "unread" ? "bg-rose-500 text-white shadow-xs" : "bg-rose-50 text-rose-600 hover:bg-rose-100"}`}
+                className={`flex shrink-0 items-center gap-1.5 min-h-11 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "unread" ? "bg-rose-500 text-white shadow-xs" : "bg-rose-50 text-rose-600 hover:bg-rose-100"}`}
               >
                 <span>{t("unread")}</span>
                 {unreadMatchesTotal > 0 && (
@@ -361,7 +363,7 @@ export default function MatchInbox({
               <button
                 type="button"
                 onClick={() => setCategory("online")}
-                className={`flex shrink-0 items-center gap-1.5 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "online" ? "bg-emerald-600 text-white shadow-xs" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                className={`flex shrink-0 items-center gap-1.5 min-h-11 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "online" ? "bg-emerald-600 text-white shadow-xs" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
               >
                 <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
                 <span>{t("onlineNow")}</span>
@@ -373,8 +375,22 @@ export default function MatchInbox({
               </button>
               <button
                 type="button"
+                aria-pressed={category === "pinned"}
+                onClick={() => setCategory("pinned")}
+                className={`flex shrink-0 items-center gap-1.5 min-h-11 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "pinned" ? "bg-amber-500 text-white shadow-xs" : "bg-amber-50 text-amber-800 hover:bg-amber-100"}`}
+              >
+                <Pin size={12} className={category === "pinned" ? "fill-white" : "fill-amber-500"} />
+                <span>{tChat("pinnedMessages")}</span>
+                {pinnedMatchesTotal > 0 && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${category === "pinned" ? "bg-white text-amber-700" : "bg-amber-500 text-white"}`}>
+                    {pinnedMatchesTotal}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setCategory("new")}
-                className={`flex shrink-0 items-center gap-1 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "new" ? "bg-rose-700 text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
+                className={`flex shrink-0 items-center gap-1 min-h-11 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "new" ? "bg-rose-700 text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
               >
                 <Sparkles size={11} className={category === "new" ? "text-amber-300" : "text-amber-500"} />
                 <span>{t("newMatchesCount", { count: newMatchesTotal })}</span>
@@ -615,7 +631,7 @@ export default function MatchInbox({
                                   event.stopPropagation();
                                   setActiveDropdownMatchId(activeDropdownMatchId === match.id ? null : match.id);
                                 }}
-                                className="rounded-full p-2 text-primary-muted transition-colors hover:bg-black/5 hover:text-primary md:p-1.5"
+                                className="min-h-11 min-w-11 rounded-full p-2 text-primary-muted transition-colors hover:bg-black/5 hover:text-primary md:min-h-8 md:min-w-8 md:p-1.5"
                                 aria-label={t("options")}
                               >
                                 <MoreVertical size={16} />

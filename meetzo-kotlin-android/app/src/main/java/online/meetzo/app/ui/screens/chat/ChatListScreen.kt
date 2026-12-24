@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -34,6 +35,7 @@ import online.meetzo.app.networking.apis.MatchData
 import online.meetzo.app.networking.apis.ProfileUserData
 import online.meetzo.app.ui.components.ProfileAvatar
 import online.meetzo.app.ui.screens.matches.formatRelativeTime
+import online.meetzo.app.utils.AppPreferences
 import online.meetzo.app.viewmodel.AuthViewModel
 import online.meetzo.app.viewmodel.ChatViewModel
 import online.meetzo.app.viewmodel.MatchViewModel
@@ -55,8 +57,10 @@ fun ChatListScreen(navController: NavController) {
     val partnerTyping by chatViewModel.partnerTyping.observeAsState(emptyMap())
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val appPreferences = remember(context) { AppPreferences(context) }
     var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("all") } // all, unread, new, online
+    var category by remember { mutableStateOf("all") } // all, unread, new, online, pinned
     var sortBy by remember { mutableStateOf("recent") } // recent, alpha
     var folders by remember { mutableStateOf<List<ChatFolder>>(emptyList()) }
     var selectedFolderId by remember { mutableStateOf<String?>(null) }
@@ -68,6 +72,11 @@ fun ChatListScreen(navController: NavController) {
     LaunchedEffect(Unit) {
         matchViewModel.loadMatches()
         chatViewModel.getFolders().onSuccess { folders = it }
+    }
+
+    LaunchedEffect(currentUser?.uid) {
+        val uid = currentUser?.uid
+        pinnedMatchIds = if (uid.isNullOrBlank()) emptySet() else appPreferences.getPinnedMatchIds(uid).toSet()
     }
 
     LaunchedEffect(matches, currentUser?.uid) {
@@ -97,6 +106,7 @@ fun ChatListScreen(navController: NavController) {
                 "unread" -> isUnread
                 "new" -> match.lastMessage.isNullOrBlank()
                 "online" -> isOnline
+                "pinned" -> match.id in pinnedMatchIds
                 else -> true
             }
             val matchesFolder = folderMatchIds == null || match.id in folderMatchIds
@@ -124,7 +134,7 @@ fun ChatListScreen(navController: NavController) {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(listOf("all" to "All", "unread" to "Unread", "new" to "New Matches", "online" to "Online")) { (key, label) ->
+            items(listOf("all" to "All", "unread" to "Unread", "new" to "New Matches", "online" to "Online", "pinned" to "Pinned")) { (key, label) ->
                 FilterChip(
                     selected = category == key && selectedFolderId == null,
                     onClick = { category = key; selectedFolderId = null },
@@ -206,7 +216,12 @@ fun ChatListScreen(navController: NavController) {
                             isTyping = isTyping,
                             isPinned = isPinned,
                             onTogglePin = {
-                                pinnedMatchIds = if (isPinned) pinnedMatchIds - match.id else pinnedMatchIds + match.id
+                                val uid = currentUser?.uid
+                                if (!uid.isNullOrBlank()) {
+                                    val next = if (isPinned) pinnedMatchIds - match.id else pinnedMatchIds + match.id
+                                    pinnedMatchIds = next
+                                    appPreferences.setPinnedMatchIds(uid, next)
+                                }
                             },
                             onClick = { navController.navigate("chat/${Uri.encode(match.id)}") }
                         )
@@ -344,7 +359,7 @@ private fun ChatRow(
             IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {
                 Icon(
                     imageVector = Icons.Filled.PushPin,
-                    contentDescription = "Pin chat",
+                    contentDescription = if (isPinned) "Unpin chat" else "Pin chat",
                     tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                     modifier = Modifier.size(16.dp)
                 )

@@ -533,7 +533,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-white absolute inset-0 z-50">
+    <div className="auth-screen fixed inset-0 z-50 flex h-[100dvh] min-h-0 flex-col bg-white lg:flex-row">
       {/* Left Branding Panel */}
       <div className="hidden lg:flex flex-col lg:w-[42%] xl:w-[45%] relative overflow-hidden shrink-0">
         <div className="absolute inset-0 bg-primary" />
@@ -589,7 +589,7 @@ export default function AuthPage() {
       </div>
 
       {/* Right Form Panel */}
-      <div className="flex-1 flex flex-col overflow-y-auto bg-gradient-to-b from-rose-50/60 via-white to-white px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8 lg:px-10 xl:px-16">
+      <div className="min-h-0 min-w-0 flex-1 flex flex-col overscroll-contain overflow-y-auto bg-gradient-to-b from-rose-50/60 via-white to-white px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8 lg:px-10 xl:px-16">
         <div className="mx-auto my-auto w-full max-w-[440px] shrink-0 rounded-[28px] border border-rose-100 bg-white px-5 py-6 shadow-lg shadow-rose-950/5 sm:p-8">
           {/* Mobile Logo — click to go back */}
           <Link href="/welcome" className="lg:hidden mb-6 flex items-center gap-3 justify-center group">

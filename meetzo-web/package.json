@@ -1,6 +1,6 @@
 {
   "name": "meetzo-web",
-  "version": "2.36.12",
+  "version": "2.36.13",
   "private": true,
   "description": "Meetzo web app (Next.js static export)",
   "overrides": {

@@ -2,6 +2,12 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## v2.36.13 (2026-12-24)
+
+- **Auth responsive layout:** Anchored the sign-in screen to the viewport and kept tall forms scrollable on short mobile screens; Chrome autofill now matches the form theme.
+- **Chat pin controls:** Added a pinned filter to web and Android inboxes, persisted Android pin state per account, and made the Android action announce whether it pins or unpins the conversation.
+- **Mobile touch targets:** Increased chat filter and options control sizes for reliable touch input.
+
 ## v2.36.12 (2026-12-24)
 
 - **Release metadata and SEO integrity:** Fixed the root `package-lock.json` release version, which had stayed at 2.36.9 while the app and project manifests reported 2.36.11. Extended `deps-check` to validate both version fields in the root lockfile so future release drift fails the repository audit. Regenerated `robots.txt` and the sitemap against the canonical `https://meetzo.online` host used by production.

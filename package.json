@@ -1,7 +1,7 @@
 {
   "name": "meetzo-monorepo",
   "private": true,
-  "version": "2.36.12",
+  "version": "2.36.13",
   "description": "Meetzo Web, Android, and API",
   "scripts": {
     "web:dev": "npm --prefix meetzo-web run dev",
