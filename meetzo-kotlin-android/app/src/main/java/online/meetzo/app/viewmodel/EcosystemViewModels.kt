@@ -13,6 +13,7 @@ class NotificationsViewModel @Inject constructor(
 ) : ViewModel() {
     val notifications: LiveData<List<NotificationDto>> = repo.notifications
     val unreadCount: LiveData<Int> = repo.unreadCount
+    val claimableRewards: LiveData<Int> = repo.claimableRewards
 
     suspend fun load(category: String? = null, unreadOnly: Boolean? = null) = repo.loadNotifications(category, unreadOnly)
     suspend fun loadUnreadCount() = repo.loadUnreadCount()

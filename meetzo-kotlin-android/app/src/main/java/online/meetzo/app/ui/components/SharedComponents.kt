@@ -1107,7 +1107,8 @@ fun MeetzoRangeSlider(
 private data class DrawerMenuItem(
     val title: String,
     val route: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val badgeCount: Int = 0
 )
 
 @Composable
@@ -1115,6 +1116,8 @@ fun AppFeaturesDrawer(
     profile: ProfileUserData?,
     publicConfig: PublicConfigResponse?,
     currentRoute: String? = null,
+    unreadNotifications: Int = 0,
+    claimableRewards: Int = 0,
     onNavigate: (String) -> Unit,
     onOpenFilters: () -> Unit,
     onOpenFeedback: (() -> Unit)? = null,
@@ -1170,7 +1173,7 @@ fun AppFeaturesDrawer(
                 DrawerMenuItem("Referral Program", "referral", Icons.Filled.CardGiftcard),
                 DrawerMenuItem("Virtual Gifts", "gifts", Icons.Filled.Redeem),
                 DrawerMenuItem("Marketplace", "marketplace", Icons.Filled.Storefront),
-                DrawerMenuItem("Gamification & Shop", "gamification", Icons.Filled.EmojiEvents),
+                DrawerMenuItem("Gamification & Shop", "gamification", Icons.Filled.EmojiEvents, badgeCount = claimableRewards),
                 DrawerMenuItem("Loyalty & Points", "loyalty", Icons.Filled.Loyalty)
             ).forEach { item ->
                 DrawerNavRow(item) { onClose(); onNavigate(item.route) }
@@ -1225,7 +1228,7 @@ fun AppFeaturesDrawer(
                 DrawerMenuItem("Safety Center & SOS", "safety", Icons.Filled.Shield),
                 DrawerMenuItem("Date Safety Planner", "safety/plan", Icons.Filled.Security),
                 DrawerMenuItem("Trusted Contacts", "safety/trusted-contact", Icons.Filled.ContactEmergency),
-                DrawerMenuItem("Notifications", "notifications", Icons.Filled.Notifications),
+                DrawerMenuItem("Notifications", "notifications", Icons.Filled.Notifications, badgeCount = unreadNotifications),
                 DrawerMenuItem("Privacy Control Center", "privacy/controls", Icons.Filled.PrivacyTip),
                 DrawerMenuItem("Data Export", "settings/data-export", Icons.Filled.Download),
                 DrawerMenuItem("Activity Log", "settings/activity-log", Icons.Filled.History),
@@ -1389,10 +1392,17 @@ private fun DrawerSectionHeader(title: String) {
 @Composable
 private fun DrawerNavRow(item: DrawerMenuItem, selected: Boolean = false, onClick: () -> Unit) {
     NavigationDrawerItem(
-        label = { Text(item.title, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+        label = { Text(item.title, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         selected = selected,
         onClick = onClick,
-        icon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
+        icon = { Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
+        badge = if (item.badgeCount > 0) {
+            {
+                Badge {
+                    Text(if (item.badgeCount > 99) "99+" else "${item.badgeCount}", fontSize = 10.sp)
+                }
+            }
+        } else null
     )
 }
 

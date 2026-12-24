@@ -45,28 +45,27 @@ export default function NotificationBell({
   const [count, setCount] = useState(0);
 
   const refresh = useCallback(async () => {
-    const [notifResult, rewardResult] = await Promise.allSettled([
-      apiFetch("/api/notifications/unread-count", {}, 0).then(async (response) => {
-        if (!response.ok) return null;
-        return response.json() as Promise<{ total?: number }>;
-      }),
-      onClaimableRewardsChange
-        ? apiFetch("/api/gamification/dashboard", {}, 0).then(async (response) => {
-            if (!response.ok) return null;
-            return response.json() as Promise<RewardDashboardSummary>;
-          })
-        : Promise.resolve(null),
-    ]);
-
-    if (notifResult.status === "fulfilled" && notifResult.value) {
-      const nextCount = Math.max(0, Number(notifResult.value.total || 0));
+    try {
+      const response = await apiFetch("/api/notifications/unread-count", {}, 0);
+      if (!response.ok) return;
+      const data = await response.json() as { total?: number; claimableRewards?: number };
+      const nextCount = Math.max(0, Number(data.total || 0));
       setCount(nextCount);
       onCountChange?.(nextCount);
-    }
 
-    if (onClaimableRewardsChange && rewardResult.status === "fulfilled" && rewardResult.value) {
-      onClaimableRewardsChange(countClaimableRewards(rewardResult.value));
-    }
+      if (onClaimableRewardsChange) {
+        if (typeof data.claimableRewards === "number") {
+          onClaimableRewardsChange(Math.max(0, data.claimableRewards));
+        } else {
+          // Fallback while older backend instance rolls out.
+          const rewardRes = await apiFetch("/api/gamification/dashboard", {}, 0).catch(() => null);
+          if (rewardRes?.ok) {
+            const rewardData = await rewardRes.json() as RewardDashboardSummary;
+            onClaimableRewardsChange(countClaimableRewards(rewardData));
+          }
+        }
+      }
+    } catch { /* the notification page can retry when opened */ }
   }, [onCountChange, onClaimableRewardsChange]);
 
   useEffect(() => {

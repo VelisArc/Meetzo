@@ -703,7 +703,7 @@ fun ChatScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -715,12 +715,12 @@ fun ChatScreen(
                             if (isRecordingVoice) MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
                             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                         ),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f, fill = true)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(
@@ -823,7 +823,7 @@ fun ChatScreen(
                     Box(
                         modifier = Modifier
                             .padding(bottom = 1.dp)
-                            .size(42.dp)
+                            .requiredSize(40.dp)
                             .clip(CircleShape)
                             .background(
                                 if (canSend) MaterialTheme.colorScheme.primary

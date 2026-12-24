@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -54,6 +55,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,6 +117,18 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
     val filterState by userViewModel.filterState.observeAsState()
     val matches by matchViewModel.matches.observeAsState(emptyList())
     val unreadNotifs by notificationsViewModel.unreadCount.observeAsState(0)
+    val claimableRewards by notificationsViewModel.claimableRewards.observeAsState(0)
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, authUser?.uid) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && !authUser?.uid.isNullOrBlank()) {
+                scope.launch { notificationsViewModel.loadUnreadCount() }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var filterSheetOpen by remember { mutableStateOf(false) }
     var feedbackOpen by remember { mutableStateOf(false) }
@@ -192,6 +208,8 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
                 profile = myProfile,
                 publicConfig = publicConfig,
                 currentRoute = navController.currentDestination?.route,
+                unreadNotifications = unreadNotifs,
+                claimableRewards = claimableRewards,
                 onNavigate = { route -> navController.navigate(route) },
                 onOpenFilters = { filterSheetOpen = true },
                 onOpenFeedback = { feedbackOpen = true },
@@ -209,6 +227,7 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
                         likesRemaining = myProfile?.likesRemaining,
                         isPremium = myProfile?.isPremiumActive == true,
                         unreadNotifications = unreadNotifs,
+                        claimableRewards = claimableRewards,
                         activeFilterCount = filterState?.countActive() ?: 0,
                         onLogoClick = {
                             selectedTab = 0

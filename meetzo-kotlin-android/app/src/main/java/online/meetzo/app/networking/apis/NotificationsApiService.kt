@@ -152,9 +152,13 @@ data class UnreadCountResponse(
     @SerialName("total") val total: Int = 0,
     @SerialName("count") val count: Int = 0,
     @SerialName("unreadCount") val unreadCount: Int = 0,
+    @SerialName("claimableRewards") val claimableRewards: Int = 0,
+    @SerialName("menuTotal") val menuTotal: Int = 0,
     @SerialName("byCategory") val byCategory: Map<String, Int> = emptyMap()
 ) {
     val resolvedCount: Int get() = maxOf(total, maxOf(count, unreadCount))
+    val resolvedClaimableRewards: Int get() = claimableRewards.coerceAtLeast(0)
+    val resolvedMenuTotal: Int get() = if (menuTotal > 0) menuTotal else resolvedCount + resolvedClaimableRewards
 }
 
 @Serializable

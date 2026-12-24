@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -791,7 +792,8 @@ private fun SwipeProfileCard(
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             if (user.isVerified) {
                                 Icon(Icons.Filled.Verified, contentDescription = "Verified", tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
@@ -802,6 +804,41 @@ private fun SwipeProfileCard(
                         }
                         IconButton(onClick = onOpenDetails) {
                             Icon(Icons.Filled.Info, contentDescription = "View full profile", tint = Color.White)
+                        }
+                    }
+
+                    val recentStatus = remember(user.lastSeenAt) {
+                        formatRecentActiveWithin24h(user.lastSeenAt)
+                    }
+                    if (recentStatus != null) {
+                        val (statusLabel, isOnlineNow) = recentStatus
+                        Surface(
+                            color = if (isOnlineNow) Color(0x4010B981) else Color(0x59000000),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isOnlineNow) Color(0x8034D399) else Color(0x33FFFFFF)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isOnlineNow) Color(0xFF34D399) else Color(0xCC6EE7B7))
+                                )
+                                Text(
+                                    text = statusLabel,
+                                    color = if (isOnlineNow) Color(0xFFD1FAE5) else Color.White.copy(alpha = 0.9f),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
 
@@ -885,4 +922,20 @@ private fun DeckActionButton(
             Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size((size * 0.48).dp))
         }
     }
+}
+
+private const val ONLINE_GRACE_MS = 90_000L
+private const val ACTIVE_WINDOW_24H_MS = 24L * 60L * 60L * 1000L
+
+private fun formatRecentActiveWithin24h(lastSeenAt: String?): Pair<String, Boolean>? {
+    if (lastSeenAt.isNullOrBlank()) return null
+    val millis = runCatching { java.time.Instant.parse(lastSeenAt.trim()).toEpochMilli() }
+        .getOrNull() ?: return null
+    val elapsed = System.currentTimeMillis() - millis
+    if (elapsed > ACTIVE_WINDOW_24H_MS) return null
+    if (elapsed < ONLINE_GRACE_MS) return "Online" to true
+    val minutes = (elapsed / 60_000L).toInt()
+    if (minutes < 60) return "Last seen ${minutes.coerceAtLeast(1)} min ago" to false
+    val hours = (minutes / 60).coerceAtMost(24)
+    return "Last seen $hours hours ago" to false
 }

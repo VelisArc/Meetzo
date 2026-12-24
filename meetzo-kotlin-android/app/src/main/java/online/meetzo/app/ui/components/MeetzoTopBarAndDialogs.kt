@@ -28,6 +28,7 @@ fun MeetzoTopBar(
     likesRemaining: Int?,
     isPremium: Boolean,
     unreadNotifications: Int,
+    claimableRewards: Int = 0,
     activeFilterCount: Int,
     onLogoClick: () -> Unit = {},
     onOpenFilters: () -> Unit,
@@ -147,7 +148,14 @@ fun MeetzoTopBar(
             }
 
             IconButton(onClick = onOpenDrawer, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Filled.Menu, contentDescription = "More", modifier = Modifier.size(21.dp))
+                val menuBadge = (unreadNotifications + claimableRewards).coerceAtLeast(0)
+                BadgedBox(badge = {
+                    if (menuBadge > 0) {
+                        Badge { Text(if (menuBadge > 99) "99+" else "$menuBadge") }
+                    }
+                }) {
+                    Icon(Icons.Filled.Menu, contentDescription = "More", modifier = Modifier.size(21.dp))
+                }
             }
         }
     }

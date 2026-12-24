@@ -487,15 +487,68 @@ async function handleList(c: Ctx): Promise<Response> {
   });
 }
 
+async function countClaimableRewards(uid: string): Promise<number> {
+  try {
+    const db = getDB();
+    const now = nowIso();
+    const today = now.slice(0, 10);
+    let total = 0;
+
+    const wallet = await db
+      .prepare("SELECT last_daily_bonus_at FROM user_wallets WHERE uid=?")
+      .bind(uid)
+      .first<{ last_daily_bonus_at: string | null }>();
+    if (wallet && String(wallet.last_daily_bonus_at || "").slice(0, 10) !== today) {
+      total += 1;
+    }
+
+    const challengeRows = await db
+      .prepare(
+        `SELECT c.criteria_json, c.max_completions, p.progress, p.completions
+         FROM challenges c
+         JOIN user_challenge_progress p ON p.challenge_id = c.id AND p.uid = ?
+         WHERE c.is_active = 1 AND c.starts_at <= ? AND c.ends_at >= ?`,
+      )
+      .bind(uid, now, now)
+      .all<{
+        criteria_json: string | null;
+        max_completions: number | null;
+        progress: number | null;
+        completions: number | null;
+      }>();
+
+    for (const row of challengeRows.results || []) {
+      let target = 1;
+      try {
+        const parsed = JSON.parse(String(row.criteria_json || "{}")) as { count?: number };
+        target = Math.max(1, Number(parsed.count || 1));
+      } catch {
+        target = 1;
+      }
+      const progress = Math.max(0, Number(row.progress || 0));
+      const completions = Math.max(0, Number(row.completions || 0));
+      const maxCompletions = Math.max(1, Number(row.max_completions || 1));
+      if (progress >= target && completions < maxCompletions) total += 1;
+    }
+
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
 async function handleUnread(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
-  const rows = await getDB()
-    .prepare(
-      "SELECT category,COUNT(*) AS count FROM notifications WHERE uid=? AND read_at IS NULL AND archived_at IS NULL GROUP BY category",
-    )
-    .bind(auth.uid)
-    .all<{ category: string; count: number }>();
+  const [rows, claimableRewards] = await Promise.all([
+    getDB()
+      .prepare(
+        "SELECT category,COUNT(*) AS count FROM notifications WHERE uid=? AND read_at IS NULL AND archived_at IS NULL GROUP BY category",
+      )
+      .bind(auth.uid)
+      .all<{ category: string; count: number }>(),
+    countClaimableRewards(auth.uid),
+  ]);
   const byCategory: Record<string, number> = {};
   let total = 0;
   for (const row of rows.results || []) {
@@ -503,7 +556,7 @@ async function handleUnread(c: Ctx): Promise<Response> {
     byCategory[row.category] = count;
     total += count;
   }
-  return json(c, { total, byCategory });
+  return json(c, { total, claimableRewards, menuTotal: total + claimableRewards, byCategory });
 }
 
 async function handleRead(c: Ctx): Promise<Response> {

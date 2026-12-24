@@ -20,6 +20,9 @@ class NotificationsRepository @Inject constructor() : BaseRepository() {
     private val _unreadCount = MutableLiveData(0)
     val unreadCount: LiveData<Int> = _unreadCount
 
+    private val _claimableRewards = MutableLiveData(0)
+    val claimableRewards: LiveData<Int> = _claimableRewards
+
     suspend fun loadNotifications(
         category: String? = null,
         unreadOnly: Boolean? = null,
@@ -43,8 +46,11 @@ class NotificationsRepository @Inject constructor() : BaseRepository() {
 
     suspend fun loadUnreadCount(): Result<Int> =
         safeApiCall("Failed to load unread count") { api.getUnreadCount() }
+            .onSuccess {
+                _unreadCount.postValue(it.resolvedCount)
+                _claimableRewards.postValue(it.resolvedClaimableRewards)
+            }
             .map { it.resolvedCount }
-            .onSuccess { _unreadCount.postValue(it) }
 
     suspend fun markAsRead(id: String): Result<Unit> {
         val result = safeApiCall("Failed to mark read") { api.markAsRead(id) }
