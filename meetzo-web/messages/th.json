@@ -440,7 +440,9 @@
     "allMessages": "ข้อความทั้งหมด",
     "noSearchResults": "ไม่พบข้อความที่ตรงกัน",
     "noPinnedMessages": "ไม่มีข้อความที่ปักหมุด",
-    "removeAttachment": "ลบไฟล์แนบ"
+    "removeAttachment": "ลบไฟล์แนบ",
+    "allGroups": "All groups",
+    "backToGroupList": "กลับไปยังรายการกลุ่ม"
   },
   "matches": {
     "title": "คู่แมตช์",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "กำลังโหลดคำเชิญ",
     "joinRequestsFor": "คำขอเข้าร่วมสำหรับ {name}",
     "membershipRequests": "คำขอเป็นสมาชิก",
-    "membershipRequestsDesc": "ตรวจสอบคนที่ขอเข้าร่วมกลุ่มนี้"
+    "membershipRequestsDesc": "ตรวจสอบคนที่ขอเข้าร่วมกลุ่มนี้",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "ชุมชนตามความสนใจพร้อมโพสต์ โพล และอีเวนต์",
+    "noCommentsYet": "ยังไม่มีความคิดเห็น เริ่มการสนทนากันเถอะ",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "รูปนี้สว่างจ้าเกินไป — โปรดเลือกรูปที่ชัดเจนกว่านี้",
     "verification_unavailable": "ไม่สามารถตรวจสอบรูปนี้ได้ในขณะนี้ โปรดลองรูปอื่น",
     "verifying": "กำลังตรวจสอบใบหน้าและความคมชัด…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "แชทกลุ่ม ชุมชน และวงสังคม — บ้านเดียวสำหรับทุกกลุ่ม",
+    "signInTitle": "เข้าสู่ระบบเพื่อดูกลุ่มของคุณ",
+    "signInBody": "แชทกลุ่ม ชุมชน และคำเชิญที่รอดำเนินการของคุณจะปรากฏที่นี่หลังเข้าสู่ระบบ",
+    "loadError": "ไม่สามารถโหลดกลุ่มได้ในขณะนี้",
+    "glanceAria": "กลุ่มของคุณในพริบตา",
+    "noPublicChats": "ขณะนี้ไม่มีแชทกลุ่มสาธารณะ"
   }
 }

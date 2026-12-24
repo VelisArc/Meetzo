@@ -481,7 +481,9 @@
     "allMessages": "All messages",
     "noSearchResults": "No matching messages found.",
     "noPinnedMessages": "No pinned messages.",
-    "removeAttachment": "Remove attachment"
+    "removeAttachment": "Remove attachment",
+    "allGroups": "All groups",
+    "backToGroupList": "Back to group list"
   },
   "chat": {
     "title": "Messages",
@@ -6116,7 +6118,23 @@
     "loadingInvitations": "Loading invitations",
     "joinRequestsFor": "Join requests for {name}",
     "membershipRequests": "Membership requests",
-    "membershipRequestsDesc": "Review people who asked to join this group."
+    "membershipRequestsDesc": "Review people who asked to join this group.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Interest communities with posts, polls and events",
+    "noCommentsYet": "No comments yet. Start the conversation.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6620,5 +6638,20 @@
     "too_bright": "This photo is overexposed or washed out — please choose a clearer photo.",
     "verification_unavailable": "Could not verify this photo right now. Please try another photo.",
     "verifying": "Verifying face & photo clarity…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Group chats, communities and circles — one home for every group.",
+    "signInTitle": "Sign in to see your groups",
+    "signInBody": "Your group chats, communities and pending invitations appear here once you sign in.",
+    "loadError": "Groups could not be loaded right now.",
+    "glanceAria": "Your groups at a glance",
+    "noPublicChats": "No public group chats right now."
   }
 }

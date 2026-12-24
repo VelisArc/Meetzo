@@ -5,6 +5,7 @@ import {
   ArrowRight, CalendarDays, Check, Globe, Loader2, Lock, MessageCircle,
   Phone, Pin, Plus, Shield, Users, Vote,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { getApiUrl } from "@/lib/api";
@@ -93,6 +94,7 @@ const FEATURES: Array<{
 ];
 
 export default function GroupsHub() {
+  const t = useTranslations("groupsHub");
   const { user, loading: authLoading } = useAuth();
   const [myChats, setMyChats] = useState<GroupChat[]>([]);
   const [discovered, setDiscovered] = useState<GroupChat[]>([]);
@@ -140,7 +142,7 @@ export default function GroupsHub() {
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold tracking-tight text-primary sm:text-2xl">Groups</h1>
-            <p className="text-sm text-primary-muted">Group chats, communities and circles — one home for every group.</p>
+            <p className="text-sm text-primary-muted">{t("subtitle")}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -148,13 +150,13 @@ export default function GroupsHub() {
             href="/group-chats"
             className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
           >
-            <Plus size={16} /> <span className="hidden min-[420px]:inline">New group chat</span>
+            <Plus size={16} /> <span className="hidden min-[420px]:inline">{t("newGroupChat")}</span>
           </Link>
           <Link
             href="/communities/groups"
             className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/5"
           >
-            <span className="hidden min-[420px]:inline">New community</span><span className="min-[420px]:hidden">Community</span>
+            <span className="hidden min-[420px]:inline">{t("newCommunity")}</span><span className="min-[420px]:hidden">Community</span>
           </Link>
         </div>
       </header>
@@ -162,8 +164,8 @@ export default function GroupsHub() {
       {!authLoading && !user && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/10 bg-white p-5 shadow-sm">
           <div className="min-w-0">
-            <h2 className="font-semibold text-primary">Sign in to see your groups</h2>
-            <p className="mt-1 text-sm text-primary-muted">Your group chats, communities and pending invitations appear here once you sign in.</p>
+            <h2 className="font-semibold text-primary">{t("signInTitle")}</h2>
+            <p className="mt-1 text-sm text-primary-muted">{t("signInBody")}</p>
           </div>
           <Link href="/auth" className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white hover:opacity-90">
             Sign in
@@ -173,7 +175,7 @@ export default function GroupsHub() {
 
       {failed && user && (
         <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-          <span>Groups could not be loaded right now.</span>
+          <span>{t("loadError")}</span>
           <button type="button" onClick={() => { void load(); }} className="rounded-full bg-white px-4 py-1.5 font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100">
             Try again
           </button>
@@ -181,7 +183,7 @@ export default function GroupsHub() {
       )}
 
       {/* Ecosystem entry cards */}
-      <section aria-label="Group spaces" className="mt-6 grid gap-4 md:grid-cols-3">
+      <section aria-label={t("spacesAria")} className="mt-6 grid gap-4 md:grid-cols-3">
         {FEATURES.map((feature) => (
           <Link
             key={feature.title}
@@ -212,7 +214,7 @@ export default function GroupsHub() {
       </section>
 
       {/* Stats strip */}
-      <section aria-label="Your groups at a glance" className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section aria-label={t("glanceAria")} className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { label: "My group chats", value: user ? (myChats.length >= 50 ? "50+" : String(myChats.length)) : "—", icon: MessageCircle },
           { label: "Unread messages", value: user ? String(totalUnread) : "—", icon: Pin },
@@ -230,7 +232,7 @@ export default function GroupsHub() {
       </section>
 
       {loading ? (
-        <div className="mt-6 flex items-center justify-center py-16 text-primary-muted" role="status" aria-label="Loading groups">
+        <div className="mt-6 flex items-center justify-center py-16 text-primary-muted" role="status" aria-label={t("loadingGroups")}>
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
       ) : (
@@ -241,7 +243,7 @@ export default function GroupsHub() {
               <h2 id="jump-back-in" className="flex items-center gap-2 font-semibold text-primary">
                 <MessageCircle size={17} /> Jump back in
               </h2>
-              <Link href="/group-chats" className="text-sm font-semibold text-primary hover:underline">View all</Link>
+              <Link href="/group-chats" className="text-sm font-semibold text-primary hover:underline">{t("viewAll")}</Link>
             </div>
             {jumpBackIn.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-primary-muted">
@@ -282,7 +284,7 @@ export default function GroupsHub() {
               <h2 id="active-communities" className="flex items-center gap-2 font-semibold text-primary">
                 <Users size={17} /> Active communities
               </h2>
-              <Link href="/communities/groups" className="text-sm font-semibold text-primary hover:underline">View all</Link>
+              <Link href="/communities/groups" className="text-sm font-semibold text-primary hover:underline">{t("viewAll")}</Link>
             </div>
             {topCommunities.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-primary-muted">
@@ -322,7 +324,7 @@ export default function GroupsHub() {
               <Link href="/group-chats" className="text-sm font-semibold text-primary hover:underline">Discover</Link>
             </div>
             {discovered.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-primary-muted">No public group chats right now.</p>
+              <p className="px-5 py-10 text-center text-sm text-primary-muted">{t("noPublicChats")}</p>
             ) : (
               <ul className="divide-y divide-primary/5">
                 {discovered.slice(0, 4).map((chat) => (
@@ -348,7 +350,7 @@ export default function GroupsHub() {
               <h2 id="circles-preview" className="flex items-center gap-2 font-semibold text-primary">
                 <Shield size={17} /> Circles to explore
               </h2>
-              <Link href="/communities/groups" className="text-sm font-semibold text-primary hover:underline">Browse communities</Link>
+              <Link href="/communities/groups" className="text-sm font-semibold text-primary hover:underline">{t("browseCommunities")}</Link>
             </div>
             {circles.length === 0 ? (
               <p className="px-5 py-10 text-center text-sm text-primary-muted">
@@ -376,7 +378,7 @@ export default function GroupsHub() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-primary/10 px-5 py-3 text-xs text-primary-muted">
               <span className="flex items-center gap-1.5"><Vote size={13} /> Polls</span>
               <span className="flex items-center gap-1.5"><CalendarDays size={13} /> Events</span>
-              <span className="flex items-center gap-1.5"><Phone size={13} /> Group calls</span>
+              <span className="flex items-center gap-1.5"><Phone size={13} /> {t("groupCalls")}</span>
             </div>
           </section>
         </div>

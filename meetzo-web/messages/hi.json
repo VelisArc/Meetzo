@@ -392,7 +392,9 @@
     "allMessages": "सभी संदेश",
     "noSearchResults": "कोई मेल खाता संदेश नहीं मिला।",
     "noPinnedMessages": "कोई पिन किया हुआ संदेश नहीं है।",
-    "removeAttachment": "अटैचमेंट हटाएँ"
+    "removeAttachment": "अटैचमेंट हटाएँ",
+    "allGroups": "All groups",
+    "backToGroupList": "ग्रुप सूची पर वापस जाएं"
   },
   "chat": {
     "title": "मैसेज",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "आमंत्रण लोड हो रहे हैं",
     "joinRequestsFor": "{name} के लिए शामिल होने के अनुरोध",
     "membershipRequests": "सदस्यता अनुरोध",
-    "membershipRequestsDesc": "उन लोगों की समीक्षा करें जिन्होंने इस समूह में शामिल होने को कहा है।"
+    "membershipRequestsDesc": "उन लोगों की समीक्षा करें जिन्होंने इस समूह में शामिल होने को कहा है।",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "पोस्ट, पोल और इवेंट्स वाली रुचि कम्युनिटीज़",
+    "noCommentsYet": "अभी कोई टिप्पणी नहीं है। बातचीत शुरू करें।",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "यह फ़ोटो बहुत ज़्यादा चमकदार/धुली हुई है — कृपया साफ फ़ोटो चुनें।",
     "verification_unavailable": "अभी इस फ़ोटो की जांच नहीं हो सकी। कृपया दूसरी फ़ोटो आज़माएँ।",
     "verifying": "चेहरा और फ़ोटो स्पष्टता जांची जा रही है…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "ग्रुप चैट, कम्युनिटी और सर्कल — हर ग्रुप का एक ही घर।",
+    "signInTitle": "अपने ग्रुप देखने के लिए साइन इन करें",
+    "signInBody": "साइन इन करने के बाद आपके ग्रुप चैट, कम्युनिटी और लंबित आमंत्रण यहाँ दिखेंगे।",
+    "loadError": "अभी ग्रुप लोड नहीं हो सके।",
+    "glanceAria": "आपके ग्रुप एक नज़र में",
+    "noPublicChats": "अभी कोई सार्वजनिक ग्रुप चैट नहीं है।"
   }
 }

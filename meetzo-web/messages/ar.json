@@ -440,7 +440,9 @@
     "allMessages": "كل الرسائل",
     "noSearchResults": "لم يتم العثور على رسائل مطابقة.",
     "noPinnedMessages": "لا توجد رسائل مثبتة.",
-    "removeAttachment": "إزالة المرفق"
+    "removeAttachment": "إزالة المرفق",
+    "allGroups": "All groups",
+    "backToGroupList": "عودة إلى قائمة المجموعات"
   },
   "matches": {
     "title": "التطابقات",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "جارٍ تحميل الدعوات",
     "joinRequestsFor": "طلبات الانضمام إلى {name}",
     "membershipRequests": "طلبات العضوية",
-    "membershipRequestsDesc": "راجع الأشخاص الذين طلبوا الانضمام إلى هذه المجموعة."
+    "membershipRequestsDesc": "راجع الأشخاص الذين طلبوا الانضمام إلى هذه المجموعة.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "مجتمعات اهتمام مع منشورات واستطلاعات وفعاليات",
+    "noCommentsYet": "لا تعليقات بعد. ابدأ المحادثة.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "هذه الصورة ساطعة جدًا — يرجى اختيار صورة أوضح.",
     "verification_unavailable": "تعذر التحقق من هذه الصورة حاليًا. جرب صورة أخرى.",
     "verifying": "جارٍ التحقق من الوجه ووضوح الصورة…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "محادثات جماعية ومجتمعات ودوائر — بيت واحد لكل مجموعة.",
+    "signInTitle": "سجّل الدخول لعرض مجموعاتك",
+    "signInBody": "ستظهر محادثاتك الجماعية ومجتمعاتك والدعوات المعلقة هنا بعد تسجيل الدخول.",
+    "loadError": "تعذّر تحميل المجموعات الآن.",
+    "glanceAria": "مجموعاتك في لمحة",
+    "noPublicChats": "لا محادثات جماعية عامة الآن."
   }
 }

@@ -440,7 +440,9 @@
     "allMessages": "Alle Nachrichten",
     "noSearchResults": "Keine passenden Nachrichten gefunden.",
     "noPinnedMessages": "Keine angehefteten Nachrichten.",
-    "removeAttachment": "Anhang entfernen"
+    "removeAttachment": "Anhang entfernen",
+    "allGroups": "All groups",
+    "backToGroupList": "Zurück zur Gruppenliste"
   },
   "matches": {
     "title": "Matches",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "Einladungen werden geladen",
     "joinRequestsFor": "Beitrittsanfragen für {name}",
     "membershipRequests": "Mitgliedschaftsanfragen",
-    "membershipRequestsDesc": "Prüfen Sie Personen, die um Aufnahme in diese Gruppe gebeten haben."
+    "membershipRequestsDesc": "Prüfen Sie Personen, die um Aufnahme in diese Gruppe gebeten haben.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Interessengemeinschaften mit Beiträgen, Umfragen und Veranstaltungen",
+    "noCommentsYet": "Noch keine Kommentare. Beginne die Unterhaltung.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "Dieses Foto ist überbelichtet — bitte wähle ein klareres Foto.",
     "verification_unavailable": "Foto konnte gerade nicht geprüft werden. Bitte versuche ein anderes.",
     "verifying": "Gesicht & Bildschärfe werden geprüft…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Gruppenchats, Communities und Kreise — ein Zuhause für jede Gruppe.",
+    "signInTitle": "Melde dich an, um deine Gruppen zu sehen",
+    "signInBody": "Deine Gruppenchats, Communities und ausstehenden Einladungen erscheinen hier nach der Anmeldung.",
+    "loadError": "Gruppen konnten gerade nicht geladen werden.",
+    "glanceAria": "Deine Gruppen auf einen Blick",
+    "noPublicChats": "Derzeit keine öffentlichen Gruppenchats."
   }
 }

@@ -392,7 +392,9 @@
     "allMessages": "تمام پیغامات",
     "noSearchResults": "کوئی مماثل پیغام نہیں ملا۔",
     "noPinnedMessages": "کوئی پن کیا ہوا پیغام نہیں ہے۔",
-    "removeAttachment": "منسلکہ ہٹائیں"
+    "removeAttachment": "منسلکہ ہٹائیں",
+    "allGroups": "All groups",
+    "backToGroupList": "گروپ کی فہرست پر واپس جائیں"
   },
   "chat": {
     "title": "پیغامات",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "دعوتیں لوڈ ہو رہی ہیں",
     "joinRequestsFor": "{name} کے لیے شمولیت کی درخواستیں",
     "membershipRequests": "رکنیت کی درخواستیں",
-    "membershipRequestsDesc": "ان لوگوں کا جائزہ لیں جنہوں نے اس گروپ میں شامل ہونے کو کہا ہے۔"
+    "membershipRequestsDesc": "ان لوگوں کا جائزہ لیں جنہوں نے اس گروپ میں شامل ہونے کو کہا ہے۔",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "پوسٹس، پولز اور ایونٹس کے ساتھ دلچسپی کی کمیونٹیز",
+    "noCommentsYet": "ابھی کوئی تبصرہ نہیں ہے۔ گفتگو شروع کریں۔",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "یہ تصویر بہت زیادہ روشن/دھلی ہوئی ہے — واضح تصویر منتخب کریں۔",
     "verification_unavailable": "ابھی اس تصویر کی تصدیق نہیں ہو سکی۔ براہِ کرم دوسری تصویر آزمائیں۔",
     "verifying": "چہرہ اور تصویر کی صفائی کی تصدیق ہو رہی ہے…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "گروپ چیٹس، کمیونٹیز اور سرکلز — ہر گروپ کا ایک ہی گھر۔",
+    "signInTitle": "اپنے گروپ دیکھنے کے لیے سائن ان کریں",
+    "signInBody": "سائن ان کرنے کے بعد آپ کی گروپ چیٹس، کمیونٹیز اور زیرِ التوا دعوتیں یہاں نظر آئیں گی۔",
+    "loadError": "گروپ ابھی لوڈ نہیں ہو سکے۔",
+    "glanceAria": "آپ کے گروپ ایک نظر میں",
+    "noPublicChats": "اس وقت کوئی عوامی گروپ چیٹ نہیں ہے۔"
   }
 }

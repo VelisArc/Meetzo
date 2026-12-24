@@ -315,7 +315,7 @@ export default function GroupChatsHub() {
             href="/groups"
             className={`${buttonBase} border border-primary/10 bg-white text-primary hover:bg-primary/5`}
           >
-            <Link2 size={15} /> <span className="hidden sm:inline">All groups</span>
+            <Link2 size={15} /> <span className="hidden sm:inline">{t("allGroups")}</span>
           </Link>
           <button
             type="button"
@@ -851,7 +851,7 @@ function ChatPane({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back to group list"
+          aria-label={t("backToGroupList")}
           className="rounded-lg p-2 text-primary hover:bg-primary/5 lg:hidden"
         >
           <ArrowLeft size={19} className="rtl:rotate-180" />

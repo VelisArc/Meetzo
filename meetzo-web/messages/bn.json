@@ -392,7 +392,9 @@
     "allMessages": "সব বার্তা",
     "noSearchResults": "মিল থাকা কোনো বার্তা পাওয়া যায়নি।",
     "noPinnedMessages": "কোনো পিন করা বার্তা নেই।",
-    "removeAttachment": "সংযুক্তি সরান"
+    "removeAttachment": "সংযুক্তি সরান",
+    "allGroups": "All groups",
+    "backToGroupList": "গ্রুপ তালিকায় ফিরুন"
   },
   "chat": {
     "title": "বার্তা",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "আমন্ত্রণ লোড হচ্ছে",
     "joinRequestsFor": "{name}-এর জন্য যোগদানের অনুরোধ",
     "membershipRequests": "সদস্যতার অনুরোধ",
-    "membershipRequestsDesc": "যাঁরা এই গ্রুপে যোগ দিতে চেয়েছেন তাঁদের পর্যালোচনা করুন।"
+    "membershipRequestsDesc": "যাঁরা এই গ্রুপে যোগ দিতে চেয়েছেন তাঁদের পর্যালোচনা করুন।",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "পোস্ট, পোল ও ইভেন্টসহ আগ্রহের কমিউনিটি",
+    "noCommentsYet": "এখনো কোনো মন্তব্য নেই। কথোপকথন শুরু করুন।",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "এই ছবিটি অতিরিক্ত উজ্জ্বল — অনুগ্রহ করে আরও স্পষ্ট ছবি বেছে নিন।",
     "verification_unavailable": "এই মুহূর্তে ছবিটি যাচাই করা যায়নি। অনুগ্রহ করে অন্য ছবি চেষ্টা করুন।",
     "verifying": "মুখ ও ছবির স্পষ্টতা যাচাই হচ্ছে…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "গ্রুপ চ্যাট, কমিউনিটি ও সার্কল — প্রতিটি গ্রুপের এক ঠিকানা।",
+    "signInTitle": "আপনার গ্রুপ দেখতে সাইন ইন করুন",
+    "signInBody": "সাইন ইন করলে আপনার গ্রুপ চ্যাট, কমিউনিটি ও অপেক্ষমাণ আমন্ত্রণ এখানে দেখা যাবে।",
+    "loadError": "এখন গ্রুপ লোড করা যাচ্ছে না।",
+    "glanceAria": "এক নজরে আপনার গ্রুপসমূহ",
+    "noPublicChats": "এখন কোনো পাবলিক গ্রুপ চ্যাট নেই।"
   }
 }

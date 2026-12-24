@@ -648,7 +648,7 @@ export default function CommunityGroups() {
 
   if (loading && groups.length === 0) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-3 py-6 sm:px-6" aria-busy="true" aria-label="Loading groups">
+      <div className="mx-auto w-full max-w-7xl px-3 py-6 sm:px-6" aria-busy="true" aria-label={t("loadingGroups")}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-primary/10 bg-white">
@@ -678,7 +678,7 @@ export default function CommunityGroups() {
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-lg font-bold text-primary sm:text-xl">{t("groups")}</h1>
-              <p className="hidden truncate text-xs text-primary-muted sm:block">Interest communities with posts, polls and events</p>
+              <p className="hidden truncate text-xs text-primary-muted sm:block">{t("groupsSubtitle")}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -907,8 +907,8 @@ export default function CommunityGroups() {
           className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={(event) => { if (event.target === event.currentTarget) setConfirmLeaveId(null); }}
         >
-          <div role="alertdialog" aria-modal="true" aria-label="Leave group" className="w-full max-w-sm rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-6">
-            <h2 className="text-lg font-bold text-primary">Leave this group?</h2>
+          <div role="alertdialog" aria-modal="true" aria-label={t("leaveGroup")} className="w-full max-w-sm rounded-t-3xl bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-6">
+            <h2 className="text-lg font-bold text-primary">{t("leaveGroupTitle")}</h2>
             <p className="mt-2 text-sm text-primary-muted">
               You will lose access to its posts and events. You can join again later if it is public.
             </p>
@@ -1025,7 +1025,7 @@ function GroupCard({ group, onClick, onJoin }: { group: CommunityGroup; onClick:
 
         {capacityPct !== null && (
           <div className="mb-3">
-            <div className="h-1 overflow-hidden rounded-full bg-primary/10" role="progressbar" aria-valuenow={capacityPct} aria-valuemin={0} aria-valuemax={100} aria-label="Group capacity">
+            <div className="h-1 overflow-hidden rounded-full bg-primary/10" role="progressbar" aria-valuenow={capacityPct} aria-valuemin={0} aria-valuemax={100} aria-label={t("groupCapacity")}>
               <div className="h-full rounded-full bg-primary" style={{ width: `${capacityPct}%` }} />
             </div>
           </div>
@@ -1639,13 +1639,13 @@ function GroupFeed({
                     value={mediaUrl}
                     onChange={(e) => setMediaUrl(e.target.value)}
                     placeholder="https://…"
-                    aria-label="Media URL"
+                    aria-label={t("mediaUrl")}
                     className={`${fieldCls} min-w-[180px] flex-1`}
                   />
                   <select
                     value={mediaType}
                     onChange={(e) => setMediaType(e.target.value === "video" ? "video" : "image")}
-                    aria-label="Media type"
+                    aria-label={t("mediaType")}
                     className="h-[42px] rounded-xl border border-primary/15 bg-white px-2.5 text-sm text-primary focus:border-primary focus:outline-none"
                   >
                     <option value="image">Image</option>
@@ -1685,8 +1685,8 @@ function GroupFeed({
                   <input
                     value={eventTitle}
                     onChange={(e) => setEventTitle(e.target.value)}
-                    placeholder="Event title"
-                    aria-label="Event title"
+                    placeholder={t("eventTitle")}
+                    aria-label={t("eventTitle")}
                     maxLength={200}
                     className={fieldCls}
                   />
@@ -1694,7 +1694,7 @@ function GroupFeed({
                     type="datetime-local"
                     value={eventStart}
                     onChange={(e) => setEventStart(e.target.value)}
-                    aria-label="Event start"
+                    aria-label={t("eventStart")}
                     className={fieldCls}
                   />
                   {!eventOnline && (
@@ -1702,7 +1702,7 @@ function GroupFeed({
                       value={eventLocation}
                       onChange={(e) => setEventLocation(e.target.value)}
                       placeholder="Location"
-                      aria-label="Event location"
+                      aria-label={t("eventLocation")}
                       maxLength={200}
                       className={fieldCls}
                     />
@@ -1794,6 +1794,7 @@ interface GroupPostCardProps {
 }
 
 function GroupPostCard({ post, isMember, onLike }: GroupPostCardProps) {
+  const t = useTranslations("community");
   const timeAgo = formatTimeAgo(post.createdAt);
   const liked = post.liked || false;
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -1995,7 +1996,7 @@ function GroupPostCard({ post, isMember, onLike }: GroupPostCardProps) {
             <button
               type="button"
               onClick={() => { void sharePost(); }}
-              aria-label="Share post"
+              aria-label={t("sharePost")}
               className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-primary/60 transition-colors hover:bg-primary/5 hover:text-primary"
             >
               {shared ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Send className="h-4 w-4" />}
@@ -2013,18 +2014,18 @@ function GroupPostCard({ post, isMember, onLike }: GroupPostCardProps) {
               ) : comments && comments.length > 0 ? (
                 comments.map((comment) => renderComment(comment))
               ) : (
-                !commentsLoading && <p className="text-sm text-primary-muted">No comments yet. Start the conversation.</p>
+                !commentsLoading && <p className="text-sm text-primary-muted">{t("noCommentsYet")}</p>
               )}
 
               {isMember && (
                 <div className="flex items-start gap-2">
-                  <label className="sr-only" htmlFor={`comment-${post.id}`}>Add a comment</label>
+                  <label className="sr-only" htmlFor={`comment-${post.id}`}>{t("addComment")}</label>
                   <input
                     id={`comment-${post.id}`}
                     value={commentDraft}
                     onChange={(e) => setCommentDraft(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submitComment(); } }}
-                    placeholder="Write a comment…"
+                    placeholder={t("writeComment")}
                     maxLength={5000}
                     className="h-10 min-w-0 flex-1 rounded-xl border border-primary/15 bg-primary/[0.03] px-3 text-sm text-primary placeholder:text-primary-muted focus:border-primary focus:bg-white focus:outline-none"
                   />
@@ -2032,7 +2033,7 @@ function GroupPostCard({ post, isMember, onLike }: GroupPostCardProps) {
                     type="button"
                     onClick={() => { void submitComment(); }}
                     disabled={!commentDraft.trim() || postingComment}
-                    aria-label="Post comment"
+                    aria-label={t("postComment")}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     {postingComment ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -2183,6 +2184,7 @@ interface MemberRowProps {
 }
 
 function MemberRow({ member, currentUserMember, isAdmin, isOwner, groupId, onMembersChanged }: MemberRowProps) {
+  const t = useTranslations("community");
   const router = useRouter();
   const [busy, setBusy] = useState<"role" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -2282,7 +2284,7 @@ function MemberRow({ member, currentUserMember, isAdmin, isOwner, groupId, onMem
             onClick={() => { void removeMember(); }}
             disabled={busy !== null}
             aria-label={`Remove ${meta.fullName || "member"}`}
-            title="Remove member"
+            title={t("removeMember")}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 disabled:opacity-50"
           >
             {busy === "remove" ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserMinus className="h-4 w-4" />}
@@ -2437,7 +2439,7 @@ function GroupEvents({ posts, loading, isMember, onCreateEvent }: GroupEventsPro
           {upcoming.length > 0 && <div className="space-y-3">{upcoming.map(renderEvent)}</div>}
           {past.length > 0 && (
             <div className="space-y-3">
-              <h4 className="text-sm font-semibold text-primary-muted">Past events</h4>
+              <h4 className="text-sm font-semibold text-primary-muted">{t("pastEvents")}</h4>
               {past.map(renderEvent)}
             </div>
           )}

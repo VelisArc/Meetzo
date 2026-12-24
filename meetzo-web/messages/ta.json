@@ -392,7 +392,9 @@
     "allMessages": "அனைத்து செய்திகள்",
     "noSearchResults": "பொருந்தும் செய்திகள் எதுவும் இல்லை.",
     "noPinnedMessages": "பின் செய்யப்பட்ட செய்திகள் இல்லை.",
-    "removeAttachment": "இணைப்பை நீக்கு"
+    "removeAttachment": "இணைப்பை நீக்கு",
+    "allGroups": "All groups",
+    "backToGroupList": "குழு பட்டியலுக்குத் திரும்பு"
   },
   "chat": {
     "title": "செய்திகள்",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "அழைப்புகளை ஏற்றுகிறது",
     "joinRequestsFor": "{name}க்கான சேர்க்கைக் கோரிக்கைகள்",
     "membershipRequests": "உறுப்பினர் கோரிக்கைகள்",
-    "membershipRequestsDesc": "இந்தக் குழுவில் சேரக் கேட்டவர்களை மதிப்பாய்வு செய்யவும்."
+    "membershipRequestsDesc": "இந்தக் குழுவில் சேரக் கேட்டவர்களை மதிப்பாய்வு செய்யவும்.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "இடுகைகள், வாக்கெடுப்புகள் மற்றும் நிகழ்வுகளுடன் ஆர்வ சமூகங்கள்",
+    "noCommentsYet": "இன்னும் கருத்துகள் இல்லை. உரையாடலைத் தொடங்குங்கள்.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "இந்தப் புகைப்படம் அதிக வெளிச்சமாக உள்ளது — தெளிவான புகைப்படத்தைத் தேர்ந்தெடுக்கவும்.",
     "verification_unavailable": "தற்போது இந்தப் படத்தைச் சரிபார்க்க முடியவில்லை. வேறு படத்தை முயற்சிக்கவும்.",
     "verifying": "முகம் மற்றும் தெளிவு சரிபார்க்கப்படுகிறது…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "குழு அரட்டைகள், சமூகங்கள் மற்றும் வட்டங்கள் — ஒவ்வொரு குழுவிற்கும் ஒரே இடம்.",
+    "signInTitle": "உங்கள் குழுக்களைப் பார்க்க உள்நுழையவும்",
+    "signInBody": "உள்நுழைந்ததும் உங்கள் குழு அரட்டைகள், சமூகங்கள் மற்றும் நிலுவையில் உள்ள அழைப்புகள் இங்கே தோன்றும்.",
+    "loadError": "குழுக்களை இப்போது ஏற்ற முடியவில்லை.",
+    "glanceAria": "உங்கள் குழுக்கள் ஒரு பார்வையில்",
+    "noPublicChats": "தற்போது பொதுக் குழு அரட்டைகள் இல்லை."
   }
 }

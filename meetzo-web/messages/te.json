@@ -392,7 +392,9 @@
     "allMessages": "అన్ని సందేశాలు",
     "noSearchResults": "సరిపోలే సందేశాలు కనబడలేదు.",
     "noPinnedMessages": "పిన్ చేసిన సందేశాలు లేవు.",
-    "removeAttachment": "జోడింపును తీసివేయండి"
+    "removeAttachment": "జోడింపును తీసివేయండి",
+    "allGroups": "All groups",
+    "backToGroupList": "సమూహ జాబితాకు తిరిగి వెళ్ళండి"
   },
   "chat": {
     "title": "సందేశాలు",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "ఆహ్వానాలు లోడ్ అవుతున్నాయి",
     "joinRequestsFor": "{name} కోసం చేరిక అభ్యర్థనలు",
     "membershipRequests": "సభ్యత్వ అభ్యర్థనలు",
-    "membershipRequestsDesc": "ఈ సమూహంలో చేరమని అడిగిన వ్యక్తులను సమీక్షించండి."
+    "membershipRequestsDesc": "ఈ సమూహంలో చేరమని అడిగిన వ్యక్తులను సమీక్షించండి.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "పోస్ట్‌లు, పోల్స్ మరియు ఈవెంట్‌లతో ఆసక్తి కమ్యూనిటీలు",
+    "noCommentsYet": "ఇంకా వ్యాఖ్యలు లేవు. సంభాషణను ప్రారంభించండి.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "ఈ ఫోటో ఎక్కువ వెలుతురుతో ఉంది — స్పష్టమైన ఫోటోను ఎంచుకోండి.",
     "verification_unavailable": "ప్రస్తుతం ఈ ఫోటోను ధృవీకరించలేకపోయాము. మరో ఫోటో ప్రయత్నించండి.",
     "verifying": "ముఖం మరియు స్పష్టతను తనిఖీ చేస్తోంది…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "సమూహ చాట్‌లు, కమ్యూనిటీలు మరియు సర్కిళ్లు — ప్రతి సమూహానికి ఒకే ఇల్లు.",
+    "signInTitle": "మీ సమూహాలను చూడటానికి సైన్ ఇన్ చేయండి",
+    "signInBody": "సైన్ ఇన్ చేసిన తర్వాత మీ సమూహ చాట్‌లు, కమ్యూనిటీలు మరియు పెండింగ్ ఆహ్వానాలు ఇక్కడ కనిపిస్తాయి.",
+    "loadError": "సమూహాలను ఇప్పుడు లోడ్ చేయలేకపోయాము.",
+    "glanceAria": "మీ సమూహాలు ఒక చూపులో",
+    "noPublicChats": "ప్రస్తుతం పబ్లిక్ సమూహ చాట్‌లు లేవు."
   }
 }

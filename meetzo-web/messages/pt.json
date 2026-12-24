@@ -440,7 +440,9 @@
     "allMessages": "Todas as mensagens",
     "noSearchResults": "Nenhuma mensagem correspondente encontrada.",
     "noPinnedMessages": "Não há mensagens fixadas.",
-    "removeAttachment": "Remover anexo"
+    "removeAttachment": "Remover anexo",
+    "allGroups": "All groups",
+    "backToGroupList": "Voltar à lista de grupos"
   },
   "matches": {
     "title": "Matchs",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "Carregando convites",
     "joinRequestsFor": "Solicitações de participação para {name}",
     "membershipRequests": "Solicitações de associação",
-    "membershipRequestsDesc": "Examine as pessoas que pediram para entrar neste grupo."
+    "membershipRequestsDesc": "Examine as pessoas que pediram para entrar neste grupo.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Comunidades de interesse com posts, enquetes e eventos",
+    "noCommentsYet": "Ainda sem comentários. Comece a conversa.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "Esta foto está superexposta — escolha uma foto mais nítida.",
     "verification_unavailable": "Não foi possível verificar esta foto agora. Tente outra.",
     "verifying": "Verificando rosto e nitidez…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Chats de grupo, comunidades e círculos — um só lugar para cada grupo.",
+    "signInTitle": "Inicie sessão para ver os seus grupos",
+    "signInBody": "Os seus chats de grupo, comunidades e convites pendentes aparecem aqui após iniciar sessão.",
+    "loadError": "Não foi possível carregar os grupos agora.",
+    "glanceAria": "Os seus grupos num relance",
+    "noPublicChats": "Nenhum chat de grupo público no momento."
   }
 }

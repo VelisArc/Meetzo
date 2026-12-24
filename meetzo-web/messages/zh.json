@@ -440,7 +440,9 @@
     "allMessages": "所有消息",
     "noSearchResults": "未找到匹配的消息。",
     "noPinnedMessages": "没有置顶消息。",
-    "removeAttachment": "移除附件"
+    "removeAttachment": "移除附件",
+    "allGroups": "All groups",
+    "backToGroupList": "返回群组列表"
   },
   "matches": {
     "title": "配对",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "正在加载邀请",
     "joinRequestsFor": "{name} 的加入申请",
     "membershipRequests": "成员申请",
-    "membershipRequestsDesc": "审核申请加入这个群组的人。"
+    "membershipRequestsDesc": "审核申请加入这个群组的人。",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "带有帖子、投票和活动的兴趣社区",
+    "noCommentsYet": "暂无评论。开始对话吧。",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "照片过曝 — 请选择更清晰的照片。",
     "verification_unavailable": "暂时无法验证此照片，请更换其他照片重试。",
     "verifying": "正在验证人脸与清晰度…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "群聊、社区和圈子——每个群组的同一个家。",
+    "signInTitle": "登录后查看您的群组",
+    "signInBody": "登录后，您的群聊、社区和待处理邀请将显示在这里。",
+    "loadError": "暂时无法加载群组。",
+    "glanceAria": "一览您的群组",
+    "noPublicChats": "目前没有公开群聊。"
   }
 }

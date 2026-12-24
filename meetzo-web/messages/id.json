@@ -440,7 +440,9 @@
     "allMessages": "Semua pesan",
     "noSearchResults": "Pesan yang cocok tidak ditemukan.",
     "noPinnedMessages": "Tidak ada pesan yang disematkan.",
-    "removeAttachment": "Hapus lampiran"
+    "removeAttachment": "Hapus lampiran",
+    "allGroups": "All groups",
+    "backToGroupList": "Kembali ke daftar grup"
   },
   "matches": {
     "title": "Cocok",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "Memuat undangan",
     "joinRequestsFor": "Permintaan bergabung untuk {name}",
     "membershipRequests": "Permintaan keanggotaan",
-    "membershipRequestsDesc": "Tinjau orang yang meminta bergabung dengan grup ini."
+    "membershipRequestsDesc": "Tinjau orang yang meminta bergabung dengan grup ini.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Komunitas minat dengan postingan, polling, dan acara",
+    "noCommentsYet": "Belum ada komentar. Mulai percakapannya.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "Foto ini terlalu terang — pilih foto yang lebih jelas.",
     "verification_unavailable": "Tidak dapat memverifikasi foto ini sekarang. Coba foto lain.",
     "verifying": "Memverifikasi wajah & kejernihan foto…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Chat grup, komunitas, dan lingkaran — satu rumah untuk setiap grup.",
+    "signInTitle": "Masuk untuk melihat grup Anda",
+    "signInBody": "Chat grup, komunitas, dan undangan tertunda Anda akan muncul di sini setelah masuk.",
+    "loadError": "Grup tidak dapat dimuat saat ini.",
+    "glanceAria": "Sekilas grup Anda",
+    "noPublicChats": "Tidak ada chat grup publik saat ini."
   }
 }

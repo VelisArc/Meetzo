@@ -440,7 +440,9 @@
     "allMessages": "すべてのメッセージ",
     "noSearchResults": "一致するメッセージが見つかりません。",
     "noPinnedMessages": "ピン留めされたメッセージはありません。",
-    "removeAttachment": "添付ファイルを削除"
+    "removeAttachment": "添付ファイルを削除",
+    "allGroups": "All groups",
+    "backToGroupList": "グループ一覧に戻る"
   },
   "matches": {
     "title": "マッチ",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "招待を読み込み中",
     "joinRequestsFor": "{name}への参加リクエスト",
     "membershipRequests": "メンバーシップリクエスト",
-    "membershipRequestsDesc": "このグループへの参加をリクエストした人を審査しましょう。"
+    "membershipRequestsDesc": "このグループへの参加をリクエストした人を審査しましょう。",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "投稿、アンケート、イベントのある興味コミュニティ",
+    "noCommentsYet": "コメントはまだありません。会話を始めましょう。",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "写真が明るすぎます — より鮮明な写真を選択してください。",
     "verification_unavailable": "現在この写真を検証できません。別の写真をお試しください。",
     "verifying": "顔と画質を確認中…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "グループチャット、コミュニティ、サークル——すべてのグループの拠点。",
+    "signInTitle": "サインインしてグループを表示",
+    "signInBody": "サインインすると、グループチャット、コミュニティ、保留中の招待がここに表示されます。",
+    "loadError": "グループを読み込めませんでした。",
+    "glanceAria": "あなたのグループをひと目で",
+    "noPublicChats": "現在公開グループチャットはありません。"
   }
 }

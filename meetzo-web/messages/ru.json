@@ -440,7 +440,9 @@
     "allMessages": "Все сообщения",
     "noSearchResults": "Подходящие сообщения не найдены.",
     "noPinnedMessages": "Нет закреплённых сообщений.",
-    "removeAttachment": "Удалить вложение"
+    "removeAttachment": "Удалить вложение",
+    "allGroups": "All groups",
+    "backToGroupList": "Назад к списку групп"
   },
   "matches": {
     "title": "Пары",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "Загрузка приглашений",
     "joinRequestsFor": "Запросы на вступление в {name}",
     "membershipRequests": "Запросы на участие",
-    "membershipRequestsDesc": "Рассмотрите людей, которые попросились в эту группу."
+    "membershipRequestsDesc": "Рассмотрите людей, которые попросились в эту группу.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Сообщества по интересам с постами, опросами и событиями",
+    "noCommentsYet": "Комментариев пока нет. Начните разговор.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "Фото слишком засвечено — выберите более чёткое фото.",
     "verification_unavailable": "Не удалось проверить фото. Попробуйте другое.",
     "verifying": "Проверка лица и чёткости…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Групповые чаты, сообщества и кружки — один дом для каждой группы.",
+    "signInTitle": "Войдите, чтобы посмотреть свои группы",
+    "signInBody": "Ваши групповые чаты, сообщества и ожидающие приглашения появятся здесь после входа.",
+    "loadError": "Не удалось загрузить группы сейчас.",
+    "glanceAria": "Ваши группы одним взглядом",
+    "noPublicChats": "Сейчас нет публичных групповых чатов."
   }
 }

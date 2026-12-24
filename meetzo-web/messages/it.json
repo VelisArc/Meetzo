@@ -440,7 +440,9 @@
     "allMessages": "Tutti i messaggi",
     "noSearchResults": "Nessun messaggio corrispondente trovato.",
     "noPinnedMessages": "Nessun messaggio in evidenza.",
-    "removeAttachment": "Rimuovi allegato"
+    "removeAttachment": "Rimuovi allegato",
+    "allGroups": "All groups",
+    "backToGroupList": "Torna all'elenco dei gruppi"
   },
   "matches": {
     "title": "Match",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "Caricamento inviti",
     "joinRequestsFor": "Richieste di adesione per {name}",
     "membershipRequests": "Richieste di appartenenza",
-    "membershipRequestsDesc": "Esamina le persone che hanno chiesto di unirsi a questo gruppo."
+    "membershipRequestsDesc": "Esamina le persone che hanno chiesto di unirsi a questo gruppo.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Community di interesse con post, sondaggi ed eventi",
+    "noCommentsYet": "Ancora nessun commento. Inizia la conversazione.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "Questa foto è sovraesposta — scegli una foto più nitida.",
     "verification_unavailable": "Impossibile verificare questa foto ora. Prova un'altra foto.",
     "verifying": "Verifica volto e nitidezza…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Chat di gruppo, community e cerchi — un'unica casa per ogni gruppo.",
+    "signInTitle": "Accedi per vedere i tuoi gruppi",
+    "signInBody": "I tuoi gruppi, community e inviti in sospeso appariranno qui dopo l'accesso.",
+    "loadError": "Impossibile caricare i gruppi al momento.",
+    "glanceAria": "I tuoi gruppi a colpo d'occhio",
+    "noPublicChats": "Nessuna chat di gruppo pubblica al momento."
   }
 }

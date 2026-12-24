@@ -440,7 +440,9 @@
     "allMessages": "Tất cả tin nhắn",
     "noSearchResults": "Không tìm thấy tin nhắn phù hợp.",
     "noPinnedMessages": "Không có tin nhắn đã ghim.",
-    "removeAttachment": "Xóa tệp đính kèm"
+    "removeAttachment": "Xóa tệp đính kèm",
+    "allGroups": "All groups",
+    "backToGroupList": "Quay lại danh sách nhóm"
   },
   "matches": {
     "title": "Ghép đôi",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "Đang tải lời mời",
     "joinRequestsFor": "Yêu cầu tham gia vào {name}",
     "membershipRequests": "Yêu cầu thành viên",
-    "membershipRequestsDesc": "Xem xét những người đã xin tham gia nhóm này."
+    "membershipRequestsDesc": "Xem xét những người đã xin tham gia nhóm này.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Cộng đồng sở thích với bài đăng, bình chọn và sự kiện",
+    "noCommentsYet": "Chưa có bình luận nào. Hãy bắt đầu cuộc trò chuyện.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "Ảnh này bị cháy sáng — vui lòng chọn ảnh rõ nét hơn.",
     "verification_unavailable": "Hiện không thể xác minh ảnh này. Vui lòng thử ảnh khác.",
     "verifying": "Đang xác minh khuôn mặt & độ nét…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Chat nhóm, cộng đồng và vòng tròn — một mái nhà cho mọi nhóm.",
+    "signInTitle": "Đăng nhập để xem nhóm của bạn",
+    "signInBody": "Chat nhóm, cộng đồng và lời mời đang chờ của bạn sẽ xuất hiện tại đây sau khi đăng nhập.",
+    "loadError": "Không thể tải nhóm vào lúc này.",
+    "glanceAria": "Nhóm của bạn trong nháy mắt",
+    "noPublicChats": "Hiện không có chat nhóm công khai."
   }
 }

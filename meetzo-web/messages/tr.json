@@ -440,7 +440,9 @@
     "allMessages": "Tüm mesajlar",
     "noSearchResults": "Eşleşen mesaj bulunamadı.",
     "noPinnedMessages": "Sabitlenmiş mesaj yok.",
-    "removeAttachment": "Eki kaldır"
+    "removeAttachment": "Eki kaldır",
+    "allGroups": "All groups",
+    "backToGroupList": "Grup listesine dön"
   },
   "matches": {
     "title": "Eşleşmeler",
@@ -6117,7 +6119,23 @@
     "loadingInvitations": "Davetler yükleniyor",
     "joinRequestsFor": "{name} için katılım istekleri",
     "membershipRequests": "Üyelik istekleri",
-    "membershipRequestsDesc": "Bu gruba katılmak isteyen kişileri inceleyin."
+    "membershipRequestsDesc": "Bu gruba katılmak isteyen kişileri inceleyin.",
+    "loadingGroups": "Loading groups",
+    "leaveGroupTitle": "Leave this group?",
+    "groupCapacity": "Group capacity",
+    "eventTitle": "Event title",
+    "eventStart": "Event start",
+    "eventLocation": "Event location",
+    "sharePost": "Share post",
+    "addComment": "Add a comment",
+    "writeComment": "Write a comment…",
+    "postComment": "Post comment",
+    "removeMember": "Remove member",
+    "pastEvents": "Past events",
+    "groupsSubtitle": "Gönderiler, anketler ve etkinliklerle ilgi toplulukları",
+    "noCommentsYet": "Henüz yorum yok. Sohbeti başlatın.",
+    "mediaUrl": "Media URL",
+    "mediaType": "Media type"
   },
   "personality": {
     "anxiety": "Anxiety",
@@ -6621,5 +6639,20 @@
     "too_bright": "Bu fotoğraf aşırı pozlanmış — lütfen daha net bir fotoğraf seçin.",
     "verification_unavailable": "Bu fotoğraf şu anda doğrulanamadı. Başka bir fotoğraf deneyin.",
     "verifying": "Yüz ve fotoğraf netliği doğrulanıyor…"
+  },
+  "groupsHub": {
+    "newGroupChat": "New group chat",
+    "newCommunity": "New community",
+    "spacesAria": "Group spaces",
+    "loadingGroups": "Loading groups",
+    "viewAll": "View all",
+    "browseCommunities": "Browse communities",
+    "groupCalls": "Group calls",
+    "subtitle": "Grup sohbetleri, topluluklar ve çevreler — her grup için tek ev.",
+    "signInTitle": "Gruplarınızı görmek için giriş yapın",
+    "signInBody": "Grup sohbetleriniz, topluluklarınız ve bekleyen davetleriniz giriş yaptıktan sonra burada görünür.",
+    "loadError": "Gruplar şu anda yüklenemedi.",
+    "glanceAria": "Gruplarınıza hızlı bakış",
+    "noPublicChats": "Şu anda herkese açık grup sohbeti yok."
   }
 }
