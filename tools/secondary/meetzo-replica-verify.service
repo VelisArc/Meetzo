@@ -1,0 +1,11 @@
+[Unit]
+Description=Verify Meetzo secondary snapshot freshness and integrity
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/usr/bin/python3 /opt/meetzo/ops/verify.py /srv/meetzo-replica/incoming --max-age 600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

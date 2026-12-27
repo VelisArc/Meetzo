@@ -29,6 +29,10 @@ The manifest covers the database checksum and records the last successful run.
 Run `python3 verify.py /srv/meetzo-replica/incoming --max-age 300` on the
 secondary to check freshness, the checksum and SQLite integrity. A transfer
 overlapping verification can require a retry.
+Install `verify.py` at `/opt/meetzo/ops/verify.py` and enable the included
+`meetzo-replica-verify.timer` on the secondary for periodic local checks.
+Run `python3 drill.py <server-directory> <snapshot>` to test a staged build
+against a disposable copy on loopback with background workers disabled.
 
 ## Recovery
 
