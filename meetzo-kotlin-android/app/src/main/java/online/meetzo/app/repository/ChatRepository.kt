@@ -367,9 +367,15 @@ class ChatRepository @Inject constructor() : BaseRepository() {
     }
 
     suspend fun markMatchRead(matchId: String, targetUid: String, messageIds: List<String>): Result<Unit> {
-        if (messageIds.isNotEmpty()) {
-            applyRemoteRead(matchId, messageIds)
-            socketManager.sendReadReceipt(matchId, targetUid, messageIds)
+        // Persist receipts even when the WebSocket is unavailable. Only update
+        // local state after the server accepts each batch so failed reads retry.
+        for (batch in messageIds.distinct().chunked(100)) {
+            val result = safeUnitCall("Failed to send read receipts") {
+                chatApi.sendReadReceipts(online.meetzo.app.networking.apis.ReadReceiptsRequest(matchId, batch))
+            }
+            if (result.isFailure) return result
+            socketManager.sendReadReceipt(matchId, targetUid, batch)
+            applyRemoteRead(matchId, batch)
         }
         return safeUnitCall("Failed to mark read") { matchApi.markMatchRead(matchId) }
     }

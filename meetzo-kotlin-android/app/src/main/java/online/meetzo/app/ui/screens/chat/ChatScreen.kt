@@ -183,7 +183,7 @@ fun ChatScreen(
         if (myUid.isBlank()) emptyList()
         else messages.filter { it.senderUid.isNotBlank() && it.senderUid != myUid && !it.read }.map { it.id }
     }
-    LaunchedEffect(matchId, partnerUid, myUid, unreadPartnerIds) {
+    LaunchedEffect(matchId, partnerUid, myUid, unreadPartnerIds, isConnected) {
         if (myUid.isNotBlank() && partnerUid.isNotBlank() && unreadPartnerIds.isNotEmpty()) {
             chatViewModel.markMatchRead(matchId, partnerUid, unreadPartnerIds)
         }
@@ -421,7 +421,11 @@ fun ChatScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.clickable {
+                            val target = messages.indexOfFirst { it.id == pinnedMessages.first().messageId }
+                            if (target >= 0) scope.launch { listState.animateScrollToItem(target) }
+                            else scope.launch { snackbarHostState.showSnackbar("Pinned message is not in the loaded history") }
+                        }.padding(horizontal = 14.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Filled.PushPin, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -432,6 +436,24 @@ fun ChatScreen(
                             maxLines = 1,
                             modifier = Modifier.weight(1f)
                         )
+                        var pinMenu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { pinMenu = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Pinned message options")
+                            }
+                            DropdownMenu(expanded = pinMenu, onDismissRequest = { pinMenu = false }) {
+                                pinnedMessages.forEach { pin ->
+                                    DropdownMenuItem(text = { Text("Unpin: ${pin.content.take(32)}") }, onClick = {
+                                        pinMenu = false
+                                        scope.launch {
+                                            chatViewModel.unpinMessage(matchId, pin.messageId).onFailure {
+                                                snackbarHostState.showSnackbar(it.message ?: "Could not unpin message")
+                                            }
+                                        }
+                                    })
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -892,12 +914,15 @@ fun ChatScreen(
                             selectedMessage = null
                         }
                     }) { Text("Translate to English") }
+                    val isPinned = pinnedMessages.any { it.messageId == msg.id }
                     TextButton(onClick = {
                         scope.launch {
-                            chatViewModel.pinMessage(matchId, msg.id)
+                            val result = if (isPinned) chatViewModel.unpinMessage(matchId, msg.id)
+                                else chatViewModel.pinMessage(matchId, msg.id)
+                            result.onFailure { snackbarHostState.showSnackbar(it.message ?: "Could not update pin") }
                             selectedMessage = null
                         }
-                    }) { Text("Pin Message") }
+                    }) { Text(if (isPinned) "Unpin Message" else "Pin Message") }
                     if (isMine) {
                         TextButton(onClick = {
                             editingMessage = msg

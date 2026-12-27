@@ -712,7 +712,8 @@ private fun SwipeProfileCard(
         shape = RoundedCornerShape(26.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+          Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             if (currentPhoto != null) {
                 AsyncImage(
                     model = currentPhoto,
@@ -764,19 +765,19 @@ private fun SwipeProfileCard(
                 }
             }
 
-            // Bottom dark gradient + Profile info
+          }
+            // Compact profile information below the photo
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.92f))
+                            listOf(Color(0xFF29252E), Color(0xFF18151C))
                         )
                     )
-                    .padding(horizontal = 18.dp, vertical = 16.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -789,7 +790,7 @@ private fun SwipeProfileCard(
                                     user.age?.let { append(", $it") }
                                 },
                                 color = Color.White,
-                                fontSize = 26.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -850,7 +851,7 @@ private fun SwipeProfileCard(
                     if (locLine.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(Icons.Filled.LocationOn, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
-                            Text(locLine, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+                            Text(locLine, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
@@ -863,11 +864,11 @@ private fun SwipeProfileCard(
                     }
 
                     if (user.bio.isNotBlank()) {
-                        Text(user.bio, color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(user.bio, color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
 
                     if (user.interests.isNotEmpty()) {
-                        val visible = user.interests.take(4)
+                        val visible = user.interests.take(3)
                         val extra = user.interests.size - visible.size
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             visible.forEach { tag ->

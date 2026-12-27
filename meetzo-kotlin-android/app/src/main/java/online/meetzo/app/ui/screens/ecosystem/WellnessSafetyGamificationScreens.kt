@@ -1021,6 +1021,16 @@ fun GamificationScreen(
     var loading by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
+    var claimPopup by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(notice, isError) {
+        val message = notice
+        if (!isError && message?.startsWith("Claimed +") == true) {
+            claimPopup = message
+            notice = null
+        }
+    }
+    claimPopup?.let { RewardClaimDialog(it) { claimPopup = null } }
 
     suspend fun refreshShop() {
         vm.getShop().onSuccess {
@@ -1146,7 +1156,11 @@ fun GamificationScreen(
                                             enabled = !isBrowseOnly && !d.effectiveDailyClaimed,
                                             modifier = Modifier.fillMaxWidth(),
                                             shape = RoundedCornerShape(12.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = MeetzoGold, contentColor = MeetzoInk)
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MeetzoGold, contentColor = MeetzoInk,
+                                                disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                                                disabledContentColor = Color(0xFFFFE4A3)
+                                            )
                                         ) {
                                             Icon(if (d.effectiveDailyClaimed) Icons.Filled.CheckCircle else Icons.Filled.LocalFireDepartment, null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
