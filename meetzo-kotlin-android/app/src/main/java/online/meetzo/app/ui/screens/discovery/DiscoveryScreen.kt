@@ -712,8 +712,8 @@ private fun SwipeProfileCard(
         shape = RoundedCornerShape(26.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-          Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+          Box(modifier = Modifier.fillMaxSize()) {
             if (currentPhoto != null) {
                 AsyncImage(
                     model = currentPhoto,
@@ -766,16 +766,22 @@ private fun SwipeProfileCard(
             }
 
           }
-            // Compact profile information below the photo
+            // Keep the photo full-bleed and fade only the lower edge behind the text.
             Box(
                 modifier = Modifier
+                    .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF29252E), Color(0xFF18151C))
+                            colorStops = arrayOf(
+                                0f to Color.Transparent,
+                                0.25f to Color.Black.copy(alpha = 0.38f),
+                                0.65f to Color.Black.copy(alpha = 0.62f),
+                                1f to Color.Black.copy(alpha = 0.75f)
+                            )
                         )
                     )
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(start = 16.dp, end = 12.dp, top = 26.dp, bottom = 14.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(
