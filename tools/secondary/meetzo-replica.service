@@ -2,6 +2,7 @@
 Description=Publish Meetzo primary data to the restricted secondary receiver
 After=network-online.target
 Wants=network-online.target
+OnFailure=meetzo-alert@meetzo-replica.service
 
 [Service]
 Type=oneshot
@@ -12,3 +13,5 @@ TimeoutStartSec=10min
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
+Nice=10
+IOSchedulingClass=idle
