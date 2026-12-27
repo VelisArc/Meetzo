@@ -1,0 +1,56 @@
+name: Stage verified secondary release
+
+on:
+  workflow_run:
+    workflows: ["Auto Deploy (Cloudflare Pages & VM API)"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  stage-secondary:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: stage-meetzo-secondary
+      cancel-in-progress: false
+    steps:
+      - name: Check that the primary server deployment succeeded
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          result=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "deploy-server") | .conclusion')
+          if [ "$result" = success ]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'No successful server deployment in this run; skipping secondary.'
+            echo 'deploy=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Transfer and verify the deployed commit through the primary
+        if: steps.check.outputs.deploy == 'true'
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]]
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/meetzo_deploy
+          chmod 600 ~/.ssh/meetzo_deploy
+          printf '%s\n' 'meetzo-primary-deploy ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAXX49BRb5HtkfSQt4QSn1ghAdTkG5nkznCXG3q8+Cqy' > ~/.ssh/meetzo_known_hosts
+          ssh -T -i ~/.ssh/meetzo_deploy -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=meetzo-primary-deploy \
+            -o UserKnownHostsFile="$HOME/.ssh/meetzo_known_hosts" \
+            "${VM_USER}@${VM_HOST}" "/opt/meetzo/secondary-deploy-send.sh $SHA"
