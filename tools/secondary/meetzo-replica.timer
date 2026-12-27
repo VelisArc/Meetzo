@@ -1,0 +1,11 @@
+[Unit]
+Description=Publish Meetzo replica snapshots every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+Persistent=true
+Unit=meetzo-replica.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=End Meetzo replication at the configured UTC time
+
+[Timer]
+OnCalendar=@WINDOW_END@
+Persistent=true
+Unit=meetzo-replica-window-end.service
+
+[Install]
+WantedBy=timers.target

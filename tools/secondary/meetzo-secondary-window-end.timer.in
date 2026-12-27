@@ -1,0 +1,10 @@
+[Unit]
+Description=Stop Meetzo secondary at the configured UTC time
+
+[Timer]
+OnCalendar=@WINDOW_END@
+Persistent=false
+Unit=meetzo-secondary-window-end.service
+
+[Install]
+WantedBy=timers.target

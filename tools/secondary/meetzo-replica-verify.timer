@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Meetzo secondary replica every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+Persistent=true
+Unit=meetzo-replica-verify.service
+
+[Install]
+WantedBy=timers.target
