@@ -991,15 +991,16 @@
     "twoFactorDesc": "Tài khoản này được bảo vệ bằng ứng dụng xác thực.",
     "twoFactorCodeLabel": "Mã xác thực hoặc mã dự phòng",
     "twoFactorPlaceholder": "123456 hoặc XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "Thời gian chờ 7 ngày đã kết thúc và mọi dữ liệu tài khoản đã bị xóa vĩnh viễn.",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "Tài khoản đang chờ xóa",
-    "pendingDeletionDesc": "Bạn đã yêu cầu xóa tài khoản. Quyền truy cập hồ sơ bị khóa trong 7 ngày. Kích hoạt lại ngay để hủy yêu cầu xóa.",
-    "pendingDeletionDays": "Còn {days} ngày trước khi xóa vĩnh viễn ({date}).",
+    "pendingDeletionDesc": "Yêu cầu xóa trong phần Cài đặt. Hồ sơ sẽ bị ẩn ngay. Bạn có thể tự kích hoạt lại trong 30 ngày. Sau đó hãy liên hệ hỗ trợ trước ngày 180. Vào ngày 180, dữ liệu bị xóa vĩnh viễn, trừ hồ sơ pháp lý và thanh toán cần thiết.",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "Kích hoạt tài khoản & Hủy xóa",
     "reactivationFailed": "Không thể kích hoạt lại tài khoản. Vui lòng thử lại.",
     "cancelBackToLogin": "Hủy và quay lại đăng nhập"
   },
   "filters": {
+    "androidSearchUnsupported": "Tìm kiếm này có bộ lọc chỉ dành cho Android.",
     "preferences": "Sở thích",
     "curate": "Chọn lọc",
     "findYourMatch": "Tìm người phù hợp của bạn",
@@ -1697,7 +1698,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Yêu cầu xóa trong phần Cài đặt. Hồ sơ sẽ bị ẩn ngay. Bạn có thể tự kích hoạt lại trong 30 ngày. Sau đó hãy liên hệ hỗ trợ trước ngày 180. Vào ngày 180, dữ liệu bị xóa vĩnh viễn, trừ hồ sơ pháp lý và thanh toán cần thiết."
       },
       {
         "id": "whatGetsDeleted",
@@ -1712,7 +1713,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Việc xóa chạy ngay khoảnh khắc bạn xác nhận: hồ sơ, các tệp phương tiện và những hàng mô tả bạn được gỡ bỏ trong cùng một yêu cầu, và hành động này không thể hoàn tác. Bản sao lưu hằng đêm của cơ sở dữ liệu và thư mục ảnh được giữ trên cùng máy chủ đó trong 14 ngày, nên một tài khoản đã xóa sẽ biến mất khỏi bản sao lưu cuối cùng trong khoảng thời gian đó. Bản ghi đăng nhập do nhà cung cấp danh tính lưu trữ tách biệt với cơ sở dữ liệu của chúng tôi và được xóa khi các tài khoản mồ côi được dọn dẹp trên máy chủ."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "Cảm xúc & phản hồi"
   },
   "webhookConsole": {
+    "rotationOverlap": "Giữ chữ ký hiện tại trong một giờ. Trong thời gian này, chữ ký mới được gửi qua X-Meetzo-Next-Signature-V1.",
     "eyebrow": "TÍCH HỢP",
     "title": "Webhook",
     "intro": "Quản lý đăng ký sự kiện Meetzo và lịch sử gửi.",
@@ -3669,6 +3671,9 @@
         "login": "Đăng nhập",
         "logout": "Đăng xuất",
         "profile_updated": "Cập nhật hồ sơ",
+        "swipe": "Vuốt hồ sơ",
+        "purchase": "Mua hàng",
+        "account_deletion": "Xóa tài khoản",
         "password_changed": "Đổi mật khẩu",
         "email_verified": "Email đã xác minh",
         "photo_added": "Đã thêm ảnh",

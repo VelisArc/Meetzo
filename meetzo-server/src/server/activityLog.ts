@@ -11,6 +11,19 @@ import { nowIso } from "../shared/common.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
+type AccountActivityType = "login" | "logout" | "swipe" | "match" | "message" | "profile_update" | "purchase" | "account_deletion";
+
+/** Record only the action category. Message contents and other members' IDs
+ * are deliberately excluded from the account history. */
+export async function recordAccountActivity(uid: string, type: AccountActivityType, eventKey?: string): Promise<void> {
+  const stamp = nowIso();
+  const id = eventKey
+    ? `activity_${crypto.createHash("sha256").update(JSON.stringify([uid, type, eventKey])).digest("hex")}`
+    : crypto.randomUUID();
+  await getDB().prepare(`INSERT OR IGNORE INTO account_activity(id,uid,type,timestamp,created_at)
+    VALUES(?,?,?,?,?)`).bind(id, uid, type, stamp, stamp).run();
+}
+
 interface ActivityLogEntry {
   id: string;
   uid: string;
@@ -166,14 +179,12 @@ export async function getActivityStats(uid: string): Promise<{
   period: string;
 }> {
   const db = getDB();
-  const now = nowIso();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-
+  // The activity history endpoint reads account_activity. Keep the summary
+  // on the same source so its filters describe the entries members can see.
   const rows = await db.prepare(`
-    SELECT action, COUNT(*) as count
-    FROM user_activity_log
-    WHERE uid = ? AND created_at >= ?
-    GROUP BY action
+    SELECT type AS action, COUNT(*) as count FROM account_activity
+    WHERE uid = ? AND created_at >= ? GROUP BY type
   `).bind(uid, thirtyDaysAgo).all<{ action: string; count: number }>();
 
   const actionCounts: Record<string, number> = {};
@@ -245,7 +256,9 @@ export async function handleGetActivityStats(c: AppContext): Promise<Response> {
 
   try {
     const stats = await getActivityStats(auth.uid);
-    return json(stats, 200, c.req.header("origin"));
+    const response = json(stats, 200, c.req.header("origin"));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   } catch (error) {
     console.error("Failed to fetch activity stats:", error);
     return err("Failed to fetch activity stats", 500, c.req.header("origin"));

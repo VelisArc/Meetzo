@@ -102,6 +102,17 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    fun requestReactivationSupport() {
+        val token = repository.pendingDeletionChallenge.value?.supportToken
+        if (token.isNullOrBlank()) {
+            _errorMessage.value = "Sign in again to request support."
+            return
+        }
+        runAction("Your request was added to the support queue.") {
+            repository.requestReactivationSupport(token)
+        }
+    }
+
     fun clearPendingDeletionChallenge() {
         repository.clearPendingDeletionChallenge()
         clearError()

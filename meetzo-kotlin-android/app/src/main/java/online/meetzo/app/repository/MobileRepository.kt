@@ -3,6 +3,8 @@ package online.meetzo.app.repository
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.map
+import androidx.lifecycle.liveData
+import androidx.room.withTransaction
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import online.meetzo.app.MeetzoApplication
+import online.meetzo.app.model.ChatMessage
 import online.meetzo.app.networking.ApiClient
 import online.meetzo.app.networking.apis.AccountAnalyticsDto
 import online.meetzo.app.networking.apis.AccountAnalyticsResponse
@@ -74,6 +77,7 @@ import online.meetzo.app.offline.SyncPriority
 import online.meetzo.app.offline.SyncResult
 import online.meetzo.app.offline.getOfflineDatabase
 import online.meetzo.app.offline.getSyncEngine
+import online.meetzo.app.offline.isSupportedPrivacySetting
 import online.meetzo.app.utils.SecureStorage
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -90,7 +94,7 @@ private val mobileJson = Json {
  * and specialized repositories.
  */
 @Singleton
-class MobileRepository @Inject constructor() {
+class MobileRepository @Inject constructor(private val chatRepository: ChatRepository) {
 
     private val application = MeetzoApplication.getInstance()
     private val apiClient = ApiClient.getInstance(application)
@@ -143,7 +147,7 @@ class MobileRepository @Inject constructor() {
         val uid = SecureStorage.getInstance().getUserId() ?: return Result.failure(Exception("Not authenticated"))
 
         val localProfile = offlineDatabase.userProfileDao().getByUid(uid)
-        if (localProfile != null && !forceRefresh) {
+        if (localProfile != null && (localProfile.isDirty || !forceRefresh)) {
             if (syncEngine.needsSync(EntityType.USER_PROFILE)) {
                 syncEngine.triggerEntitySync(EntityType.USER_PROFILE)
             }
@@ -154,6 +158,9 @@ class MobileRepository @Inject constructor() {
             val response = apiClient.userApi().getProfile(uid)
             if (response.isSuccessful && response.body() != null) {
                 val profile = response.body()!!
+                if (profile.uid != uid || SecureStorage.getInstance().getUserId() != uid) {
+                    return Result.failure(IllegalStateException("Account changed during profile refresh"))
+                }
                 saveProfileLocally(profile)
                 Result.success(profile)
             } else {
@@ -168,25 +175,31 @@ class MobileRepository @Inject constructor() {
 
     suspend fun updateMyProfile(request: UpdateProfileRequest): Result<ProfileUserData> {
         val uid = SecureStorage.getInstance().getUserId() ?: return Result.failure(Exception("Not authenticated"))
-
-        val localProfile = offlineDatabase.userProfileDao().getByUid(uid)
-        val updatedProfile = (localProfile ?: emptyOfflineUserProfile(uid)).applyUpdates(request)
-        offlineDatabase.userProfileDao().insert(updatedProfile)
-
-        val pendingOp = PendingOperation(
-            entityType = EntityType.USER_PROFILE,
-            operation = OperationType.UPDATE,
-            payload = mobileJson.encodeToString(request),
-            priority = SyncPriority.HIGH,
-            conflictStrategy = ConflictStrategy.LAST_WRITE_WINS
-        )
-        syncEngine.queueOperation(pendingOp)
-
-        return Result.success(updatedProfile.toProfileUserData())
+        return try {
+            val updated = offlineDatabase.withTransaction {
+                val local = offlineDatabase.userProfileDao().getByUid(uid)
+                val profile = (local ?: emptyOfflineUserProfile(uid)).applyUpdates(request)
+                offlineDatabase.userProfileDao().insert(profile)
+                check(SecureStorage.getInstance().getUserId() == uid) { "Account changed" }
+                syncEngine.queueOperation(PendingOperation(
+                    entityType = EntityType.USER_PROFILE,
+                    operation = OperationType.UPDATE,
+                    payload = mobileJson.encodeToString(request),
+                    priority = SyncPriority.HIGH,
+                    conflictStrategy = ConflictStrategy.LAST_WRITE_WINS
+                ))
+                profile
+            }
+            Result.success(updated.toProfileUserData())
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
     }
 
     private suspend fun saveProfileLocally(profile: ProfileUserData) {
-        offlineDatabase.userProfileDao().insert(profile.toOfflineEntity())
+        offlineDatabase.userProfileDao().insertIfClean(profile.toOfflineEntity())
     }
 
     // ========================================================================
@@ -206,6 +219,7 @@ class MobileRepository @Inject constructor() {
 
         return try {
             val response = apiClient.matchApi().getMatches()
+            if (SecureStorage.getInstance().getUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
             if (response.isSuccessful && response.body() != null) {
                 val matches = response.body()!!
                 saveMatchesLocally(uid, matches)
@@ -226,14 +240,15 @@ class MobileRepository @Inject constructor() {
     }
 
     suspend fun getMatch(matchId: String, forceRefresh: Boolean = false): Result<MatchData?> {
-        val localMatch = offlineDatabase.matchesDao().getById(matchId)
+        val uid = SecureStorage.getInstance().getUserId() ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val localMatch = offlineDatabase.matchesDao().getById(matchId)?.takeIf { it.userUid == uid }
         if (localMatch != null && !forceRefresh) {
             return Result.success(localMatch.toMatchData())
         }
 
         return try {
-            val uid = SecureStorage.getInstance().getUserId() ?: return Result.success(localMatch?.toMatchData())
             val response = apiClient.matchApi().getMatches()
+            if (SecureStorage.getInstance().getUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
             if (response.isSuccessful && response.body() != null) {
                 val matches = response.body()!!
                 saveMatchesLocally(uid, matches)
@@ -257,16 +272,22 @@ class MobileRepository @Inject constructor() {
     // ========================================================================
 
     suspend fun getMessages(matchId: String, limit: Int = 50, offset: Int = 0): Result<List<ChatMessageData>> {
-        val localMessages = offlineDatabase.messagesDao().getByMatch(matchId, limit, offset)
-        if (syncEngine.needsSync(EntityType.MESSAGES)) {
-            syncEngine.triggerEntitySync(EntityType.MESSAGES)
-        }
-        return Result.success(localMessages.map { it.toChatMessageData() })
+        val uid = SecureStorage.getInstance().getUserId() ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val match = offlineDatabase.matchesDao().getById(matchId)?.takeIf { it.userUid == uid }
+            ?: return Result.failure(IllegalStateException("Match unavailable for this account"))
+        if (limit < 1 || offset < 0) return Result.failure(IllegalArgumentException("Invalid pagination"))
+        val messages = chatRepository.loadHistory(match.id, (limit.toLong() + offset).coerceAtMost(1000).toInt(), uid)
+        if (SecureStorage.getInstance().getUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
+        return Result.success(messages.drop(offset).take(limit).map { it.toMobileMessageData() })
     }
 
     fun getMessagesLiveData(matchId: String): LiveData<List<ChatMessageData>> {
-        return offlineDatabase.messagesDao().getByMatchLive(matchId).map { messages ->
-            messages.map { it.toChatMessageData() }
+        return liveData {
+            val uid = SecureStorage.getInstance().getUserId() ?: return@liveData
+            val match = offlineDatabase.matchesDao().getById(matchId)?.takeIf { it.userUid == uid } ?: return@liveData
+            emitSource(chatRepository.getMessagesLiveData(matchId).map { messages ->
+                messages.filter { it.senderUid == uid || it.senderUid == match.otherUid }.map { it.toMobileMessageData() }
+            })
         }
     }
 
@@ -279,57 +300,29 @@ class MobileRepository @Inject constructor() {
     ): Result<ChatMessageData> {
         val uid = SecureStorage.getInstance().getUserId() ?: return Result.failure(Exception("Not authenticated"))
 
-        val tempId = "temp_${System.currentTimeMillis()}_${kotlin.random.Random.nextInt(10000)}"
-        val optimisticMessage = OfflineMessage(
-            id = tempId,
-            matchId = matchId,
-            senderUid = uid,
-            content = content,
-            timestamp = java.time.Instant.now().toString(),
-            read = false,
-            status = "sending",
-            deletedBy = null,
-            replyTo = replyTo,
-            reactions = null,
-            type = type,
-            mediaUrl = mediaUrl,
-            isDirty = true,
-            localVersion = System.currentTimeMillis()
-        )
-
-        offlineDatabase.messagesDao().insert(optimisticMessage)
-
-        val payloadJson = buildJsonObject {
-            put("matchId", matchId)
-            put("content", content)
-            put("type", type)
-            mediaUrl?.let { put("mediaUrl", it) }
-            replyTo?.let { put("replyTo", it) }
+        val match = offlineDatabase.matchesDao().getById(matchId)?.takeIf { it.userUid == uid }
+            ?: return Result.failure(IllegalStateException("Match unavailable for this account"))
+        val wireContent = when (type) {
+            "text" -> content
+            "image" -> if (mediaUrl.isNullOrBlank()) return Result.failure(IllegalArgumentException("Image URL required")) else
+                buildJsonObject { put("type", "image"); put("url", mediaUrl); if (content.isNotBlank()) put("caption", content) }.toString()
+            "audio", "voice" -> if (mediaUrl.isNullOrBlank()) return Result.failure(IllegalArgumentException("Audio URL required")) else
+                buildJsonObject { put("type", "audio"); put("url", mediaUrl); put("duration", 0) }.toString()
+            else -> return Result.failure(IllegalArgumentException("Unsupported message type"))
         }
-        val pendingOp = PendingOperation(
-            entityType = EntityType.MESSAGES,
-            operation = OperationType.CREATE,
-            payload = mobileJson.encodeToString(JsonElement.serializer(), payloadJson),
-            priority = SyncPriority.HIGH,
-            conflictStrategy = ConflictStrategy.SERVER_WINS
-        )
-        syncEngine.queueOperation(pendingOp)
-
-        return Result.success(optimisticMessage.toChatMessageData())
+        return chatRepository.sendTextMessage(matchId, match.otherUid, uid, wireContent, replyTo).map { id ->
+            ChatMessageData(id, matchId, uid, content, java.time.Instant.now().toString(), status = "sent", replyTo = replyTo, type = type, mediaUrl = mediaUrl)
+        }
     }
 
     suspend fun markMessagesRead(matchId: String): Result<Unit> {
-        offlineDatabase.messagesDao().markAsRead(matchId)
-
-        val pendingOp = PendingOperation(
-            entityType = EntityType.MESSAGES,
-            operation = OperationType.UPDATE,
-            payload = mobileJson.encodeToString(mapOf("matchId" to matchId, "action" to "mark_read")),
-            priority = SyncPriority.NORMAL
-        )
-        syncEngine.queueOperation(pendingOp)
-
-        return Result.success(Unit)
+        val uid = SecureStorage.getInstance().getUserId() ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val match = offlineDatabase.matchesDao().getById(matchId)?.takeIf { it.userUid == uid }
+            ?: return Result.failure(IllegalStateException("Match unavailable for this account"))
+        val messages = chatRepository.loadHistory(matchId, 100, uid)
+        if (SecureStorage.getInstance().getUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
+        val unreadIds = messages.filter { it.senderUid != uid && !it.read }.map { it.id }
+        return chatRepository.markMatchRead(matchId, match.otherUid, unreadIds)
     }
 
     // ========================================================================
@@ -383,20 +376,6 @@ class MobileRepository @Inject constructor() {
         )
         syncEngine.queueOperation(pendingOp)
 
-        if (action == "like" || action == "super_like") {
-            val likePayload = buildJsonObject {
-                put("toUid", targetUid)
-                put("isSuperLike", action == "super_like")
-            }
-            val likeOp = PendingOperation(
-                entityType = EntityType.LIKES,
-                operation = OperationType.CREATE,
-                payload = mobileJson.encodeToString(JsonElement.serializer(), likePayload),
-                priority = SyncPriority.NORMAL
-            )
-            syncEngine.queueOperation(likeOp)
-        }
-
         return Result.success(SwipeResult(matched = false, match = null, limited = false))
     }
 
@@ -417,6 +396,7 @@ class MobileRepository @Inject constructor() {
 
         return try {
             val response = apiClient.notificationsApi().getNotifications(limit = limit)
+            if (SecureStorage.getInstance().getUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
             if (response.isSuccessful && response.body() != null) {
                 val items = response.body()!!.resolvedItems.map { it.toNotificationData() }
                 saveNotificationsLocally(uid, items)
@@ -465,6 +445,7 @@ class MobileRepository @Inject constructor() {
 
         return try {
             val response = apiClient.settingsApi().getPrivacyControlCenter()
+            if (SecureStorage.getInstance().getUserId() != uid) return Result.failure(IllegalStateException("Account changed"))
             if (response.isSuccessful && response.body() != null) {
                 val center = response.body()!!
                 val prefs = center.preferences
@@ -487,27 +468,35 @@ class MobileRepository @Inject constructor() {
 
     suspend fun updateSetting(key: String, value: JsonElement): Result<Unit> {
         val uid = SecureStorage.getInstance().getUserId() ?: return Result.failure(Exception("Not authenticated"))
+        if (!isSupportedPrivacySetting(key, value)) return Result.failure(IllegalArgumentException("Unsupported setting or value"))
+        val canonicalKey = if (key == "isDiscoverable") "discoverable" else key
 
         val jsonValue = mobileJson.encodeToString(JsonElement.serializer(), value)
         val setting = OfflineSetting(
             uid = uid,
-            key = key,
+            key = canonicalKey,
             value = jsonValue,
             isDirty = true,
             localVersion = System.currentTimeMillis()
         )
-        offlineDatabase.settingsDao().insertAll(listOf(setting))
-
-        val pendingOp = PendingOperation(
-            entityType = EntityType.SETTINGS,
-            operation = OperationType.UPDATE,
-            payload = mobileJson.encodeToString(mapOf(key to value)),
-            priority = SyncPriority.LOW,
-            conflictStrategy = ConflictStrategy.LOCAL_WINS
-        )
-        syncEngine.queueOperation(pendingOp)
-
-        return Result.success(Unit)
+        return try {
+            offlineDatabase.withTransaction {
+                offlineDatabase.settingsDao().insertAll(listOf(setting))
+                check(SecureStorage.getInstance().getUserId() == uid) { "Account changed" }
+                syncEngine.queueOperation(PendingOperation(
+                    entityType = EntityType.SETTINGS,
+                    operation = OperationType.UPDATE,
+                    payload = mobileJson.encodeToString(mapOf(canonicalKey to value)),
+                    priority = SyncPriority.LOW,
+                    conflictStrategy = ConflictStrategy.LOCAL_WINS
+                ))
+            }
+            Result.success(Unit)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
     }
 
     private suspend fun saveSettingsLocally(uid: String, settings: SettingsData) {
@@ -520,7 +509,7 @@ class MobileRepository @Inject constructor() {
             )
         }
         if (settingEntities.isNotEmpty()) {
-            offlineDatabase.settingsDao().insertAll(settingEntities)
+            offlineDatabase.settingsDao().insertIfClean(settingEntities)
         }
         val prefEntities = settings.preferences.map { (key, value) ->
             OfflinePreference(
@@ -929,7 +918,7 @@ private fun OfflineUserProfile.applyUpdates(request: UpdateProfileRequest): Offl
     )
 }
 
-private fun ProfileUserData.toOfflineEntity(): OfflineUserProfile {
+internal fun ProfileUserData.toOfflineEntity(): OfflineUserProfile {
     return OfflineUserProfile(
         uid = uid,
         fullName = fullName,
@@ -1003,7 +992,7 @@ private fun OfflineMatch.toMatchData(): MatchData {
     )
 }
 
-private fun MatchData.toOfflineEntity(uid: String): OfflineMatch {
+internal fun MatchData.toOfflineEntity(uid: String): OfflineMatch {
     return OfflineMatch(
         id = id,
         userUid = uid,
@@ -1019,6 +1008,19 @@ private fun MatchData.toOfflineEntity(uid: String): OfflineMatch {
         syncedAt = System.currentTimeMillis(),
         isDirty = false,
         localVersion = System.currentTimeMillis()
+    )
+}
+
+private fun ChatMessage.toMobileMessageData(): ChatMessageData {
+    val payload = runCatching { mobileJson.parseToJsonElement(content) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+    val mediaType = (payload?.get("type") as? JsonPrimitive)?.content?.takeIf { it == "image" || it == "audio" }
+    val mediaUrl = if (mediaType != null) (payload?.get("url") as? JsonPrimitive)?.content else null
+    return ChatMessageData(
+        id = id, matchId = matchId, senderUid = senderUid,
+        content = if (mediaType != null && mediaUrl != null) (payload?.get("caption") as? JsonPrimitive)?.content.orEmpty() else content,
+        timestamp = timestamp, read = read, status = status?.name?.lowercase() ?: "sent", edited = edited,
+        deletedBy = deletedBy.orEmpty(), replyTo = replyTo, reactions = reactions.orEmpty(),
+        type = mediaType?.takeIf { mediaUrl != null } ?: "text", mediaUrl = mediaUrl,
     )
 }
 
@@ -1057,7 +1059,7 @@ private fun OfflineNotification.toNotificationData(): NotificationData {
     )
 }
 
-private fun NotificationDto.toNotificationData(): NotificationData {
+internal fun NotificationDto.toNotificationData(): NotificationData {
     return NotificationData(
         id = id,
         category = category,
@@ -1070,7 +1072,7 @@ private fun NotificationDto.toNotificationData(): NotificationData {
     )
 }
 
-private fun NotificationData.toOfflineEntity(uid: String): OfflineNotification {
+internal fun NotificationData.toOfflineEntity(uid: String): OfflineNotification {
     return OfflineNotification(
         id = id,
         uid = uid,

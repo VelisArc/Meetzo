@@ -52,6 +52,7 @@ const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
   "/api/account/export",
   "/api/privacy/control-center",
   "/api/privacy/exports",
+  "/api/privacy/dsar",
   "/api/push/devices",
   "/api/events",
   "/api/errors/report",
@@ -65,6 +66,7 @@ const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
 ]);
 
 const INCOMPLETE_PROFILE_ALLOWED_PREFIXES = [
+  "/api/privacy/dsar/",
   "/api/auth/",
   "/api/otp/",
   "/api/account/export/",
@@ -1026,6 +1028,15 @@ export async function compressImage(file: File, maxDim = 1080, quality = 0.75): 
   } catch {
     return file;
   }
+}
+
+export async function submitVerificationPhoto(file: File): Promise<string> {
+  const response = await apiFetch("/api/profile/verification-photo", {
+    method: "POST", headers: { "Content-Type": file.type }, body: file,
+  });
+  const data = await response.json() as { verifiedPhotoUrl?: string; error?: string };
+  if (!response.ok || !data.verifiedPhotoUrl) throw new Error(data.error || "Verification upload failed");
+  return data.verifiedPhotoUrl;
 }
 
 export async function uploadPhoto(uid: string, file: File): Promise<string | null> {

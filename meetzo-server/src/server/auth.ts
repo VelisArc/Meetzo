@@ -1,10 +1,12 @@
+import { canSelfReactivate, SELF_REACTIVATION_DAYS, DAY_MS } from "./accountDeletionTimeline.js";
 import { MiddlewareHandler, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import crypto from "node:crypto";
 import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefreshToken } from "./jwt.js";
 import { getDB, corsHeaders, checkRateLimit, clientIp as trustedClientIp } from "./env.js";
 import { recordLogin } from "./observe.js";
-import { revokeLiveSessions } from "./chat.js";
+import { recordAccountActivity } from "./activityLog.js";
+import { revokeLiveSessions, revokeLiveDeviceSessions } from "./chat.js";
 import { accountAllowsSession, accountPendingDeletion, accountRestricted, readSessionAccount } from "./accountAccess.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
@@ -258,16 +260,20 @@ function suspendedAccount(c: AppContext, status: 401 | 403): Response {
     status, corsHeaders(c.req.header("origin")));
 }
 
-function createReactivationToken(uid: string, ver: number): string {
+function createReactivationToken(uid: string, ver: number, purpose: "reactivate" | "reactivation_support" = "reactivate"): string {
+  if (process.env.NODE_ENV === "production" && !process.env.OTP_SECRET && !process.env.RAZORPAY_KEY_SECRET) {
+    throw new Error("A signing secret is required for account reactivation.");
+  }
   const payload = Buffer.from(
-    JSON.stringify({ uid, ver, exp: Date.now() + 15 * 60_000, p: "reactivate" }),
+    JSON.stringify({ uid, ver, exp: Date.now() + 15 * 60_000, p: purpose }),
     "utf8",
   ).toString("base64url");
   const sig = crypto.createHmac("sha256", OTP_SECRET).update(`reactivate:${payload}`).digest("base64url");
   return `${payload}.${sig}`;
 }
 
-function verifyReactivationToken(token: string): { uid: string; ver: number } | null {
+function verifyReactivationToken(token: string, purpose: "reactivate" | "reactivation_support" = "reactivate"): { uid: string; ver: number } | null {
+  if (process.env.NODE_ENV === "production" && !process.env.OTP_SECRET && !process.env.RAZORPAY_KEY_SECRET) return null;
   const parts = String(token || "").split(".");
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -278,7 +284,7 @@ function verifyReactivationToken(token: string): { uid: string; ver: number } | 
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
       uid?: unknown; ver?: unknown; exp?: unknown; p?: unknown;
     };
-    if (data.p !== "reactivate" || typeof data.uid !== "string" || typeof data.exp !== "number") return null;
+    if (data.p !== purpose || typeof data.uid !== "string" || typeof data.exp !== "number") return null;
     if (Date.now() > data.exp) return null;
     return { uid: data.uid, ver: Number(data.ver ?? 0) };
   } catch {
@@ -300,7 +306,7 @@ async function pendingDeletionGate(
     await executePermanentAccountDeletion(getDB(), account.uid).catch(() => {});
     return c.json(
       {
-        error: "This account was permanently deleted after the 7-day grace period.",
+        error: "This account was permanently deleted after the 180-day retention period.",
         reason: "account_deleted",
         user: null,
         accessToken: null,
@@ -309,13 +315,20 @@ async function pendingDeletionGate(
       corsHeaders(origin),
     );
   }
+  const requestedMs = Date.parse(String(account.deletion_requested_at));
+  if (!canSelfReactivate(account.deletion_requested_at)) return c.json({
+    error: "Contact customer support to reactivate before permanent deletion.",
+    reason: "support_reactivation_required", requiresSupport: true,
+    supportToken: createReactivationToken(account.uid, Number(account.token_version ?? 0), "reactivation_support"),
+    deletionScheduledAt: account.deletion_scheduled_at,
+  }, 403, corsHeaders(origin));
   const daysRemaining = Number.isFinite(scheduledMs)
-    ? Math.max(1, Math.ceil((scheduledMs - Date.now()) / 86_400_000))
+    ? Math.max(1, Math.ceil((requestedMs + SELF_REACTIVATION_DAYS * DAY_MS - Date.now()) / 86_400_000))
     : 7;
   const reactivationToken = createReactivationToken(account.uid, Number(account.token_version ?? 0));
   return c.json(
     {
-      error: "This account is scheduled for deletion. Activate your account within 7 days to restore profile access.",
+      error: "This account is scheduled for deletion. Activate your account within 30 days to restore profile access.",
       reason: "account_pending_deletion",
       requiresReactivation: true,
       reactivationToken,
@@ -332,7 +345,7 @@ async function pendingDeletionGate(
 }
 
 /** Sets the httpOnly session cookies and returns the API user payload. */
-async function issueSession(c: AppContext, profile: Record<string, any>): Promise<Response> {
+async function issueSession(c: AppContext, profile: Record<string, any>, expectedVersion?: number): Promise<Response> {
   const origin = c.req.header("origin");
   const uid = String(profile.uid);
   const email = String(profile.email || "");
@@ -343,6 +356,9 @@ async function issueSession(c: AppContext, profile: Record<string, any>): Promis
   if (pendingGate) return pendingGate;
   if (!account) return c.json({ error: "Account no longer exists" }, 401, corsHeaders(origin));
   const ver = Number(account.token_version ?? 0);
+  if (expectedVersion !== undefined && ver !== expectedVersion) {
+    return c.json({ error: "Sign-in expired. Please sign in again." }, 401, corsHeaders(origin));
+  }
   const sid = await createOrTouchSession(c, uid);
   const accessToken = createAccessToken({ uid, email, provider, ver, sid });
   const refreshToken = createRefreshToken(uid, ver, 30 * 24 * 60 * 60, sid);
@@ -843,7 +859,7 @@ export async function handlePasswordLogin(c: AppContext): Promise<Response> {
     );
   }
 
-  return issueSession(c, profile);
+  return issueSession(c, profile, Number(profile.token_version ?? 0));
 }
 
 /** Completes password login when TOTP two-factor authentication is enabled. */
@@ -884,7 +900,7 @@ export async function handleTwoFactorLogin(c: AppContext): Promise<Response> {
         error: verification.error,
         ...(verification.lockedUntil ? { lockedUntil: verification.lockedUntil } : {}),
       },
-      verification.status as 400 | 401 | 429,
+      verification.status as 400 | 401 | 409 | 429,
       corsHeaders(origin)
     );
   }
@@ -895,7 +911,7 @@ export async function handleTwoFactorLogin(c: AppContext): Promise<Response> {
   }
 
   await recordSecurityEvent(pending.uid, "two_factor_login", requestMetaOf(c), { via: verification.via });
-  return issueSession(c, profile);
+  return issueSession(c, profile, pending.tokenVer);
 }
 
 // ---------------------------------------------------------------------------
@@ -1233,11 +1249,14 @@ export async function handleAuthSignout(c: AppContext): Promise<Response> {
   if (token) {
     const payload = await verifyAccessToken(token);
     if (payload?.sid) {
-      await getDB()
+      const revoked = await getDB()
         .prepare("UPDATE user_sessions SET revoked_at = ? WHERE id = ? AND uid = ? AND revoked_at IS NULL")
         .bind(nowIso(), payload.sid, payload.uid)
         .run()
-        .catch(() => {});
+        .catch(() => null);
+      if (Number(revoked?.meta?.changes ?? 0) > 0) {
+        await recordAccountActivity(payload.uid, "logout").catch(() => {});
+      }
     }
   }
   deleteCookie(c, "access_token", { path: "/" });
@@ -1463,6 +1482,7 @@ export async function handleGoogleNativeExchange(c: AppContext): Promise<Respons
   const sid = await createOrTouchSession(c, handoff.uid);
   const accessToken = createAccessToken({ uid: handoff.uid, email, provider: "google", ver: version, sid });
   const refreshToken = createRefreshToken(handoff.uid, version, 30 * 24 * 60 * 60, sid);
+  void recordLogin(c, handoff.uid, email).catch(() => {});
   let picture: string | undefined;
   try {
     const photos = profile.photos ? JSON.parse(profile.photos) : [];
@@ -1738,10 +1758,17 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
         await executePermanentAccountDeletion(db, uid).catch(() => {});
         return fail("account_deleted");
       }
+      const requestedMs = Date.parse(String(googleAccount.deletion_requested_at));
+      if (!canSelfReactivate(googleAccount.deletion_requested_at)) {
+        const supportToken = createReactivationToken(uid, Number(googleAccount.token_version ?? 0), "reactivation_support");
+        const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
+        return c.redirect(`${site}/en/auth#supportReactivate=${encodeURIComponent(supportToken)}`);
+      }
+      if (nativeHandoff) return fail("account_pending_deletion");
       if (!nativeHandoff) {
         const reactToken = createReactivationToken(uid, Number(googleAccount.token_version ?? 0));
         const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
-        const target = `${site}/en/auth?reactivate=${encodeURIComponent(reactToken)}&until=${encodeURIComponent(String(googleAccount.deletion_scheduled_at || ""))}&email=${encodeURIComponent(googleEmail)}`;
+        const target = `${site}/en/auth?reactivate=${encodeURIComponent(reactToken)}&until=${encodeURIComponent(String(googleAccount.deletion_scheduled_at || ""))}&selfUntil=${encodeURIComponent(new Date(requestedMs + SELF_REACTIVATION_DAYS * DAY_MS).toISOString())}&email=${encodeURIComponent(googleEmail)}`;
         return c.redirect(target);
       }
     }
@@ -1750,7 +1777,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google", ver: googleVer, ...(sid ? { sid } : {}) });
     const refreshToken = createRefreshToken(uid, googleVer, 30 * 24 * 60 * 60, sid);
 
-    void recordLogin(c, uid, googleEmail).catch(() => {});
+    if (!nativeHandoff) void recordLogin(c, uid, googleEmail).catch(() => {});
 
     if (nativeHandoff) {
       if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) return fail("google_state");
@@ -1877,9 +1904,9 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
           subject: "Confirm scheduling your Meetzo account deletion",
           html: renderMeetzoEmailHtml({
             title: "Confirm account deletion request",
-            subtitle: "Enter this 6-digit code to schedule your account for deletion (7-day grace period).",
-            bodyHtml: `<div style="font-size:32px;font-weight:800;letter-spacing:8px;background:#fffbeb;color:#92400e;border:1px solid #fde68a;border-radius:14px;padding:18px;text-align:center">${code}</div><p style="color:#64748b;font-size:13px;margin-top:16px">Your profile will be hidden right away, and you can sign back in within 7 days to reactivate. After 7 days, all data is permanently deleted. If you didn't request this, do not share or enter this code.</p>`,
-            footerNote: "Meetzo Account Security · 7-day grace protection enabled.",
+            subtitle: "Enter this 6-digit code to schedule your account for deletion (180-day retention period).",
+            bodyHtml: `<div style="font-size:32px;font-weight:800;letter-spacing:8px;background:#fffbeb;color:#92400e;border:1px solid #fde68a;border-radius:14px;padding:18px;text-align:center">${code}</div><p style="color:#64748b;font-size:13px;margin-top:16px">Your profile will be hidden right away, and you can sign back in within 30 days to reactivate. After 30 days, contact support before day 180, when data is permanently deleted. If you didn't request this, do not share or enter this code.</p>`,
+            footerNote: "Meetzo Account Security · 180-day deletion timeline.",
           }),
         }),
       });
@@ -2023,6 +2050,7 @@ export async function handleRevokeSessionById(c: AppContext): Promise<Response> 
     return c.json({ error: "Session not found." }, 404, corsHeaders(origin));
   }
 
+  revokeLiveDeviceSessions(user.uid, sessionId);
   await recordSecurityEvent(user.uid, "session_revoked", requestMetaOf(c), { sessionId });
   return c.json({ ok: true, id: sessionId }, 200, corsHeaders(origin));
 }
@@ -2042,6 +2070,8 @@ export async function handleRevokeOtherSessions(c: AppContext): Promise<Response
     .bind(now, user.uid, user.sid)
     .run();
 
+  revokeLiveDeviceSessions(user.uid, undefined, user.sid);
+
   await recordSecurityEvent(user.uid, "sessions_revoked", requestMetaOf(c), {
     scope: "others",
     revokedCount: Number(res.meta?.changes ?? 0),
@@ -2049,8 +2079,48 @@ export async function handleRevokeOtherSessions(c: AppContext): Promise<Response
   return c.json({ ok: true, revokedCount: Number(res.meta?.changes ?? 0) }, 200, corsHeaders(origin));
 }
 
+/** Open a support ticket using a short-lived, purpose-limited sign-in proof. */
+export async function handleReactivationSupport(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const body = (await c.req.json().catch(() => ({}))) as { supportToken?: unknown };
+  const token = typeof body.supportToken === "string" && body.supportToken.length <= 2048 ? body.supportToken : "";
+  const verified = verifyReactivationToken(token, "reactivation_support");
+  if (!verified) return c.json({ error: "Sign in again to request support." }, 401, corsHeaders(origin));
+  const db = getDB();
+  const rate = await checkRateLimit(db, `reactivation-support:${verified.uid}`, 5, 86_400_000, true);
+  if (!rate.allowed) return c.json({ error: "Request limit reached. Please try again later." }, 429, corsHeaders(origin));
+
+  const result = db.raw.transaction(() => {
+    const account = db.raw.prepare(`SELECT token_version, deletion_requested_at, deletion_scheduled_at
+      FROM profiles WHERE uid = ?`).get(verified.uid) as {
+        token_version: number | null; deletion_requested_at: string | null; deletion_scheduled_at: string | null;
+      } | undefined;
+    const deadline = Date.parse(String(account?.deletion_scheduled_at));
+    const requested = Date.parse(String(account?.deletion_requested_at));
+    if (!account || Number(account.token_version ?? 0) !== verified.ver ||
+        !Number.isFinite(requested) || requested > Date.now() || canSelfReactivate(account.deletion_requested_at) ||
+        !Number.isFinite(deadline) || deadline <= Date.now()) return null;
+    const subject = "Account reactivation request";
+    const existing = db.raw.prepare(`SELECT id FROM support_tickets WHERE uid = ? AND category = 'account'
+      AND subject = ? AND status IN ('open','waiting_user','waiting_support') ORDER BY created_at DESC LIMIT 1`)
+      .get(verified.uid, subject) as { id: string } | undefined;
+    if (existing) return { id: existing.id, existing: true };
+    const id = crypto.randomUUID();
+    const stamp = nowIso();
+    db.raw.prepare(`INSERT INTO support_tickets (id,uid,category,subject,status,priority,created_at,updated_at)
+      VALUES (?,?,'account',?,'open','high',?,?)`).run(id, verified.uid, subject, stamp, stamp);
+    db.raw.prepare(`INSERT INTO support_ticket_messages
+      (id,ticket_id,author_uid,author_role,message,attachments_json,created_at) VALUES (?,?,?,'member',?,'[]',?)`)
+      .run(crypto.randomUUID(), id, verified.uid,
+        `Member requested account reactivation after the self-service window. Scheduled deletion: ${account.deletion_scheduled_at}.`, stamp);
+    return { id, existing: false };
+  })();
+  if (!result) return c.json({ error: "This account is no longer eligible for a support request." }, 409, corsHeaders(origin));
+  return c.json({ ok: true, ticketId: result.id, existing: result.existing }, result.existing ? 200 : 201, corsHeaders(origin));
+}
+
 /**
- * Reactivates a pending-deletion account within its 7-day grace window,
+ * Reactivates a pending-deletion account within its self-service window,
  * cancels the deletion request, and issues a fresh session.
  */
 export async function handleAccountReactivate(c: AppContext): Promise<Response> {
@@ -2079,12 +2149,13 @@ export async function handleAccountReactivate(c: AppContext): Promise<Response> 
   if (Number.isFinite(scheduledMs) && scheduledMs <= Date.now()) {
     await executePermanentAccountDeletion(db, verified.uid).catch(() => {});
     return c.json(
-      { error: "The 7-day grace period has expired and your account has been permanently deleted." },
+      { error: "The 180-day retention period has expired and your account has been permanently deleted." },
       410,
       corsHeaders(origin),
     );
   }
 
+  if (!canSelfReactivate(profile.deletion_requested_at)) return c.json({ error: "Contact customer support to reactivate before permanent deletion.", reason: "support_reactivation_required" }, 403, corsHeaders(origin));
   const now = nowIso();
   await db.batch([
     db.prepare(`

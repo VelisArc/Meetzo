@@ -991,15 +991,16 @@
     "twoFactorDesc": "บัญชีนี้ได้รับการปกป้องด้วยแอปยืนยันตัวตน",
     "twoFactorCodeLabel": "รหัสยืนยันตัวตนหรือรหัสสำรอง",
     "twoFactorPlaceholder": "123456 หรือ XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "ครบกำหนด 7 วันแล้ว ข้อมูลทั้งหมดของบัญชีนี้ถูกลบถาวรเรียบร้อย",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "บัญชีอยู่ระหว่างรอลบ",
-    "pendingDeletionDesc": "คุณได้ขอลบบัญชีไว้ การเข้าถึงโปรไฟล์ถูกระงับในช่วง 7 วัน เปิดใช้งานบัญชีตอนนี้เพื่อยกเลิกการลบ",
-    "pendingDeletionDays": "เหลือเวลาอีก {days} วันก่อนลบถาวร ({date})",
+    "pendingDeletionDesc": "ขอลบบัญชีในหน้าการตั้งค่า โปรไฟล์จะถูกซ่อนทันที คุณเปิดใช้งานอีกครั้งได้ภายใน 30 วัน หลังจากนั้นให้ติดต่อฝ่ายสนับสนุนก่อนวันที่ 180 เมื่อครบ 180 วัน ข้อมูลจะถูกลบถาวร ยกเว้นบันทึกทางกฎหมายและการเรียกเก็บเงินที่จำเป็น",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "เปิดใช้งานบัญชีและยกเลิกการลบ",
     "reactivationFailed": "ไม่สามารถเปิดใช้งานบัญชีได้ กรุณาลองอีกครั้ง",
     "cancelBackToLogin": "ยกเลิกและกลับไปเข้าสู่ระบบ"
   },
   "filters": {
+    "androidSearchUnsupported": "การค้นหานี้มีตัวกรองเฉพาะ Android",
     "preferences": "ความต้องการ",
     "curate": "คัดสรร",
     "findYourMatch": "ค้นหาแมตช์ของคุณ",
@@ -1697,7 +1698,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "ขอลบบัญชีในหน้าการตั้งค่า โปรไฟล์จะถูกซ่อนทันที คุณเปิดใช้งานอีกครั้งได้ภายใน 30 วัน หลังจากนั้นให้ติดต่อฝ่ายสนับสนุนก่อนวันที่ 180 เมื่อครบ 180 วัน ข้อมูลจะถูกลบถาวร ยกเว้นบันทึกทางกฎหมายและการเรียกเก็บเงินที่จำเป็น"
       },
       {
         "id": "whatGetsDeleted",
@@ -1712,7 +1713,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "การลบจะทำงานทันทีที่คุณยืนยัน: โปรไฟล์ ไฟล์สื่อ และแถวข้อมูลที่อธิบายตัวคุณจะถูกลบไปในคำขอเดียวกัน และไม่สามารถย้อนกลับได้ การสำรองฐานข้อมูลและโฟลเดอร์ภาพถ่ายทำงานทุกคืนและเก็บรักษาไว้บนเซิร์ฟเวอร์เดียวกัน 14 วัน ดังนั้นบัญชีที่ลบไปแล้วจะหายไปจากการสำรองครั้งล่าสุดภายในระยะเวลานั้น บันทึกการเข้าสู่ระบบที่ผู้ให้บริการระบุตัวตนถือไว้จะแยกจากฐานข้อมูลของเรา และถูกล้างเมื่อมีการทำความสะอาดบัญชีที่ไม่มีเจ้าของบนเซิร์ฟเวอร์"
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "การตอบกลับและอีโมจิ"
   },
   "webhookConsole": {
+    "rotationOverlap": "ใช้ลายเซ็นเดิมต่ออีกหนึ่งชั่วโมง ในช่วงนี้จะส่งลายเซ็นใหม่ใน X-Meetzo-Next-Signature-V1",
     "eyebrow": "การเชื่อมต่อ",
     "title": "เว็บฮุก",
     "intro": "จัดการการสมัครรับเหตุการณ์และประวัติการส่งของ Meetzo",
@@ -3669,6 +3671,9 @@
         "login": "เข้าสู่ระบบ",
         "logout": "ออกจากระบบ",
         "profile_updated": "อัปเดตโปรไฟล์",
+        "swipe": "การปัดโปรไฟล์",
+        "purchase": "การซื้อ",
+        "account_deletion": "การลบบัญชี",
         "password_changed": "เปลี่ยนรหัสผ่าน",
         "email_verified": "ยืนยันอีเมล",
         "photo_added": "เพิ่มรูป",

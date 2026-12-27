@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "Demandes de confidentialité",
+    "access": "Demander l’accès",
+    "portability": "Demander la portabilité",
+    "refresh": "Actualiser les demandes",
+    "submitted": "Demande de confidentialité envoyée.",
+    "save": "Enregistrer",
+    "withdraw": "Retirer",
+    "confirm": "Retirer cette demande de confidentialité ?"
+  },
+  "savedDiscovery": {
+    "title": "Recherches enregistrées",
+    "name": "Nom de la recherche",
+    "save": "Enregistrer les filtres actuels",
+    "empty": "Aucune recherche enregistrée",
+    "unsupported": "Certains filtres sont indisponibles sur cet appareil.",
+    "deleteTitle": "Supprimer la recherche enregistrée ?"
+  },
+  "accountActivity": {
+    "title": "Journal d’activité",
+    "all": "Tout",
+    "loadMore": "Charger plus",
+    "retry": "Réessayer",
+    "empty": "Aucune activité enregistrée pour l’instant.",
+    "loadFailed": "Impossible de charger votre journal d’activité.",
+    "period": "30 jours",
+    "login": "Connexion",
+    "logout": "Déconnexion",
+    "profile_update": "Profil mis à jour",
+    "swipe": "Balayage de profil",
+    "match": "Nouveau match",
+    "message": "Message envoyé",
+    "purchase": "Achat",
+    "account_deletion": "Suppression du compte"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "Les deux partenaires doivent accepter. Le match Couple Space commence avec 10 points. Gagnez 1 point chaque jour où vous envoyez tous les deux un message dans cet espace ; perdez 10 points pour chaque nouveau match ou lien d’amitié accepté hors du couple, et 1 point par jour de discussion ailleurs. Seule l’activité Meetzo est comptée ; aucun comportement hors de l’application n’est déduit. Les profils et pays ne sont visibles qu’avec l’accord des deux.",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Demandez la suppression dans les paramètres. Votre profil est masqué immédiatement. Vous pouvez le réactiver sous 30 jours. Ensuite, contactez le support avant le 180e jour. Les données sont supprimées définitivement au 180e jour, sauf les éléments nécessaires aux obligations légales et de facturation."
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "La suppression s'exécute au moment même où vous la confirmez : le profil, les fichiers média et les lignes qui vous décrivent sont retirés lors de la même requête, et cette action est irréversible. Les sauvegardes nocturnes de la base de données et du répertoire de photos sont conservées sur le même serveur pendant 14 jours, si bien qu'un compte supprimé disparaît de la dernière sauvegarde dans ce délai. Le journal de connexion détenu par le fournisseur d'identité est distinct de notre base de données et est effacé lors du nettoyage des comptes orphelins sur le serveur."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

@@ -22,10 +22,29 @@ import { Hono } from "hono";
 import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
-import { requireAdminAccess } from "./adminAccess.js";
+import { getAdminRole, requireAdminAccess } from "./adminAccess.js";
+import { isAccountHeld } from "./legalHoldAccess.js";
+import { accountExportNames, handleAccountExport } from "./accountExport.js";
 
 type Ctx = import("hono").Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
+
+// A null expiry denotes a staff verification without a time limit. Malformed
+// expirations fail closed so a corrupt timestamp cannot authorize an export.
+function hasCurrentVerification(method: string | null, expiresAt: string | null, now = Date.now()): boolean {
+  return Boolean(method) && (expiresAt === null || (Number.isFinite(Date.parse(expiresAt)) && Date.parse(expiresAt) > now));
+}
+
+function exportScopeNames(scope: unknown): string[] | undefined {
+  if (!scope || typeof scope !== "object" || Array.isArray(scope) ||
+      Object.keys(scope).some((key) => key !== "categories")) throw new Error("Invalid export scope");
+  const categories = (scope as { categories?: unknown }).categories;
+  if (categories === undefined) return undefined;
+  const allowed = new Set(accountExportNames());
+  if (!Array.isArray(categories) || !categories.length || categories.length > allowed.size ||
+      categories.some((name) => typeof name !== "string" || !allowed.has(name))) throw new Error("Invalid export categories");
+  return [...new Set(categories as string[])];
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -380,29 +399,118 @@ async function upsertConsentPreference(
 // ---------------------------------------------------------------------------
 
 export async function isUnderLegalHold(uid: string): Promise<boolean> {
-  const db = getDB();
-  const now = nowIso();
-  const holds = await db.prepare(`
-    SELECT id FROM legal_holds
-    WHERE status = 'active'
-      AND effective_from <= ?
-      AND (effective_until IS NULL OR effective_until >= ?)
-      AND scope_json LIKE ?
-  `).bind(now, now, `%"${uid}"%`).all<{ id: string }>();
-  return (holds.results || []).length > 0;
+  return isAccountHeld(uid);
+}
+
+function tableHeldAt(tableName: string, now: string): boolean {
+  const db = getDB().raw;
+  const entityHold = db.prepare(`SELECT 1 FROM legal_hold_entities e JOIN legal_holds h ON h.id=e.hold_id
+    WHERE h.status='active' AND (julianday(h.effective_from) IS NULL OR julianday(h.effective_from)<=julianday(?))
+      AND (julianday(h.effective_until) IS NULL OR julianday(h.effective_until)>=julianday(?))
+      AND (e.entity_type='user' OR lower(e.table_name)=lower(?) OR (e.entity_type='table' AND lower(e.entity_id)=lower(?))) LIMIT 1`)
+    .get(now, now, tableName, tableName);
+  if (entityHold) return true;
+  const holds = db.prepare(`SELECT scope_json FROM legal_holds WHERE status='active'
+    AND (julianday(effective_from) IS NULL OR julianday(effective_from)<=julianday(?))
+    AND (julianday(effective_until) IS NULL OR julianday(effective_until)>=julianday(?))`)
+    .all(now, now) as { scope_json: string }[];
+  return holds.some(({ scope_json }) => {
+    try {
+      const scope = JSON.parse(scope_json) as { tables?: unknown };
+      // A user-only, unrecognized or malformed scope may cover this table.
+      if (!scope || (scope as { global?: unknown }).global || !Array.isArray(scope.tables) || !scope.tables.length ||
+          scope.tables.some((name) => typeof name !== "string")) return true;
+      return scope.tables.some((name: string) => name === "*" || name.toLowerCase() === tableName.toLowerCase());
+    } catch { return true; }
+  });
 }
 
 export async function isTableUnderLegalHold(tableName: string): Promise<boolean> {
-  const db = getDB();
-  const now = nowIso();
-  const holds = await db.prepare(`
-    SELECT id FROM legal_holds
-    WHERE status = 'active'
-      AND effective_from <= ?
-      AND (effective_until IS NULL OR effective_until >= ?)
-      AND scope_json LIKE ?
-  `).bind(now, now, `%${tableName}%`).all<{ id: string }>();
-  return (holds.results || []).length > 0;
+  return tableHeldAt(tableName, nowIso());
+}
+
+/** Validate every identifier and filter before constructing a deletion query.
+ * Governance records and system tables are never retention targets. */
+function retentionTarget(table: unknown, column: unknown, condition: unknown): {
+  table: string; column: string; filters: Array<[string, string | number | null]>;
+} {
+  const identifier = /^[A-Za-z][A-Za-z0-9_]{0,62}$/;
+  const protectedTable = /^(?:sqlite_|_cf_|legal_hold|retention_|compliance_|consent_|dsar_|data_export_|auth_|session|profiles$|payments$|payment_fulfillments$)/i;
+  if (typeof table !== "string" || !identifier.test(table) || protectedTable.test(table))
+    throw new Error("Unsupported retention table");
+  const db = getDB().raw;
+  const entry = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").get(table) as { sql: string } | undefined;
+  if (!entry || /CREATE\s+VIRTUAL\s+TABLE|WITHOUT\s+ROWID/i.test(entry.sql)) throw new Error("Unsupported retention table");
+  const columns = new Set((db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[]).map((item) => item.name));
+  const dateColumn = column || "created_at";
+  if (typeof dateColumn !== "string" || !identifier.test(dateColumn) ||
+      !/(?:_at|^timestamp|^date)$/i.test(dateColumn) || !columns.has(dateColumn))
+    throw new Error("Invalid retention date column");
+  const filters: Array<[string, string | number | null]> = [];
+  if (condition != null) {
+    const parsed: unknown = typeof condition === "string" ? JSON.parse(condition) : condition;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid retention filters");
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!identifier.test(key) || !columns.has(key) ||
+          !(value === null || typeof value === "string" || (typeof value === "number" && Number.isFinite(value))) ||
+          (typeof value === "string" && value.includes("$"))) throw new Error("Invalid retention filters");
+      filters.push([key, value]);
+    }
+  }
+  return { table, column: dateColumn, filters };
+}
+
+/** Apply policy-wide restrictions as well as assignment filters. Unknown scope
+ * rules must fail closed before any table is modified. */
+function policyRetentionTarget(policy: RetentionPolicy, assignment: Record<string, unknown>): ReturnType<typeof retentionTarget> {
+  const scope: unknown = JSON.parse(policy.scope_json || "{}");
+  if (!scope || typeof scope !== "object" || Array.isArray(scope) ||
+      Object.keys(scope).some((key) => key !== "tables" && key !== "conditions")) throw new Error("Invalid retention scope");
+  const { tables, conditions } = scope as { tables?: unknown; conditions?: unknown };
+  if (tables !== undefined && (!Array.isArray(tables) || tables.some((t) => typeof t !== "string") ||
+      (tables.length > 0 && !tables.some((t: string) => t.toLowerCase() === String(assignment.table_name).toLowerCase())))) {
+    throw new Error("Assignment is outside the retention policy scope");
+  }
+  const parseFilters = (value: unknown): Record<string, unknown> => {
+    const parsed: unknown = typeof value === "string" ? JSON.parse(value) : value;
+    if (parsed == null) return {};
+    if (typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid retention filters");
+    return parsed as Record<string, unknown>;
+  };
+  const globalFilters = parseFilters(conditions);
+  const localFilters = parseFilters(assignment.condition_json);
+  for (const [key, value] of Object.entries(globalFilters)) {
+    if (Object.hasOwn(localFilters, key) && localFilters[key] !== value) throw new Error("Conflicting retention filters");
+  }
+  return retentionTarget(assignment.table_name, assignment.column_name, { ...globalFilters, ...localFilters });
+}
+
+const JURISDICTION_CODE = /^[A-Z]{2,3}(?:-[A-Z0-9]{1,3})?$/;
+
+function policyRegions(policy: RetentionPolicy): string[] {
+  const raw = (policy.applies_to_regions || "global").trim();
+  if (raw.toLowerCase() === "global") return [];
+  const codes = raw.split(",").map((code) => code.trim().toUpperCase());
+  if (!codes.length || codes.some((code) => !JURISDICTION_CODE.test(code))) throw new Error("Invalid retention regions");
+  return [...new Set(codes)];
+}
+
+function retentionUidColumn(table: string): string {
+  const columns = new Set((getDB().raw.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[]).map((c) => c.name));
+  const column = columns.has("uid") ? "uid" : columns.has("user_id") ? "user_id" : null;
+  if (!column) throw new Error("Subject-scoped retention requires a user-owned table");
+  return column;
+}
+
+function retentionTrigger(policy: RetentionPolicy, table: string): { uidColumn: string; kind: "consent" | "event"; name: string } | null {
+  if (policy.retention_type !== "consent_based" && policy.retention_type !== "event_based") return null;
+  const kind = policy.retention_type === "consent_based" ? "consent" : "event";
+  const prefix = kind === "consent" ? "consent_withdrawn:" : "event:";
+  const name = policy.event_trigger?.startsWith(prefix) ? policy.event_trigger.slice(prefix.length) : "";
+  if (kind === "consent" ? !(CONSENT_TYPES as readonly string[]).includes(name) : !/^[a-z][a-z0-9_.-]{0,79}$/.test(name)) {
+    throw new Error("Invalid retention trigger");
+  }
+  return { uidColumn: retentionUidColumn(table), kind, name };
 }
 
 // ---------------------------------------------------------------------------
@@ -410,114 +518,164 @@ export async function isTableUnderLegalHold(tableName: string): Promise<boolean>
 // ---------------------------------------------------------------------------
 
 interface RetentionExecutionResult {
+  executionId: string | null;
   policyId: string;
   tableName: string;
   recordsAffected: number;
   status: "completed" | "partial" | "failed" | "skipped_hold";
   errorMessage: string | null;
   dryRun: boolean;
+  details: RetentionExecutionDetail[];
 }
 
-async function executeRetentionPolicy(
-  policy: RetentionPolicy,
+interface RetentionExecutionDetail {
+  assignmentId: string;
+  tableName: string;
+  cutoffAt: string | null;
+  recordsAffected: number;
+  status: RetentionExecutionResult["status"];
+  errorMessage: string | null;
+}
+
+export async function executeRetentionPolicy(
+  requestedPolicy: RetentionPolicy,
   dryRun: boolean,
+  actorUid = "system",
+  automatic = false,
 ): Promise<RetentionExecutionResult> {
   const db = getDB();
-  const now = nowIso();
-  const assignments = await db.prepare(`
-    SELECT * FROM retention_assignments WHERE policy_id = ? ORDER BY priority DESC
-  `).bind(policy.id).all<Record<string, unknown>>();
-
-  let totalAffected = 0;
-  let lastError: string | null = null;
-  let overallStatus: RetentionExecutionResult["status"] = "completed";
-
-  for (const assignment of assignments.results || []) {
-    const tableName = assignment.table_name as string;
-    const columnName = assignment.column_name as string | null;
-    const conditionJson = assignment.condition_json as string | null;
-
-    // Check legal hold
-    if (await isTableUnderLegalHold(tableName)) {
-      overallStatus = "skipped_hold";
-      continue;
+  const run = db.raw.transaction(() => {
+    const startedAt = Date.now();
+    const policy = db.raw.prepare("SELECT * FROM retention_policies WHERE id=?").get(requestedPolicy.id) as RetentionPolicy | undefined;
+    if (!policy || !Number.isSafeInteger(policy.retention_days) || policy.retention_days < 1 || policy.retention_days > 1_000_000)
+      throw new Error("Invalid retention policy");
+    if (automatic && (!policy.is_active || !["legal_hold_aware", "consent_based", "event_based"].includes(policy.retention_type))) {
+      return { executionId: null, policyId: policy.id, tableName: "unknown", recordsAffected: 0,
+        status: "completed" as const, errorMessage: null, dryRun, details: [] };
     }
+    const now = nowIso();
+    const assignments = db.raw.prepare(`
+      SELECT * FROM retention_assignments WHERE policy_id = ? ORDER BY priority DESC
+    `).all(policy.id) as Record<string, unknown>[];
 
-    if (dryRun) continue;
+    let totalAffected = 0;
+    let lastError: string | null = null;
+    let overallStatus: RetentionExecutionResult["status"] = "completed";
+    const details: RetentionExecutionDetail[] = [];
+    const cutoff = new Date(Date.now() - policy.retention_days * 86_400_000).toISOString();
 
-    try {
-      const cutoff = new Date(Date.now() - policy.retention_days * 86_400_000).toISOString();
-      let sql = `DELETE FROM ${tableName} WHERE `;
-      const params: unknown[] = [];
-
-      if (columnName) {
-        sql += `${columnName} <= ?`;
-        params.push(cutoff);
-      } else {
-        sql += `created_at <= ?`;
-        params.push(cutoff);
+    // Validate the entire policy before deleting from any of its tables.
+    for (const assignment of assignments) {
+      try {
+        const target = policyRetentionTarget(policy, assignment);
+        retentionTrigger(policy, target.table);
+        if (policyRegions(policy).length) retentionUidColumn(target.table);
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        overallStatus = "failed";
+        break;
       }
+    }
+    for (const assignment of overallStatus === "failed" ? [] : assignments) {
+      const tableName = assignment.table_name as string;
+      const detail: RetentionExecutionDetail = {
+        assignmentId: String(assignment.id), tableName, cutoffAt: cutoff,
+        recordsAffected: 0, status: "completed", errorMessage: null,
+      };
+      details.push(detail);
 
-      if (conditionJson) {
-        try {
-          const conditions = JSON.parse(conditionJson) as Record<string, unknown>;
-          for (const [key, value] of Object.entries(conditions)) {
-            if (typeof value === "string" && value.includes("$")) {
-              // Template variable — skip for safety
-              continue;
-            }
-            sql += ` AND ${key} = ?`;
-            params.push(value);
+      try {
+        const execute = db.raw.transaction(() => {
+          const target = policyRetentionTarget(policy, assignment);
+          const trigger = retentionTrigger(policy, target.table);
+          if (tableHeldAt(target.table, now)) return { held: true, count: 0 };
+          const clauses = trigger?.kind === "consent" ? [
+            `EXISTS (SELECT 1 FROM consent_records cr WHERE cr.uid=t."${trigger.uidColumn}"
+              AND cr.consent_type=? AND cr.status='withdrawn' AND cr.withdrawn_at IS NOT NULL
+              AND julianday(cr.withdrawn_at) <= julianday(?)
+              AND julianday(t."${target.column}") <= julianday(cr.withdrawn_at))`,
+          ] : trigger?.kind === "event" ? [
+            `EXISTS (SELECT 1 FROM retention_trigger_events e WHERE e.uid=t."${trigger.uidColumn}"
+              AND e.event_name=? AND julianday(e.occurred_at) <= julianday(?)
+              AND julianday(t."${target.column}") <= julianday(e.occurred_at))`,
+          ] : [`t."${target.column}" <= ? AND julianday(t."${target.column}") <= julianday(?)`];
+          const params: Array<string | number> = trigger ? [trigger.name, cutoff] : [cutoff, cutoff];
+          for (const [key, value] of target.filters) {
+            clauses.push(value === null ? `t."${key}" IS NULL` : `t."${key}" = ?`);
+            if (value !== null) params.push(value);
           }
-        } catch {
-          // Malformed condition JSON — skip additional filters
-        }
+          const regions = policyRegions(policy);
+          if (regions.length) {
+            const uidColumn = retentionUidColumn(target.table);
+            clauses.push(`EXISTS (SELECT 1 FROM retention_jurisdictions j WHERE j.uid=t."${uidColumn}"
+              AND j.code IN (${regions.map(() => "?").join(",")}) AND j.revoked_at IS NULL
+              AND julianday(j.effective_at) <= julianday(?)
+              AND (j.expires_at IS NULL OR julianday(j.expires_at) > julianday(?)))`);
+            params.push(...regions, now, now);
+          }
+          const where = clauses.join(" AND ");
+          if (dryRun) {
+            const row = db.raw.prepare(`SELECT COUNT(*) AS count FROM "${target.table}" AS t WHERE ${where}`)
+              .get(...params) as { count: number };
+            return { held: false, count: row.count };
+          }
+          const deleted = db.raw.prepare(`DELETE FROM "${target.table}" WHERE rowid IN
+            (SELECT t.rowid FROM "${target.table}" AS t WHERE ${where} LIMIT 1000)`).run(...params);
+          return { held: false, count: Number(deleted.changes) };
+        });
+        const result = dryRun ? execute.deferred() : execute.immediate();
+        totalAffected += result.count;
+        detail.recordsAffected = result.count;
+        if (result.held) detail.status = "skipped_hold";
+        else if (!dryRun && result.count === 1000) detail.status = "partial";
+        if (result.held && overallStatus === "completed") overallStatus = "skipped_hold";
+        if (!dryRun && result.count === 1000 && overallStatus !== "failed") overallStatus = "partial";
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : String(e);
+        detail.status = "failed";
+        detail.errorMessage = lastError;
+        overallStatus = "failed";
       }
-
-      // Batch deletes (max 1000 per pass)
-      let deleted = 0;
-      while (true) {
-        const result = await db.prepare(`${sql} LIMIT 1000`).bind(...params).run();
-        const changes = Number(result.meta?.changes ?? 0);
-        deleted += changes;
-        if (changes < 1000) break;
-      }
-
-      totalAffected += deleted;
-    } catch (e) {
-      lastError = e instanceof Error ? e.message : String(e);
-      overallStatus = "failed";
     }
-  }
 
-  // Log the execution
-  await db.prepare(`
-    INSERT INTO retention_executions (
-      id, policy_id, table_name, records_affected, bytes_freed,
-      execution_time_ms, status, error_message, dry_run, executed_by, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(
-    crypto.randomUUID(),
-    policy.id,
-    (assignments.results || [])[0]?.table_name as string || "unknown",
-    totalAffected,
-    0, // bytes not tracked at SQLite level
-    0, // execution time not tracked
-    overallStatus,
-    lastError,
-    dryRun ? 1 : 0,
-    "system",
-    now,
-  ).run();
+    // Log the execution
+    const executionId = crypto.randomUUID();
+    db.raw.prepare(`
+      INSERT INTO retention_executions (
+        id, policy_id, table_name, records_affected, bytes_freed,
+        execution_time_ms, status, error_message, dry_run, executed_by, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      executionId,
+      policy.id,
+      assignments[0]?.table_name as string || "unknown",
+      totalAffected,
+      0, // bytes not tracked at SQLite level
+      Date.now() - startedAt,
+      overallStatus,
+      lastError,
+      dryRun ? 1 : 0,
+      actorUid,
+      now,
+    );
+    const insertDetail = db.raw.prepare(`INSERT INTO retention_execution_details
+      (execution_id, assignment_id, table_name, cutoff_at, records_affected, status, error_message)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`);
+    for (const detail of details) insertDetail.run(executionId, detail.assignmentId, detail.tableName,
+      detail.cutoffAt, detail.recordsAffected, detail.status, detail.errorMessage);
 
-  return {
-    policyId: policy.id,
-    tableName: (assignments.results || [])[0]?.table_name as string || "unknown",
-    recordsAffected: totalAffected,
-    status: overallStatus,
-    errorMessage: lastError,
-    dryRun,
-  };
+    return {
+      executionId,
+      policyId: policy.id,
+      tableName: assignments[0]?.table_name as string || "unknown",
+      recordsAffected: totalAffected,
+      status: overallStatus,
+      errorMessage: lastError,
+      dryRun,
+      details,
+    };
+  });
+  return run.immediate();
 }
 
 // ---------------------------------------------------------------------------
@@ -599,6 +757,11 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
   });
 
   // --- DSAR: Submit a request ---
+  app.get("/api/privacy/export-categories", (c) => {
+    if (!user(c)) return err("Unauthorized", 401);
+    return json(c, { categories: accountExportNames() });
+  });
+
   app.post("/api/privacy/dsar", async (c) => {
     const auth = user(c);
     if (!auth) return err("Unauthorized", 401);
@@ -615,13 +778,19 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     };
 
     const requestType = body.requestType as DsarRequestType;
-    if (!requestType || !DSAR_SLA_DAYS[requestType]) {
+    if (!requestType || !Object.prototype.hasOwnProperty.call(DSAR_SLA_DAYS, requestType)) {
       return err("Invalid requestType. Valid types: " + Object.keys(DSAR_SLA_DAYS).join(", "), 400);
     }
 
     const jurisdiction = typeof body.jurisdiction === "string" ? body.jurisdiction.slice(0, 40) : null;
+    if (body.scope !== undefined && (!body.scope || typeof body.scope !== "object" || Array.isArray(body.scope)))
+      return err("Invalid request scope", 400);
     const scope = body.scope && typeof body.scope === "object" && !Array.isArray(body.scope) ? body.scope : {};
     const format = ["json", "csv", "pdf", "html"].includes(body.format || "") ? body.format : "json";
+    if (requestType === "access" || requestType === "portability") {
+      if (body.format !== undefined && body.format !== "json" && body.format !== "csv") return err("Exports support JSON and CSV", 400);
+      try { exportScopeNames(scope); } catch { return err("Invalid export categories", 400); }
+    }
 
     // Check for existing open request of the same type
     const existing = await db.prepare(
@@ -639,30 +808,34 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     const id = crypto.randomUUID();
     const now = nowIso();
 
-    await db.prepare(`
+    const statements = [db.prepare(`
       INSERT INTO dsar_requests (
         id, uid, request_type, status, priority, jurisdiction,
         requested_scope_json, response_format, sla_deadline,
         metadata_json, created_at, updated_at
-      ) VALUES (?, ?, ?, 'submitted', ?, ?, ?, ?, ?, '{}', ?, ?)
+      ) SELECT ?, ?, ?, 'submitted', ?, ?, ?, ?, ?, '{}', ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM dsar_requests WHERE uid=? AND request_type=?
+        AND status NOT IN ('completed','rejected','withdrawn'))
     `).bind(
       id, auth.uid, requestType, priority, jurisdiction,
-      JSON.stringify(scope), format, slaDeadline, now, now,
-    ).run();
+      JSON.stringify(scope), format, slaDeadline, now, now, auth.uid, requestType,
+    )];
 
     // Create an export job for access/portability requests
     if (requestType === "access" || requestType === "portability") {
-      await db.prepare(`
+      statements.push(db.prepare(`
         INSERT INTO data_export_jobs (
           id, uid, request_type, dsar_id, scope_json, format, status,
           requested_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)
+        ) SELECT ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ? WHERE changes()=1
       `).bind(
         crypto.randomUUID(), auth.uid,
         requestType === "access" ? "dsar_access" : "dsar_portability",
         id, JSON.stringify(scope), format, auth.uid, now, now,
-      ).run();
+      ));
     }
+    const inserted = await db.batch(statements);
+    if (!inserted[0]?.meta?.changes) return err("An open request of this type already exists", 409);
 
     // Audit log
     await logComplianceAudit({
@@ -708,7 +881,13 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     const limit = Math.min(Number(c.req.query("limit") || 20), 50);
     const offset = Math.max(Number(c.req.query("offset") || 0), 0);
 
-    let sql = "SELECT id, request_type, status, priority, jurisdiction, sla_deadline, completed_at, rejection_reason, created_at, updated_at FROM dsar_requests WHERE uid = ?";
+    let sql = `SELECT id, request_type, status, priority, jurisdiction, response_format, sla_deadline, completed_at,
+      rejection_reason, created_at, updated_at,
+      CASE WHEN COALESCE(verification_method,'') != '' AND
+        (verification_expires_at IS NULL OR julianday(verification_expires_at) > julianday('now'))
+        AND status IN ('verified','in_progress','completed','escalated')
+        AND request_type IN ('access','portability') AND response_format IN ('json','csv') THEN 1 ELSE 0 END AS download_ready
+      FROM dsar_requests WHERE uid = ?`;
     const params: unknown[] = [auth.uid];
 
     if (status) {
@@ -746,8 +925,13 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     }
 
     const now = nowIso();
-    await db.prepare("UPDATE dsar_requests SET status = 'withdrawn', updated_at = ? WHERE id = ?")
-      .bind(now, id).run();
+    const withdrawn = await db.batch([
+      db.prepare(`UPDATE dsar_requests SET status='withdrawn',updated_at=?
+        WHERE id=? AND uid=? AND status NOT IN ('completed','rejected','withdrawn')`).bind(now, id, auth.uid),
+      db.prepare(`UPDATE data_export_jobs SET status='expired',updated_at=?
+        WHERE dsar_id=? AND uid=? AND status IN ('queued','completed') AND changes()=1`).bind(now, id, auth.uid),
+    ]);
+    if (!withdrawn[0]?.meta?.changes) return err("Request is already closed", 409);
 
     await logComplianceAudit({
       event_type: "dsar_withdrawn",
@@ -780,6 +964,45 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     ).bind(id).all<Record<string, unknown>>();
 
     return json(c, { request, communications: comms.results || [] });
+  });
+
+  // Stream only to the authenticated requester after explicit verification.
+  // No personal-data files or public object URLs are created.
+  app.get("/api/privacy/dsar/:id/download", async (c) => {
+    const auth = user(c);
+    if (!auth) return err("Unauthorized", 401);
+    const db = getDB();
+    const job = await db.prepare(`SELECT j.id,j.format,j.scope_json,d.status,d.verification_method,d.verification_expires_at
+      FROM data_export_jobs j JOIN dsar_requests d ON d.id=j.dsar_id AND d.uid=j.uid
+      WHERE d.id=? AND d.uid=? AND j.request_type IN ('dsar_access','dsar_portability')
+        AND j.status IN ('queued','completed')`).bind(c.req.param("id"), auth.uid)
+      .first<{ id: string; format: string; scope_json: string; status: string; verification_method: string | null; verification_expires_at: string | null }>();
+    if (!job) return err("Export request not found", 404);
+    if (!hasCurrentVerification(job.verification_method, job.verification_expires_at) || !["verified", "in_progress", "completed", "escalated"].includes(job.status))
+      return err("Request verification is required", 409);
+    if (job.format !== "json" && job.format !== "csv") return err("This export format is unavailable", 409);
+    let names: string[] | undefined;
+    try { names = exportScopeNames(JSON.parse(job.scope_json)); }
+    catch { return err("This export scope requires review", 409); }
+    const response = await handleAccountExport(c, { complete: true, format: job.format, names });
+    if (!response.ok || !response.body) return response;
+    let size = 0;
+    const stream = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) { size += chunk.byteLength; controller.enqueue(chunk); },
+      async flush() {
+        const stamp = nowIso();
+        await db.batch([
+          db.prepare(`UPDATE data_export_jobs SET status='completed',file_size_bytes=?,completed_at=?,
+            processed_by='system',updated_at=? WHERE id=? AND uid=? AND status IN ('queued','completed')`)
+            .bind(size, stamp, stamp, job.id, auth.uid),
+          db.prepare(`INSERT INTO compliance_audit_log
+            (id,event_type,actor_uid,actor_role,target_uid,resource_type,resource_id,action,metadata_json,created_at)
+            SELECT ?,'export_generated',?,'user',?,'dsar',?,'generated',?,? WHERE changes()=1`)
+            .bind(crypto.randomUUID(), auth.uid, auth.uid, c.req.param("id"), JSON.stringify({ bytes: size, format: job.format }), stamp),
+        ]);
+      },
+    }));
+    return new Response(stream, { status: response.status, headers: response.headers });
   });
 
   // --- Data Export Jobs: List own exports ---
@@ -903,6 +1126,13 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     if (body.status) {
       const validStatuses: DsarStatus[] = ["submitted", "verified", "in_progress", "completed", "rejected", "withdrawn", "escalated"];
       if (!validStatuses.includes(body.status as DsarStatus)) return err("Invalid status", 400);
+      if (["completed", "rejected", "withdrawn"].includes(request.status) && body.status !== request.status)
+        return err("Request is already closed", 409);
+      if (["in_progress", "completed"].includes(body.status) && !hasCurrentVerification(request.verification_method, request.verification_expires_at))
+        return err("Verify the requester before processing this request", 409);
+      if (body.status === "verified" && !hasCurrentVerification(request.verification_method, request.verification_expires_at)) {
+        updates.push("verification_method = 'admin_override'", "verification_expires_at = NULL", "verification_token_hash = NULL");
+      }
       updates.push("status = ?");
       params.push(body.status);
       if (body.status === "completed") {
@@ -916,15 +1146,23 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
       if (!validPriorities.includes(body.priority as DsarPriority)) return err("Invalid priority", 400);
       updates.push("priority = ?");
       params.push(body.priority);
-      // Recalculate SLA
+      // A priority change may shorten the deadline. It must never restart
+      // the request's original response clock.
       const slaDays = DSAR_PRIORITY_SLA_DAYS[body.priority as DsarPriority] || DSAR_SLA_DAYS[request.request_type];
+      const originalDeadline = Date.parse(request.sla_deadline);
+      const submittedAt = Date.parse(request.created_at);
+      if (!Number.isFinite(originalDeadline) || !Number.isFinite(submittedAt)) return err("Invalid request deadline", 409);
+      const priorityDeadline = submittedAt + slaDays * 86_400_000;
       updates.push("sla_deadline = ?");
-      params.push(new Date(Date.now() + slaDays * 86_400_000).toISOString());
+      params.push(new Date(Math.min(originalDeadline, priorityDeadline)).toISOString());
     }
 
     if (body.assignedTo !== undefined) {
+      if (body.assignedTo !== null && typeof body.assignedTo !== "string") return err("Invalid assignee", 400);
+      const assignee = body.assignedTo === "self" ? admin.uid : body.assignedTo;
+      if (assignee && !(await getAdminRole(assignee))) return err("Assignee must be an administrator", 400);
       updates.push("assigned_to = ?");
-      params.push(body.assignedTo || null);
+      params.push(assignee || null);
     }
 
     if (body.adminNotes !== undefined) {
@@ -940,9 +1178,10 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     if (updates.length === 0) return err("No updates provided", 400);
 
     updates.push("updated_at = ?");
-    params.push(now, id);
+    params.push(now, id, request.status);
 
-    await db.prepare(`UPDATE dsar_requests SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+    const updated = await db.prepare(`UPDATE dsar_requests SET ${updates.join(", ")} WHERE id=? AND status=?`).bind(...params).run();
+    if (!updated.meta?.changes) return err("Request changed. Refresh and retry.", 409);
 
     // Audit
     await logComplianceAudit({
@@ -989,13 +1228,16 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     const db = getDB();
     const id = c.req.param("id");
     const body = await c.req.json().catch(() => ({})) as { assignedTo?: string };
+    if (body.assignedTo !== undefined && typeof body.assignedTo !== "string") return err("Invalid assignee", 400);
+    const assignee = !body.assignedTo || body.assignedTo === "self" ? admin.uid : body.assignedTo;
+    if (!(await getAdminRole(assignee))) return err("Assignee must be an administrator", 400);
 
     const request = await db.prepare("SELECT * FROM dsar_requests WHERE id = ?").bind(id).first<DsarRequest>();
     if (!request) return err("Request not found", 404);
 
     const now = nowIso();
-    await db.prepare("UPDATE dsar_requests SET assigned_to = ?, status = CASE WHEN status = 'submitted' THEN 'verified' ELSE status END, updated_at = ? WHERE id = ?")
-      .bind(body.assignedTo || admin.uid, now, id).run();
+    await db.prepare("UPDATE dsar_requests SET assigned_to = ?, updated_at = ? WHERE id = ?")
+      .bind(assignee, now, id).run();
 
     await logComplianceAudit({
       event_type: "dsar_assigned",
@@ -1005,7 +1247,7 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
       resource_type: "dsar",
       resource_id: id,
       action: "assigned",
-      after_json: { assignedTo: body.assignedTo || admin.uid },
+      after_json: { assignedTo: assignee },
     });
 
     return json(c, { ok: true });
@@ -1060,8 +1302,8 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     if (!body.category || !["messages", "chat_media", "call_recordings", "analytics", "logs", "audit", "billing", "verification", "safety", "marketing", "legal", "custom"].includes(body.category)) {
       return err("Invalid category", 400);
     }
-    if (!body.retentionDays || typeof body.retentionDays !== "number" || body.retentionDays < 1) {
-      return err("retentionDays must be a positive number", 400);
+    if (typeof body.retentionDays !== "number" || !Number.isSafeInteger(body.retentionDays) || body.retentionDays < 1 || body.retentionDays > 1_000_000) {
+      return err("retentionDays must be an integer between 1 and 1000000", 400);
     }
 
     const validRetentionTypes = ["fixed", "event_based", "consent_based", "legal_hold_aware"];
@@ -1119,7 +1361,11 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     const updates: string[] = [];
     const params: unknown[] = [];
 
-    if (typeof body.retentionDays === "number" && body.retentionDays >= 1) {
+    if (body.retentionDays !== undefined && (typeof body.retentionDays !== "number" ||
+      !Number.isSafeInteger(body.retentionDays) || body.retentionDays < 1 || body.retentionDays > 1_000_000)) {
+      return err("retentionDays must be an integer between 1 and 1000000", 400);
+    }
+    if (typeof body.retentionDays === "number") {
       updates.push("retention_days = ?");
       params.push(Math.floor(body.retentionDays));
     }
@@ -1188,6 +1434,27 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
   });
 
   // --- Retention Assignments: Create ---
+  app.get("/api/admin/retention/policies/:id/assignments", async (c) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403);
+    const rows = await getDB().prepare("SELECT * FROM retention_assignments WHERE policy_id=? ORDER BY priority DESC,id")
+      .bind(c.req.param("id")).all<Record<string, unknown>>();
+    return json(c, { assignments: rows.results || [] });
+  });
+
+  app.delete("/api/admin/retention/assignments/:id", async (c) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403);
+    const id = c.req.param("id");
+    const result = await getDB().prepare("DELETE FROM retention_assignments WHERE id=?").bind(id).run();
+    if (!result.meta?.changes) return err("Assignment not found", 404);
+    await logComplianceAudit({
+      event_type: "retention_policy_updated", actor_uid: admin.uid, actor_role: admin.role,
+      resource_type: "retention_assignment", resource_id: id, action: "deleted",
+    });
+    return json(c, { ok: true });
+  });
+
   app.post("/api/admin/retention/assignments", async (c) => {
     const admin = await requireAdminAccess(c, "admin");
     if (!admin) return err("Admin access required", 403);
@@ -1202,6 +1469,11 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     };
 
     if (!body.policyId || !body.tableName) return err("policyId and tableName are required", 400);
+    try {
+      retentionTarget(body.tableName, body.columnName, body.condition);
+    } catch {
+      return err("Invalid retention target, date column or filters", 400);
+    }
 
     const policy = await db.prepare("SELECT id FROM retention_policies WHERE id = ?").bind(body.policyId).first<{ id: string }>();
     if (!policy) return err("Policy not found", 404);
@@ -1218,6 +1490,12 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
       nowIso(),
     ).run();
 
+    await logComplianceAudit({
+      event_type: "retention_policy_updated", actor_uid: admin.uid, actor_role: admin.role,
+      resource_type: "retention_assignment", resource_id: id, action: "created",
+      after_json: { policyId: body.policyId, tableName: body.tableName },
+    });
+
     return json(c, { ok: true, id }, 201);
   });
 
@@ -1231,7 +1509,7 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     const policy = await db.prepare("SELECT * FROM retention_policies WHERE id = ?").bind(policyId).first<RetentionPolicy>();
     if (!policy) return err("Policy not found", 404);
 
-    const result = await executeRetentionPolicy(policy, true);
+    const result = await executeRetentionPolicy(policy, true, admin.uid);
     return json(c, { result });
   });
 
@@ -1245,7 +1523,7 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     const policy = await db.prepare("SELECT * FROM retention_policies WHERE id = ?").bind(policyId).first<RetentionPolicy>();
     if (!policy) return err("Policy not found", 404);
 
-    const result = await executeRetentionPolicy(policy, false);
+    const result = await executeRetentionPolicy(policy, false, admin.uid);
 
     await logComplianceAudit({
       event_type: "retention_executed",
@@ -1261,6 +1539,94 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
   });
 
   // --- Retention: Execution history ---
+  app.get("/api/admin/retention/jurisdictions", async (c) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403);
+    const uid = c.req.query("uid");
+    if (!uid || uid.length > 128) return err("uid is required", 400);
+    const rows = await getDB().prepare(`SELECT id, code, source_reference, assigned_by, effective_at, expires_at,
+      revoked_at, revoked_by, created_at FROM retention_jurisdictions WHERE uid=? ORDER BY created_at DESC LIMIT 200`)
+      .bind(uid).all();
+    return json(c, { jurisdictions: rows.results || [] });
+  });
+
+  app.post("/api/admin/retention/jurisdictions", async (c) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403);
+    const body = await c.req.json().catch(() => null) as {
+      uid?: unknown; code?: unknown; sourceReference?: unknown; expiresAt?: unknown;
+    } | null;
+    if (!body || typeof body.uid !== "string" || !body.uid.trim() || body.uid.length > 128 ||
+        typeof body.code !== "string" || !JURISDICTION_CODE.test(body.code) ||
+        typeof body.sourceReference !== "string" || !body.sourceReference.trim() || body.sourceReference.length > 200 ||
+        (body.expiresAt != null && typeof body.expiresAt !== "string")) return err("Invalid jurisdiction assignment", 400);
+    const expiry = typeof body.expiresAt === "string" ? Date.parse(body.expiresAt) : null;
+    if (expiry !== null && (!Number.isFinite(expiry) || expiry <= Date.now())) return err("Invalid expiry", 400);
+    const { uid, code, sourceReference } = body;
+    const db = getDB().raw;
+    const stamp = nowIso();
+    const id = crypto.randomUUID();
+    const outcome = db.transaction(() => {
+      if (!db.prepare("SELECT 1 FROM profiles WHERE uid=?").get(uid)) return "missing";
+      db.prepare(`UPDATE retention_jurisdictions SET revoked_at=?,revoked_by=? WHERE uid=? AND code=?
+        AND revoked_at IS NULL AND expires_at IS NOT NULL AND julianday(expires_at)<=julianday(?)`)
+        .run(stamp, admin.uid, uid, code, stamp);
+      if (db.prepare("SELECT 1 FROM retention_jurisdictions WHERE uid=? AND code=? AND revoked_at IS NULL").get(uid, code)) return "exists";
+      db.prepare(`INSERT INTO retention_jurisdictions
+        (id,uid,code,source_reference,assigned_by,effective_at,expires_at,created_at) VALUES (?,?,?,?,?,?,?,?)`)
+        .run(id, uid, code, sourceReference, admin.uid, stamp, expiry === null ? null : new Date(expiry).toISOString(), stamp);
+      return "created";
+    }).immediate();
+    if (outcome === "missing") return err("Account not found", 404);
+    if (outcome === "exists") return err("Jurisdiction is already active", 409);
+    await logComplianceAudit({ event_type: "retention_jurisdiction_assigned", actor_uid: admin.uid, actor_role: admin.role,
+      target_uid: uid, resource_type: "retention_jurisdiction", resource_id: id, action: "created", after_json: { code } });
+    return json(c, { id }, 201);
+  });
+
+  app.delete("/api/admin/retention/jurisdictions/:id", async (c) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403);
+    const id = c.req.param("id");
+    const db = getDB().raw;
+    const result = db.prepare("UPDATE retention_jurisdictions SET revoked_at=?,revoked_by=? WHERE id=? AND revoked_at IS NULL")
+      .run(nowIso(), admin.uid, id);
+    if (!result.changes) return err("Active jurisdiction not found", 404);
+    await logComplianceAudit({ event_type: "retention_jurisdiction_revoked", actor_uid: admin.uid, actor_role: admin.role,
+      resource_type: "retention_jurisdiction", resource_id: id, action: "revoked" });
+    return json(c, { ok: true });
+  });
+
+  app.post("/api/admin/retention/events", async (c) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403);
+    const body = await c.req.json().catch(() => null) as {
+      eventName?: unknown; uid?: unknown; sourceId?: unknown; occurredAt?: unknown;
+    } | null;
+    if (!body || typeof body.eventName !== "string" || !/^[a-z][a-z0-9_.-]{0,79}$/.test(body.eventName) ||
+        typeof body.uid !== "string" || !body.uid.trim() || body.uid.length > 128 ||
+        typeof body.sourceId !== "string" || !body.sourceId.trim() || body.sourceId.length > 200 ||
+        typeof body.occurredAt !== "string") return err("Invalid retention event", 400);
+    const time = Date.parse(body.occurredAt);
+    if (!Number.isFinite(time) || time > Date.now()) return err("Invalid event time", 400);
+    const { eventName, uid, sourceId } = body;
+    const occurredAt = new Date(time).toISOString();
+    const db = getDB().raw;
+    const result = db.transaction(() => {
+      const existing = db.prepare(`SELECT id,occurred_at FROM retention_trigger_events
+        WHERE event_name=? AND uid=? AND source_id=?`).get(eventName, uid, sourceId) as { id: string; occurred_at: string } | undefined;
+      if (existing) return { ...existing, created: false };
+      const id = crypto.randomUUID();
+      db.prepare(`INSERT INTO retention_trigger_events (id,event_name,uid,source_id,occurred_at,recorded_by,created_at)
+        VALUES (?,?,?,?,?,?,?)`).run(id, eventName, uid, sourceId, occurredAt, admin.uid, nowIso());
+      return { id, occurred_at: occurredAt, created: true };
+    }).immediate();
+    if (result.occurred_at !== occurredAt) return err("Source event already exists with a different time", 409);
+    if (result.created) await logComplianceAudit({ event_type: "retention_event_recorded", actor_uid: admin.uid,
+      actor_role: admin.role, target_uid: body.uid, resource_type: "retention_event", resource_id: result.id, action: "created" });
+    return json(c, { id: result.id, created: result.created }, result.created ? 201 : 200);
+  });
+
   app.get("/api/admin/retention/executions", async (c) => {
     const admin = await requireAdminAccess(c, "admin");
     if (!admin) return err("Admin access required", 403);
@@ -1277,6 +1643,18 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
     `).bind(limit, offset).all<Record<string, unknown>>();
 
     return json(c, { executions: rows.results || [], limit, offset });
+  });
+
+  app.get("/api/admin/retention/executions/:id/details", async (c) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403);
+    const db = getDB();
+    const id = c.req.param("id");
+    const execution = await db.prepare("SELECT id FROM retention_executions WHERE id = ?").bind(id).first();
+    if (!execution) return err("Execution not found", 404);
+    const details = await db.prepare(`SELECT assignment_id, table_name, cutoff_at, records_affected, status, error_message
+      FROM retention_execution_details WHERE execution_id = ? ORDER BY table_name, assignment_id`).bind(id).all();
+    return json(c, { executionId: id, details: details.results || [] });
   });
 
   // --- Legal Holds: List ---
@@ -1319,6 +1697,9 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
       return err("Invalid holdType", 400);
     }
     if (!body.scope || typeof body.scope !== "object") return err("scope is required", 400);
+    if (Array.isArray(body.scope)) return err("Invalid scope", 400);
+    const until = body.effectiveUntil ? Date.parse(body.effectiveUntil) : null;
+    if (until !== null && (!Number.isFinite(until) || until <= Date.now())) return err("Invalid effectiveUntil", 400);
 
     const id = crypto.randomUUID();
     const now = nowIso();
@@ -1333,7 +1714,7 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
       id, body.name.trim(), body.description?.slice(0, 2000) || null,
       body.holdType, JSON.stringify(body.scope),
       admin.uid, body.authorityReference?.slice(0, 500) || null,
-      now, body.effectiveUntil?.slice(0, 40) || null,
+      now, until === null ? null : new Date(until).toISOString(),
       now, now,
     ).run();
 
@@ -1629,17 +2010,25 @@ export function registerDataGovernanceRoutes(app: Hono<{ Variables: AppVariables
 // ---------------------------------------------------------------------------
 
 export async function processExpiredLegalHolds(now: number): Promise<{ count: number; degraded: boolean }> {
-  const db = getDB();
+  const db = getDB().raw;
   const current = new Date(now).toISOString();
-  let count = 0;
-
-  // Expire holds past their effective_until
-  const expired = await db.prepare(
-    "UPDATE legal_holds SET status = 'expired', updated_at = ? WHERE status = 'active' AND effective_until IS NOT NULL AND effective_until < ?"
-  ).bind(nowIso(), current).run();
-  count += Number(expired.meta?.changes ?? 0);
-
-  return { count, degraded: false };
+  const expire = db.transaction(() => {
+    const holds = db.prepare(`SELECT id FROM legal_holds WHERE status='active'
+      AND julianday(effective_until)<julianday(?) ORDER BY effective_until LIMIT 100`)
+      .all(current) as { id: string }[];
+    const update = db.prepare("UPDATE legal_holds SET status='expired',updated_at=? WHERE id=? AND status='active'");
+    const audit = db.prepare(`INSERT INTO compliance_audit_log
+      (id,event_type,actor_role,resource_type,resource_id,action,created_at)
+      VALUES(?,'legal_hold_expired','system','legal_hold',?,'expired',?)`);
+    let count = 0;
+    for (const hold of holds) {
+      if (!update.run(current, hold.id).changes) continue;
+      audit.run(crypto.randomUUID(), hold.id, current);
+      count++;
+    }
+    return count;
+  });
+  return { count: expire.immediate(), degraded: false };
 }
 
 export async function processDsarSlas(now: number): Promise<{ count: number; degraded: boolean }> {
@@ -1649,8 +2038,9 @@ export async function processDsarSlas(now: number): Promise<{ count: number; deg
 
   // Escalate overdue DSARs
   const overdue = await db.prepare(`
-    UPDATE dsar_requests SET priority = 'high', status = CASE WHEN status = 'submitted' THEN 'verified' ELSE status END, updated_at = ?
-    WHERE sla_deadline < ? AND status NOT IN ('completed', 'rejected', 'withdrawn') AND priority != 'urgent'
+    UPDATE dsar_requests SET priority = 'urgent', status = 'escalated', updated_at = ?
+    WHERE julianday(sla_deadline) < julianday(?) AND status IN ('submitted','verified','in_progress','escalated')
+      AND (priority != 'urgent' OR status != 'escalated')
   `).bind(nowIso(), current).run();
   count += Number(overdue.meta?.changes ?? 0);
 
@@ -1662,14 +2052,16 @@ export async function processRetentionPolicies(now: number): Promise<{ count: nu
   let count = 0;
   let degraded = false;
 
-  // Only run legal_hold_aware policies — fixed/event_based/consent_based are manual
-  const policies = await db.prepare(
-    "SELECT * FROM retention_policies WHERE is_active = 1 AND retention_type = 'legal_hold_aware'"
-  ).all<RetentionPolicy>();
+  // Triggered policies are subject-scoped; fixed policies remain manual.
+  const recent = new Date(now - 60 * 60_000).toISOString();
+  const policies = await db.prepare(`SELECT p.* FROM retention_policies p
+    WHERE p.is_active=1 AND p.retention_type IN ('legal_hold_aware','consent_based','event_based')
+      AND NOT EXISTS (SELECT 1 FROM retention_executions e WHERE e.policy_id=p.id
+        AND e.dry_run=0 AND e.created_at>=? AND e.status!='partial')`).bind(recent).all<RetentionPolicy>();
 
   for (const policy of policies.results || []) {
     try {
-      const result = await executeRetentionPolicy(policy, false);
+      const result = await executeRetentionPolicy(policy, false, "system", true);
       count += result.recordsAffected;
       if (result.status === "failed") degraded = true;
     } catch {

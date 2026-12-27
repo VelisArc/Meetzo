@@ -16,10 +16,11 @@ import { Hono } from "hono";
 
 const tempDir = mkdtempSync(join(tmpdir(), "meetzo-capsules-"));
 process.env.DB_PATH = join(tempDir, "test.sqlite");
+process.env.PHOTOS_DIR = join(tempDir, "photos");
 process.env.MIGRATIONS_DIR = join(import.meta.dirname, "..", "migrations");
 mkdirSync(tempDir, { recursive: true });
 
-const { closeDB, getDB } = await import("../src/server/env.js");
+const { closeDB, getDB, getPhotos } = await import("../src/server/env.js");
 const { runMigrations } = await import("../src/migrate.js");
 const { registerTimeCapsuleRoutes, processDueTimeCapsules } = await import("../src/server/timeCapsules.js");
 
@@ -63,6 +64,33 @@ const check = (name: string, fn: () => Promise<void>) =>
 
 const unlockAt = new Date(Date.now() + 3_600_000).toISOString();
 let capsuleId = "";
+
+await check("replacing and removing capsule photos queues physical cleanup", async () => {
+  const created = await call("sender", "POST", "/api/capsules", {
+    recipientUid: "partner", title: "Photo", message: "Remember", unlockAt,
+  });
+  const id = (await created.json() as { capsule: { id: string } }).capsule.id;
+  const upload = async () => {
+    const form = new FormData();
+    form.append("file", new Blob([Buffer.from([137,80,78,71,13,10,26,10, ...Array(32).fill(0)])], { type: "image/png" }), "photo.png");
+    return base.request(`/api/capsules/${id}/media`, { method: "POST", headers: { "x-test-uid": "sender" }, body: form });
+  };
+  assert.equal((await upload()).status, 200);
+  const firstKey = String(row("SELECT media_key FROM time_capsules WHERE id=?", id)?.media_key);
+  assert.equal((await upload()).status, 200);
+  const secondKey = String(row("SELECT media_key FROM time_capsules WHERE id=?", id)?.media_key);
+  assert.notEqual(firstKey, secondKey);
+  assert.equal((await call("sender", "DELETE", `/api/capsules/${id}/media`)).status, 200);
+  assert.equal((await upload()).status, 200);
+  const cancelledKey = String(row("SELECT media_key FROM time_capsules WHERE id=?", id)?.media_key);
+  assert.equal((await call("sender", "DELETE", `/api/capsules/${id}`)).status, 200);
+  const { runSingleEcosystemWorker } = await import("../src/server/ecosystemWorkers.js");
+  const result = await runSingleEcosystemWorker("media_delete");
+  assert.equal(result.status, "ok");
+  assert.equal(await getPhotos().head(firstKey), null);
+  assert.equal(await getPhotos().head(secondKey), null);
+  assert.equal(await getPhotos().head(cancelledKey), null);
+});
 
 await check("a match can seal a capsule and only the sender sees it before unlock", async () => {
   const created = await call("sender", "POST", "/api/capsules", {
@@ -194,6 +222,19 @@ await check("stats and ideas are available to a signed-in member", async () => {
 await check("an unauthenticated request is refused", async () => {
   const response = await call("", "GET", "/api/capsules");
   assert.equal(response.status, 401);
+});
+
+await check("erasing a recipient removes shared capsule media owned by the sender", async () => {
+  const created = await call("sender", "POST", "/api/capsules", {
+    recipientUid: "partner", title: "Shared photo", message: "A memory", unlockAt,
+  });
+  const id = (await created.json() as { capsule: { id: string } }).capsule.id;
+  const key = `time-capsules/sender/${id}/photo.png`;
+  await getPhotos().put(key, Buffer.alloc(32), { customMetadata: { private: "true" } });
+  db.raw.prepare("UPDATE time_capsules SET media_key=? WHERE id=?").run(key, id);
+  const { deleteAccountMedia } = await import("../src/server/accountMedia.js");
+  await deleteAccountMedia("partner");
+  assert.equal(await getPhotos().head(key), null);
 });
 
 closeDB();

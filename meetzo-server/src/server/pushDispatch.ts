@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getDB } from "./env.js";
+import { isPushTargetOwned } from "./pushDeviceOwnership.js";
 
 /**
  * In-process push delivery shared by the internal server-to-server route, the
@@ -22,6 +23,8 @@ export interface PushDispatchInput {
   /** Retry scope; populated by the worker after a partial provider failure. */
   targetDeviceIds?: string[];
   retryLegacyKinds?: Array<"web" | "fcm">;
+  /** The notification worker has checked the category's current preferences. */
+  categoryPreferencesChecked?: boolean;
   /** Extra string key/value pairs merged into the push payload delivered to devices. */
   extraData?: Record<string, string>;
 }
@@ -31,6 +34,8 @@ export interface PushDispatchResult {
   /** At least one registered provider target failed for a retryable reason. */
   retryable: boolean;
   skipped?: string;
+  /** Quiet-hour deliveries can be retried at this instant without consuming an attempt. */
+  deferUntil?: string;
   deliveredFcm: boolean;
   deliveredWeb: boolean;
   deliveredFcmCount: number;
@@ -43,11 +48,11 @@ export interface PushDispatchResult {
 export type PushNotifyPayload = Pick<PushDispatchInput, "toUid" | "kind" | "matchId" | "fromUid" | "name" | "title" | "body" | "url" | "targetDeviceIds" | "retryLegacyKinds" | "extraData">;
 
 /** Persist a notification when an immediate provider call cannot be completed. */
-export async function enqueuePushNotification(input: PushNotifyPayload): Promise<void> {
+export async function enqueuePushNotification(input: PushNotifyPayload, jobId: string = crypto.randomUUID(), runAt?: string): Promise<void> {
   const stamp = new Date().toISOString();
-  await getDB().prepare(`INSERT INTO durable_jobs(id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+  await getDB().prepare(`INSERT OR IGNORE INTO durable_jobs(id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
     VALUES(?,'push_notify',?,'queued',0,5,?,?,?)`)
-    .bind(crypto.randomUUID(), JSON.stringify(input), stamp, stamp, stamp).run();
+    .bind(jobId, JSON.stringify(input), runAt || stamp, stamp, stamp).run();
 }
 
 /** Deliver immediately, then fall back to the durable queue on provider errors. */
@@ -60,6 +65,10 @@ export async function dispatchOrQueuePushNotification(input: PushNotifyPayload):
     const code = error instanceof Error ? error.name : "unknown";
     console.warn("[push_delivery_queued]", { uid: input.toUid, code });
     return { ok: true, retryable: true, queued: true, deliveredFcm: false, deliveredWeb: false, deliveredFcmCount: 0, deliveredWebCount: 0, deviceCount: 0, retryDeviceIds: input.targetDeviceIds || [], retryLegacyKinds: input.retryLegacyKinds || [] };
+  }
+  if (result.deferUntil) {
+    await enqueuePushNotification(input, crypto.randomUUID(), result.deferUntil);
+    return { ...result, queued: true };
   }
   if (!result.retryable) return result;
   await enqueuePushNotification({ ...input, targetDeviceIds: result.retryDeviceIds, retryLegacyKinds: result.retryLegacyKinds });
@@ -141,6 +150,40 @@ function isWithinQuietHours(prefs: Record<string, unknown> | null, now = new Dat
     // Malformed historic preferences must not suppress a user's notifications.
     return false;
   }
+}
+
+const quietEndCache = new Map<string, string>();
+
+/** Find the next permitted minute in the recipient's time zone, including DST changes. */
+export function nextPushDeliveryTime(prefs: Record<string, unknown> | null, now = new Date()): string | null {
+  const quiet = prefs?.quietHours;
+  if (!quiet || typeof quiet !== "object" || Array.isArray(quiet)) return null;
+  const settings = quiet as Record<string, unknown>;
+  const start = clockMinutes(settings.start), end = clockMinutes(settings.end);
+  if (settings.enabled !== true || start === null || end === null || start === end || typeof settings.timeZone !== "string") return null;
+  const cacheKey = JSON.stringify([settings.timeZone, start, end, Math.floor(now.getTime() / 60_000)]);
+  const cached = quietEndCache.get(cacheKey);
+  if (cached) return cached;
+  try {
+    const formatter = new Intl.DateTimeFormat("en-GB", { timeZone: settings.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const isQuiet = (date: Date) => {
+      const parts = formatter.formatToParts(date);
+      const minute = Number(parts.find((part) => part.type === "hour")?.value) * 60 + Number(parts.find((part) => part.type === "minute")?.value);
+      return start < end ? minute >= start && minute < end : minute >= start || minute < end;
+    };
+    if (!isQuiet(now)) return null;
+    const firstMinute = Math.floor(now.getTime() / 60_000) * 60_000 + 60_000;
+    for (let i = 0; i < 26 * 60; i++) {
+      const candidate = new Date(firstMinute + i * 60_000);
+      if (!isQuiet(candidate)) {
+        const result = candidate.toISOString();
+        if (quietEndCache.size >= 512) quietEndCache.clear();
+        quietEndCache.set(cacheKey, result);
+        return result;
+      }
+    }
+  } catch { /* Invalid historical time zone. */ }
+  return null;
 }
 
 function isAllowedWebPushEndpoint(raw: string): boolean {
@@ -226,11 +269,11 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
   // The test kind is a member-requested verification and is never suppressed.
   if (prefs && kind !== "test") {
     const prefKey = prefKeyFor(kind);
-    if (prefs[prefKey] === false) {
+    if (!input.categoryPreferencesChecked && prefs[prefKey] === false) {
       return { ok: true, retryable: false, skipped: "recipient opted out", deliveredFcm: false, deliveredWeb: false, deliveredFcmCount: 0, deliveredWebCount: 0, deviceCount: fcmTargets.size + webTargets.size, retryDeviceIds: [], retryLegacyKinds: [] };
     }
     if (isWithinQuietHours(prefs) && kind !== "safety_checkin") {
-      return { ok: true, retryable: false, skipped: "quiet hours", deliveredFcm: false, deliveredWeb: false, deliveredFcmCount: 0, deliveredWebCount: 0, deviceCount: fcmTargets.size + webTargets.size, retryDeviceIds: [], retryLegacyKinds: [] };
+      return { ok: true, retryable: false, skipped: "quiet hours", deferUntil: nextPushDeliveryTime(prefs) || undefined, deliveredFcm: false, deliveredWeb: false, deliveredFcmCount: 0, deliveredWebCount: 0, deviceCount: fcmTargets.size + webTargets.size, retryDeviceIds: [], retryLegacyKinds: [] };
     }
   }
 
@@ -264,6 +307,7 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
     if (!firebaseAdmin) for (const target of fcmTargets.values()) rememberRetry("fcm", target);
     if (firebaseAdmin) for (const target of fcmTargets.values()) {
       try {
+        if (!(await isPushTargetOwned(toUid, "fcm", target.id, target.token))) continue;
         const result = await firebaseAdmin.sendPush({
           token: target.token,
           notification: { title, body: text },
@@ -300,8 +344,9 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
       webpush = (await import("web-push")).default as Pick<typeof import("web-push"), "setVapidDetails" | "sendNotification">;
       webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
     } catch (pushErr: unknown) {
+      webpush = null;
       for (const target of webTargets.values()) rememberRetry("web", target);
-      console.warn("[web_push_unavailable]", { uid: toUid, err: String(pushErr) });
+      console.warn("[web_push_unavailable]", { uid: toUid });
     }
     if (webpush) for (const target of webTargets.values()) {
       let sub: StoredSubscription | null = null;
@@ -312,19 +357,20 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
         continue;
       }
       try {
-        await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url, ...extraData } }));
+        if (!(await isPushTargetOwned(toUid, "web", target.id, target.token))) continue;
+        await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url, ...extraData } }), { timeout: 15_000 });
         deliveredWebCount += 1;
       } catch (pushErr: unknown) {
         const statusCode = (pushErr as { statusCode?: number }).statusCode;
-        if (statusCode === 400 || statusCode === 404 || statusCode === 410) {
+        if (statusCode === 404 || statusCode === 410) {
           if (target.id) await db.prepare("DELETE FROM push_devices WHERE uid=? AND id=?").bind(toUid, target.id).run();
           else await db.prepare("UPDATE profiles SET push_subscription=NULL WHERE uid=? AND push_subscription=?").bind(toUid, target.token).run();
-          console.warn("[web_push_cleared]", { uid: toUid, statusCode, reason: statusCode === 400 ? "invalid_subscription" : "gone" });
+          console.warn("[web_push_cleared]", { uid: toUid, statusCode, reason: "gone" });
         } else {
           // In particular, retain subscriptions on 403: a rotated or
           // misconfigured VAPID key is recoverable after configuration repair.
-          if (statusCode === 403 || statusCode === 429 || (statusCode !== undefined && statusCode >= 500) || statusCode === undefined) rememberRetry("web", target);
-          console.warn("[web_push_failed]", { uid: toUid, statusCode: statusCode ?? null, err: String(pushErr) });
+          rememberRetry("web", target);
+          console.warn("[web_push_failed]", { uid: toUid, statusCode: statusCode ?? null });
         }
       }
     }

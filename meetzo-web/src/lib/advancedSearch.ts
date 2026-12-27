@@ -3,6 +3,10 @@
 import { apiFetch } from "./database";
 
 export interface SearchFilters {
+  androidDiscovery?: { activeRecently?: boolean; preferences?: string[]; countries?: string[] };
+  countries?: string[];
+  preferences?: string[];
+  activeRecently?: boolean;
   location?: string;
   radius?: number;
   ageMin?: number;
@@ -29,6 +33,7 @@ export interface SearchFilters {
   limit?: number;
   offset?: number;
 }
+
 
 export interface SearchResult {
   uid: string;
@@ -91,14 +96,15 @@ function buildSearchParams(filters: SearchFilters): URLSearchParams {
     const value = filters[key];
     if (typeof value === "number" && Number.isFinite(value)) params.set(key, String(value));
   }
-  const listKeys = ["interests", "education", "profession", "religion", "exercise", "diet", "politics", "gender", "lookingFor"] as const;
+  const listKeys = ["interests", "education", "profession", "religion", "exercise", "diet", "politics", "gender", "lookingFor", "countries", "preferences"] as const;
   for (const key of listKeys) {
     const values = filters[key];
-    if (Array.isArray(values) && values.length) params.set(key, values.slice(0, 20).join(","));
+    if (Array.isArray(values) && values.length) params.set(key, values.slice(0, key === "preferences" ? 40 : 20).join(","));
   }
   if (filters.smoking !== undefined) params.set("smokers", String(filters.smoking));
   if (filters.drinking !== undefined) params.set("drinkers", String(filters.drinking));
   if (filters.verified) params.set("verified", "true");
+  if (filters.activeRecently) params.set("activeRecently", "true");
   return params;
 }
 

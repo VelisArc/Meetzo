@@ -1,5 +1,6 @@
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/database";
+import { useAuth } from "@/components/AuthProvider";
 
 interface Activity {
   id: string;
@@ -17,13 +18,15 @@ interface ActivityLogResponse {
   hasMore: boolean;
   limit: number;
   offset: number;
+  nextCursor?: string | null;
 }
 
-const fetchActivityLog = async (action?: string, limit = 50, offset = 0): Promise<ActivityLogResponse> => {
+const fetchActivityLog = async (action?: string, limit = 50, offset = 0, cursor?: string): Promise<ActivityLogResponse> => {
   const params = new URLSearchParams();
   if (action) params.set("action", action);
   params.set("limit", limit.toString());
   params.set("offset", offset.toString());
+  if (cursor) params.set("cursor", cursor);
 
   const response = await apiFetch(`/api/me/activity-log?${params.toString()}`);
   if (!response.ok) throw new Error("Failed to fetch activity log");
@@ -31,24 +34,29 @@ const fetchActivityLog = async (action?: string, limit = 50, offset = 0): Promis
 };
 
 export function useActivityLog(action?: string, enabled = true, limit = 50) {
+  const { user } = useAuth();
   const pageSize = Math.max(1, Math.min(100, Math.floor(limit)));
   return useInfiniteQuery({
-    queryKey: ["activity-log", action, pageSize],
-    initialPageParam: 0,
-    queryFn: async ({ pageParam }) => fetchActivityLog(action, pageSize, pageParam),
+    queryKey: ["activity-log", user?.uid, action, pageSize],
+    initialPageParam: { offset: 0 } as { offset: number; cursor?: string },
+    queryFn: async ({ pageParam }) => fetchActivityLog(action, pageSize, pageParam.offset, pageParam.cursor),
     getNextPageParam: (lastPage, pages) => {
       if (!lastPage.hasMore) return undefined;
-      return pages.length * pageSize;
+      return lastPage.nextCursor
+        ? { offset: 0, cursor: lastPage.nextCursor }
+        : { offset: pages.length * pageSize };
     },
-    enabled,
+    enabled: enabled && Boolean(user?.uid),
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 }
 
 export function useActivityLogSnapshot(action?: string) {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["activity-log", "snapshot", action],
+    queryKey: ["activity-log", user?.uid, "snapshot", action],
     queryFn: () => fetchActivityLog(action, 100, 0),
+    enabled: Boolean(user?.uid),
     staleTime: 60 * 1000, // 1 minute
   });
 }

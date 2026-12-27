@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "Yêu cầu quyền riêng tư",
+    "access": "Yêu cầu truy cập",
+    "portability": "Yêu cầu chuyển dữ liệu",
+    "refresh": "Làm mới yêu cầu",
+    "submitted": "Đã gửi yêu cầu quyền riêng tư.",
+    "save": "Lưu",
+    "withdraw": "Rút lại",
+    "confirm": "Rút lại yêu cầu này?"
+  },
+  "savedDiscovery": {
+    "title": "Tìm kiếm đã lưu",
+    "name": "Tên tìm kiếm",
+    "save": "Lưu bộ lọc hiện tại",
+    "empty": "Chưa có tìm kiếm đã lưu",
+    "unsupported": "Một số bộ lọc không khả dụng trên thiết bị này.",
+    "deleteTitle": "Xóa tìm kiếm đã lưu?"
+  },
+  "accountActivity": {
+    "title": "Nhật ký hoạt động",
+    "all": "Tất cả",
+    "loadMore": "Tải thêm",
+    "retry": "Thử lại",
+    "empty": "Chưa có hoạt động nào được ghi lại.",
+    "loadFailed": "Không tải được nhật ký hoạt động.",
+    "period": "30 ngày",
+    "login": "Đăng nhập",
+    "logout": "Đăng xuất",
+    "profile_update": "Cập nhật hồ sơ",
+    "swipe": "Vuốt hồ sơ",
+    "match": "Match mới",
+    "message": "Đã gửi tin nhắn",
+    "purchase": "Mua hàng",
+    "account_deletion": "Xóa tài khoản"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "Cả hai người đều phải đồng ý. Kết nối Couple Space bắt đầu với 10 điểm. Cộng 1 điểm mỗi ngày cả hai cùng nhắn tin trong đó; trừ 10 điểm cho mỗi lượt ghép mới hoặc kết nối bạn bè được chấp nhận bên ngoài cặp đôi, và 1 điểm cho mỗi ngày trò chuyện ở nơi khác. Chỉ tính hoạt động trên Meetzo; không suy đoán hành vi ngoài ứng dụng. Hồ sơ và quốc gia chỉ hiển thị khi cả hai cho phép.",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Yêu cầu xóa trong phần Cài đặt. Hồ sơ sẽ bị ẩn ngay. Bạn có thể tự kích hoạt lại trong 30 ngày. Sau đó hãy liên hệ hỗ trợ trước ngày 180. Vào ngày 180, dữ liệu bị xóa vĩnh viễn, trừ hồ sơ pháp lý và thanh toán cần thiết."
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Việc xóa chạy ngay khoảnh khắc bạn xác nhận: hồ sơ, các tệp phương tiện và những hàng mô tả bạn được gỡ bỏ trong cùng một yêu cầu, và hành động này không thể hoàn tác. Bản sao lưu hằng đêm của cơ sở dữ liệu và thư mục ảnh được giữ trên cùng máy chủ đó trong 14 ngày, nên một tài khoản đã xóa sẽ biến mất khỏi bản sao lưu cuối cùng trong khoảng thời gian đó. Bản ghi đăng nhập do nhà cung cấp danh tính lưu trữ tách biệt với cơ sở dữ liệu của chúng tôi và được xóa khi các tài khoản mồ côi được dọn dẹp trên máy chủ."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

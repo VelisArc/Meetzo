@@ -20,6 +20,7 @@ export interface PendingChatDelivery {
 const DB_NAME = "meetzo-chat-outbox-v1";
 const STORE_NAME = "messages";
 const FALLBACK_KEY = "meetzo.chat.outbox.v1";
+const PURGE_KEY = "meetzo.chat.outbox.purge.v1";
 const MAX_FALLBACK_ROWS = 250;
 const MAX_CONTENT_LENGTH = 32_000;
 
@@ -39,6 +40,35 @@ function validRow(value: unknown): value is PendingChatDelivery {
     && Number.isFinite(row.createdAt) && Number.isFinite(row.lastAttemptAt);
 }
 
+function pendingPurges(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(PURGE_KEY) || "[]");
+    return Array.isArray(value) ? value.filter((uid): uid is string => typeof uid === "string" && uid.length > 0) : [];
+  } catch { return []; }
+}
+
+/** Finish account-deletion cleanup if IndexedDB was unavailable at deletion time. */
+async function purgeMarkedUsers(db: IDBDatabase): Promise<void> {
+  const users = pendingPurges();
+  if (!users.length) return;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const index = tx.objectStore(STORE_NAME).index("by_user");
+    for (const uid of users) {
+      const request = index.openCursor(IDBKeyRange.only(uid));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor) { cursor.delete(); cursor.continue(); }
+      };
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error("Message cleanup failed"));
+  });
+  // Preserve markers added by another tab while this transaction was running.
+  writeFallback(readFallback());
+  window.localStorage.setItem(PURGE_KEY, JSON.stringify(pendingPurges().filter((uid) => !users.includes(uid))));
+}
+
 function openOutbox(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB unavailable"));
   return new Promise((resolve, reject) => {
@@ -51,7 +81,10 @@ function openOutbox(): Promise<IDBDatabase> {
         store.createIndex("by_user", "uid", { unique: false });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      void purgeMarkedUsers(db).then(() => resolve(db), (error) => { db.close(); reject(error); });
+    };
     request.onerror = () => reject(request.error || new Error("Could not open message outbox"));
     request.onblocked = () => reject(new Error("Message outbox upgrade is blocked"));
   });
@@ -80,16 +113,19 @@ function readFallback(): PendingChatDelivery[] {
   try {
     const raw = window.localStorage.getItem(FALLBACK_KEY);
     const rows: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(rows) ? rows.filter(validRow) : [];
+    const purged = new Set(pendingPurges());
+    return Array.isArray(rows) ? rows.filter(validRow).filter((row) => !purged.has(row.uid)) : [];
   } catch {
     return [];
   }
 }
 
 function writeFallback(rows: PendingChatDelivery[]): void {
-  const bounded = rows.slice(-MAX_FALLBACK_ROWS);
+  if (rows.length > MAX_FALLBACK_ROWS) {
+    throw new Error("The local message queue is full. Reconnect and retry pending messages first.");
+  }
   try {
-    window.localStorage.setItem(FALLBACK_KEY, JSON.stringify(bounded));
+    window.localStorage.setItem(FALLBACK_KEY, JSON.stringify(rows));
   } catch {
     throw new Error("This device could not save the message for retry.");
   }
@@ -128,9 +164,21 @@ export async function savePendingChatDelivery(
 
 export async function listPendingChatDeliveries(uid: string, matchId: string): Promise<PendingChatDelivery[]> {
   if (typeof window === "undefined" || !uid || !matchId) return [];
+  return listDeliveries(uid, matchId);
+}
+
+/** Read the entire account queue so closed conversations can also recover. */
+export async function listAccountPendingChatDeliveries(uid: string): Promise<PendingChatDelivery[]> {
+  return listDeliveries(uid);
+}
+
+async function listDeliveries(uid: string, matchId?: string): Promise<PendingChatDelivery[]> {
+  if (typeof window === "undefined" || !uid) return [];
   const merged = new Map<string, PendingChatDelivery>();
   try {
-    const rows = await runTransaction<unknown[]>("readonly", (store) => store.index("by_user_match").getAll([uid, matchId]));
+    const rows = await runTransaction<unknown[]>("readonly", (store) => matchId
+      ? store.index("by_user_match").getAll([uid, matchId])
+      : store.index("by_user").getAll(uid));
     for (const value of rows) {
       if (validRow(value)) merged.set(keyOf(value.uid, value.messageId), value);
     }
@@ -138,7 +186,7 @@ export async function listPendingChatDeliveries(uid: string, matchId: string): P
     // The local fallback below remains usable when IndexedDB is disabled.
   }
   for (const row of readFallback()) {
-    if (row.uid === uid && row.matchId === matchId && !merged.has(keyOf(uid, row.messageId))) {
+    if (row.uid === uid && (!matchId || row.matchId === matchId) && !merged.has(keyOf(uid, row.messageId))) {
       merged.set(keyOf(uid, row.messageId), row);
     }
   }
@@ -147,16 +195,26 @@ export async function listPendingChatDeliveries(uid: string, matchId: string): P
 
 export async function removePendingChatDelivery(uid: string, messageId: string): Promise<void> {
   if (typeof window === "undefined" || !uid || !messageId) return;
+  const fallback = readFallback();
   try {
     await runTransaction("readwrite", (store) => store.delete(keyOf(uid, messageId)));
   } catch {
-    // Continue with the fallback store; retries are idempotent if this fails.
+    // A message stored in IndexedDB may still exist. Do not report a successful
+    // removal unless this message was actually stored in the fallback.
+    if (!fallback.some((row) => row.uid === uid && row.messageId === messageId)) {
+      throw new Error("Could not remove the pending message from this device.");
+    }
   }
-  writeFallback(readFallback().filter((row) => row.uid !== uid || row.messageId !== messageId));
+  const current = readFallback();
+  const remaining = current.filter((row) => row.uid !== uid || row.messageId !== messageId);
+  if (remaining.length !== current.length) writeFallback(remaining);
 }
 
 export async function clearPendingChatDeliveries(uid: string): Promise<void> {
   if (typeof window === "undefined" || !uid) return;
+  // Persist the cleanup request before opening IndexedDB. A temporary database
+  // failure must not leave a deleted account's messages indefinitely on this device.
+  try { window.localStorage.setItem(PURGE_KEY, JSON.stringify([...new Set([...pendingPurges(), uid])])); } catch { /* storage unavailable */ }
   try {
     const db = await openOutbox();
     await new Promise<void>((resolve, reject) => {

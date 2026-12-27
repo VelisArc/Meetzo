@@ -10,7 +10,7 @@ import { labelKey } from "@/lib/labelKeys";
 import { useAuth } from "@/components/AuthProvider";
 import { useOnboarding } from "@/components/onboarding";
 import { useAppStore } from "@/lib/store";
-import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, applyReferral, getReferralStats } from "@/lib/database";
+import { getProfile, updateProfile, uploadPhoto, submitVerificationPhoto, ensureDailyLikesReset, ensureReferralCode, applyReferral, getReferralStats } from "@/lib/database";
 import { verifyProfilePhoto } from "@/lib/photoVerification";
 import {
   Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette,
@@ -298,9 +298,7 @@ function ProfileContent() {
         setPhotoError(tv(check.reason || "no_face"));
         return;
       }
-      const url = await uploadPhoto(user.uid, file);
-      if (!url) throw new Error("Upload failed");
-      await updateProfile(user.uid, { verifiedPhotoUrl: url, verified: "pending" });
+      const url = await submitVerificationPhoto(file);
       updateStore({ verifiedPhotoUrl: url, verified: "pending" });
     } catch (err) {
       console.error("Verification upload failed:", err);

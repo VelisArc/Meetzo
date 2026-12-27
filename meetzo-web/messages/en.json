@@ -1,4 +1,55 @@
 {
+  "accountSecurity": {
+    "title": "Account security",
+    "description": "Manage authenticator protection and review recent security activity.",
+    "twoFactor": "Two-factor authentication",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "remaining": "{count} recovery codes remaining",
+    "setup": "Set up authenticator",
+    "setupHelp": "Add this key to your authenticator app, then enter its current six-digit code.",
+    "secret": "Authenticator setup key",
+    "openAuthenticator": "Open authenticator app",
+    "code": "Authentication code",
+    "authenticatorCodeHelp": "Enter the current six-digit code from your authenticator app.",
+    "codeHelp": "Enter an authenticator code or, where supported, a recovery code.",
+    "enable": "Enable two-factor authentication",
+    "disable": "Disable two-factor authentication",
+    "regenerate": "Generate new recovery codes",
+    "regenerateHelp": "Generating new codes invalidates all previous recovery codes.",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "recoveryTitle": "Save your recovery codes",
+    "recoveryHelp": "These codes are shown once. Store them somewhere safe before closing.",
+    "saved": "I have saved these codes",
+    "copy": "Copy codes",
+    "copied": "Copied",
+    "updated": "Security settings updated.",
+    "failed": "Could not update account security.",
+    "loadFailed": "Could not load account security.",
+    "history": "Security activity",
+    "historyEmpty": "No security activity yet.",
+    "refresh": "Refresh",
+    "previous": "Previous",
+    "next": "Next",
+    "supportTitle": "Request account reactivation",
+    "supportHelp": "The self-service window has ended. Send a request to support before the scheduled deletion date.",
+    "supportSubmit": "Send support request",
+    "supportSent": "Your request was added to the support queue.",
+    "events": {
+      "login": "Sign-in",
+      "two_factor_enabled": "Two-factor authentication enabled",
+      "two_factor_disabled": "Two-factor authentication disabled",
+      "two_factor_login": "Two-factor sign-in",
+      "two_factor_failed": "Failed two-factor verification",
+      "backup_code_used": "Recovery code used",
+      "backup_codes_regenerated": "Recovery codes regenerated",
+      "password_changed": "Password changed",
+      "password_reset": "Password reset",
+      "session_revoked": "Session revoked",
+      "sessions_revoked": "Other sessions revoked"
+    }
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "Both partners opt in. The Couple Space match starts at 10 points. Gain 1 point for each day you both send a message there; lose 10 for each new outside match or accepted friend connection, and 1 for each day either partner chats elsewhere. Only Meetzo activity is counted; we do not infer off-platform behavior. Profile links and countries are shown only when both partners allow sharing.",
@@ -1142,15 +1193,16 @@
     "twoFactorDesc": "This account is protected with an authenticator app.",
     "twoFactorCodeLabel": "Authentication or backup code",
     "twoFactorPlaceholder": "123456 or XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "This account's 7-day deletion grace period ended and all data was permanently deleted.",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "Account scheduled for deletion",
-    "pendingDeletionDesc": "You recently requested account deletion. Profile access is blocked during the 7-day grace period. Activate your account now to cancel the deletion request and restore full access.",
-    "pendingDeletionDays": "{days} day(s) remaining before permanent deletion ({date}).",
+    "pendingDeletionDesc": "Your profile is hidden. You can reactivate within 30 days of requesting deletion. After that, contact support before day 180.",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "Activate Account & Cancel Deletion",
     "reactivationFailed": "Could not reactivate your account. Please try again.",
     "cancelBackToLogin": "Cancel and return to sign in"
   },
   "filters": {
+    "androidSearchUnsupported": "This search includes Android-only filters.",
     "preferences": "Preferences",
     "curate": "Curate",
     "findYourMatch": "Find your match",
@@ -1684,7 +1736,7 @@
       {
         "id": "retention",
         "title": "Data Retention",
-        "content": "Data is kept while the account is active. Deleting your account removes your profile, your photos and chat media from storage, and the rows that describe you: matches, messages, swipes, likes, blocks, reports, compliments, profile visits, sign-in records, in-app events, admin roles, feedback and appeals. The payment ledger survives deletion — accounting, tax and chargeback defence need it — but the row is detached from you: the user id is replaced by a one-way digest of itself and the profile it came from is gone, so nothing in the ledger still points at a name, a mailbox or a person. Server-side logs age out automatically: request metadata after 30 days, sign-in records and in-app events after 180 days, email delivery records after 365 days. Database and photo backups run nightly and are retained for 14 days, so anything deleted is gone from backups within that window."
+        "content": "When you request deletion, your profile is hidden and sessions are revoked. You can sign in and reactivate within 30 days. From day 30 until day 180, only customer support can reactivate your account. At day 180, we permanently delete account data from live systems, subject to limited legal and billing retention. Data is kept while the account is active. Deleting your account removes your profile, your photos and chat media from storage, and the rows that describe you: matches, messages, swipes, likes, blocks, reports, compliments, profile visits, sign-in records, in-app events, admin roles, feedback and appeals. The payment ledger survives deletion — accounting, tax and chargeback defence need it — but the row is detached from you: the user id is replaced by a one-way digest of itself and the profile it came from is gone, so nothing in the ledger still points at a name, a mailbox or a person. Server-side logs age out automatically: request metadata after 30 days, sign-in records and in-app events after 180 days, email delivery records after 365 days. Database and photo backups run nightly and are retained for 14 days, so anything deleted is gone from backups within that window."
       },
       {
         "id": "rights",
@@ -1848,7 +1900,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "When you request deletion, your profile is hidden and sessions are revoked. You can sign in and reactivate within 30 days. From day 30 until day 180, only customer support can reactivate your account. At day 180, we permanently delete account data from live systems, subject to limited legal and billing retention."
       },
       {
         "id": "whatGetsDeleted",
@@ -1863,7 +1915,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion runs the moment you confirm it: the profile, the media files and the rows that describe you are removed in the same request, and the action cannot be undone. Nightly backups of the database and the photo directory are kept on the same server for 14 days, so a deleted account disappears from the last backup within that window. The sign-in record held by the identity provider is separate from our database and is cleared when orphaned accounts are cleaned up on the server."
+        "content": "Deletion is processed after the 180-day period. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -2146,7 +2198,7 @@
     "refund": "Refund Policy",
     "dataDeletion": "Data Deletion Request",
     "deleteTitle": "Delete Account",
-    "deleteWarning": "This submits an account deletion request with a 7-day grace window. Your profile is hidden right away, and signing in within 7 days requires reactivating your account before accessing your profile.",
+    "deleteWarning": "Your profile will be hidden immediately. You can reactivate within 30 days. After that, contact support before day 180, when account data is permanently deleted. Continue?",
     "deleteCancel": "Cancel",
     "deleteContinue": "Continue",
     "deleteEmailStep": "Enter your account email to receive a verification code.",
@@ -2156,7 +2208,7 @@
     "deleteCodeStep": "Enter the 6-digit code we sent to your email.",
     "deleteCodePlaceholder": "••••••",
     "deleteVerifyCode": "Verify Code",
-    "deleteFinal": "All set. Your account will enter the 7-day deletion window and all data will be permanently erased after 7 days unless you activate it again. Continue?",
+    "deleteFinal": "Your profile will be hidden immediately. You can reactivate within 30 days. After that, contact support before day 180, when account data is permanently deleted. Continue?",
     "deleteConfirm": "Request Deletion",
     "deleteInvalidEmail": "Enter a valid email address.",
     "deleteEmailMismatch": "Email does not match your account email.",
@@ -2977,6 +3029,7 @@
     "loadFailed": "Could not load accessibility settings. Try again."
   },
   "webhookConsole": {
+    "rotationOverlap": "Keep the current signature active for one hour. The new signature is sent in X-Meetzo-Next-Signature-V1 during the overlap.",
     "eyebrow": "INTEGRATIONS",
     "title": "Webhooks",
     "intro": "Manage your Meetzo event subscriptions and delivery history.",
@@ -5640,6 +5693,9 @@
         "login": "Sign-in",
         "logout": "Sign-out",
         "profile_updated": "Profile updated",
+        "swipe": "Profile swipe",
+        "purchase": "Purchase",
+        "account_deletion": "Account deletion",
         "password_changed": "Password changed",
         "email_verified": "Email verified",
         "photo_added": "Photo added",

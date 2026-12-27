@@ -13,6 +13,8 @@ export function accountMediaPrefixes(uid: string): string[] {
     `chat/${uid}/`,
     `private-albums/${uid}/`,
     `voice-intros/${uid}/`,
+    `time-capsules/${uid}/`,
+    `verification-selfies/${uid}/`,
   ];
 }
 
@@ -74,7 +76,18 @@ export async function deleteAccountMedia(uid: string): Promise<number> {
     WHERE photo_url GLOB 'couple-memories/*' AND (created_by_uid = ?
       OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?))
   `).bind(uid, uid).all<{ photo_url: string }>();
-  const keys = (photos.results ?? []).map((row) => row.photo_url);
+  // Deleting either participant also removes their shared capsule row. Its
+  // media is stored under the sender's namespace, which may belong to the
+  // other participant.
+  const capsules = await getDB().prepare(`
+    SELECT id, sender_uid, media_key FROM time_capsules
+    WHERE media_key IS NOT NULL AND (sender_uid = ? OR recipient_uid = ?)
+  `).bind(uid, uid).all<{ id: string; sender_uid: string; media_key: string }>();
+  const keys = [...new Set([
+    ...(photos.results ?? []).map((row) => row.photo_url),
+    ...(capsules.results ?? []).filter((row) =>
+      row.media_key.startsWith(`time-capsules/${row.sender_uid}/${row.id}/`)).map((row) => row.media_key),
+  ])];
   for (let start = 0; start < keys.length; start += DELETE_BATCH_SIZE) {
     await bucket.delete(keys.slice(start, start + DELETE_BATCH_SIZE));
   }

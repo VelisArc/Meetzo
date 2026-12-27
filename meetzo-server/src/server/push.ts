@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
-import { config } from "../config.js";
 import { getDB, json, err, checkRateLimit, type AppVariables } from "./env.js";
+import { enqueuePushNotification } from "./pushDispatch.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -9,8 +9,7 @@ type AppContext = Context<{ Variables: AppVariables }>;
  *
  * The Next.js `/api/push` route is unreachable now that the web app is a
  * static Cloudflare Pages export, so this is the production endpoint. It
- * verifies that the caller is in the match before forwarding to the internal
- * sender (which resolves the recipient's stored subscription and VAPID keys).
+ * verifies that the caller is in the match before queuing delivery.
  */
 export async function handlePush(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin") || null;
@@ -57,36 +56,14 @@ export async function handlePush(c: AppContext): Promise<Response> {
     return err("Not your match", 403, origin);
   }
 
-  // The display name shown in the notification is the sender's, resolved
-  // server-side so a client cannot impersonate another user in the payload.
-  const sender = await getDB()
-    .prepare("SELECT full_name FROM profiles WHERE uid = ?")
-    .bind(user.uid)
-    .first<{ full_name: string | null }>();
-  const name = (sender?.full_name || "").slice(0, 80);
-
-  if (!config.internalSecret) {
-    return json({ ok: true, skipped: "push_not_configured" }, 200, origin);
-  }
-
+  // Match creation already creates a server-owned notification and push job.
+  if (kind === "match") return json({ ok: true, skipped: "server_managed" }, 200, origin);
   try {
-    const res = await fetch(`${config.internalApiUrl}/api/internal/push-send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
-      body: JSON.stringify({
-        toUid,
-        kind,
-        matchId,
-        fromUid: user.uid,
-        name: typeof body.name === "string" ? body.name : "",
-      }),
-      signal: AbortSignal.timeout(8_000),
-    });
-    const data = await res.json().catch(() => null);
-    return json(data ?? { ok: true }, 200, origin);
+    await enqueuePushNotification({ toUid, kind, matchId, fromUid: user.uid });
+    return json({ ok: true, queued: true }, 202, origin);
   } catch (e) {
-    console.warn("Push forward failed:", e instanceof Error ? e.message : e);
-    return json({ ok: true, skipped: "push_unavailable" }, 200, origin);
+    console.warn("Push enqueue failed:", e instanceof Error ? e.name : "unknown");
+    return err("Push delivery could not be queued", 503, origin);
   }
 }
 

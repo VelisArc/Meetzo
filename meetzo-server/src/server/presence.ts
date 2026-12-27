@@ -8,6 +8,8 @@
 import { Context } from "hono";
 import { getDB, err } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { notifyPresencePolicyChanged } from "./chat.js";
+import { realtimeVisibility, resolveRealtimeMatchAccess, visibleRealtimePartners } from "./realtimeAccess.js";
 import crypto from "node:crypto";
 
 // ============================================================================
@@ -244,6 +246,19 @@ export async function getPresence(uid: string): Promise<UserPresence | null> {
   
   presenceStore.set(uid, presence);
   return presence;
+}
+
+/** Return only fields intended for a matched viewer. */
+async function publicPresence(presence: UserPresence): Promise<Partial<UserPresence>> {
+  const policy = await realtimeVisibility(presence.uid);
+  return {
+    uid: presence.uid, status: policy.online ? presence.status : "offline",
+    showOnline: policy.online && presence.showOnline,
+    lastActive: policy.lastSeen ? presence.lastActive : "",
+    updatedAt: policy.lastSeen ? presence.updatedAt : "",
+    isTyping: policy.typing && presence.isTyping,
+    ...(policy.online && presence.customStatus ? { customStatus: presence.customStatus } : {}),
+  };
 }
 
 /**
@@ -673,10 +688,18 @@ export async function updatePresenceConfig(uid: string, updates: Partial<Presenc
     if (presence) {
       presence.status = "invisible";
       presence.showOnline = false;
-      await db.prepare("UPDATE user_presence SET status = 'invisible', show_online = 0 WHERE uid = ?").bind(uid).run();
     }
+    await db.prepare("UPDATE user_presence SET status = 'invisible', show_online = 0 WHERE uid = ?").bind(uid).run();
+  } else if (current.invisibleMode) {
+    const presence = presenceStore.get(uid);
+    if (presence) {
+      presence.status = "offline";
+      presence.showOnline = true;
+    }
+    await db.prepare("UPDATE user_presence SET status = 'offline', show_online = 1 WHERE uid = ?").bind(uid).run();
   }
   
+  await notifyPresencePolicyChanged(uid);
   return updated;
 }
 
@@ -757,19 +780,14 @@ export function registerPresenceRoutes(app: {
     const body = await c.req.json();
     const uids: string[] = body.uids || [];
     
-    if (uids.length > 100) return err("Maximum 100 users per request", 400);
+    if (!Array.isArray(uids) || uids.length > 100 || uids.some((uid) => typeof uid !== "string")) return err("Maximum 100 valid users per request", 400);
+    const partners = await visibleRealtimePartners(auth.uid);
     
-    const presences = await getBulkPresence(uids);
-    const result: Record<string, UserPresence> = {};
+    const presences = await getBulkPresence(uids.filter((uid) => uid === auth.uid || partners.has(uid)));
+    const result: Record<string, Partial<UserPresence>> = {};
     
     for (const [uid, presence] of presences.entries()) {
-      // Respect privacy settings
-      const config = await getPresenceConfig(uid);
-      if (config.invisibleMode || !config.showOnlineStatus) {
-        result[uid] = { ...presence, status: "offline", showOnline: false };
-      } else {
-        result[uid] = presence;
-      }
+      result[uid] = uid === auth.uid ? presence : await publicPresence(presence);
     }
     
     return c.json({ presences: result });
@@ -790,6 +808,8 @@ export function registerPresenceRoutes(app: {
     const match = await db.prepare("SELECT 1 FROM matches WHERE id = ? AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)").bind(matchId, auth.uid).first();
     if (!match) return err("Not a participant in this match", 403);
     
+    if (!(await resolveRealtimeMatchAccess(matchId, auth.uid))) return err("Not a participant in this match", 403);
+    if (!(await realtimeVisibility(auth.uid)).typing) return c.json({ ok: true });
     const profile = await db.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(auth.uid).first<{ full_name: string }>();
     await startTyping(matchId, auth.uid, profile?.full_name || "Someone");
     
@@ -820,7 +840,9 @@ export function registerPresenceRoutes(app: {
     const match = await db.prepare("SELECT 1 FROM matches WHERE id = ? AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(users) THEN users ELSE '[]' END) WHERE value = ?)").bind(matchId, auth.uid).first();
     if (!match) return err("Not a participant in this match", 403);
     
-    const indicators = getTypingIndicators(matchId).filter(t => t.userId !== auth.uid);
+    if (!(await resolveRealtimeMatchAccess(matchId, auth.uid))) return err("Not a participant in this match", 403);
+    const indicators: TypingIndicator[] = [];
+    for (const t of getTypingIndicators(matchId)) if (t.userId !== auth.uid && (await realtimeVisibility(t.userId)).typing) indicators.push(t);
     return c.json({ typing: indicators });
   });
   
@@ -834,6 +856,7 @@ export function registerPresenceRoutes(app: {
     
     if (!targetUid) return err("targetUid required", 400);
     if (targetUid === auth.uid) return err("Cannot subscribe to yourself", 400);
+    if (!(await visibleRealtimePartners(auth.uid)).has(targetUid)) return err("Presence unavailable", 404);
     
     await subscribeToPresence(auth.uid, targetUid, { notifyOnOnline, notifyOnOffline, notifyOnTyping });
     return c.json({ ok: true });
@@ -951,21 +974,12 @@ export function registerPresenceRoutes(app: {
     if (!auth) return err("Unauthorized", 401);
     
     const targetUid = c.req.param("uid");
+    if (targetUid !== auth.uid && !(await visibleRealtimePartners(auth.uid)).has(targetUid)) return err("User not found", 404);
     const presence = await getPresence(targetUid);
     
     if (!presence) return err("User not found", 404);
     
-    // Check privacy
-    const config = await getPresenceConfig(targetUid);
-    if (config.invisibleMode || !config.showOnlineStatus) {
-      return c.json({ presence: { ...presence, status: "offline", showOnline: false } });
-    }
-    
-    if (!config.showLastSeen) {
-      return c.json({ presence: { ...presence, lastActive: presence.updatedAt } });
-    }
-    
-    return c.json({ presence });
+    return c.json({ presence: targetUid === auth.uid ? presence : await publicPresence(presence) });
   });
 }
 

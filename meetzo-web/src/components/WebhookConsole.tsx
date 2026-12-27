@@ -63,6 +63,7 @@ export default function WebhookConsole() {
   const [editPolicy, setEditPolicy] = useState<RetryPolicy>(DEFAULT_RETRY_POLICY);
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
   const [confirmRotateId, setConfirmRotateId] = useState("");
+  const [rotationOverlap, setRotationOverlap] = useState(false);
   const [newSecret, setNewSecret] = useState("");
   const [copied, setCopied] = useState(false);
   const [deliveryFilter, setDeliveryFilter] = useState("");
@@ -217,7 +218,7 @@ export default function WebhookConsole() {
     if (busy) return;
     setBusy("rotate:" + subscription.id); setActionError(""); setNotice("");
     try {
-      const response = await apiFetch(`/api/integrations/webhooks/${encodeURIComponent(subscription.id)}/rotate-secret`, { method: "POST", body: "{}" });
+      const response = await apiFetch(`/api/integrations/webhooks/${encodeURIComponent(subscription.id)}/rotate-secret`, { method: "POST", body: JSON.stringify({ graceSeconds: rotationOverlap ? 3600 : 0 }) });
       const data = await response.json().catch(() => ({})) as { error?: string; secret?: string };
       if (!response.ok || !data.secret) throw new Error(data.error || tn("actionFailed"));
       setNewSecret(data.secret); setNotice(tc("done")); setConfirmRotateId("");
@@ -319,8 +320,8 @@ export default function WebhookConsole() {
             <button type="button" disabled={Boolean(busy) || !isActive(subscription)} onClick={() => void testSubscription(subscription)} className="min-h-10 rounded-xl bg-primary px-3 text-xs font-bold text-white disabled:opacity-50">{busy === "test:" + subscription.id ? <Loader2 size={15} className="inline animate-spin" /> : null}{t("testDelivery")}</button>
             <button type="button" disabled={Boolean(busy)} onClick={() => void setSubscriptionActive(subscription)} className="min-h-10 rounded-xl border border-gray-200 px-3 text-xs font-semibold text-gray-700 disabled:opacity-50">{isActive(subscription) ? t("disable") : t("enable")}</button>
             <button type="button" disabled={Boolean(busy)} onClick={() => { setEditingId(subscription.id); setEditUrl(subscription.url); setEditEvents(subscription.events); setEditPolicy(subscription.retryPolicy || DEFAULT_RETRY_POLICY); }} className="min-h-10 rounded-xl border border-gray-200 px-3 text-xs font-semibold text-gray-700 disabled:opacity-50">{tc("edit")}</button>
-            <button type="button" disabled={Boolean(busy)} onClick={() => { setNewSecret(""); setConfirmRotateId(confirmRotateId === subscription.id ? "" : subscription.id); }} className="min-h-10 rounded-xl border border-gray-200 px-3 text-xs font-semibold text-gray-700 disabled:opacity-50">{t("rotateSecret")}</button>
-            {confirmRotateId === subscription.id && <span className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs text-amber-900"><span>{t("confirmRotate")}</span><button type="button" disabled={Boolean(busy)} onClick={() => void rotateSecret(subscription)} className="font-bold underline">{tc("confirm")}</button><button type="button" onClick={() => setConfirmRotateId("")}>{tc("cancel")}</button></span>}
+            <button type="button" disabled={Boolean(busy)} onClick={() => { setNewSecret(""); setRotationOverlap(false); setConfirmRotateId(confirmRotateId === subscription.id ? "" : subscription.id); }} className="min-h-10 rounded-xl border border-gray-200 px-3 text-xs font-semibold text-gray-700 disabled:opacity-50">{t("rotateSecret")}</button>
+            {confirmRotateId === subscription.id && <div className="space-y-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">{!rotationOverlap && <p>{t("confirmRotate")}</p>}<label className="flex items-start gap-2"><input type="checkbox" checked={rotationOverlap} onChange={(event) => setRotationOverlap(event.target.checked)} /><span>{t("rotationOverlap")}</span></label><div className="flex gap-3"><button type="button" disabled={Boolean(busy)} onClick={() => void rotateSecret(subscription)} className="font-bold underline">{tc("confirm")}</button><button type="button" onClick={() => setConfirmRotateId("")}>{tc("cancel")}</button></div></div>}
             {confirmDeleteId === subscription.id ? <span className="flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 px-3 py-1.5 text-xs text-rose-900"><span>{t("confirmDelete")}</span><button type="button" disabled={Boolean(busy)} onClick={() => void deleteSubscription(subscription)} className="font-bold underline">{busy === "delete:" + subscription.id ? tc("processing") : tc("confirm")}</button><button type="button" onClick={() => setConfirmDeleteId("")}>{tc("cancel")}</button></span> : <button type="button" disabled={Boolean(busy)} onClick={() => setConfirmDeleteId(subscription.id)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 disabled:opacity-50"><Trash2 size={14} />{tc("delete")}</button>}
           </div>
         </>}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { VerificationPhoto } from "@/components/VerificationPhoto";
 import { Ban, Check, CheckCircle2, Clock, Coins, ShieldAlert, Sparkles, Trash2, X } from "lucide-react";
 import {
   adjustAdminCurrencyBalance,
@@ -214,7 +215,7 @@ export function UserDrawer({
                       }
                     }}
                     confirmTitle="Cancel scheduled deletion?"
-                    confirmDescription="Clears the 7-day deletion countdown and lets this member sign back in."
+                    confirmDescription="Cancels the deletion request and restores account access."
                     confirmDetails={[{ label: "Member", value: profile.fullName || profile.email || profile.uid }]}
                     confirmLabel="Yes, cancel deletion"
                   >
@@ -229,8 +230,8 @@ export function UserDrawer({
                       if (!uid) return;
                       setBusy(true);
                       try {
-                        await deleteAdminUser(uid, "schedule_7d", "admin_scheduled_deletion");
-                        toast("Scheduled 7-day deletion", "ok");
+                        await deleteAdminUser(uid, "schedule_180d", "admin_scheduled_deletion");
+                        toast("Scheduled 180-day deletion", "ok");
                         await load(uid);
                         onChanged?.();
                       } catch (err) {
@@ -239,8 +240,8 @@ export function UserDrawer({
                         setBusy(false);
                       }
                     }}
-                    confirmTitle="Schedule 7-day deletion?"
-                    confirmDescription="Hides the profile right away, revokes active sessions, and erases everything after 7 days unless reactivated."
+                    confirmTitle="Schedule 180-day deletion?"
+                    confirmDescription="Hides the profile right away, revokes active sessions, and erases everything after 180 days unless reactivated."
                     confirmDetails={[{ label: "Member", value: profile.fullName || profile.email || profile.uid }]}
                     confirmLabel="Schedule 7d deletion"
                   >
@@ -296,7 +297,7 @@ export function UserDrawer({
               ))}
               {profile.verifiedPhotoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={profile.verifiedPhotoUrl} alt="Verification selfie" className="h-16 w-16 shrink-0 rounded-full border-2 border-sky-500/40 bg-surface-muted object-cover" />
+                <VerificationPhoto src={profile.verifiedPhotoUrl} className="h-16 w-16 shrink-0 rounded-full border-2 border-sky-500/40 bg-surface-muted object-cover" />
               )}
             </div>
           ) : null}
@@ -372,24 +373,27 @@ export function UserDrawer({
 
           {eco360 && (
             <Panel title="Ecosystem 360° telemetry" icon={ShieldAlert} bodyClassName="space-y-3 p-3.5">
+              {!!eco360.unavailableSections?.length && (
+                <p role="status" className="text-xs text-amber-700">Unavailable sections: {eco360.unavailableSections.join(", ")}</p>
+              )}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="rounded-lg border border-slate-200/70 bg-surface-muted/50 p-2.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-muted">Trust score</p>
                   <p className="mt-1 text-[15px] font-semibold tabular-nums text-primary">
-                    {eco360.trust ? String(eco360.trust.overall_score ?? eco360.trust.score ?? "—") : "Unscored"}
+                    {eco360.restrictedSections?.includes("trust") ? "Restricted" : eco360.trust ? String(eco360.trust.overall_score ?? eco360.trust.score ?? "—") : "Unscored"}
                   </p>
                   <p className="text-[11px] text-primary-muted">
-                    {eco360.trust ? `${String(eco360.trust.tier || "standard")} · ${String(eco360.trust.risk_level || "low")}` : "No signal record"}
+                    {eco360.restrictedSections?.includes("trust") ? "Role restricted" : eco360.trust ? `${String(eco360.trust.tier || "standard")} · ${String(eco360.trust.risk_level || "Risk unclassified")}` : "No signal record"}
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200/70 bg-surface-muted/50 p-2.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-muted">Virtual wallet</p>
                   <p className="mt-1 text-[15px] font-semibold tabular-nums text-primary">
-                    {eco360.balances.length > 0
+                    {eco360.restrictedSections?.includes("balances") ? "Restricted" : eco360.balances.length > 0
                       ? eco360.balances.map((b) => `${String(b.symbol || "")}${Number(b.balance || 0).toLocaleString()}`).join(" · ")
                       : "0"}
                   </p>
-                  <p className="text-[11px] text-primary-muted">{eco360.balances.length} currency ledger(s)</p>
+                  <p className="text-[11px] text-primary-muted">{eco360.restrictedSections?.includes("balances") ? "Role restricted" : `${eco360.balances.length} currency ledger(s)`}</p>
                 </div>
                 <div className="rounded-lg border border-slate-200/70 bg-surface-muted/50 p-2.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-muted">Break / Spotlight</p>
@@ -406,10 +410,22 @@ export function UserDrawer({
                     {eco360.creator ? (eco360.creator.is_verified ? "Verified Creator" : "Creator") : "Standard Member"}
                   </p>
                   <p className="text-[11px] text-primary-muted">
-                    {eco360.incidents.length} safety · {eco360.dsars.length} DSAR(s)
+                    {eco360.restrictedSections?.includes("incidents") ? "Safety restricted" : `${eco360.incidents.length} safety`} · {eco360.restrictedSections?.includes("dsars") ? "DSARs restricted" : `${eco360.dsars.length} DSAR(s)`}
                   </p>
                 </div>
               </div>
+
+              {eco360.consent && (
+                <div className="border-t border-border pt-2.5 text-xs text-primary-muted">
+                  <p className="font-semibold text-primary">Privacy preferences</p>
+                  <p>Marketing email: {eco360.consent.marketing_emails ? "Enabled" : "Disabled"} · Location tracking: {eco360.consent.location_tracking ? "Enabled" : "Disabled"} · AI profiling: {eco360.consent.ai_profiling ? "Enabled" : "Disabled"}</p>
+                </div>
+              )}
+              {eco360.dsars.length > 0 && (
+                <ul className="space-y-1 text-xs text-primary-muted" aria-label="Recent privacy requests">
+                  {eco360.dsars.map((request) => <li key={String(request.id)}>{String(request.request_type)} · {String(request.status)} · Due {String(request.sla_deadline)}</li>)}
+                </ul>
+              )}
 
               {eco360.balances.length > 0 && can("economy.manage") && uid && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2.5">

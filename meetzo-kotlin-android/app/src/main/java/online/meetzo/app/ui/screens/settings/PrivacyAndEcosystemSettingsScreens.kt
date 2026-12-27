@@ -41,6 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -60,6 +65,9 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
     val authSessions by vm.authSessions.observeAsState()
     val securityEvents by vm.securityEvents.observeAsState(emptyList())
     val securityEventsError by vm.securityEventsError.observeAsState()
+    val securityEventsLoading by vm.securityEventsLoading.observeAsState(false)
+    val securityEventsHasMore by vm.securityEventsHasMore.observeAsState(false)
+    val securityEventsTotal by vm.securityEventsTotal.observeAsState(0)
     val devices by vm.pushDevices.observeAsState(emptyList())
     val saving by vm.isSaving.observeAsState(false)
     val loading by vm.isLoading.observeAsState(false)
@@ -202,13 +210,14 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
             }
 
             item {
-                SettingsCard("Account Security Activity (${securityEvents.size})", Icons.Filled.Security) {
+                SettingsCard("Account Security Activity (${securityEvents.size}/${securityEventsTotal})", Icons.Filled.Security) {
                     if (securityEventsError != null) {
                         Text(securityEventsError.orEmpty(), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                    } else if (securityEvents.isEmpty()) {
+                    }
+                    if (securityEvents.isEmpty() && !securityEventsLoading && securityEventsError == null) {
                         Text("No recent account security events are available.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        securityEvents.take(10).forEach { event ->
+                        securityEvents.forEach { event ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                                 Text(
                                     event.type.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() },
@@ -222,6 +231,16 @@ fun PrivacyControlCenterScreen(onBack: () -> Unit) {
                                 Text(event.at?.take(19)?.replace('T', ' ') ?: "Unknown time", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
+                    }
+                    if (securityEventsLoading) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        if (securityEventsHasMore) {
+                            OutlinedButton(onClick = { vm.loadSecurityEvents(append = true) }) {
+                                Text(I18nManager.t("accountActivity.loadMore"))
+                            }
+                        }
+                        TextButton(onClick = { vm.loadSecurityEvents() }) { Text(I18nManager.t("common.refresh")) }
                     }
                 }
             }
@@ -490,10 +509,35 @@ fun DataExportScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var exports by remember { mutableStateOf<List<DataExportItemDto>>(emptyList()) }
-    var exportedText by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var format by remember { mutableStateOf("json") }
+    var pendingId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPrivacy by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var privacyRequests by remember { mutableStateOf<List<PrivacyRequestDto>>(emptyList()) }
+    var withdrawId by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { vm.getDataExportManifest().onSuccess { exports = it } }
+    fun saveTo(destination: Uri?) {
+        val id = pendingId
+        pendingId = null
+        if (destination == null || id == null) return
+        scope.launch {
+            busy = true
+            val result = if (pendingPrivacy) vm.savePrivacyExport(id, context.contentResolver, destination)
+                else vm.saveDataExport(id, context.contentResolver, destination)
+            result
+                .onSuccess { notice = "Export saved." }
+                .onFailure { notice = it.message ?: "Could not save export." }
+            busy = false
+        }
+    }
+    val saveJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { saveTo(it) }
+    val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { saveTo(it) }
+
+    LaunchedEffect(Unit) {
+        vm.getDataExportManifest().onSuccess { exports = it }
+        vm.getPrivacyRequests().onSuccess { privacyRequests = it }
+    }
 
     Scaffold(
         topBar = {
@@ -507,35 +551,34 @@ fun DataExportScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("json", "csv").forEach { option ->
+                    FilterChip(
+                        selected = format == option,
+                        onClick = { format = option },
+                        label = { Text(option.uppercase()) },
+                        enabled = !busy
+                    )
+                }
+            }
             Button(
                 onClick = {
                     scope.launch {
                         busy = true
-                        vm.requestDataExport("json").onSuccess {
+                        notice = null
+                        vm.requestDataExport(format).onSuccess {
                             vm.getDataExportManifest().onSuccess { exports = it }
-                        }
-                        vm.exportAccountJson().onSuccess { exportedText = it.toString() }
+                            notice = "Export ready to save from history."
+                        }.onFailure { notice = it.message ?: "Could not request export." }
                         busy = false
                     }
                 },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (busy) "Preparing export..." else "Export My Account Data (JSON)")
+                Text(if (busy) "Preparing export..." else "Request account export")
             }
-
-            exportedText?.let { json ->
-                OutlinedButton(
-                    onClick = {
-                        val share = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, json.take(50_000))
-                        }
-                        context.startActivity(Intent.createChooser(share, "Share Exported Data"))
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Share / Save Exported JSON") }
-            }
+            notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
             Text("Export History", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (exports.isEmpty()) Text("No exports requested yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -546,17 +589,85 @@ fun DataExportScreen(onBack: () -> Unit) {
                             Text("${ex.format.uppercase()} Export", fontWeight = FontWeight.SemiBold)
                             Text("${ex.status} · ${ex.createdAt}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = {
-                            scope.launch {
-                                vm.downloadDataExport(ex.id).onSuccess { raw ->
-                                    exportedText = raw
+                        TextButton(enabled = !busy && ex.status == "completed", onClick = {
+                            pendingId = ex.id
+                            pendingPrivacy = false
+                            val filename = "meetzo-data-${ex.id}.${ex.format.lowercase()}"
+                            if (ex.format.lowercase() == "csv") saveCsv.launch(filename) else saveJson.launch(filename)
+                        }) { Text("Save") }
+                    }
+                }
+            }
+            Text(I18nManager.t("privacyRequests.title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("access", "portability").forEach { type ->
+                    OutlinedButton(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            vm.requestPrivacyExport(type, format)
+                                .onSuccess {
+                                    vm.getPrivacyRequests().onSuccess { privacyRequests = it }
+                                    notice = I18nManager.t("privacyRequests.submitted")
+                                }.onFailure { notice = it.message ?: "Could not submit request." }
+                            busy = false
+                        }
+                    }) { Text(I18nManager.t("privacyRequests.$type")) }
+                }
+            }
+            TextButton(enabled = !busy, onClick = {
+                scope.launch {
+                    busy = true
+                    vm.getPrivacyRequests().onSuccess { privacyRequests = it }
+                        .onFailure { notice = it.message ?: "Could not refresh requests." }
+                    busy = false
+                }
+            }) { Text(I18nManager.t("privacyRequests.refresh")) }
+            privacyRequests.filter { it.requestType in listOf("access", "portability") }.forEach { request ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(request.requestType, fontWeight = FontWeight.SemiBold)
+                            Text(request.status, fontSize = 12.sp)
+                        }
+                        Column {
+                            if (request.downloadReady == 1) {
+                                TextButton(enabled = !busy, onClick = {
+                                    pendingId = request.id
+                                    pendingPrivacy = true
+                                    val filename = "meetzo-privacy-${request.id}.${request.format}"
+                                    if (request.format == "csv") saveCsv.launch(filename) else saveJson.launch(filename)
+                                }) { Text(I18nManager.t("privacyRequests.save")) }
+                            }
+                            if (request.status !in listOf("completed", "rejected", "withdrawn")) {
+                                TextButton(enabled = !busy, onClick = { withdrawId = request.id }) {
+                                    Text(I18nManager.t("privacyRequests.withdraw"))
                                 }
                             }
-                        }) { Text("Download") }
+                        }
                     }
                 }
             }
         }
+    }
+    withdrawId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { withdrawId = null },
+            title = { Text(I18nManager.t("privacyRequests.withdraw")) },
+            text = { Text(I18nManager.t("privacyRequests.confirm")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    withdrawId = null
+                    scope.launch {
+                        busy = true
+                        vm.withdrawPrivacyRequest(id).onSuccess {
+                            vm.getPrivacyRequests().onSuccess { privacyRequests = it }
+                        }.onFailure { notice = it.message ?: "Could not withdraw request." }
+                        busy = false
+                    }
+                }) { Text(I18nManager.t("privacyRequests.withdraw")) }
+            },
+            dismissButton = { TextButton(onClick = { withdrawId = null }) { Text(I18nManager.t("common.cancel", "Cancel")) } }
+        )
     }
 }
 
@@ -566,33 +677,85 @@ fun ActivityLogScreen(onBack: () -> Unit) {
     val vm: SettingsViewModel = hiltViewModel()
     var logs by remember { mutableStateOf<List<ActivityLogEntryDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var offset by remember { mutableIntStateOf(0) }
+    var hasMore by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
+    var action by remember { mutableStateOf<String?>(null) }
+    var cursor by remember { mutableStateOf<String?>(null) }
+    var stats by remember { mutableStateOf<ActivityStatsDto?>(null) }
+    fun activityText(key: String, fallback: String) = I18nManager.t("accountActivity.$key", fallback)
+    fun actionText(key: String) = activityText(key, key.replace('_', ' ').replaceFirstChar { it.uppercase() })
 
     LaunchedEffect(Unit) {
-        vm.getActivityLog().onSuccess { logs = it.activities }
+        vm.getActivityStats().onSuccess { stats = it }
+    }
+
+    LaunchedEffect(offset, retry, action) {
+        loading = true
+        loadError = null
+        vm.getActivityLog(limit = 50, offset = offset, action = action, cursor = cursor)
+            .onSuccess {
+                logs = if (offset == 0) it.activities else (logs + it.activities).distinctBy { entry -> entry.id }
+                hasMore = it.hasMore
+                cursor = it.nextCursor
+            }
+            .onFailure { loadError = it.message ?: "Could not load activity" }
         loading = false
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Activity Log") },
+                title = { Text(activityText("title", "Activity log")) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
             )
         }
     ) { padding ->
-        if (loading) {
+        if (loading && logs.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (logs.isEmpty()) item { Text("No activity events recorded yet.") }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        stats?.let { Text("${activityText("period", "30 days")} · ${it.total}", fontWeight = FontWeight.SemiBold) }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            fun selectAction(value: String?) {
+                                if (action != value) {
+                                    logs = emptyList()
+                                    hasMore = false
+                                    cursor = null
+                                    offset = 0
+                                    action = value
+                                }
+                            }
+                            FilterChip(selected = action == null, onClick = { selectAction(null) }, label = { Text(activityText("all", "All")) })
+                            stats?.actionCounts?.entries?.sortedByDescending { it.value }?.forEach { (key, count) ->
+                                FilterChip(selected = action == key, onClick = { selectAction(key) },
+                                    label = { Text("${actionText(key)} · $count") })
+                            }
+                        }
+                    }
+                }
+                if (logs.isEmpty() && loadError == null) item { Text(activityText("empty", "No activity recorded yet.")) }
                 items(logs) { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
-                            Text(item.action, fontWeight = FontWeight.SemiBold)
+                            Text(actionText(item.action), fontWeight = FontWeight.SemiBold)
                             item.detail?.let { Text(it, fontSize = 13.sp) }
                             Text("${item.platform ?: ""} · ${item.timestamp}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
+                if (loadError != null) item {
+                    Column {
+                        Text(activityText("loadFailed", "Could not load activity"), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { retry++ }) { Text(activityText("retry", "Try again")) }
+                    }
+                }
+                if (hasMore && loadError == null) item {
+                    if (loading) CircularProgressIndicator(Modifier.padding(12.dp))
+                    else TextButton(onClick = { offset += 50 }) { Text(activityText("loadMore", "Load more")) }
                 }
             }
         }
@@ -745,7 +908,7 @@ fun AccessibilityScreen(onBack: () -> Unit) {
             online.meetzo.app.ui.theme.ThemeState.updateAccessibility(
                 highContrast = it.highContrast,
                 reducedMotion = it.reducedMotion,
-                textScale = if (it.largeText) 1.2f else 1.0f
+                textScale = it.fontScale
             )
         }
         vm.getAccessibilityPresets().onSuccess { presets = it }
@@ -773,7 +936,7 @@ fun AccessibilityScreen(onBack: () -> Unit) {
                                 online.meetzo.app.ui.theme.ThemeState.updateAccessibility(
                                     highContrast = it.highContrast,
                                     reducedMotion = it.reducedMotion,
-                                    textScale = if (it.largeText) 1.2f else 1.0f
+                                    textScale = it.fontScale
                                 )
                                 msg = "Applied ${preset.name}"
                             }.onFailure { err ->
@@ -789,7 +952,12 @@ fun AccessibilityScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AccessibilitySwitch("High Contrast", prefs.highContrast) { prefs = prefs.copy(highContrast = it) }
                     AccessibilitySwitch("Reduced Motion", prefs.reducedMotion) { prefs = prefs.copy(reducedMotion = it) }
-                    AccessibilitySwitch("Large Text", prefs.largeText) { prefs = prefs.copy(largeText = it) }
+                    Text("Text size: ${(prefs.fontScale * 100).toInt()}%")
+                    Slider(
+                        value = prefs.fontScale,
+                        onValueChange = { prefs = prefs.copy(fontScale = it) },
+                        valueRange = 0.75f..2.5f
+                    )
                     AccessibilitySwitch("Screen Reader Hints", prefs.screenReaderHints) { prefs = prefs.copy(screenReaderHints = it) }
                     AccessibilitySwitch("Always Show Captions", prefs.captionsAlways) { prefs = prefs.copy(captionsAlways = it) }
                     Button(onClick = {
@@ -798,17 +966,20 @@ fun AccessibilityScreen(onBack: () -> Unit) {
                                         AccessibilityPrefsUpdateRequest(
                                             highContrast = prefs.highContrast,
                                             reducedMotion = prefs.reducedMotion,
-                                            largeText = prefs.largeText,
+                                            fontScale = prefs.fontScale,
                                             screenReaderHints = prefs.screenReaderHints,
                                             captionsAlways = prefs.captionsAlways
                                         )
-                                    ).onSuccess {
+                                    ).onSuccess { saved ->
+                                        prefs = saved
                                         online.meetzo.app.ui.theme.ThemeState.updateAccessibility(
-                                            highContrast = prefs.highContrast,
-                                            reducedMotion = prefs.reducedMotion,
-                                            textScale = if (prefs.largeText) 1.2f else 1.0f
+                                            highContrast = saved.highContrast,
+                                            reducedMotion = saved.reducedMotion,
+                                            textScale = saved.fontScale
                                         )
                                         msg = "Saved accessibility preferences"
+                                    }.onFailure {
+                                        msg = it.message ?: "Unable to save accessibility preferences"
                                     }
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Save Preferences") }
@@ -1393,6 +1564,7 @@ fun NotificationsScreen(
     val vm: NotificationsViewModel = hiltViewModel()
     val notifications by vm.notifications.observeAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var unreadOnly by remember { mutableStateOf(false) }
     var officialOnly by remember { mutableStateOf(false) }
     var showPrefs by remember { mutableStateOf(false) }
@@ -1403,8 +1575,19 @@ fun NotificationsScreen(
         vm.getPreferences().onSuccess { prefs = it }
     }
 
-    LaunchedEffect(unreadOnly) {
-        vm.load(unreadOnly = if (unreadOnly) true else null)
+    LaunchedEffect(lifecycleOwner, unreadOnly) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val filter = if (unreadOnly) true else null
+            var revision = vm.notificationRevision()
+            if (!vm.load(unreadOnly = filter).isSuccess) revision = null
+            while (isActive) {
+                delay(60_000)
+                val next = vm.notificationRevision()
+                if (next == null || next != revision) {
+                    if (vm.load(unreadOnly = filter).isSuccess) revision = next
+                }
+            }
+        }
     }
 
     val visibleNotifications = remember(notifications, officialOnly) {

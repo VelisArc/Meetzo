@@ -13,6 +13,7 @@ import { setSessionPassword, restoreLegacyChatKey } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications, resetPushRegistration, unregisterForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket, resumeSocket, suspendSocket } from "@/lib/socket";
+import { startChatOutboxDelivery } from "@/lib/chatOutboxDelivery";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { getApiUrl } from "@/lib/api";
@@ -39,6 +40,7 @@ export interface AuthUser {
 
 export interface PendingDeletionChallenge {
   reactivationToken: string;
+  supportToken?: string;
   deletionRequestedAt?: string;
   deletionScheduledAt?: string;
   daysRemaining?: number;
@@ -278,6 +280,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return data.accessToken || "";
     };
     connectSocket(userUid, getIdToken);
+    const stopOutbox = startChatOutboxDelivery(userUid, (row) => {
+      useAppStore.setState((state) => {
+        if (state.profile && state.profile.uid !== userUid) return state;
+        const timestamp = new Date().toISOString();
+        const matches = state.matches.map((match) => match.id === row.matchId
+          ? { ...match, lastMessage: formatMessagePreview(row.content) || "Sent a message", lastMessageAt: timestamp }
+          : match);
+        matches.sort((a, b) => (Date.parse(b.lastMessageAt || "") || 0) - (Date.parse(a.lastMessageAt || "") || 0));
+        return { matches };
+      });
+    });
 
     const suspend = () => suspendSocket();
     const resume = () => resumeSocket(userUid, getIdToken);
@@ -288,6 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener("resume", resume);
 
     return () => {
+      stopOutbox();
       window.removeEventListener("pagehide", suspend);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("online", resume);
@@ -517,6 +531,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (data?.requiresSupport && typeof data.supportToken === "string") {
+        throw new AccountPendingDeletionError(data.error || "Support is required.", {
+          reactivationToken: "", supportToken: data.supportToken, deletionScheduledAt: data.deletionScheduledAt,
+        });
+      }
       if (data?.requiresReactivation && typeof data.reactivationToken === "string") {
         throw new AccountPendingDeletionError(data.error || "Account is pending deletion.", {
           reactivationToken: data.reactivationToken,
@@ -559,6 +578,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setSessionPassword(null);
+      if (data?.requiresSupport && typeof data.supportToken === "string") {
+        return { status: "reactivationRequired", reactivationToken: "", supportToken: data.supportToken,
+          deletionScheduledAt: data.deletionScheduledAt };
+      }
       if (data?.requiresReactivation && typeof data.reactivationToken === "string") {
         return {
           status: "reactivationRequired",
@@ -594,6 +617,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (data?.requiresSupport && typeof data.supportToken === "string") {
+        throw new AccountPendingDeletionError(data.error || "Support is required.", {
+          reactivationToken: "", supportToken: data.supportToken, deletionScheduledAt: data.deletionScheduledAt,
+        });
+      }
       if (data?.requiresReactivation && typeof data.reactivationToken === "string") {
         throw new AccountPendingDeletionError(data.error || "Account is pending deletion.", {
           reactivationToken: data.reactivationToken,

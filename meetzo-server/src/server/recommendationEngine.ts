@@ -15,6 +15,7 @@
 import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { geographicDistanceKm } from "../shared/geography.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -80,7 +81,6 @@ export interface RecommendationModel {
 // In-memory caches
 const userEmbeddingCache = new Map<string, UserEmbedding>();
 const itemEmbeddingCache = new Map<string, ItemEmbedding>();
-const recommendationCache = new Map<string, RecommendationItem[]>();
 const modelCache = new Map<string, RecommendationModel>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -88,10 +88,6 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
  * Generate personalized recommendations
  */
 export async function getRecommendations(context: RecommendationContext): Promise<RecommendationItem[]> {
-  const cacheKey = `${context.userId}:${context.surface}:${context.limit}:${context.offset}:${JSON.stringify(context.filters || {})}`;
-  const cached = recommendationCache.get(cacheKey);
-  if (cached) return cached;
-  
   const db = getDB();
   const userProfile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(context.userId).first();
   if (!userProfile) return [];
@@ -135,7 +131,40 @@ export async function getRecommendations(context: RecommendationContext): Promis
   const reranked = await contextualRerank(combined, context);
   
   // Apply filters
-  const filtered = applyFilters(reranked, context.filters);
+  // Every strategy must obey the same live discovery and safety rules. Fetch
+  // current public fields here so a stale candidate cannot expose a profile
+  // after a block, pause, privacy change or deletion request.
+  const ids = reranked.filter(r => r.type === "profile").map(r => r.id);
+  if (!ids.length) return [];
+  const eligible = await db.prepare(`SELECT p.*,
+      COALESCE(pp.location_visibility,'city') AS privacy_location_visibility
+    FROM profiles p LEFT JOIN user_privacy_preferences pp ON pp.uid=p.uid
+    WHERE p.uid IN (${ids.map(() => "?").join(",")}) AND p.uid != ?
+      AND p.age >= 18 AND p.incognito=0 AND p.moderation_status='clear'
+      AND COALESCE(pp.discoverable,1)=1 AND p.deletion_scheduled_at IS NULL
+      AND p.full_name IS NOT NULL AND LOWER(TRIM(p.full_name)) NOT IN ('','new user')
+      AND p.gender IS NOT NULL AND TRIM(COALESCE(p.location,'')) != ''
+      AND COALESCE(p.photos,'[]') NOT IN ('','[]')
+      AND NOT EXISTS (SELECT 1 FROM dating_pauses dp WHERE dp.uid=p.uid AND dp.status='active' AND dp.ends_at>?)
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_uid=? AND b.blocked_uid=p.uid)
+        OR (b.blocked_uid=? AND b.blocker_uid=p.uid))
+      AND NOT EXISTS (SELECT 1 FROM swipes s WHERE s.swiper_uid=? AND s.target_uid=p.uid)`)
+    .bind(...ids, context.userId, nowIso(), context.userId, context.userId, context.userId).all<Record<string, any>>();
+  const profiles = new Map((eligible.results || []).map(p => [p.uid, p]));
+  const safe = reranked.flatMap(rec => {
+    const profile = profiles.get(rec.id);
+    if (rec.type !== "profile" || !profile) return [];
+    const reasons = profile.privacy_location_visibility === "city" ? rec.reasons
+      : rec.reasons.filter(reason => !["Very close by", "Nearby", "In your area"].includes(reason));
+    const distance = profile.privacy_location_visibility === "city" ? geographicDistanceKm(
+      context.location?.lat ?? userProfile.latitude, context.location?.lon ?? userProfile.longitude,
+      profile.latitude, profile.longitude,
+    ) : null;
+    return [{ ...rec, reasons, metadata: { ...rec.metadata, profile: summarizeProfile({
+      ...profile, distance_km: distance === null ? null : Math.round(distance),
+    }) } }];
+  });
+  const filtered = applyFilters(safe, context.filters);
   
   // Paginate
   const paginated = filtered.slice(context.offset, context.offset + context.limit);
@@ -146,7 +175,6 @@ export async function getRecommendations(context: RecommendationContext): Promis
     explanation: generateExplanation(rec, context),
   }));
   
-  recommendationCache.set(cacheKey, explained);
   return explained;
 }
 
@@ -160,11 +188,11 @@ async function getUserEmbedding(userId: string): Promise<UserEmbedding | null> {
   const db = getDB();
   
   // Check if embedding exists in DB
-  const row = await db.prepare("SELECT * FROM user_embeddings WHERE user_id = ?").bind(userId).first();
+  const row = await db.prepare("SELECT * FROM user_embeddings WHERE uid = ? OR user_id = ? LIMIT 1").bind(userId, userId).first();
   if (row) {
     const embedding: UserEmbedding = {
-      userId: row.user_id,
-      vector: JSON.parse(row.vector),
+      userId: row.user_id || row.uid,
+      vector: JSON.parse(row.vector || row.embedding),
       version: row.version,
       updatedAt: row.updated_at,
     };
@@ -176,10 +204,11 @@ async function getUserEmbedding(userId: string): Promise<UserEmbedding | null> {
   const embedding = await generateUserEmbedding(userId);
   if (embedding) {
     await db.prepare(`
-      INSERT INTO user_embeddings (uid, user_id, vector, version, updated_at)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(uid) DO UPDATE SET user_id = excluded.user_id, vector = excluded.vector, version = excluded.version, updated_at = excluded.updated_at
-    `).bind(embedding.userId, embedding.userId, JSON.stringify(embedding.vector), embedding.version, embedding.updatedAt).run();
+      INSERT INTO user_embeddings (uid, user_id, vector, embedding, model_version, version, updated_at)
+      VALUES (?, ?, ?, ?, 'profile-v1', ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET user_id=excluded.user_id, vector=excluded.vector,
+        embedding=excluded.embedding, model_version=excluded.model_version, version=excluded.version, updated_at=excluded.updated_at
+    `).bind(embedding.userId, embedding.userId, JSON.stringify(embedding.vector), JSON.stringify(embedding.vector), embedding.version, embedding.updatedAt).run();
     userEmbeddingCache.set(userId, embedding);
   }
   
@@ -303,8 +332,8 @@ async function getCollaborativeRecommendations(
   
   // Find similar users using embedding similarity
   const similarUsers = await db.prepare(`
-    SELECT user_id, vector FROM user_embeddings
-    WHERE user_id != ? AND version > 0
+    SELECT COALESCE(user_id,uid) AS user_id, COALESCE(vector,embedding) AS vector FROM user_embeddings
+    WHERE COALESCE(user_id,uid) != ? AND version > 0
     LIMIT 1000
   `).bind(context.userId).all();
   
@@ -396,10 +425,10 @@ async function getContentBasedRecommendations(
     WHERE p.uid != ? 
       AND p.moderation_status = 'clear' 
       AND COALESCE(p.incognito, 0) = 0
-      AND p.has_swiped = 0
+      AND NOT EXISTS (SELECT 1 FROM swipes s WHERE s.swiper_uid = ? AND s.target_uid = p.uid)
   `;
   
-  const params: unknown[] = [context.userId, context.userId];
+  const params: unknown[] = [context.userId, context.userId, context.userId];
   
   // Add interest filter
   if (userInterests.size > 0) {
@@ -740,7 +769,7 @@ function applyFilters(recs: RecommendationItem[], filters?: Record<string, unkno
       if (key === "ageMin" && profile.age && profile.age < (value as number)) return false;
       if (key === "ageMax" && profile.age && profile.age > (value as number)) return false;
       if (key === "verified" && value === true && profile.verified !== "verified") return false;
-      if (key === "distance" && profile.distanceKm && profile.distanceKm > (value as number)) return false;
+      if (key === "distance" && (typeof profile.distanceKm !== "number" || profile.distanceKm > (value as number))) return false;
       if (key === "interests" && Array.isArray(value)) {
         const hasInterest = value.some((v: string) => profile.interests?.includes(v));
         if (!hasInterest) return false;
@@ -795,12 +824,12 @@ function summarizeProfile(profile: any): Record<string, unknown> {
     uid: profile.uid,
     fullName: profile.full_name,
     age: profile.age,
-    city: profile.city,
+    city: !profile.privacy_location_visibility || profile.privacy_location_visibility === "city" ? profile.city : null,
     photos: JSON.parse(profile.photos || "[]").slice(0, 3),
     verified: profile.verified,
     bio: profile.bio?.slice(0, 100),
     interests: JSON.parse(profile.interests || "[]").slice(0, 5),
-    distanceKm: profile.distance_km,
+    distanceKm: !profile.privacy_location_visibility || profile.privacy_location_visibility === "city" ? profile.distance_km : null,
   };
 }
 
@@ -841,10 +870,11 @@ export async function updateUserEmbedding(userId: string): Promise<void> {
   if (embedding) {
     const db = getDB();
     await db.prepare(`
-      INSERT INTO user_embeddings (uid, user_id, vector, version, updated_at)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(uid) DO UPDATE SET user_id = excluded.user_id, vector = excluded.vector, version = version + 1, updated_at = excluded.updated_at
-    `).bind(embedding.userId, embedding.userId, JSON.stringify(embedding.vector), embedding.version, embedding.updatedAt).run();
+      INSERT INTO user_embeddings (uid, user_id, vector, embedding, model_version, version, updated_at)
+      VALUES (?, ?, ?, ?, 'profile-v1', ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET user_id=excluded.user_id, vector=excluded.vector,
+        embedding=excluded.embedding, model_version=excluded.model_version, version=version+1, updated_at=excluded.updated_at
+    `).bind(embedding.userId, embedding.userId, JSON.stringify(embedding.vector), JSON.stringify(embedding.vector), embedding.version, embedding.updatedAt).run();
     userEmbeddingCache.set(userId, embedding);
   }
 }
@@ -903,8 +933,6 @@ export function registerRecommendationRoutes(app: any): void {
     `).bind(crypto.randomUUID(), auth.uid, recommendationId, action, surface || "discover", nowIso()).run();
     
     // Invalidate cache
-    const cacheKeysToDelete = Array.from(recommendationCache.keys()).filter(k => k.startsWith(`${auth.uid}:`));
-    for (const key of cacheKeysToDelete) recommendationCache.delete(key);
     
     // Update embedding if significant action
     if (["like", "pass", "super_like"].includes(action)) {

@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "Privacy requests",
+    "access": "Request access",
+    "portability": "Request portability",
+    "refresh": "Refresh requests",
+    "submitted": "Privacy request submitted.",
+    "save": "Save",
+    "withdraw": "Withdraw",
+    "confirm": "Withdraw this privacy request?"
+  },
+  "savedDiscovery": {
+    "title": "Saved searches",
+    "name": "Search name",
+    "save": "Save current filters",
+    "empty": "No saved searches yet",
+    "unsupported": "Some filters are unavailable on this device.",
+    "deleteTitle": "Delete saved search?"
+  },
+  "accountActivity": {
+    "title": "Activity log",
+    "all": "All",
+    "loadMore": "Load more",
+    "retry": "Try again",
+    "empty": "No activity recorded yet.",
+    "loadFailed": "Could not load your activity log.",
+    "period": "30 days",
+    "login": "Sign-in",
+    "logout": "Sign-out",
+    "profile_update": "Profile updated",
+    "swipe": "Profile swipe",
+    "match": "New match",
+    "message": "Message sent",
+    "purchase": "Purchase",
+    "account_deletion": "Account deletion"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "Both partners opt in. The Couple Space match starts at 10 points. Gain 1 point for each day you both send a message there; lose 10 for each new outside match or accepted friend connection, and 1 for each day either partner chats elsewhere. Only Meetzo activity is counted; we do not infer off-platform behavior. Profile links and countries are shown only when both partners allow sharing.",
@@ -1391,7 +1426,7 @@
       {
         "id": "retention",
         "title": "Data Retention",
-        "content": "Data is kept while the account is active. Deleting your account removes your profile, your photos and chat media from storage, and the rows that describe you: matches, messages, swipes, likes, blocks, reports, compliments, profile visits, sign-in records, in-app events, admin roles, feedback and appeals. The payment ledger survives deletion — accounting, tax and chargeback defence need it — but the row is detached from you: the user id is replaced by a one-way digest of itself and the profile it came from is gone, so nothing in the ledger still points at a name, a mailbox or a person. Server-side logs age out automatically: request metadata after 30 days, sign-in records and in-app events after 180 days, email delivery records after 365 days. Database and photo backups run nightly and are retained for 14 days, so anything deleted is gone from backups within that window."
+        "content": "When you request deletion, your profile is hidden and sessions are revoked. You can sign in and reactivate within 30 days. From day 30 until day 180, only customer support can reactivate your account. At day 180, we permanently delete account data from live systems, subject to limited legal and billing retention. Data is kept while the account is active. Deleting your account removes your profile, your photos and chat media from storage, and the rows that describe you: matches, messages, swipes, likes, blocks, reports, compliments, profile visits, sign-in records, in-app events, admin roles, feedback and appeals. The payment ledger survives deletion — accounting, tax and chargeback defence need it — but the row is detached from you: the user id is replaced by a one-way digest of itself and the profile it came from is gone, so nothing in the ledger still points at a name, a mailbox or a person. Server-side logs age out automatically: request metadata after 30 days, sign-in records and in-app events after 180 days, email delivery records after 365 days. Database and photo backups run nightly and are retained for 14 days, so anything deleted is gone from backups within that window."
       },
       {
         "id": "rights",
@@ -1560,7 +1595,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "When you request deletion, your profile is hidden and sessions are revoked. You can sign in and reactivate within 30 days. From day 30 until day 180, only customer support can reactivate your account. At day 180, we permanently delete account data from live systems, subject to limited legal and billing retention."
       },
       {
         "id": "whatGetsDeleted",
@@ -1575,7 +1610,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion runs the moment you confirm it: the profile, the media files and the rows that describe you are removed in the same request, and the action cannot be undone. Nightly backups of the database and the photo directory are kept on the same server for 14 days, so a deleted account disappears from the last backup within that window. The sign-in record held by the identity provider is separate from our database and is cleared when orphaned accounts are cleaned up on the server."
+        "content": "Deletion is processed after the 180-day period. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

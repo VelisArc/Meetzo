@@ -4,6 +4,26 @@
 
 This document describes the comprehensive offline-first architecture implemented for the Meetzo Android application. The architecture ensures that the app remains fully functional without network connectivity, with intelligent background synchronization when connectivity is restored.
 
+## Current integration and recovery
+
+The offline repository refreshes profiles, matches, notifications and privacy
+settings through their existing API services. Chat uses `ChatRepository` and
+its account-scoped durable outbox. Payment receipts and other server-owned data
+must use their dedicated APIs. A download without an implemented endpoint
+reports failure instead of advancing the last successful sync time.
+
+Pending operations are scoped to the account that queued them. The version 2
+database migration preserves older unowned operations as failed records because
+their account cannot be established safely. They are never sent automatically.
+Profile and privacy-setting changes are written with their queue entries in one
+Room transaction. Refreshes preserve dirty local values, and acknowledgements
+only clear matching local changes. Settings and preferences use a composite
+account and key primary key.
+
+The queue serializes dispatch and persists retry counts and errors. Interrupted
+in-progress work is eligible for recovery. Failed operations remain stored for
+inspection. Chat delivery retries use stable message IDs.
+
 ## Architecture Components
 
 ### 1. Core Architecture (`OfflineFirstArchitecture.kt`)

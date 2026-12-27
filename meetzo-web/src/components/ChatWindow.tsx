@@ -15,6 +15,7 @@ import { formatMessagePreview } from "@/lib/messagePreview";
 import { recordProductMetric } from "@/lib/productMetrics";
 import { playSound } from "@/lib/sound";
 import { listPendingChatDeliveries, removePendingChatDelivery, savePendingChatDelivery } from "@/lib/chatOutbox";
+import { requestChatOutboxFlush } from "@/lib/chatOutboxDelivery";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
 import CallWindow from "@/components/CallWindow";
@@ -313,7 +314,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const outboxFlushRef = useRef<() => void>(() => {});
   const outboxFlushLockRef = useRef(false);
-  const outboxFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const outboxGenerationRef = useRef(0);
   const sendingMessageIdsRef = useRef(new Set<string>());
 
   const { user } = useAuth();
@@ -514,6 +515,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       refreshHistory();
       outboxFlushRef.current();
     };
+    const handleMessageSent = (payload: unknown) => {
+      const data = payload as { messageId?: string; matchId?: string };
+      if (!data.messageId || (data.matchId && data.matchId !== match.id)) return;
+      setMessages((previous) => previous.map((message) =>
+        message.id === data.messageId && message.status !== "delivered"
+          ? { ...message, status: "sent" } : message));
+    };
 
     // If socket is already open, immediately run handshake logic
     if (socket.isConnected()) {
@@ -624,6 +632,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     };
 
     socket.on("connected", handleConnected);
+    socket.on("message_sent", handleMessageSent);
     socket.on("new_message", handleNewMessage);
     socket.on("partner_typing", handleTyping);
     socket.on("partner_stop_typing", handleStopTyping);
@@ -638,6 +647,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
     return () => {
       socket.off("connected", handleConnected);
+      socket.off("message_sent", handleMessageSent);
       socket.off("new_message", handleNewMessage);
       socket.off("partner_typing", handleTyping);
       socket.off("partner_stop_typing", handleStopTyping);
@@ -696,7 +706,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   // database + instantly relays to the recipient if online). The
   // display text for the sender is the raw payload itself (image JSON
   // included), so outgoing images render as images on the sender's side.
-  const sendPayload = useCallback(async (payload: string, replyToId?: string | null, existingId?: string): Promise<boolean> => {
+  const sendPayload = useCallback(async (payload: string, replyToId?: string | null, existingId?: string, originalCreatedAt?: number): Promise<boolean> => {
     playSound("message_send");
     const messageId = existingId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
     if (sendingMessageIdsRef.current.has(messageId)) return false;
@@ -710,7 +720,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         messageId,
         content: payload,
         replyTo: replyToId || null,
-        createdAt: new Date(timestamp).getTime(),
+        createdAt: originalCreatedAt ?? new Date(timestamp).getTime(),
       });
       if (existingId) {
         // Retry keeps the original id (server idempotency) and reply context.
@@ -753,18 +763,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const flushOutbox = useCallback(async () => {
     if (!currentUid || outboxFlushLockRef.current) return;
     outboxFlushLockRef.current = true;
+    const generation = outboxGenerationRef.current;
     try {
       const pending = await listPendingChatDeliveries(currentUid, match.id);
+      if (generation !== outboxGenerationRef.current) return;
       if (!pending.length) return;
       const retryable = pending.filter((row) => Date.now() - row.createdAt <= 7 * 24 * 60 * 60_000);
-      for (const expired of pending) {
-        if (Date.now() - expired.createdAt > 7 * 24 * 60 * 60_000) {
-          await removePendingChatDelivery(currentUid, expired.messageId).catch(() => {});
-        }
-      }
       setMessages((previous) => {
         const merged = new Map(previous.map((message) => [message.id, message]));
-        for (const row of retryable) {
+        // Older messages remain visible for an explicit retry.
+        for (const row of pending) {
           if (!merged.has(row.messageId)) {
             merged.set(row.messageId, {
               id: row.messageId,
@@ -781,27 +789,15 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         return [...merged.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
       });
 
-      // The server limits chat sends. Replay in order and back off between
-      // records; a reconnect resumes the queue using each original message id.
-      const batch = retryable.slice(0, 20);
-      for (let index = 0; index < batch.length; index++) {
-        const row = batch[index];
-        const sent = await sendPayload(row.content, row.replyTo, row.messageId);
-        if (!sent) break;
-        if (index < batch.length - 1) await new Promise((resolve) => setTimeout(resolve, 2_100));
-      }
-      if (retryable.length > batch.length && !outboxFlushTimerRef.current) {
-        outboxFlushTimerRef.current = setTimeout(() => {
-          outboxFlushTimerRef.current = null;
-          outboxFlushRef.current();
-        }, 35_000);
-      }
+      // Account-level delivery also recovers messages in closed threads.
+      if (retryable.length) requestChatOutboxFlush();
     } catch (error) {
       console.warn("Could not restore pending chat messages:", error);
     } finally {
       outboxFlushLockRef.current = false;
+      if (generation !== outboxGenerationRef.current) queueMicrotask(() => outboxFlushRef.current());
     }
-  }, [currentUid, match.id, sendPayload]);
+  }, [currentUid, match.id]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -820,9 +816,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     void flushOutbox();
     return () => {
       active = false;
+      outboxGenerationRef.current += 1;
       if (outboxFlushRef.current === run) outboxFlushRef.current = () => {};
-      if (outboxFlushTimerRef.current) clearTimeout(outboxFlushTimerRef.current);
-      outboxFlushTimerRef.current = null;
     };
   }, [flushOutbox]);
 
@@ -981,7 +976,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const retryMessage = useCallback(async (messageId: string) => {
     const msg = messages.find((m) => m.id === messageId);
     if (!msg || !msg.content) return;
-    await sendPayload(msg.content, msg.replyTo, msg.id);
+    const createdAt = Date.parse(msg.timestamp);
+    await sendPayload(msg.content, msg.replyTo, msg.id, Number.isFinite(createdAt) ? createdAt : undefined);
   }, [messages, sendPayload]);
 
   // ----- Message actions: copy / edit / unsend / delete-for-me -----
@@ -1027,9 +1023,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
   const doDeleteForMe = useCallback(async (message: ChatMessage) => {
     setActionMessage(null);
+    if (message.status === "failed" && message.senderUid === currentUid) {
+      try {
+        await removePendingChatDelivery(currentUid, message.id);
+        setMessages((prev) => prev.filter((m) => m.id !== message.id));
+      } catch {
+        setActionError(t("actionFailed"));
+      }
+      return;
+    }
     setMessages((prev) => prev.filter((m) => m.id !== message.id));
     getChatSocket().sendDeleteForMe(match.id, message.id);
-  }, [match.id]);
+  }, [match.id, currentUid, t]);
 
   const doUnmatch = useCallback(async () => {
     setConfirmAction(null);

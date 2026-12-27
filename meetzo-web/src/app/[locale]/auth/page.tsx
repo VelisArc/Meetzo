@@ -22,6 +22,7 @@ export default function AuthPage() {
   const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("auth");
+  const security = useTranslations("accountSecurity");
   const support = useTranslations("supportCenter");
   const tn = useTranslations("nav");
   // The three facts on the panel are the landing page's, read from the same
@@ -69,6 +70,7 @@ export default function AuthPage() {
   const [twoFactor, setTwoFactor] = useState<{ challenge: string; expiresInSeconds: number } | null>(null);
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [pendingDeletion, setPendingDeletion] = useState<PendingDeletionChallenge | null>(null);
+  const [supportSent, setSupportSent] = useState<string | null>(null);
   const [otpLoginMode, setOtpLoginMode] = useState(false);
   const [resetStep, setResetStep] = useState<"email" | "code">("email");
   const [resetCode, setResetCode] = useState<string[]>(["", "", "", "", "", ""]);
@@ -102,14 +104,22 @@ export default function AuthPage() {
   // sign-in. Nothing used to read it, so the page looked like the button had
   // done nothing at all.
   useEffect(() => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const supportToken = fragment.get("supportReactivate");
+    if (supportToken) {
+      setPendingDeletion({ reactivationToken: "", supportToken });
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setError("");
+      return;
+    }
     const reactToken = searchParams.get("reactivate");
     if (reactToken) {
       const until = searchParams.get("until") || undefined;
       const emailParam = searchParams.get("email") || undefined;
-      const scheduledMs = until ? Date.parse(until) : NaN;
+      const scheduledMs = Date.parse(searchParams.get("selfUntil") || until || "");
       const daysRemaining = Number.isFinite(scheduledMs)
         ? Math.max(1, Math.ceil((scheduledMs - Date.now()) / (24 * 60 * 60 * 1000)))
-        : 7;
+        : 30;
       setPendingDeletion({
         reactivationToken: reactToken,
         deletionScheduledAt: until,
@@ -125,6 +135,8 @@ export default function AuthPage() {
       setError("New sign-ups are paused right now. Please try again later.");
     } else if (code === "account_suspended") {
       setError("This account is suspended. You can submit an appeal.");
+    } else if (code === "support_reactivation_required" || code === "account_pending_deletion") {
+      setError("Contact customer support to reactivate your account before permanent deletion.");
     } else if (code === "account_deleted") {
       setError(t("accountPermanentlyDeleted"));
     } else if (code === "google_unverified") {
@@ -212,6 +224,7 @@ export default function AuthPage() {
         if (result.status === "reactivationRequired") {
           setPendingDeletion({
             reactivationToken: result.reactivationToken,
+            supportToken: result.supportToken,
             deletionRequestedAt: result.deletionRequestedAt,
             deletionScheduledAt: result.deletionScheduledAt,
             daysRemaining: result.daysRemaining,
@@ -436,6 +449,26 @@ export default function AuthPage() {
       goAfterAuth();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("reactivationFailed"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRequestReactivationSupport = async () => {
+    if (!pendingDeletion?.supportToken || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(getApiUrl("/api/account/reactivation-support"), {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ supportToken: pendingDeletion.supportToken }),
+      });
+      const data = await response.json().catch(() => ({})) as { error?: string; ticketId?: string };
+      if (!response.ok) throw new Error(data.error || security("failed"));
+      setSupportSent(data.ticketId || "submitted");
+      setPendingDeletion(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : security("failed"));
     } finally {
       setLoading(false);
     }
@@ -690,7 +723,7 @@ export default function AuthPage() {
           {error && (
             <div className="mb-4 p-3 text-xs bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-start gap-2" role="alert">
               <X size={14} className="shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span>{error}{/contact customer support/i.test(error) && <> <Link href="/support" className="font-bold underline">Open support</Link></>}</span>
             </div>
           )}
 
@@ -1118,7 +1151,7 @@ export default function AuthPage() {
                 {error && (
                   <div className="mb-3 p-2 text-xs bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-start gap-2" role="alert">
                     <X size={12} className="shrink-0 mt-0.5" />
-                    <span>{error}</span>
+                    <span>{error}{/contact customer support/i.test(error) && <> <Link href="/support" className="font-bold underline">Open support</Link></>}</span>
                   </div>
                 )}
                 <label htmlFor="2fa-code" className="mb-1 block text-xs font-semibold text-gray-700">
@@ -1154,7 +1187,7 @@ export default function AuthPage() {
             </div>
           )}
 
-          {/* Pending Deletion Reactivation Modal (7-day grace window) */}
+          {/* Pending deletion reactivation modal */}
           {pendingDeletion && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t("pendingDeletionTitle")}>
               <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-amber-200 p-6">
@@ -1163,36 +1196,36 @@ export default function AuthPage() {
                     <Shield size={22} />
                   </div>
                   <div>
-                    <h3 className="text-base font-black text-gray-900">{t("pendingDeletionTitle")}</h3>
+                    <h3 className="text-base font-black text-gray-900">{pendingDeletion.supportToken ? security("supportTitle") : t("pendingDeletionTitle")}</h3>
                     {pendingDeletion.email && (
                       <p className="text-xs font-semibold text-gray-600 mt-0.5">{pendingDeletion.email}</p>
                     )}
                   </div>
                 </div>
                 <p className="text-xs leading-relaxed text-gray-600 mb-3">
-                  {t("pendingDeletionDesc")}
+                  {pendingDeletion.supportToken ? security("supportHelp") : t("pendingDeletionDesc")}
                 </p>
-                <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-900 mb-4">
+                {!pendingDeletion.supportToken && <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-900 mb-4">
                   {t("pendingDeletionDays", {
-                    days: pendingDeletion.daysRemaining ?? 7,
+                    days: pendingDeletion.daysRemaining ?? 30,
                     date: pendingDeletion.deletionScheduledAt
                       ? new Date(pendingDeletion.deletionScheduledAt).toLocaleDateString()
                       : "",
                   })}
-                </div>
+                </div>}
                 {error && (
                   <div className="mb-3 p-2.5 text-xs bg-red-50 text-red-600 border border-red-200 rounded-xl flex items-start gap-2" role="alert">
                     <X size={14} className="shrink-0 mt-0.5" />
-                    <span>{error}</span>
+                    <span>{error}{/contact customer support/i.test(error) && <> <Link href="/support" className="font-bold underline">Open support</Link></>}</span>
                   </div>
                 )}
                 <button
                   type="button"
-                  onClick={handleActivatePendingAccount}
+                  onClick={pendingDeletion.supportToken ? handleRequestReactivationSupport : handleActivatePendingAccount}
                   disabled={loading}
                   className="w-full py-3 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-200 disabled:text-gray-500 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  {loading ? <Loader2 size={16} className="animate-spin" /> : t("activateAccountBtn")}
+                  {loading ? <Loader2 size={16} className="animate-spin" /> : pendingDeletion.supportToken ? security("supportSubmit") : t("activateAccountBtn")}
                 </button>
                 <button
                   type="button"
@@ -1201,6 +1234,15 @@ export default function AuthPage() {
                 >
                   {t("cancelBackToLogin")}
                 </button>
+              </div>
+            </div>
+          )}
+          {supportSent && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true">
+              <div className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6">
+                <p role="status" className="text-sm text-gray-800">{security("supportSent")}</p>
+                {supportSent !== "submitted" && <p className="break-all font-mono text-xs text-gray-600">{supportSent}</p>}
+                <button className="w-full rounded-xl bg-primary p-3 text-sm font-semibold text-white" onClick={() => setSupportSent(null)}>{security("confirm")}</button>
               </div>
             </div>
           )}

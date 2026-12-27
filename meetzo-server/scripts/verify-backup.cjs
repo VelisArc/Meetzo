@@ -8,7 +8,7 @@
  * is whether the app can boot from that file. This copies the newest snapshot
  * into a temp directory, checks it against the manifest the backup wrote (size,
  * SHA-256, table counts), then starts the real API against it on an alternate
- * port and polls /api/health. It reads the live database only to report drift;
+ * port in isolated drill mode and polls /ready. It reads the live database only to report drift;
  * it never writes to the live data or touches the running service.
  *
  * The manifest is the baseline, not the live database: a nightly snapshot is
@@ -23,11 +23,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { spawn, execFileSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const http = require("node:http");
 const Database = require("better-sqlite3");
+const { extractPhotoArchive } = require("./backup-archive.cjs");
 
 const BACKUP_DIR = process.env.BACKUP_DIR || "/opt/meetzo/backups";
+const MANIFEST_DIR = process.env.BACKUP_MANIFEST ? path.dirname(path.resolve(process.env.BACKUP_MANIFEST)) : BACKUP_DIR;
 const PORT = process.env.RESTORE_DRILL_PORT || "8099";
 const LIVE_DB = process.env.DB_PATH || "data/meetzo.db";
 const LIVE_PHOTOS = process.env.PHOTOS_DIR || path.join(path.dirname(LIVE_DB), "photos");
@@ -37,15 +39,10 @@ const MAX_AGE_HOURS = Math.max(6, Number(process.env.BACKUP_MAX_AGE_HOURS || 36)
 const SERVER_DIR = path.resolve(__dirname, "..");
 const SERVER_ENTRY = path.join(SERVER_DIR, "dist", "index.mjs");
 
-function newest(prefix, ext) {
-  const files = fs
-    .readdirSync(BACKUP_DIR)
-    .filter((f) => f.startsWith(prefix) && f.endsWith(ext))
-    .sort();
-  return files.length ? path.join(BACKUP_DIR, files[files.length - 1]) : null;
-}
-
 function readManifest() {
+  if (process.env.BACKUP_MANIFEST) {
+    return JSON.parse(fs.readFileSync(path.resolve(process.env.BACKUP_MANIFEST), "utf8"));
+  }
   for (const name of ["latest.json", "last-status.json"]) {
     try {
       const parsed = JSON.parse(fs.readFileSync(path.join(BACKUP_DIR, name), "utf8"));
@@ -58,7 +55,17 @@ function readManifest() {
 }
 
 function sha256(file) {
-  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const hash = crypto.createHash("sha256");
+  const fd = fs.openSync(file, "r");
+  const buffer = Buffer.alloc(1024 * 1024);
+  try {
+    for (;;) {
+      const length = fs.readSync(fd, buffer);
+      if (!length) break;
+      hash.update(buffer.subarray(0, length));
+    }
+    return hash.digest("hex");
+  } finally { fs.closeSync(fd); }
 }
 
 function httpOk(url, timeoutMs = 1500) {
@@ -80,21 +87,13 @@ async function main() {
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   };
 
-  const snapshot = newest("meetzo-", ".db");
-  if (!snapshot) {
-    console.error("no database snapshot found in " + BACKUP_DIR);
-    process.exit(1);
-  }
-  console.log(`drilling from ${path.basename(snapshot)}`);
-
   const manifest = readManifest();
   const entry = manifest?.databases?.["meetzo"];
-  const manifestMatches = Boolean(entry && path.basename(entry.file || "") === path.basename(snapshot));
-  record(
-    "snapshot has a manifest",
-    manifestMatches,
-    manifestMatches ? `stamp ${manifest.stamp || "unknown"}` : "newest snapshot is not the one latest.json describes (backup did not finish?)",
-  );
+  if (!manifest?.ok || !entry?.file || !entry.sha256) throw new Error("A successful database manifest is required");
+  const snapshot = path.join(MANIFEST_DIR, path.basename(entry.file));
+  if (!fs.existsSync(snapshot)) throw new Error("Manifest database snapshot is missing");
+  console.log(`drilling from ${path.basename(snapshot)}`);
+  record("snapshot has a manifest", true, `stamp ${manifest.stamp || "unknown"}`);
 
   const ageHours = manifest?.at ? (Date.now() - Date.parse(manifest.at)) / 3_600_000 : NaN;
   record(
@@ -110,23 +109,22 @@ async function main() {
 
   let server = null;
   try {
+    const actualSha = sha256(restored);
+    const checksumValid = actualSha === entry.sha256;
+    record("snapshot checksum", checksumValid, actualSha.slice(0, 16) + "…");
+    if (!checksumValid) throw new Error("Database snapshot does not match its manifest checksum");
     // 1. The copy must open and be structurally sound.
     const integrityDb = new Database(restored, { readonly: true });
     const integrity = integrityDb.prepare("PRAGMA integrity_check").get().integrity_check;
     integrityDb.close();
     record("snapshot integrity", integrity === "ok", integrity);
 
-    // 2. The copy must be the exact bytes the manifest recorded.
-    const actualSha = sha256(restored);
-    record(
-      "snapshot checksum",
-      Boolean(entry?.sha256) && actualSha === entry.sha256,
-      entry?.sha256 ? `${actualSha.slice(0, 16)}…` : "manifest has no sha256 (older backup?)",
-    );
-
     // 3. The restored rows must match what the backup recorded at copy time.
     const openedRestored = new Database(restored, { readonly: true });
-    const count = (db, table) => db.prepare(`SELECT COUNT(*) c FROM ${table}`).get().c;
+    const count = (db, table) => {
+      if (typeof table !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) throw new Error("Invalid manifest table");
+      return db.prepare(`SELECT COUNT(*) c FROM "${table}"`).get().c;
+    };
     for (const table of entry?.tables || []) {
       let actual = null;
       try { actual = count(openedRestored, table.table); } catch { actual = null; }
@@ -153,22 +151,18 @@ async function main() {
 
     // 4. The photo archive must be the recorded file and extract to identical
     //    bytes for the files that still exist live.
-    const photoTar = newest("photos-", ".tar.gz");
+    const photoTar = manifest?.photos?.file ? path.join(MANIFEST_DIR, path.basename(manifest.photos.file)) : null;
     if (photoTar) {
       const photoEntry = manifest?.photos;
-      const photoMatches = Boolean(photoEntry && path.basename(photoEntry.file || "") === path.basename(photoTar));
-      record("photo archive has a manifest entry", photoMatches, photoMatches ? `${photoEntry.entries} files` : "not described by latest.json");
-      if (photoEntry?.sha256) {
-        record("photo archive checksum", sha256(photoTar) === photoEntry.sha256, photoEntry.sha256.slice(0, 16) + "…");
+      if (!fs.existsSync(photoTar) || !photoEntry?.sha256 || sha256(photoTar) !== photoEntry.sha256) {
+        throw new Error("Photo archive is missing or does not match its manifest checksum");
       }
+      record("photo archive checksum", true, photoEntry.sha256.slice(0, 16) + "…");
 
       const extractDir = path.join(dir, "photos");
       fs.mkdirSync(extractDir);
-      execFileSync("tar", ["-xzf", photoTar, "-C", extractDir]);
-      const entries = execFileSync("tar", ["-tzf", photoTar], { encoding: "utf8" })
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter((l) => l && !l.endsWith("/"));
+      const { names, root } = extractPhotoArchive(photoTar, extractDir);
+      const entries = names.filter((name) => !name.endsWith("/"));
       if (photoEntry?.entries) {
         record("photo archive file count", entries.length === photoEntry.entries, `archive=${entries.length} manifest=${photoEntry.entries}`);
       }
@@ -176,19 +170,21 @@ async function main() {
       let mismatched = 0;
       for (const item of entries.slice(0, 5)) {
         const extracted = path.join(extractDir, item);
-        // The archive stores paths as "photos/<file>"; PHOTOS_DIR may not be
-        // directly beside the database (the service unit sets it explicitly).
-        const live = path.join(path.dirname(LIVE_PHOTOS), item);
+        const live = path.join(LIVE_PHOTOS, path.relative(root, item));
         if (!fs.existsSync(extracted) || !fs.existsSync(live)) continue;
         compared += 1;
         if (sha256(extracted) !== sha256(live)) mismatched += 1;
       }
-      // An empty photo directory is a legitimate state on a new/low-content
-      // deployment: the archive was still created and its checksum verified.
+      const missing = entries.filter((item) => {
+        try { return !fs.lstatSync(path.join(extractDir, item)).isFile(); } catch { return true; }
+      }).length;
+      // Live photos may have been changed or deleted since the snapshot.
+      // Their drift is informational; the manifest and extracted archive are
+      // the recovery baseline.
       record(
         "photo archive extracts",
-        mismatched === 0 && (compared > 0 || entries.length === 0),
-        `${entries.length} files, ${compared} compared, ${mismatched} mismatched`,
+        missing === 0,
+        `${entries.length} files, ${missing} missing; live sample: ${compared} compared, ${mismatched} changed`,
       );
     } else {
       console.log("SKIP  photo archive (none found)");
@@ -197,7 +193,7 @@ async function main() {
     // 5. The .env snapshot must be present when the manifest lists one. Losing
     //    it means a restore can read the data but cannot boot the same build.
     if (manifest?.env?.file) {
-      const envFile = path.join(BACKUP_DIR, path.basename(manifest.env.file));
+      const envFile = path.join(MANIFEST_DIR, path.basename(manifest.env.file));
       const envExists = fs.existsSync(envFile);
       const envSha = envExists ? sha256(envFile) : "";
       record(
@@ -212,6 +208,7 @@ async function main() {
     if (!fs.existsSync(SERVER_ENTRY)) {
       record("restored database boots the API", false, `${SERVER_ENTRY} missing — run npm run build first`);
     } else {
+      const drillId = crypto.randomUUID();
       server = spawn(process.execPath, [SERVER_ENTRY], {
         cwd: SERVER_DIR,
         env: {
@@ -223,6 +220,8 @@ async function main() {
           HOST: "127.0.0.1",
           API_INTERNAL_URL: `http://127.0.0.1:${PORT}`,
           AUTO_MIGRATE: "false",
+          RESTORE_DRILL_MODE: "true",
+          RESTORE_DRILL_ID: drillId,
           NODE_ENV: "production",
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -234,13 +233,14 @@ async function main() {
       let health = { status: 0, body: "" };
       for (let attempt = 0; attempt < 20; attempt++) {
         await new Promise((r) => setTimeout(r, 300));
-        health = await httpOk(`http://127.0.0.1:${PORT}/api/health`);
-        if (health.status === 200) break;
+        health = await httpOk(`http://127.0.0.1:${PORT}/ready`);
+        if (health.status === 200 && health.body.includes(drillId)) break;
+        if (health.status === 200) health = { status: 0, body: "Readiness response belongs to another process" };
         if (server.exitCode !== null) break;
       }
       record(
         "restored database boots the API",
-        health.status === 200,
+        health.status === 200 && health.body.includes(drillId),
         health.status === 200 ? health.body.slice(0, 120) : `${health.status} ${health.body.slice(0, 120)} ${serverLog.slice(-300)}`,
       );
     }

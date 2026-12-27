@@ -991,15 +991,16 @@
     "twoFactorDesc": "Esta conta está protegida com um aplicativo autenticador.",
     "twoFactorCodeLabel": "Código de autenticação ou backup",
     "twoFactorPlaceholder": "123456 ou XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "O prazo de 7 dias terminou e todos os dados desta conta foram excluídos permanentemente.",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "Conta agendada para exclusão",
-    "pendingDeletionDesc": "Você solicitou a exclusão da conta. O acesso ao perfil está bloqueado durante os 7 dias. Ative sua conta agora para cancelar a exclusão.",
-    "pendingDeletionDays": "{days} dia(s) restante(s) antes da exclusão definitiva ({date}).",
+    "pendingDeletionDesc": "Solicite a exclusão nas Configurações. Seu perfil fica oculto imediatamente. Você pode reativá-lo em até 30 dias. Depois, contate o suporte antes do dia 180. No dia 180, os dados são excluídos permanentemente, exceto registros jurídicos e de cobrança necessários.",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "Ativar conta e cancelar exclusão",
     "reactivationFailed": "Não foi possível reativar sua conta. Tente novamente.",
     "cancelBackToLogin": "Cancelar e voltar ao login"
   },
   "filters": {
+    "androidSearchUnsupported": "Esta pesquisa inclui filtros exclusivos do Android.",
     "preferences": "Preferências",
     "curate": "Personalizar",
     "findYourMatch": "Encontre seu match",
@@ -1697,7 +1698,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Solicite a exclusão nas Configurações. Seu perfil fica oculto imediatamente. Você pode reativá-lo em até 30 dias. Depois, contate o suporte antes do dia 180. No dia 180, os dados são excluídos permanentemente, exceto registros jurídicos e de cobrança necessários."
       },
       {
         "id": "whatGetsDeleted",
@@ -1712,7 +1713,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "A exclusão roda no momento em que você a confirma: o perfil, os arquivos de mídia e as linhas que descrevem você são removidos na mesma requisição, e a ação não pode ser desfeita. Os backups noturnos do banco de dados e do diretório de fotos são mantidos no mesmo servidor por 14 dias, então uma conta excluída some do último backup dentro desse prazo. O registro de login mantido pelo provedor de identidade é separado do nosso banco de dados e é limpo quando contas órfãs são removidas no servidor."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "Reações e respostas"
   },
   "webhookConsole": {
+    "rotationOverlap": "Manter a assinatura atual por uma hora. Durante esse período, a nova assinatura é enviada em X-Meetzo-Next-Signature-V1.",
     "eyebrow": "INTEGRAÇÕES",
     "title": "Webhooks",
     "intro": "Gerencie suas inscrições em eventos do Meetzo e o histórico de entregas.",
@@ -3669,6 +3671,9 @@
         "login": "Entrada",
         "logout": "Saída",
         "profile_updated": "Perfil atualizado",
+        "swipe": "Deslize de perfil",
+        "purchase": "Compra",
+        "account_deletion": "Exclusão da conta",
         "password_changed": "Senha alterada",
         "email_verified": "E-mail verificado",
         "photo_added": "Foto adicionada",

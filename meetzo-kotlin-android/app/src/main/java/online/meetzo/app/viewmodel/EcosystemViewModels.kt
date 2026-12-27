@@ -11,6 +11,7 @@ import javax.inject.Inject
 class NotificationsViewModel @Inject constructor(
     private val repo: NotificationsRepository
 ) : ViewModel() {
+    suspend fun notificationRevision(): String? = repo.notificationRevision()
     val notifications: LiveData<List<NotificationDto>> = repo.notifications
     val unreadCount: LiveData<Int> = repo.unreadCount
     val claimableRewards: LiveData<Int> = repo.claimableRewards
@@ -257,6 +258,8 @@ class ProfileCoachViewModel @Inject constructor(
     private val userRepo: UserRepository
 ) : ViewModel() {
     suspend fun getInsights() = aiRepo.getInsights()
+    suspend fun getMemberCoachInsights() = aiRepo.getMemberCoachInsights()
+    suspend fun markMemberCoachInsightRead(id: String) = aiRepo.markMemberCoachInsightRead(id)
     suspend fun getProfileEnhancement() = aiRepo.getProfileEnhancement()
     suspend fun getCompleteness() = userRepo.getCompleteness()
     suspend fun getSmartMatches() = aiRepo.getSmartMatches()

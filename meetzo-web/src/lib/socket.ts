@@ -67,6 +67,7 @@ class ChatSocket {
   private keyResolvers = new Map<string, KeyResolver>();
   private keyTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
   private messageResolvers = new Map<string, MessageResolver>();
+  private messageFlights = new Map<string, Promise<string | null>>();
   private messageTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
   private presenceResolvers = new Map<string, PresenceResolver>();
   private presenceTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
@@ -243,6 +244,7 @@ class ChatSocket {
 
 
     if (event === "message_sent") {
+      this.emitLocal(event, payload);
       const data = (payload || {}) as MessageSentPayload;
       const id = typeof data.messageId === "string" ? data.messageId : "";
       const resolver = id ? this.messageResolvers.get(id) : undefined;
@@ -255,6 +257,7 @@ class ChatSocket {
     }
 
     if (event === "message_error") {
+      this.emitLocal(event, payload);
       const data = (payload || {}) as MessageErrorPayload & { error?: unknown };
       if (data.error === "profile_incomplete" && typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("meetzo:profile-setup-required"));
@@ -357,6 +360,22 @@ class ChatSocket {
 
 
   async sendMessage(matchId: string, targetUid: string, content: string, messageId: string, replyTo?: string | null): Promise<string | null> {
+    const key = `${this.uid}\u0000${messageId}`;
+    const existing = this.messageFlights.get(key);
+    if (existing) return existing;
+    const flight = this.sendMessageInner(matchId, targetUid, content, messageId, replyTo).finally(() => {
+      if (this.messageFlights.get(key) === flight) this.messageFlights.delete(key);
+    });
+    this.messageFlights.set(key, flight);
+    return flight;
+  }
+
+  isConnectedFor(uid: string): boolean {
+    return this.uid === uid && this.isConnected();
+  }
+
+  private async sendMessageInner(matchId: string, targetUid: string, content: string, messageId: string, replyTo?: string | null): Promise<string | null> {
+    const sender = this.uid;
     if (!messageId) return null;
     if (!this.isConnected() && this.uid && this.getIdToken) {
       this.openSocket();
@@ -370,6 +389,7 @@ class ChatSocket {
         throw new Error("Connection failed");
       }
     }
+    if (this.uid !== sender || !this.isConnected()) return null;
     return new Promise((resolve) => {
       this.clearMessageTimeout(messageId);
       this.messageResolvers.set(messageId, resolve);

@@ -1,5 +1,6 @@
 "use client";
 
+import { clearPendingChatDeliveries } from "@/lib/chatOutbox";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
@@ -12,7 +13,6 @@ import {
 } from "@/lib/database";
 
 import { clearPendingProfile } from "@/lib/profileBackup";
-import { clearPendingChatDeliveries } from "@/lib/chatOutbox";
 import { disconnectSocket } from "@/lib/socket";
 import { Loading } from "@/components/Loading";
 import { isPremiumActive } from "@/lib/plans";
@@ -106,6 +106,7 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
 
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("settings");
+  const security = useTranslations("accountSecurity");
   const tp = useTranslations("privacyCenter");
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
@@ -608,6 +609,12 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={User}>{t("account")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink
+                icon={KeyRound}
+                label={security("title")}
+                desc={security("description")}
+                onClick={() => { onClose(); router.push("/settings/security"); }}
+              />
               <RowLink
                 icon={KeyRound}
                 label={hasPasswordProvider ? t("changePassword") : t("setPassword")}

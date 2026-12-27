@@ -4,6 +4,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { downloadDsarExport } from "@/lib/dsarExport";
 import { Bell, Check, Clock3, Download, Eye, FileText, Globe2, Loader2, LogOut, MapPin, Shield, Smartphone, Trash2 } from "lucide-react";
 import { apiFetch, updateProfile } from "@/lib/database";
 import { Link } from "@/i18n/navigation";
@@ -13,7 +14,7 @@ import { useAppStore } from "@/lib/store";
 type Prefs = { discoverable: boolean; location_visibility: "hidden" | "city" | "approximate"; chat_retention_days: number };
 type Session = { id: string; deviceInfo: string; platform: string; appVersion: string; startedAt: string | null; lastActiveAt: string | null; isCurrent: boolean };
 type PushDevice = { id: string; kind: "web" | "fcm"; platform: string; created_at: string; last_seen_at: string };
-type DsarRow = { id: string; request_type: string; status: string; sla_deadline: string; created_at: string };
+type DsarRow = { id: string; request_type: string; status: string; sla_deadline: string; created_at: string; download_ready?: number; response_format?: string };
 type ConsentHistoryRow = { id: string; consent_type: string; previous_status: string | null; new_status: string; change_reason: string; created_at: string };
 type SecurityEvent = { id: string; type: string; at: string | null; ip?: string | null; device?: string | null; country?: string | null };
 const defaults: Prefs = { discoverable: true, location_visibility: "city", chat_retention_days: 365 };
@@ -30,6 +31,7 @@ export default function PrivacyControlCenter() {
   const locale = useLocale();
   const t = useTranslations("privacyCenter");
   const tc = useTranslations("common");
+  const td = useTranslations("settingsHub.data");
   const [confirmation, setConfirmation] = useState<{
     title: string;
     label: string;
@@ -326,6 +328,15 @@ export default function PrivacyControlCenter() {
                 <p className="font-semibold capitalize">{req.request_type.replace(/_/g, " ")} · <span className="uppercase">{req.status.replace(/_/g, " ")}</span></p>
                 <p className="text-gray-500">{t("dsarDeadline", { date: formatSessionDate(req.sla_deadline) })}</p>
               </div>
+              {req.download_ready === 1 && (
+                <button type="button" disabled={dsarBusy} className="rounded-full border px-3 py-1 font-semibold"
+                  onClick={async () => {
+                    setDsarBusy(true); setError("");
+                    try { await downloadDsarExport(req.id, req.response_format || "json"); }
+                    catch (cause) { setError(cause instanceof Error ? cause.message : td("downloadFailed")); }
+                    finally { setDsarBusy(false); }
+                  }}>{td("download")}</button>
+              )}
               {!["completed", "rejected", "withdrawn"].includes(req.status) && (
                 <button type="button" disabled={dsarBusy} onClick={() => void withdrawDsarRequest(req.id)} className="rounded-full border border-rose-200 px-3 py-1 font-semibold text-rose-700 disabled:opacity-50">{t("dsarWithdraw")}</button>
               )}

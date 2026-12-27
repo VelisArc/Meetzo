@@ -116,15 +116,37 @@ interface SettingsApiService {
     @Headers("Content-Type: application/json")
     suspend fun requestDataExport(@Body request: DataExportRequest): Response<DataExportResponse>
 
+    @retrofit2.http.Streaming
     @GET("api/me/data-export/{exportId}/download")
-    suspend fun downloadDataExport(@Path("exportId") exportId: String): Response<okhttp3.ResponseBody>
+    suspend fun downloadDataExport(
+        @Path("exportId") exportId: String,
+        @retrofit2.http.Query("complete") complete: Boolean = true
+    ): Response<okhttp3.ResponseBody>
+
+    @GET("api/privacy/dsar")
+    suspend fun getPrivacyRequests(): Response<PrivacyRequestsResponse>
+
+    @POST("api/privacy/dsar")
+    suspend fun requestPrivacyExport(@Body request: PrivacyExportRequest): Response<PrivacyExportResponse>
+
+    @POST("api/privacy/dsar/{id}/withdraw")
+    suspend fun withdrawPrivacyRequest(@Path("id") id: String): Response<PrivacyWithdrawResponse>
+
+    @retrofit2.http.Streaming
+    @GET("api/privacy/dsar/{id}/download")
+    suspend fun downloadPrivacyExport(@Path("id") id: String): Response<okhttp3.ResponseBody>
 
     @GET("api/me/activity-log")
     @Headers("Content-Type: application/json")
     suspend fun getActivityLog(
         @Query("limit") limit: Int = 50,
-        @Query("offset") offset: Int = 0
+        @Query("offset") offset: Int = 0,
+        @Query("action") action: String? = null,
+        @Query("cursor") cursor: String? = null
     ): Response<ActivityLogResponse>
+
+    @GET("api/me/activity-stats")
+    suspend fun getActivityStats(): Response<ActivityStatsDto>
 
     @GET("api/me/rate-limits")
     @Headers("Content-Type: application/json")
@@ -358,6 +380,30 @@ data class DataExportItemDto(
 )
 
 @Serializable
+data class PrivacyExportRequest(
+    @SerialName("requestType") val requestType: String,
+    @SerialName("format") val format: String = "json"
+)
+
+@Serializable
+data class PrivacyExportResponse(val id: String = "")
+
+@Serializable
+data class PrivacyWithdrawResponse(val ok: Boolean = false)
+
+@Serializable
+data class PrivacyRequestDto(
+    val id: String = "",
+    @SerialName("request_type") val requestType: String = "",
+    val status: String = "",
+    @SerialName("response_format") val format: String = "json",
+    @SerialName("download_ready") val downloadReady: Int = 0
+)
+
+@Serializable
+data class PrivacyRequestsResponse(val requests: List<PrivacyRequestDto> = emptyList())
+
+@Serializable
 data class DataExportManifestResponse(
     @SerialName("exports") val exports: List<DataExportItemDto> = emptyList()
 )
@@ -388,7 +434,15 @@ data class ActivityLogEntryDto(
 @Serializable
 data class ActivityLogResponse(
     @SerialName("activities") val activities: List<ActivityLogEntryDto> = emptyList(),
-    @SerialName("hasMore") val hasMore: Boolean = false
+    @SerialName("hasMore") val hasMore: Boolean = false,
+    @SerialName("nextCursor") val nextCursor: String? = null
+)
+
+@Serializable
+data class ActivityStatsDto(
+    @SerialName("actionCounts") val actionCounts: Map<String, Int> = emptyMap(),
+    @SerialName("total") val total: Int = 0,
+    @SerialName("period") val period: String = ""
 )
 
 @Serializable
@@ -493,22 +547,21 @@ internal object FlexibleBoolSerializer : KSerializer<Boolean> {
     }
 }
 
-internal object FontScaleLargeTextSerializer : KSerializer<Boolean> {
+/** Accept SQLite numeric scales and older boolean large-text responses. */
+internal object AccessibilityFontScaleSerializer : KSerializer<Float> {
     override val descriptor: SerialDescriptor =
-        PrimitiveSerialDescriptor("FontScaleLargeText", PrimitiveKind.BOOLEAN)
-
-    override fun serialize(encoder: Encoder, value: Boolean) {
-        encoder.encodeBoolean(value)
-    }
-
-    override fun deserialize(decoder: Decoder): Boolean {
+        PrimitiveSerialDescriptor("AccessibilityFontScale", PrimitiveKind.FLOAT)
+    override fun serialize(encoder: Encoder, value: Float) = encoder.encodeFloat(value)
+    override fun deserialize(decoder: Decoder): Float {
         if (decoder is JsonDecoder) {
-            val raw = decoder.decodeJsonElement().toString().trim('"').lowercase()
-            if (raw == "true" || raw == "1") return true
-            val num = raw.toDoubleOrNull()
-            return num != null && num > 1.05
+            val raw = decoder.decodeJsonElement().toString().trim('"')
+            return when (raw) {
+                "true" -> 1.2f
+                "false" -> 1.0f
+                else -> raw.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0.75f, 2.5f) ?: 1.0f
+            }
         }
-        return decoder.decodeBoolean()
+        return decoder.decodeFloat().coerceIn(0.75f, 2.5f)
     }
 }
 
@@ -518,14 +571,16 @@ data class AccessibilityPrefsDto(
     @JsonNames("high_contrast_mode") @SerialName("highContrast") val highContrast: Boolean = false,
     @Serializable(with = FlexibleBoolSerializer::class)
     @JsonNames("reduced_motion") @SerialName("reducedMotion") val reducedMotion: Boolean = false,
-    @Serializable(with = FontScaleLargeTextSerializer::class)
-    @JsonNames("font_scale") @SerialName("largeText") val largeText: Boolean = false,
+    @Serializable(with = AccessibilityFontScaleSerializer::class)
+    @JsonNames("font_scale", "largeText") @SerialName("fontScale") val fontScale: Float = 1.0f,
     @Serializable(with = FlexibleBoolSerializer::class)
     @JsonNames("screen_reader_optimized") @SerialName("screenReaderHints") val screenReaderHints: Boolean = false,
     @Serializable(with = FlexibleBoolSerializer::class)
     @JsonNames("caption_enabled") @SerialName("captionsAlways") val captionsAlways: Boolean = false,
-    @JsonNames("color_blind_mode") @SerialName("colorBlindMode") val colorBlindMode: String = "none"
-)
+    @JsonNames("color_blind_mode") @SerialName("colorBlindMode") val colorBlindMode: String? = "none"
+) {
+    val largeText: Boolean get() = fontScale > 1.05f
+}
 
 @Serializable
 data class AccessibilityPrefsResponse(
@@ -537,6 +592,7 @@ data class AccessibilityPrefsUpdateRequest(
     @SerialName("highContrast") val highContrast: Boolean? = null,
     @SerialName("reducedMotion") val reducedMotion: Boolean? = null,
     @SerialName("largeText") val largeText: Boolean? = null,
+    @SerialName("font_scale") val fontScale: Float? = null,
     @SerialName("screenReaderHints") val screenReaderHints: Boolean? = null,
     @SerialName("captionsAlways") val captionsAlways: Boolean? = null,
     @SerialName("colorBlindMode") val colorBlindMode: String? = null

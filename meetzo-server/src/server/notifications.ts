@@ -22,7 +22,6 @@ import crypto from "node:crypto";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, type AppVariables } from "./env.js";
 import { publishUserEvent } from "./chat.js";
-import { dispatchOrQueuePushNotification, enqueuePushNotification } from "./pushDispatch.js";
 import { requireAdminAccess } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
 
@@ -164,6 +163,32 @@ function channelEnabled(
 ): boolean {
   if (category === "safety" || category === "billing") return true;
   return prefs[channel][category] !== false;
+}
+
+/** Recheck preferences when a queued notification is actually delivered. */
+export async function canDeliverNotificationPush(uid: string, category: unknown, notificationId: unknown): Promise<boolean> {
+  if (!isCategory(category) || typeof notificationId !== "string") return false;
+  const notification = await getDB().prepare(`SELECT category FROM notifications
+    WHERE id=? AND uid=? AND archived_at IS NULL AND (expires_at IS NULL OR julianday(expires_at)>julianday(?))
+      AND (read_at IS NULL OR category IN ('safety','billing'))`)
+    .bind(notificationId, uid, nowIso()).first<{ category: string }>();
+  return Boolean(notification && notification.category === category)
+    && channelEnabled(await loadNotificationPreferences(uid), category, "push");
+}
+
+/** Deliver from the stored notification after checking the current email preference. */
+export async function deliverNotificationEmail(uid: string, notificationId: string): Promise<boolean> {
+  const row = await getDB().prepare(`SELECT n.category,n.title,n.body,n.url,p.email FROM notifications n
+    JOIN profiles p ON p.uid=n.uid WHERE n.id=? AND n.uid=? AND n.archived_at IS NULL
+      AND (n.expires_at IS NULL OR julianday(n.expires_at)>julianday(?))`)
+    .bind(notificationId, uid, nowIso()).first<{ category: string; title: string; body: string; url: string; email: string | null }>();
+  if (!row || !isCategory(row.category) || !row.email || !channelEnabled(await loadNotificationPreferences(uid), row.category, "email")) return true;
+  const { sendTransactionalEmail } = await import("./mailer.js");
+  return sendTransactionalEmail({
+    to: row.email, subject: row.title, heading: row.title,
+    paragraphs: [row.body || "Open Meetzo to see the details.", row.url ? `Open: ${row.url}` : ""].filter(Boolean),
+    idempotencyKey: `notification-email/${notificationId}`,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -309,7 +334,8 @@ export async function createNotification(
   const dedupeKey = input.dedupeKey ? cleanText(input.dedupeKey, 200) : null;
   const priority = Math.max(1, Math.min(5, Math.trunc(Number(input.priority) || 2)));
   const metadata = input.metadata && typeof input.metadata === "object" ? input.metadata : {};
-  const result = await db
+  const shouldPush = input.push !== false && category !== "message" && channelEnabled(prefs, category, "push");
+  const insert = db
     .prepare(
       `INSERT OR IGNORE INTO notifications
         (id,uid,category,kind,title,body,url,image_url,actor_uid,entity_type,entity_id,dedupe_key,priority,metadata_json,expires_at,created_at)
@@ -332,8 +358,34 @@ export async function createNotification(
       JSON.stringify(metadata).slice(0, 8000),
       input.expiresAt && Number.isFinite(Date.parse(input.expiresAt)) ? new Date(input.expiresAt).toISOString() : null,
       stamp,
-    )
-    .run();
+    );
+  // Commit the inbox row and its push job together. A deduplicated notification
+  // must never enqueue another push, even when two writers race.
+  const pushPayload = {
+    toUid: uid,
+    notificationId: id,
+    notificationCategory: category,
+    kind: PUSH_KIND[category],
+    fromUid: input.actorUid ? cleanText(input.actorUid, 128) : undefined,
+    title: cleanText(input.pushTitle, 120) || title,
+    body: cleanText(input.pushBody, 240) || cleanText(input.body, 2000),
+    url: cleanText(input.url, 500),
+  };
+  const statements = [insert];
+  if (shouldPush) statements.push(db.prepare(`INSERT OR IGNORE INTO durable_jobs
+      (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+      SELECT ?,'push_notify',?,'queued',0,5,?,?,? WHERE EXISTS
+        (SELECT 1 FROM notifications WHERE id=?)`)
+      .bind(`notification-push:${id}`, JSON.stringify(pushPayload), stamp, stamp, stamp, id));
+  if (input.email === true && channelEnabled(prefs, category, "email")) {
+    statements.push(db.prepare(`INSERT OR IGNORE INTO durable_jobs
+      (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+      SELECT ?,'notification_email',?,'queued',0,5,?,?,? WHERE EXISTS
+        (SELECT 1 FROM notifications WHERE id=?)`)
+      .bind(`notification-email:${id}`, JSON.stringify({ toUid: uid, notificationId: id }), stamp, stamp, stamp, id));
+  }
+  const results = await db.batch(statements);
+  const result = results[0];
 
   if (Number(result.meta?.changes ?? 0) !== 1) {
     const existing = dedupeKey
@@ -401,38 +453,7 @@ export async function createNotification(
     // Socket fan-out is best-effort; never fail the write because of it.
   }
 
-  const shouldPush = input.push !== false && category !== "message" && channelEnabled(prefs, category, "push");
-  if (shouldPush) {
-    void dispatchOrQueuePushNotification({
-      toUid: uid,
-      kind: PUSH_KIND[category],
-      fromUid: notification.actorUid || undefined,
-      title: cleanText(input.pushTitle, 120) || title,
-      body: cleanText(input.pushBody, 240) || notification.body,
-      url: notification.url,
-    }).catch(() => {
-      // Durable fallback is handled inside dispatchOrQueuePushNotification.
-    });
-  }
-
-  if (input.email === true && channelEnabled(prefs, category, "email")) {
-    void sendNotificationEmail(uid, title, notification.body, notification.url).catch(() => {});
-  }
-
   return { id, created: true, unreadCount };
-}
-
-/** Fire-and-forget transactional email used only when a caller asks for it. */
-async function sendNotificationEmail(uid: string, title: string, body: string, url: string): Promise<void> {
-  const profile = await getDB().prepare("SELECT email FROM profiles WHERE uid=?").bind(uid).first<{ email: string | null }>();
-  if (!profile?.email) return;
-  const { sendTransactionalEmail } = await import("./mailer.js");
-  await sendTransactionalEmail({
-    to: profile.email,
-    subject: title,
-    heading: title,
-    paragraphs: [body || "Open Meetzo to see the details.", url ? `Open: ${url}` : ""].filter(Boolean),
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -905,6 +926,7 @@ export async function processNotificationBroadcasts(now = Date.now()): Promise<{
     broadcastId: broadcast.id,
   });
   for (const row of recipients.results || []) {
+    const notificationId = crypto.randomUUID();
     statements.push(
       db
         .prepare(
@@ -912,15 +934,24 @@ export async function processNotificationBroadcasts(now = Date.now()): Promise<{
             (id,uid,category,kind,title,body,url,dedupe_key,priority,metadata_json,created_at)
            VALUES(?,?,?,'broadcast',?,?,?,?,5,?,?)`,
         )
-        .bind(crypto.randomUUID(), row.uid, category, broadcast.title, broadcast.body, broadcast.url, dedupe, broadcastMetadata, stamp),
+        .bind(notificationId, row.uid, category, broadcast.title, broadcast.body, broadcast.url, dedupe, broadcastMetadata, stamp),
+      db.prepare(`INSERT OR IGNORE INTO durable_jobs
+        (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+        SELECT ?,'push_notify',?,'queued',0,5,?,?,? WHERE EXISTS
+          (SELECT 1 FROM notifications WHERE id=?)`)
+        .bind(`notification-push:${notificationId}`, JSON.stringify({
+          toUid: row.uid, notificationId, notificationCategory: category,
+          kind: PUSH_KIND[category], title: broadcast.title, body: broadcast.body, url: broadcast.url,
+        }), stamp, stamp, stamp, notificationId),
     );
   }
   if (statements.length) {
     const results = await db.batch(statements);
     results.forEach((result, index) => {
+      if (index % 2 !== 0) return;
       if (Number(result.meta?.changes ?? 0) > 0) {
         inserted++;
-        const uid = recipients.results?.[index]?.uid;
+        const uid = recipients.results?.[index / 2]?.uid;
         if (uid) insertedUids.push(uid);
       }
     });
@@ -951,14 +982,6 @@ export async function processNotificationBroadcasts(now = Date.now()): Promise<{
         // best-effort
       }
     }
-    const pushKind = PUSH_KIND[category];
-    await Promise.allSettled(insertedUids.map((uid) => enqueuePushNotification({
-      toUid: uid,
-      kind: pushKind,
-      title: broadcast.title,
-      body: broadcast.body,
-      url: broadcast.url,
-    })));
   }
 
   return { count: inserted, degraded: false };

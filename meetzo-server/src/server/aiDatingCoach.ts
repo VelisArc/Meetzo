@@ -1,3 +1,4 @@
+import { refreshMemberCoachInsights } from "./memberCoachInsights.js";
 /**
  * AI Dating Coach Routes
  * Session-based AI coaching: profile review, message analysis, date prep,
@@ -18,6 +19,19 @@ function requireAuth(c: Context): string | null {
   if (!user?.uid) return null;
   return user.uid;
 }
+
+async function ownsCoachSession(uid: string, sessionId: unknown): Promise<boolean> {
+  if (typeof sessionId !== "string" || !sessionId || sessionId.length > 200) return false;
+  const session = await getDB()
+    .prepare("SELECT id FROM dating_coach_sessions WHERE id = ? AND uid = ?")
+    .bind(sessionId, uid)
+    .first();
+  return Boolean(session);
+}
+
+// Coach tables predate the session-oriented API. Their original required
+// columns remain in deployed databases, so submissions also populate the
+// legacy fields while keeping the session-facing columns current.
 
 export function registerAIDatingCoachRoutes(app: {
   get: (path: string, handler: (c: Context) => Promise<Response>) => void;
@@ -78,13 +92,20 @@ export function registerAIDatingCoachRoutes(app: {
     const body = await c.req.json().catch(() => ({}));
     const { session_id, overall_score, category_scores, strengths, growth_areas, actionable_tips, ai_summary } = body;
     if (!session_id) return err("session_id required", 400, c.req.header("origin"));
+    if (!(await ownsCoachSession(uid, session_id))) return err("Session not found", 404, c.req.header("origin"));
+    if (overall_score != null && (!Number.isInteger(overall_score) || overall_score < 0 || overall_score > 100)) {
+      return err("Score must be between 0 and 100", 400, c.req.header("origin"));
+    }
 
     const now = nowIso();
-    const id = `review_${uid}_${Date.now()}`;
+    const id = `review_${crypto.randomUUID()}`;
     await getDB().prepare(`
-      INSERT INTO profile_reviews (id, session_id, uid, overall_score, category_scores, strengths, growth_areas, actionable_tips, ai_summary, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, session_id, uid, overall_score || 0, JSON.stringify(category_scores || {}), JSON.stringify(strengths || []), JSON.stringify(growth_areas || []), JSON.stringify(actionable_tips || []), ai_summary || "", now).run();
+      INSERT INTO profile_reviews (id, session_id, uid, user_uid, reviewed_uid, overall_score,
+        category_scores, strengths, growth_areas, actionable_tips, ai_summary, created_at,
+        categories_json, strengths_json, improvements_json, suggestions_json, generated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, session_id, uid, uid, uid, overall_score || 0, JSON.stringify(category_scores || {}), JSON.stringify(strengths || []), JSON.stringify(growth_areas || []), JSON.stringify(actionable_tips || []), ai_summary || "", now,
+      JSON.stringify(category_scores || {}), JSON.stringify(strengths || []), JSON.stringify(growth_areas || []), JSON.stringify(actionable_tips || []), now).run();
 
     await getDB().prepare(`UPDATE dating_coach_sessions SET status = 'completed', completed_at = ? WHERE id = ? AND uid = ?`).bind(now, session_id, uid).run();
 
@@ -98,13 +119,17 @@ export function registerAIDatingCoachRoutes(app: {
     const body = await c.req.json().catch(() => ({}));
     const { session_id, message_text, emotional_tone, attachment_signals, improvement_suggestions, analysis_payload } = body;
     if (!session_id || !message_text) return err("session_id and message_text required", 400, c.req.header("origin"));
+    if (!(await ownsCoachSession(uid, session_id))) return err("Session not found", 404, c.req.header("origin"));
+    if (typeof message_text !== "string" || message_text.length > 10_000) return err("Invalid message text", 400, c.req.header("origin"));
 
     const now = nowIso();
-    const id = `msg_analysis_${uid}_${Date.now()}`;
+    const id = `msg_analysis_${crypto.randomUUID()}`;
     await getDB().prepare(`
-      INSERT INTO message_analyses (id, session_id, uid, message_text, emotional_tone, attachment_signals, improvement_suggestions, analysis_payload, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, session_id, uid, message_text, emotional_tone || null, JSON.stringify(attachment_signals || []), JSON.stringify(improvement_suggestions || []), JSON.stringify(analysis_payload || {}), now).run();
+      INSERT INTO message_analyses (id, session_id, uid, message_text, emotional_tone, attachment_signals, improvement_suggestions, analysis_payload, created_at,
+        user_uid, conversation_id, messages_analyzed, suggestions_json, emotional_tone_json, attachment_signals_json, generated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+    `).bind(id, session_id, uid, message_text, emotional_tone || null, JSON.stringify(attachment_signals || []), JSON.stringify(improvement_suggestions || []), JSON.stringify(analysis_payload || {}), now,
+      uid, session_id, JSON.stringify(improvement_suggestions || []), JSON.stringify(emotional_tone || {}), JSON.stringify(attachment_signals || []), now).run();
 
     return json({ id, session_id, created_at: now }, 201, c.req.header("origin"));
   });
@@ -116,13 +141,16 @@ export function registerAIDatingCoachRoutes(app: {
     const body = await c.req.json().catch(() => ({}));
     const { session_id, conversation_starters, topics_to_explore, topics_to_avoid, preparation_checklist, mindset_reminders, safety_plan } = body;
     if (!session_id) return err("session_id required", 400, c.req.header("origin"));
+    if (!(await ownsCoachSession(uid, session_id))) return err("Session not found", 404, c.req.header("origin"));
 
     const now = nowIso();
-    const id = `date_prep_${uid}_${Date.now()}`;
+    const id = `date_prep_${crypto.randomUUID()}`;
     await getDB().prepare(`
-      INSERT INTO date_prep_plans (id, session_id, uid, conversation_starters, topics_to_explore, topics_to_avoid, preparation_checklist, mindset_reminders, safety_plan, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, session_id, uid, JSON.stringify(conversation_starters || []), JSON.stringify(topics_to_explore || []), JSON.stringify(topics_to_avoid || []), JSON.stringify(preparation_checklist || []), JSON.stringify(mindset_reminders || []), JSON.stringify(safety_plan || {}), now).run();
+      INSERT INTO date_prep_plans (id, session_id, uid, conversation_starters, topics_to_explore, topics_to_avoid, preparation_checklist, mindset_reminders, safety_plan, created_at,
+        user_uid, conversation_starters_json, topics_to_explore_json, topics_to_avoid_json, preparation_checklist_json, mindset_reminders_json, generated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, session_id, uid, JSON.stringify(conversation_starters || []), JSON.stringify(topics_to_explore || []), JSON.stringify(topics_to_avoid || []), JSON.stringify(preparation_checklist || []), JSON.stringify(mindset_reminders || []), JSON.stringify(safety_plan || {}), now,
+      uid, JSON.stringify(conversation_starters || []), JSON.stringify(topics_to_explore || []), JSON.stringify(topics_to_avoid || []), JSON.stringify(preparation_checklist || []), JSON.stringify(mindset_reminders || []), now).run();
 
     return json({ id, session_id, created_at: now }, 201, c.req.header("origin"));
   });
@@ -134,13 +162,19 @@ export function registerAIDatingCoachRoutes(app: {
     const body = await c.req.json().catch(() => ({}));
     const { session_id, relationship_stage, guidance, exercises, resources, follow_up_scheduled_at } = body;
     if (!session_id || !relationship_stage) return err("session_id and relationship_stage required", 400, c.req.header("origin"));
+    if (!(await ownsCoachSession(uid, session_id))) return err("Session not found", 404, c.req.header("origin"));
+    if (!["dating", "exclusive", "committed", "long_term", "rough_patch", "breakup"].includes(relationship_stage)) {
+      return err("Invalid relationship stage", 400, c.req.header("origin"));
+    }
 
     const now = nowIso();
-    const id = `rel_advice_${uid}_${Date.now()}`;
+    const id = `rel_advice_${crypto.randomUUID()}`;
     await getDB().prepare(`
-      INSERT INTO relationship_advice (id, session_id, uid, relationship_stage, guidance, exercises, resources, follow_up_scheduled_at, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, session_id, uid, relationship_stage, JSON.stringify(guidance || []), JSON.stringify(exercises || []), JSON.stringify(resources || []), follow_up_scheduled_at || null, now).run();
+      INSERT INTO relationship_advice (id, session_id, uid, relationship_stage, guidance, exercises, resources, follow_up_scheduled_at, created_at,
+        user_uid, situation, advice_json, exercises_json, resources_json, follow_up_date, generated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, session_id, uid, relationship_stage, JSON.stringify(guidance || []), JSON.stringify(exercises || []), JSON.stringify(resources || []), follow_up_scheduled_at || null, now,
+      uid, typeof body.situation === "string" ? body.situation : "", JSON.stringify(guidance || []), JSON.stringify(exercises || []), JSON.stringify(resources || []), follow_up_scheduled_at || null, now).run();
 
     return json({ id, session_id, created_at: now }, 201, c.req.header("origin"));
   });
@@ -152,13 +186,20 @@ export function registerAIDatingCoachRoutes(app: {
     const body = await c.req.json().catch(() => ({}));
     const { session_id, stage, personalized_advice, daily_practices, warning_signs, professional_help_guidance } = body;
     if (!session_id || !stage) return err("session_id and stage required", 400, c.req.header("origin"));
+    if (!(await ownsCoachSession(uid, session_id))) return err("Session not found", 404, c.req.header("origin"));
+    if (!["shock", "denial", "anger", "bargaining", "depression", "acceptance", "growth"].includes(stage)) {
+      return err("Invalid breakup stage", 400, c.req.header("origin"));
+    }
 
     const now = nowIso();
-    const id = `breakup_${uid}_${Date.now()}`;
+    const id = `breakup_${crypto.randomUUID()}`;
     await getDB().prepare(`
-      INSERT INTO breakup_support (id, session_id, uid, stage, personalized_advice, daily_practices, warning_signs, professional_help_guidance, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, session_id, uid, stage, JSON.stringify(personalized_advice || []), JSON.stringify(daily_practices || []), JSON.stringify(warning_signs || []), JSON.stringify(professional_help_guidance || []), now).run();
+      INSERT INTO breakup_support (id, session_id, uid, stage, personalized_advice, daily_practices, warning_signs, professional_help_guidance, created_at,
+        user_uid, days_since_breakup, advice_json, daily_practices_json, warning_signs_json, when_to_seek_help_json, generated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, session_id, uid, stage, JSON.stringify(personalized_advice || []), JSON.stringify(daily_practices || []), JSON.stringify(warning_signs || []), JSON.stringify(professional_help_guidance || []), now,
+      uid, Number.isSafeInteger(body.days_since_breakup) && body.days_since_breakup >= 0 ? body.days_since_breakup : 0,
+      JSON.stringify(personalized_advice || []), JSON.stringify(daily_practices || []), JSON.stringify(warning_signs || []), JSON.stringify(professional_help_guidance || []), now).run();
 
     return json({ id, session_id, created_at: now }, 201, c.req.header("origin"));
   });
@@ -170,13 +211,15 @@ export function registerAIDatingCoachRoutes(app: {
     const body = await c.req.json().catch(() => ({}));
     const { session_id, rating, comment } = body;
     if (!session_id || !rating) return err("session_id and rating required", 400, c.req.header("origin"));
+    if (!(await ownsCoachSession(uid, session_id))) return err("Session not found", 404, c.req.header("origin"));
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return err("Rating must be 1 to 5", 400, c.req.header("origin"));
 
     const now = nowIso();
-    const id = `feedback_${uid}_${Date.now()}`;
+    const id = `feedback_${crypto.randomUUID()}`;
     await getDB().prepare(`
-      INSERT INTO coach_session_feedback (id, session_id, uid, rating, comment, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).bind(id, session_id, uid, rating, comment || null, now).run();
+      INSERT INTO coach_session_feedback (id, session_id, uid, user_uid, rating, comment, improvement_suggestions, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, session_id, uid, uid, rating, comment || null, comment || null, now).run();
 
     await getDB().prepare(`UPDATE dating_coach_sessions SET satisfaction_rating = ?, updated_at = ? WHERE id = ? AND uid = ?`).bind(rating, now, session_id, uid).run();
 
@@ -187,14 +230,13 @@ export function registerAIDatingCoachRoutes(app: {
   app.get("/api/coach/insights", async (c) => {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
-    const limit = Math.min(parseInt(c.req.query("limit") || "20"), 100);
+    const rawLimit = Number(c.req.query("limit") || 20);
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.trunc(rawLimit))) : 20;
     const unreadOnly = c.req.query("unread") === "true";
-    let query = `SELECT id, insight_type, title, content, strength, is_read, expires_at, created_at FROM ai_coach_insights WHERE uid = ?`;
-    const params: unknown[] = [uid];
-    if (unreadOnly) { query += ` AND is_read = 0`; }
-    query += ` ORDER BY created_at DESC LIMIT ?`;
-    params.push(limit);
-    const rows = await getDB().prepare(query).bind(...params).all();
+    if (!(await refreshMemberCoachInsights(uid))) return err("Profile not found", 404, c.req.header("origin"));
+    const rows = await getDB().prepare(`SELECT id, insight_type, title, content, strength, is_read, created_at
+      FROM member_coach_insights WHERE uid=? AND (?=0 OR is_read=0)
+      ORDER BY updated_at DESC,id DESC LIMIT ?`).bind(uid, unreadOnly ? 1 : 0, limit).all();
     return json(rows.results || [], 200, c.req.header("origin"));
   });
 
@@ -203,7 +245,8 @@ export function registerAIDatingCoachRoutes(app: {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
     const id = c.req.param("id");
-    await getDB().prepare(`UPDATE ai_coach_insights SET is_read = 1 WHERE id = ? AND uid = ?`).bind(id, uid).run();
+    const result = await getDB().prepare("UPDATE member_coach_insights SET is_read=1 WHERE id=? AND uid=?").bind(id, uid).run();
+    if (!Number(result.meta?.changes ?? 0)) return err("Insight not found", 404, c.req.header("origin"));
     return json({ ok: true }, 200, c.req.header("origin"));
   });
 

@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "Solicitudes de privacidad",
+    "access": "Solicitar acceso",
+    "portability": "Solicitar portabilidad",
+    "refresh": "Actualizar solicitudes",
+    "submitted": "Solicitud de privacidad enviada.",
+    "save": "Guardar",
+    "withdraw": "Retirar",
+    "confirm": "¿Retirar esta solicitud de privacidad?"
+  },
+  "savedDiscovery": {
+    "title": "Búsquedas guardadas",
+    "name": "Nombre de búsqueda",
+    "save": "Guardar filtros actuales",
+    "empty": "Aún no hay búsquedas guardadas",
+    "unsupported": "Algunos filtros no están disponibles en este dispositivo.",
+    "deleteTitle": "¿Eliminar búsqueda guardada?"
+  },
+  "accountActivity": {
+    "title": "Registro de actividad",
+    "all": "Todo",
+    "loadMore": "Cargar más",
+    "retry": "Intentar de nuevo",
+    "empty": "Aún no hay actividad registrada.",
+    "loadFailed": "No se pudo cargar tu registro de actividad.",
+    "period": "30 dias",
+    "login": "Inicio de sesión",
+    "logout": "Cierre de sesión",
+    "profile_update": "Perfil actualizado",
+    "swipe": "Deslizamiento de perfil",
+    "match": "Nuevo match",
+    "message": "Mensaje enviado",
+    "purchase": "Compra",
+    "account_deletion": "Eliminación de cuenta"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "Ambas personas deben aceptar. El match de Couple Space empieza con 10 puntos. Sumen 1 punto por cada día en que ambos envíen un mensaje allí; resten 10 por cada nuevo match o amistad aceptada fuera de la pareja y 1 por cada día de chat externo. Solo se cuenta la actividad de Meetzo; no inferimos conductas fuera de la app. Los perfiles y países solo se muestran si ambos lo permiten.",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Solicita la eliminación en Ajustes. Tu perfil se ocultará de inmediato. Puedes reactivarlo durante 30 días. Después, contacta con soporte antes del día 180. El día 180 se eliminarán permanentemente los datos, salvo los registros legales y de facturación necesarios."
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "La eliminación se ejecuta en el momento en que la confirmas: el perfil, los archivos de medios y las filas que te describen se retiran en la misma petición, y la acción no puede deshacerse. Las copias de seguridad nocturnas de la base de datos y del directorio de fotos se guardan en el mismo servidor durante 14 días, por lo que una cuenta eliminada desaparece de la última copia dentro de ese plazo. El registro de inicio de sesión que guarda el proveedor de identidad es independiente de nuestra base de datos y se borra cuando en el servidor se limpian las cuentas huérfanas."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

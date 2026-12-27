@@ -18,6 +18,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { SupportQueue } from "@/components/admin/SupportQueue";
 import {
   Btn,
   Chip,
@@ -60,6 +61,7 @@ const WORKER_OPTIONS = [
   { key: "messages", label: "Scheduled messages" },
   { key: "checkins", label: "Date check-ins" },
   { key: "push_notify", label: "Push retries" },
+  { key: "media_delete", label: "Private media cleanup" },
   { key: "notifications", label: "Broadcasts & digests" },
   { key: "meetups", label: "Meetup reminders" },
   { key: "webhooks", label: "Webhook deliveries" },
@@ -72,9 +74,10 @@ const WORKER_OPTIONS = [
 ] as const;
 
 export default function AdminEcosystemPage() {
-  const { can, toast } = useAdmin();
+  const { can, toast, role } = useAdmin();
   const canManageEco = can("ecosystem.manage");
   const canModerate = can("reports.manage");
+  const canManageSupport = role === "owner" || role === "admin";
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<EcoTab>("overview");
@@ -95,6 +98,8 @@ export default function AdminEcosystemPage() {
         key: f.key,
         enabled: Boolean(f.enabled),
         percentage: Number(f.rollout_percent ?? 100),
+        revision: Number(f.revision ?? 0),
+        rules: f.rules_json || "{}",
       }));
     },
     staleTime: 30_000,
@@ -135,6 +140,7 @@ export default function AdminEcosystemPage() {
       toast("Case decision recorded in moderation audit", "ok");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["admin-ecosystem-trust"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-support-queue"] }),
         queryClient.invalidateQueries({ queryKey: ["admin-ecosystem-overview"] }),
       ]);
     },
@@ -329,7 +335,9 @@ export default function AdminEcosystemPage() {
                         </div>
                       );
                     })}
-                    {trust.tickets.slice(0, 6).map((ticket) => (
+                    {canManageSupport && <SupportQueue busy={caseMutation.isPending}
+                      onSubmit={async (id, message, status) => { await caseMutation.mutateAsync({ action: "ticket", id, message, status } as never); }} />}
+                    {!canManageSupport && trust.tickets.map((ticket) => (
                       <div key={str(ticket.id)} className="rounded-xl border border-border bg-surface-muted/40 p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[13px] font-semibold">{str(ticket.subject)}</span>
@@ -411,11 +419,11 @@ export default function AdminEcosystemPage() {
                         icon={<RotateCcw size={12} />}
                         disabled={retryAllMutation.isPending}
                         onConfirm={() => retryAllMutation.mutate()}
-                        confirmTitle={`Re-queue all ${reliability.failed.length} failed/dead jobs?`}
-                        confirmDescription="Resets attempt counters and schedules immediate re-processing."
-                        confirmLabel="Re-queue all"
+                        confirmTitle="Re-queue recoverable jobs?"
+                        confirmDescription="Retries up to 500 jobs with temporary failures. Terminal failures remain unchanged."
+                        confirmLabel="Re-queue recoverable"
                       >
-                        Retry all
+                        Retry recoverable
                       </ConfirmButton>
                     )}
                   </div>
@@ -435,7 +443,7 @@ export default function AdminEcosystemPage() {
                             {num(job.attempts)}/{num(job.max_attempts)} attempts · updated {fmtDateTime(str(job.updated_at))}
                           </p>
                         </div>
-                        {canManageEco && (
+                        {canManageEco && Number(job.retryable) === 1 && (
                           <Btn size="xs" variant="secondary" icon={<RotateCcw size={12} />} disabled={retryJobMutation.isPending} onClick={() => retryJobMutation.mutate(id)}>
                             Retry job
                           </Btn>

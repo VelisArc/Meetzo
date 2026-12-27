@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "Datenschutzanfragen",
+    "access": "Zugriff anfordern",
+    "portability": "Datenübertragbarkeit anfordern",
+    "refresh": "Anfragen aktualisieren",
+    "submitted": "Datenschutzanfrage gesendet.",
+    "save": "Speichern",
+    "withdraw": "Zurückziehen",
+    "confirm": "Diese Datenschutzanfrage zurückziehen?"
+  },
+  "savedDiscovery": {
+    "title": "Gespeicherte Suchen",
+    "name": "Name der Suche",
+    "save": "Aktuelle Filter speichern",
+    "empty": "Noch keine gespeicherten Suchen",
+    "unsupported": "Einige Filter sind auf diesem Gerät nicht verfügbar.",
+    "deleteTitle": "Gespeicherte Suche löschen?"
+  },
+  "accountActivity": {
+    "title": "Aktivitätsprotokoll",
+    "all": "Alle",
+    "loadMore": "Mehr laden",
+    "retry": "Erneut versuchen",
+    "empty": "Noch keine Aktivität aufgezeichnet.",
+    "loadFailed": "Dein Aktivitätsprotokoll konnte nicht geladen werden.",
+    "period": "30 Tage",
+    "login": "Anmeldung",
+    "logout": "Abmeldung",
+    "profile_update": "Profil aktualisiert",
+    "swipe": "Profil gewischt",
+    "match": "Neues Match",
+    "message": "Nachricht gesendet",
+    "purchase": "Kauf",
+    "account_deletion": "Kontolöschung"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "Beide Partner müssen zustimmen. Das Couple-Space-Match startet mit 10 Punkten. Für jeden Tag, an dem beide dort schreiben, gibt es 1 Punkt; für jedes neue Match oder jede angenommene Freundschaft außerhalb des Paares 10 Punkte Abzug und für jeden Tag mit externem Chat 1 Punkt. Es zählt nur die Meetzo-Aktivität; Verhalten außerhalb der App wird nicht bewertet. Profile und Länder sind nur mit Zustimmung beider sichtbar.",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Beantrage die Kontolöschung in den Einstellungen. Dein Profil wird sofort ausgeblendet. Innerhalb von 30 Tagen kannst du es selbst reaktivieren. Danach hilft bis Tag 180 nur der Support. An Tag 180 werden Kontodaten endgültig gelöscht, ausgenommen erforderliche Rechts- und Abrechnungsdaten."
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Das Löschen läuft in dem Moment, in dem du es bestätigst: das Profil, die Mediendateien und die Zeilen, die dich beschreiben, werden in derselben Anfrage entfernt, und die Aktion lässt sich nicht rückgängig machen. Die nächtlichen Backups der Datenbank und des Foto-Verzeichnisses werden auf demselben Server 14 Tage lang aufbewahrt, daher verschwindet ein gelöschtes Konto innerhalb dieses Zeitraums auch aus dem letzten Backup. Das beim Identitätsanbieter gespeicherte Anmeldeprotokoll ist von unserer Datenbank getrennt und wird gelöscht, wenn auf dem Server verwaiste Konten bereinigt werden."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

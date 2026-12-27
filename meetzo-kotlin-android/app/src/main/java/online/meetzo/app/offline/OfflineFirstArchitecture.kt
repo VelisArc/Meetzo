@@ -23,6 +23,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,10 +42,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -62,9 +66,13 @@ import online.meetzo.app.networking.apis.UserApiService
 import online.meetzo.app.socket.ChatSocketManager
 import online.meetzo.app.repository.AuthRepository
 import online.meetzo.app.repository.BaseRepository
+import online.meetzo.app.repository.toOfflineEntity
+import online.meetzo.app.repository.toNotificationData
 import online.meetzo.app.utils.AppPreferences
 import online.meetzo.app.utils.SecureStorage
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -206,6 +214,16 @@ data class PendingOperation(
     val dependsOn: List<String> = emptyList(), // IDs of operations this depends on
     val conflictStrategy: ConflictStrategy = ConflictStrategy.LAST_WRITE_WINS
 )
+
+internal fun isSupportedPrivacySetting(key: String, value: JsonElement): Boolean {
+    val primitive = value as? JsonPrimitive ?: return false
+    return when (key) {
+        "discoverable", "isDiscoverable" -> !primitive.isString && primitive.booleanOrNull != null
+        "locationVisibility" -> primitive.isString && primitive.content.isNotBlank()
+        "chatRetentionDays" -> !primitive.isString && (primitive.intOrNull ?: 0) > 0
+        else -> false
+    }
+}
 
 enum class OperationType {
     CREATE, READ, UPDATE, DELETE, PATCH, SYNC
@@ -381,6 +399,7 @@ class SyncEngine(
     val syncStatus: SharedFlow<SyncResult> = _syncStatus.asSharedFlow()
 
     private val pendingOperations = Channel<PendingOperation>(Channel.UNLIMITED)
+    private val operationMutex = Mutex()
     internal val syncConfigs = mutableMapOf<EntityType, SyncConfig>()
     internal val lastSyncTimestamps = mutableMapOf<EntityType, Long>()
     private val isSyncing = AtomicBoolean(false)
@@ -481,19 +500,17 @@ class SyncEngine(
 
     /** Queue a new operation for synchronization */
     suspend fun queueOperation(operation: PendingOperation): Boolean {
+        val uid = SecureStorage.getInstance().getUserId() ?: throw IllegalStateException("Not authenticated")
         // Check if we can deduplicate
         if (operation.operation == OperationType.UPDATE || operation.operation == OperationType.CREATE) {
-            val existing = database.pendingOperationsDao().getByEntityAndType(
-                operation.entityType.name, operation.payload
-            )
-            if (existing != null && existing.status != SyncStatus.FAILED.name) {
-                // Update existing operation with new payload
-                database.pendingOperationsDao().updatePayload(existing.id, operation.payload, System.currentTimeMillis())
+            val existing = database.pendingOperationsDao().getLatestPendingByEntity(uid, operation.entityType.name)
+            if (existing != null && existing.operation == operation.operation.name && existing.payload == operation.payload) {
+                // An identical operation is already queued or in flight.
                 return false // Not newly queued
             }
         }
 
-        database.pendingOperationsDao().insert(operation.toEntity())
+        database.pendingOperationsDao().insert(operation.toEntity().copy(ownerUid = uid))
         pendingOperations.trySend(operation)
         return true
     }
@@ -586,27 +603,78 @@ class SyncEngine(
             }
 
             val status = when {
-                itemsFailed > 0 && itemsSucceeded == 0 -> SyncStatus.FAILED
+                itemsFailed > 0 -> SyncStatus.FAILED
                 conflicts.isNotEmpty() -> SyncStatus.CONFLICT
                 else -> SyncStatus.SUCCESS
             }
 
             SyncResult(config.entityType, config.direction, status, itemsProcessed, itemsSucceeded, itemsFailed, conflicts)
 
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             SyncResult(config.entityType, config.direction, SyncStatus.FAILED, error = e.message)
         }
     }
 
     private suspend fun downloadFromServer(config: SyncConfig, dao: Any): SyncResult {
-        // Implementation would call API to get latest data since last sync
-        // For now, return empty result - actual implementation depends on specific API endpoints
-        return SyncResult(config.entityType, SyncDirection.DOWNLOAD, SyncStatus.SUCCESS)
+        fun failed(message: String) = SyncResult(config.entityType, SyncDirection.DOWNLOAD, SyncStatus.FAILED, itemsFailed = 1, error = message)
+        val uid = SecureStorage.getInstance().getUserId() ?: return failed("Not authenticated")
+        return try {
+            val count = when (config.entityType) {
+                EntityType.USER_PROFILE -> {
+                    val response = apiClient.userApi().getProfile(uid)
+                    val profile = response.body()?.takeIf { response.isSuccessful && it.uid == uid }
+                        ?: return failed("Profile refresh failed")
+                    if (SecureStorage.getInstance().getUserId() != uid) return failed("Account changed")
+                    database.userProfileDao().insertIfClean(profile.toOfflineEntity())
+                    1
+                }
+                EntityType.MATCHES -> {
+                    val response = apiClient.matchApi().getMatches()
+                    val matches = response.body()?.takeIf { response.isSuccessful } ?: return failed("Match refresh failed")
+                    if (SecureStorage.getInstance().getUserId() != uid) return failed("Account changed")
+                    database.matchesDao().insertAll(matches.map { it.toOfflineEntity(uid) })
+                    matches.size
+                }
+                EntityType.NOTIFICATIONS -> {
+                    val response = apiClient.notificationsApi().getNotifications(limit = 40)
+                    val notifications = response.body()?.takeIf { response.isSuccessful }
+                        ?: return failed("Notification refresh failed")
+                    if (SecureStorage.getInstance().getUserId() != uid) return failed("Account changed")
+                    val items = notifications.resolvedItems.map { it.toNotificationData().toOfflineEntity(uid) }
+                    database.notificationsDao().insertAll(items)
+                    items.size
+                }
+                EntityType.SETTINGS -> {
+                    val response = apiClient.settingsApi().getPrivacyControlCenter()
+                    val prefs = response.body()?.takeIf { response.isSuccessful }?.preferences
+                        ?: return failed("Settings refresh failed")
+                    if (SecureStorage.getInstance().getUserId() != uid) return failed("Account changed")
+                    val values = mapOf(
+                        "discoverable" to JsonPrimitive(prefs.isDiscoverable ?: true),
+                        "locationVisibility" to JsonPrimitive(prefs.locationVisibility ?: "city"),
+                        "chatRetentionDays" to JsonPrimitive(prefs.chatRetentionDays ?: 365)
+                    )
+                    database.settingsDao().insertIfClean(values.map { (key, value) -> OfflineSetting(uid, key, value.toString()) })
+                    values.size
+                }
+                else -> return failed("No download endpoint configured for ${config.entityType}")
+            }
+            SyncResult(config.entityType, SyncDirection.DOWNLOAD, SyncStatus.SUCCESS, count, count)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failed(error.message ?: "Download failed")
+        }
     }
 
     private suspend fun uploadToServer(config: SyncConfig, dao: Any): SyncResult {
         // Get pending operations for this entity type
-        val operations = database.pendingOperationsDao().getByEntityType(config.entityType.name)
+        val uid = SecureStorage.getInstance().getUserId() ?: return SyncResult(
+            config.entityType, SyncDirection.UPLOAD, SyncStatus.FAILED, itemsFailed = 1, error = "Not authenticated"
+        )
+        val operations = database.pendingOperationsDao().getByEntityType(uid, config.entityType.name)
         if (operations.isEmpty()) {
             return SyncResult(config.entityType, SyncDirection.UPLOAD, SyncStatus.SUCCESS)
         }
@@ -619,18 +687,11 @@ class SyncEngine(
         for (operationEntity in operations.take(config.batchSize)) {
             val operation = operationEntity.toDomain()
             itemsProcessed++
-            try {
-                val success = executeOperation(operation)
-                if (success) {
-                    itemsSucceeded++
-                    database.pendingOperationsDao().markSuccess(operation.id, System.currentTimeMillis())
-                } else {
-                    itemsFailed++
-                    database.pendingOperationsDao().incrementRetry(operation.id, System.currentTimeMillis())
-                }
-            } catch (e: Exception) {
-                itemsFailed++
-                database.pendingOperationsDao().updateError(operation.id, e.message ?: "Unknown error", System.currentTimeMillis())
+            processOperation(operation)
+            when (database.pendingOperationsDao().getById(operation.id)?.status) {
+                SyncStatus.SUCCESS.name -> itemsSucceeded++
+                SyncStatus.FAILED.name -> itemsFailed++
+                else -> itemsFailed++
             }
         }
 
@@ -706,7 +767,10 @@ class SyncEngine(
                 }
                 EntityType.SETTINGS, EntityType.PREFERENCES -> {
                     val obj = offlineJson.decodeFromString(JsonElement.serializer(), operation.payload).jsonObject
-                    val current = apiClient.settingsApi().getPrivacyControlCenter().body()
+                    if (obj.isEmpty() || obj.any { (key, value) -> !isSupportedPrivacySetting(key, value) }) return false
+                    val currentResponse = apiClient.settingsApi().getPrivacyControlCenter()
+                    if (!currentResponse.isSuccessful) return false
+                    val current = currentResponse.body() ?: return false
                     val discoverable = obj["isDiscoverable"]?.jsonPrimitive?.booleanOrNull
                         ?: obj["discoverable"]?.jsonPrimitive?.booleanOrNull
                         ?: (current?.preferences?.isDiscoverable ?: true)
@@ -743,9 +807,11 @@ class SyncEngine(
                 }
                 else -> {
                     Log.w(TAG, "executeOperation: no dispatch for ${operation.entityType}")
-                    true // Non-critical entities succeed locally
+                    false
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.e(TAG, "executeOperation failed for ${operation.entityType}", e)
             false
@@ -753,53 +819,90 @@ class SyncEngine(
     }
 
     private suspend fun processPendingQueue() {
-        val operations = database.pendingOperationsDao().getAllPending()
+        val uid = SecureStorage.getInstance().getUserId() ?: return
+        val operations = database.pendingOperationsDao().getAllPending(uid)
         for (operation in operations) {
             if (!networkMonitor.isOnline()) break
             processOperation(operation.toDomain())
         }
     }
 
-    private suspend fun processOperation(operation: PendingOperation) {
+    private suspend fun processOperation(queued: PendingOperation) = operationMutex.withLock {
+        val dao = database.pendingOperationsDao()
+        // Both the channel and a sync sweep can submit the same operation.
+        // Read the persisted state under the lock before dispatching it.
+        val uid = SecureStorage.getInstance().getUserId() ?: return@withLock
+        val operation = dao.getById(queued.id)?.takeIf { it.ownerUid == uid }?.toDomain() ?: return@withLock
+        if (operation.status !in setOf(SyncStatus.PENDING, SyncStatus.IN_PROGRESS) || !networkMonitor.isOnline()) return@withLock
+        if (dao.hasEarlierPending(uid, operation.entityType.name, operation.id)) {
+            scheduleOperation(operation, 1_000L)
+            return@withLock
+        }
+        val now = System.currentTimeMillis()
+        if (operation.status == SyncStatus.PENDING && operation.retryCount > 0) {
+            val dueAt = operation.updatedAt + calculateRetryDelay(operation.retryCount - 1)
+            if (now < dueAt) {
+                scheduleOperation(operation, dueAt - now)
+                return@withLock
+            }
+        }
         if (operation.retryCount >= operation.maxRetries) {
-            database.pendingOperationsDao().markFailed(operation.id, "Max retries exceeded", System.currentTimeMillis())
-            return
+            dao.markFailed(operation.id, "Max retries exceeded", now)
+            return@withLock
         }
 
-        // Check dependencies
         if (operation.dependsOn.isNotEmpty()) {
-            val deps = database.pendingOperationsDao().getByIds(operation.dependsOn)
-            if (deps.any { it.status != SyncStatus.SUCCESS.name }) {
-                // Re-queue with delay
-                pendingOperations.trySend(operation.copy(updatedAt = System.currentTimeMillis()))
-                return
+            val dependencies = dao.getByIds(operation.dependsOn).filter { it.ownerUid == uid }
+            if (dependencies.size != operation.dependsOn.distinct().size || dependencies.any { it.status == SyncStatus.FAILED.name }) {
+                dao.markFailed(operation.id, "Dependency missing or failed", now)
+                return@withLock
+            }
+            if (dependencies.any { it.status != SyncStatus.SUCCESS.name }) {
+                scheduleOperation(operation, calculateRetryDelay(operation.retryCount))
+                return@withLock
             }
         }
 
-        database.pendingOperationsDao().markInProgress(operation.id, System.currentTimeMillis())
-        
-        try {
-            val success = executeOperation(operation)
-            if (success) {
-                database.pendingOperationsDao().markSuccess(operation.id, System.currentTimeMillis())
-            } else {
-                val newRetryCount = operation.retryCount + 1
-                val delay = calculateRetryDelay(operation.retryCount)
-                database.pendingOperationsDao().updateRetryCount(operation.id, newRetryCount, System.currentTimeMillis())
-                // Re-queue with delay
-                scope.launch {
-                    kotlinx.coroutines.delay(delay)
-                    pendingOperations.trySend(operation.copy(retryCount = newRetryCount, updatedAt = System.currentTimeMillis()))
+        val profileVersion = if (operation.entityType == EntityType.USER_PROFILE) database.userProfileDao().getByUid(uid)?.localVersion else null
+        dao.markInProgress(operation.id, now)
+        val failure = try {
+            if (executeOperation(operation)) null else "Operation could not be completed"
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            error.message ?: "Unknown error"
+        }
+        if (failure == null) {
+            dao.markSuccess(operation.id, System.currentTimeMillis())
+            if (operation.entityType == EntityType.SETTINGS || operation.entityType == EntityType.PREFERENCES) {
+                val values = runCatching { offlineJson.parseToJsonElement(operation.payload).jsonObject }.getOrNull()
+                values?.forEach { (key, value) ->
+                    val canonicalKey = if (key == "isDiscoverable") "discoverable" else key
+                    if (operation.entityType == EntityType.SETTINGS) {
+                        database.settingsDao().markSyncedIfValue(uid, canonicalKey, value.toString(), System.currentTimeMillis())
+                    } else {
+                        database.preferencesDao().markSyncedIfValue(uid, canonicalKey, value.toString(), System.currentTimeMillis())
+                    }
                 }
             }
-        } catch (e: Exception) {
-            database.pendingOperationsDao().updateError(operation.id, e.message ?: "Unknown error", System.currentTimeMillis())
-            val newRetryCount = operation.retryCount + 1
-            val delay = calculateRetryDelay(operation.retryCount)
-            scope.launch {
-                kotlinx.coroutines.delay(delay)
-                pendingOperations.trySend(operation.copy(retryCount = newRetryCount, updatedAt = System.currentTimeMillis()))
+            if (profileVersion != null && dao.getUnfinishedByEntity(uid, EntityType.USER_PROFILE.name).isEmpty()) {
+                database.userProfileDao().markSyncedIfVersion(uid, profileVersion, System.currentTimeMillis())
             }
+        } else {
+            val retries = operation.retryCount + 1
+            if (retries >= operation.maxRetries) {
+                dao.markFailed(operation.id, failure, System.currentTimeMillis())
+            } else {
+                dao.scheduleRetry(operation.id, retries, failure, System.currentTimeMillis())
+                scheduleOperation(operation.copy(retryCount = retries), calculateRetryDelay(operation.retryCount))
+            }
+        }
+    }
+
+    private fun scheduleOperation(operation: PendingOperation, delayMs: Long) {
+        scope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            pendingOperations.send(operation)
         }
     }
 
@@ -860,7 +963,7 @@ class SyncEngine(
         SyncMetadata::class,
         CacheEntry::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class OfflineDatabase : RoomDatabase() {
@@ -881,6 +984,22 @@ abstract class OfflineDatabase : RoomDatabase() {
     abstract fun cacheDao(): CacheDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pending_operations ADD COLUMN ownerUid TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_pending_operations_ownerUid_status_createdAt ON pending_operations(ownerUid, status, createdAt)")
+                // Legacy operations have no account identity and cannot safely be replayed.
+                db.execSQL("UPDATE pending_operations SET status = 'FAILED', error = 'Account ownership unavailable after upgrade' WHERE status IN ('PENDING', 'IN_PROGRESS')")
+                for (table in listOf("settings", "preferences")) {
+                    db.execSQL("ALTER TABLE `$table` RENAME TO `${table}_legacy`")
+                    db.execSQL("CREATE TABLE `$table` (`uid` TEXT NOT NULL, `key` TEXT NOT NULL, `value` TEXT NOT NULL, `syncedAt` INTEGER NOT NULL, `isDirty` INTEGER NOT NULL, `localVersion` INTEGER NOT NULL, PRIMARY KEY (`uid`, `key`))")
+                    db.execSQL("INSERT INTO `$table` (uid, key, value, syncedAt, isDirty, localVersion) SELECT uid, key, value, syncedAt, isDirty, localVersion FROM `${table}_legacy`")
+                    db.execSQL("DROP TABLE `${table}_legacy`")
+                    db.execSQL("CREATE INDEX `index_${table}_uid` ON `$table` (`uid`)")
+                }
+            }
+        }
+
         @Volatile
         private var INSTANCE: OfflineDatabase? = null
 
@@ -890,16 +1009,7 @@ abstract class OfflineDatabase : RoomDatabase() {
                     context.applicationContext,
                     OfflineDatabase::class.java,
                     "meetzo_offline.db"
-                ).addCallback(object : Callback() {
-                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        // Create indexes for performance
-                        db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_ops_entity_status ON pending_operations(entity_type, status)")
-                        db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_ops_priority ON pending_operations(priority, created_at)")
-                        db.execSQL("CREATE INDEX IF NOT EXISTS idx_sync_metadata_entity ON sync_metadata(entity_type)")
-                        db.execSQL("CREATE INDEX IF NOT EXISTS idx_cache_key ON cache_entries(key)")
-                    }
-                }).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
         }
     }
@@ -1047,9 +1157,9 @@ data class OfflineNotification(
     val isDirty: Boolean = false
 )
 
-@Entity(tableName = "preferences", indices = [Index("uid", unique = true)])
+@Entity(tableName = "preferences", primaryKeys = ["uid", "key"], indices = [Index("uid")])
 data class OfflinePreference(
-    @PrimaryKey val uid: String,
+    val uid: String,
     val key: String, // e.g., "age_range", "distance_km", "genders"
     val value: String, // JSON value
     val syncedAt: Long = System.currentTimeMillis(),
@@ -1057,9 +1167,9 @@ data class OfflinePreference(
     val localVersion: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "settings", indices = [Index("uid", unique = true)])
+@Entity(tableName = "settings", primaryKeys = ["uid", "key"], indices = [Index("uid")])
 data class OfflineSetting(
-    @PrimaryKey val uid: String,
+    val uid: String,
     val key: String,
     val value: String, // JSON value
     val syncedAt: Long = System.currentTimeMillis(),
@@ -1136,6 +1246,7 @@ data class OfflinePurchase(
     indices = [
         Index("entityType", "status"),
         Index("priority", "createdAt"),
+        Index("ownerUid", "status", "createdAt"),
         Index("id", unique = true)
     ])
 data class PendingOperationEntity(
@@ -1151,7 +1262,8 @@ data class PendingOperationEntity(
     @ColumnInfo(name = "status") val status: String = "PENDING", // SyncStatus ordinal
     @ColumnInfo(name = "error") val error: String? = null,
     @ColumnInfo(name = "dependsOn") val dependsOn: String?, // JSON array of IDs
-    @ColumnInfo(name = "conflictStrategy") val conflictStrategy: Int = 2 // ConflictStrategy ordinal
+    @ColumnInfo(name = "conflictStrategy") val conflictStrategy: Int = 2, // ConflictStrategy ordinal
+    val ownerUid: String? = null
 )
 
 @Entity(tableName = "sync_metadata", indices = [Index("entityType", unique = true)])
@@ -1188,6 +1300,11 @@ interface UserProfileDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(profile: OfflineUserProfile)
 
+    @Transaction
+    suspend fun insertIfClean(profile: OfflineUserProfile) {
+        if (getByUid(profile.uid)?.isDirty != true) insert(profile)
+    }
+
     @Query("SELECT * FROM user_profiles WHERE uid = :uid")
     suspend fun getByUid(uid: String): OfflineUserProfile?
 
@@ -1199,6 +1316,9 @@ interface UserProfileDao {
 
     @Query("UPDATE user_profiles SET isDirty = 0, syncedAt = :now WHERE uid = :uid")
     suspend fun markSynced(uid: String, now: Long)
+
+    @Query("UPDATE user_profiles SET isDirty = 0, syncedAt = :now WHERE uid = :uid AND localVersion = :version")
+    suspend fun markSyncedIfVersion(uid: String, version: Long, now: Long)
 
     @Query("DELETE FROM user_profiles WHERE uid = :uid")
     suspend fun delete(uid: String)
@@ -1334,12 +1454,22 @@ interface PreferencesDao {
 
     @Query("UPDATE preferences SET syncedAt = :now, isDirty = 0 WHERE uid = :uid AND key = :key")
     suspend fun markSynced(uid: String, key: String, now: Long)
+
+    @Query("UPDATE preferences SET syncedAt = :now, isDirty = 0 WHERE uid = :uid AND key = :key AND value = :value")
+    suspend fun markSyncedIfValue(uid: String, key: String, value: String, now: Long)
 }
 
 @Dao
 interface SettingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(settings: List<OfflineSetting>)
+
+    @Transaction
+    suspend fun insertIfClean(settings: List<OfflineSetting>) {
+        for (setting in settings) {
+            if (getByKey(setting.uid, setting.key)?.isDirty != true) insertAll(listOf(setting))
+        }
+    }
 
     @Query("SELECT * FROM settings WHERE uid = :uid")
     suspend fun getByUser(uid: String): List<OfflineSetting>
@@ -1352,6 +1482,9 @@ interface SettingsDao {
 
     @Query("UPDATE settings SET syncedAt = :now, isDirty = 0 WHERE uid = :uid AND key = :key")
     suspend fun markSynced(uid: String, key: String, now: Long)
+
+    @Query("UPDATE settings SET syncedAt = :now, isDirty = 0 WHERE uid = :uid AND key = :key AND value = :value")
+    suspend fun markSyncedIfValue(uid: String, key: String, value: String, now: Long)
 }
 
 @Dao
@@ -1428,17 +1561,20 @@ interface PendingOperationsDao {
     @Query("SELECT * FROM pending_operations WHERE id = :id")
     suspend fun getById(id: String): PendingOperationEntity?
 
-    @Query("SELECT * FROM pending_operations WHERE entityType = :entityType AND status = 'PENDING'")
-    suspend fun getByEntityType(entityType: String): List<PendingOperationEntity>
+    @Query("SELECT * FROM pending_operations WHERE ownerUid = :uid AND entityType = :entityType AND status = 'PENDING' ORDER BY priority ASC, createdAt ASC")
+    suspend fun getByEntityType(uid: String, entityType: String): List<PendingOperationEntity>
 
-    @Query("SELECT * FROM pending_operations WHERE entityType = :entityType AND status IN ('PENDING', 'IN_PROGRESS') ORDER BY priority ASC, createdAt ASC")
-    suspend fun getPendingByEntity(entityType: String): List<PendingOperationEntity>
+    @Query("SELECT * FROM pending_operations WHERE ownerUid = :uid AND entityType = :entityType AND status IN ('PENDING', 'IN_PROGRESS', 'FAILED') ORDER BY priority ASC, createdAt ASC")
+    suspend fun getUnfinishedByEntity(uid: String, entityType: String): List<PendingOperationEntity>
 
-    @Query("SELECT * FROM pending_operations WHERE status IN ('PENDING', 'IN_PROGRESS') ORDER BY priority ASC, createdAt ASC")
-    suspend fun getAllPending(): List<PendingOperationEntity>
+    @Query("SELECT * FROM pending_operations WHERE ownerUid = :uid AND status IN ('PENDING', 'IN_PROGRESS') ORDER BY priority ASC, createdAt ASC")
+    suspend fun getAllPending(uid: String): List<PendingOperationEntity>
 
-    @Query("SELECT * FROM pending_operations WHERE entityType = :entityType AND payload = :payload AND status != 'FAILED'")
-    suspend fun getByEntityAndType(entityType: String, payload: String): PendingOperationEntity?
+    @Query("SELECT * FROM pending_operations WHERE ownerUid = :uid AND entityType = :entityType AND status IN ('PENDING', 'IN_PROGRESS') ORDER BY rowid DESC LIMIT 1")
+    suspend fun getLatestPendingByEntity(uid: String, entityType: String): PendingOperationEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_operations WHERE ownerUid = :uid AND entityType = :entityType AND status IN ('PENDING', 'IN_PROGRESS') AND rowid < (SELECT rowid FROM pending_operations WHERE id = :id))")
+    suspend fun hasEarlierPending(uid: String, entityType: String, id: String): Boolean
 
     @Query("UPDATE pending_operations SET payload = :payload, updatedAt = :now WHERE id = :id")
     suspend fun updatePayload(id: String, payload: String, now: Long)
@@ -1446,7 +1582,7 @@ interface PendingOperationsDao {
     @Query("UPDATE pending_operations SET status = 'IN_PROGRESS', updatedAt = :now WHERE id = :id")
     suspend fun markInProgress(id: String, now: Long)
 
-    @Query("UPDATE pending_operations SET status = 'SUCCESS', updatedAt = :now WHERE id = :id")
+    @Query("UPDATE pending_operations SET status = 'SUCCESS', error = NULL, updatedAt = :now WHERE id = :id")
     suspend fun markSuccess(id: String, now: Long)
 
     @Query("UPDATE pending_operations SET status = 'FAILED', error = :error, updatedAt = :now WHERE id = :id")
@@ -1454,6 +1590,9 @@ interface PendingOperationsDao {
 
     @Query("UPDATE pending_operations SET retryCount = :count, updatedAt = :now WHERE id = :id")
     suspend fun updateRetryCount(id: String, count: Int, now: Long)
+
+    @Query("UPDATE pending_operations SET status = 'PENDING', retryCount = :count, error = :error, updatedAt = :now WHERE id = :id")
+    suspend fun scheduleRetry(id: String, count: Int, error: String, now: Long)
 
     @Query("UPDATE pending_operations SET error = :error, updatedAt = :now WHERE id = :id")
     suspend fun updateError(id: String, error: String, now: Long)

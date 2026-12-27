@@ -490,9 +490,9 @@ async function deliverWebhook(
   // webhooks table: subscription_id/event_type/payload_json are NOT NULL, so
   // the legacy columns are filled alongside the webhook_id used here.
   await db.prepare(`
-    INSERT INTO webhook_deliveries (id, subscription_id, event_type, payload_json, attempt, status, created_at, webhook_id)
-    VALUES (?, ?, ?, ?, 1, 'pending', ?, ?)
-  `).bind(deliveryId, webhookId, event, JSON.stringify(payload), now, webhookId).run();
+    INSERT INTO webhook_deliveries (id, subscription_id, event_type, payload_json, attempt, status, created_at, webhook_id, claimed_at, claim_token)
+    VALUES (?, ?, ?, ?, 1, 'pending', ?, ?, ?, ?)
+  `).bind(deliveryId, webhookId, event, JSON.stringify(payload), now, webhookId, now, deliveryId).run();
 
   // Sign payload
   const signature = crypto.createHmac("sha256", secret).update(JSON.stringify(payload)).digest("hex");
@@ -509,15 +509,20 @@ async function deliverWebhook(
 
     await db.prepare(`
       UPDATE webhook_deliveries
-      SET status = ?, response_status = ?, response_body = ?, updated_at = ?
+      SET status = ?, response_status = ?, response_body = ?, updated_at = ?, claimed_at = NULL, claim_token = NULL,
+          next_retry_at = ?, delivered_at = ?
       WHERE id = ?
-    `).bind(success ? "delivered" : "failed", responseStatus, responseBody.slice(0, 1000), nowIso(), deliveryId).run();
+    `).bind(success ? "delivered" : "retrying", responseStatus, responseBody.slice(0, 1000), nowIso(),
+      success ? null : new Date(Date.now() + 2000).toISOString(), success ? nowIso() : null, deliveryId).run();
 
     await db.prepare(`
       UPDATE webhooks
       SET last_triggered_at = ?, last_status = ?, updated_at = ?
       WHERE id = ?
-    `).bind(nowIso(), responseStatus, nowIso(), webhookId).run();
+    `).bind(nowIso(), responseStatus, nowIso(), webhookId).run().catch(() => {
+      // Delivery state is already durable. A statistics failure must not
+      // cause a successful request to be sent again.
+    });
 
     return { success, status: responseStatus };
   } catch (error) {
@@ -525,58 +530,11 @@ async function deliverWebhook(
 
     await db.prepare(`
       UPDATE webhook_deliveries
-      SET status = 'failed', error = ?, updated_at = ?
+      SET status = 'retrying', error = ?, updated_at = ?, next_retry_at = ?, claimed_at = NULL, claim_token = NULL
       WHERE id = ?
-    `).bind(errorMsg, nowIso(), deliveryId).run();
-
-    // Schedule retry
-    await scheduleWebhookRetry(webhookId, deliveryId, event, payload, 1);
+    `).bind(errorMsg.slice(0, 1000), nowIso(), new Date(Date.now() + 2000).toISOString(), deliveryId).run();
 
     return { success: false, error: errorMsg };
-  }
-}
-
-async function scheduleWebhookRetry(
-  webhookId: string,
-  deliveryId: string,
-  event: string,
-  payload: Record<string, unknown>,
-  attempt: number
-): Promise<void> {
-  if (attempt >= 5) return; // Max 5 retries
-
-  const db = getDB();
-  const delayMs = Math.min(1000 * 2 ** attempt, 60 * 60 * 1000); // Exponential backoff, max 1 hour
-  const nextRetryAt = new Date(Date.now() + delayMs).toISOString();
-
-  await db.prepare(`
-    UPDATE webhook_deliveries
-    SET status = 'retrying', attempt = ?, next_retry_at = ?, updated_at = ?
-    WHERE id = ?
-  `).bind(attempt + 1, nextRetryAt, nowIso(), deliveryId).run();
-
-  // In production, use a job queue (Bull, Redis, etc.)
-  setTimeout(() => {
-    void retryWebhookDelivery(webhookId, deliveryId, event, payload, attempt + 1);
-  }, delayMs);
-}
-
-async function retryWebhookDelivery(
-  webhookId: string,
-  deliveryId: string,
-  event: string,
-  payload: Record<string, unknown>,
-  attempt: number
-): Promise<void> {
-  const db = getDB();
-  const delivery = await db.prepare("SELECT * FROM webhook_deliveries WHERE id = ?")
-    .bind(deliveryId).first<Record<string, unknown>>();
-
-  if (!delivery || String(delivery.status) !== "retrying") return;
-
-  const result = await deliverWebhook(webhookId, event, payload);
-  if (!result.success && attempt < 5) {
-    await scheduleWebhookRetry(webhookId, deliveryId, event, payload, attempt);
   }
 }
 

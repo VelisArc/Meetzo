@@ -30,6 +30,7 @@ const ROLE_HIERARCHY: Record<AdminRole, number> = {
 
 const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
   owner: [
+    "privacy.read", "safety.read", "economy.read",
     "users.read",
     "users.write",
     "users.delete",
@@ -51,6 +52,7 @@ const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
     "moderation.warn",
   ],
   admin: [
+    "privacy.read", "safety.read", "economy.read",
     "users.read",
     "users.write",
     "matches.read",
@@ -70,6 +72,7 @@ const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
     "moderation.warn",
   ],
   manager: [
+    "safety.read",
     "users.read",
     "users.write",
     "matches.read",
@@ -79,6 +82,7 @@ const ROLE_PERMISSIONS: Record<AdminRole, string[]> = {
     "moderation.warn",
   ],
   moderator: [
+    "safety.read",
     "users.read",
     "matches.read",
     "messages.read",

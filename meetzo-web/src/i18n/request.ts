@@ -23,10 +23,14 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const locale = hasLocale(routing.locales, requested)
     ? requested
     : routing.defaultLocale;
+  const messages = (await import(`../../messages/${locale}.json`)).default;
 
   return {
     locale,
-    messages: (await import(`../../messages/${locale}.json`)).default,
+    messages: {
+      ...messages,
+      accountSecurity: "accountSecurity" in messages ? messages.accountSecurity : enMessages.accountSecurity,
+    },
     getMessageFallback({ namespace, key }) {
       return lookupEnglish(namespace, key) ?? [namespace, key].filter(Boolean).join(".");
     },

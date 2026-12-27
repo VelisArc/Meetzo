@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Edit, Trash2, Plus, Check, X } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { updateAdminEcosystemFlag } from "@/lib/adminApi";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getPlatformFlagHistory, restorePlatformFlag, updateAdminEcosystemFlag } from "@/lib/adminApi";
 
 type FeatureFlag = {
   id: string;
@@ -22,11 +22,52 @@ type FeatureFlag = {
   startDate?: string;
   endDate?: string;
   percentage?: number;
+  revision?: number;
+  rules?: string;
 };
 
 type FeatureFlagManagerProps = {
   initialFlags: FeatureFlag[];
 };
+
+function FlagChangeHistory({ flag }: { flag: FeatureFlag }) {
+  const client = useQueryClient();
+  const [revision, setRevision] = useState<number | null>(null);
+  const [reason, setReason] = useState("");
+  const history = useQuery({ queryKey: ["platform-flag-history", flag.key], queryFn: () => getPlatformFlagHistory(flag.key) });
+  const restore = useMutation({
+    mutationFn: () => restorePlatformFlag(flag.key, revision!, flag.revision ?? 0, reason.trim()),
+    onSuccess: () => {
+      setRevision(null);
+      setReason("");
+      void client.invalidateQueries({ queryKey: ["admin-feature-flags"] });
+      void client.invalidateQueries({ queryKey: ["platform-flag-history", flag.key] });
+    },
+    onError: () => { void client.invalidateQueries({ queryKey: ["admin-feature-flags"] }); },
+  });
+  return (
+    <div className="space-y-3 border-t pt-3 text-sm">
+      <p className="font-medium">Change history</p>
+      {history.isLoading && <p>Loading history…</p>}
+      {history.isError && <p role="alert">Could not load history.</p>}
+      {history.data?.changes.length === 0 && <p>No recorded changes yet.</p>}
+      {history.data?.changes.map((change) => (
+        <div key={change.revision} className="flex flex-wrap items-center gap-2">
+          <span>Revision {change.revision} · {new Date(change.created_at).toLocaleString()} · {change.actor_uid}</span>
+          {change.reason && <span>{change.reason}</span>}
+          {change.revision !== flag.revision && <Button size="sm" variant="outline" onClick={() => setRevision(change.revision)}>Restore</Button>}
+          {change.revision === 1 && change.previous_json && <Button size="sm" variant="outline" onClick={() => setRevision(0)}>Restore initial version</Button>}
+        </div>
+      ))}
+      {revision !== null && <div className="flex flex-wrap gap-2">
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for restore" maxLength={500} />
+        <Button disabled={!reason.trim() || restore.isPending} onClick={() => restore.mutate()}>Restore revision {revision}</Button>
+        <Button variant="ghost" onClick={() => setRevision(null)}>Cancel</Button>
+      </div>}
+      {restore.isError && <p role="alert">{restore.error.message}</p>}
+    </div>
+  );
+}
 
 export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
   const safeInitial = Array.isArray(initialFlags) ? initialFlags : [];
@@ -35,7 +76,10 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editDesc, setEditDesc] = useState("");
   const [editRollout, setEditRollout] = useState("100");
+  const [editRules, setEditRules] = useState("{}");
+  const [editError, setEditError] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [historyKey, setHistoryKey] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -49,6 +93,7 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
         description: flag.name.trim(),
         enabled: flag.enabled,
         rolloutPercent: flag.percentage ?? 100,
+        createOnly: true,
       });
       return { id: res.key, name: flag.name.trim(), key: res.key, enabled: res.enabled, percentage: res.rolloutPercent };
     },
@@ -67,6 +112,8 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
         description: updates.name ?? target?.name,
         enabled: updates.enabled ?? target?.enabled ?? true,
         rolloutPercent: updates.percentage ?? target?.percentage ?? 100,
+        expectedRevision: target?.revision,
+        rules: updates.rules === undefined ? undefined : JSON.parse(updates.rules) as Record<string, unknown>,
       });
       return { ...(target || { id, name: id, key: id }), ...updates, enabled: res.enabled, percentage: res.rolloutPercent };
     },
@@ -84,6 +131,7 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
         description: flag.name,
         enabled: false,
         rolloutPercent: 0,
+        expectedRevision: flag.revision,
       });
       return flag.id;
     },
@@ -111,6 +159,12 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
 
   return (
     <div className="space-y-4">
+      {(createMutation.isError || updateMutation.isError || disableMutation.isError) && (
+        <p role="alert" className="text-sm text-rose-600">
+          {(createMutation.error || updateMutation.error || disableMutation.error)?.message}
+          {" "}<Button size="sm" variant="outline" onClick={() => void queryClient.invalidateQueries({ queryKey: ["admin-feature-flags"] })}>Refresh flags</Button>
+        </p>
+      )}
       {/* Create New Flag */}
       <Card>
         <CardHeader>
@@ -161,6 +215,7 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
                   checked={flag.enabled}
                   onCheckedChange={() => toggleFlag(flag)}
                 />
+                <Button size="sm" variant="outline" onClick={() => setHistoryKey(historyKey === flag.key ? null : flag.key)}>History</Button>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -169,6 +224,8 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
                     setEditingKey(flag.key);
                     setEditDesc(flag.name);
                     setEditRollout(String(flag.percentage ?? 100));
+                    setEditRules(flag.rules || "{}");
+                    setEditError("");
                   }}
                 >
                   <Edit className="h-4 w-4" />
@@ -196,6 +253,12 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
             </CardHeader>
             {editingKey === flag.key && (
               <CardContent className="border-t pt-3">
+                <label className="mb-2 block text-sm">
+                  Rules JSON
+                  <textarea className="mt-1 block w-full rounded border p-2 font-mono" value={editRules}
+                    onChange={(e) => setEditRules(e.target.value)} maxLength={2000} />
+                </label>
+                {editError && <p role="alert" className="text-sm text-rose-600">{editError}</p>}
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
                     className="max-w-xs"
@@ -214,10 +277,18 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
                   />
                   <Button
                     size="sm"
-                    onClick={() => updateMutation.mutate({
-                      id: flag.id,
-                      updates: { name: editDesc, percentage: Math.min(100, Math.max(0, Number(editRollout) || 0)) },
-                    })}
+                    onClick={() => {
+                      try {
+                        const rules: unknown = JSON.parse(editRules);
+                        if (!rules || typeof rules !== "object" || Array.isArray(rules)) throw new Error();
+                        if (!/^\d+$/.test(editRollout) || Number(editRollout) > 100) {
+                          setEditError("Enter a whole rollout percentage from 0 to 100.");
+                          return;
+                        }
+                        setEditError("");
+                        updateMutation.mutate({ id: flag.id, updates: { name: editDesc, percentage: Number(editRollout), rules: editRules } });
+                      } catch { setEditError("Enter a valid JSON object."); }
+                    }}
                     disabled={updateMutation.isPending}
                   >
                     Save
@@ -227,6 +298,7 @@ export function FeatureFlagManager({ initialFlags }: FeatureFlagManagerProps) {
               </CardContent>
             )}
             <CardContent>
+              {historyKey === flag.key && <FlagChangeHistory flag={flag} />}
               {flag.targeting && (
                 <div className="text-sm text-muted-foreground">
                   <p><strong>Targeting:</strong></p>

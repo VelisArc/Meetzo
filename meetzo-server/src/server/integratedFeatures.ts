@@ -5,6 +5,7 @@ import type { Context } from "hono";
 import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables, corsHeaders } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { discoveryPreferenceFilters } from "./discoveryPreferences.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
@@ -533,9 +534,11 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
   if (!rl.allowed) return err("Rate limit exceeded", 429);
 
   const db = getDB();
-  const viewer = distance
-    ? await db.prepare("SELECT latitude,longitude FROM profiles WHERE uid=?").bind(auth.uid).first<{ latitude: number | null; longitude: number | null }>()
-    : null;
+  const viewer = await db.prepare("SELECT latitude,longitude FROM profiles WHERE uid=?").bind(auth.uid)
+    .first<{ latitude: number | null; longitude: number | null }>();
+  if (searchParams.get("orderBy") === "closest" && (viewer?.latitude == null || viewer.longitude == null)) {
+    return err("Set your location to sort by distance.", 400);
+  }
   const clauses = [
     "p.uid != ?",
     "COALESCE(p.age,0) >= 18",
@@ -562,6 +565,26 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
     params.push(...genders);
   }
   if (searchParams.get("verified") === "true") clauses.push("p.verified='verified'");
+  if (searchParams.get("activeRecently") === "true") {
+    clauses.push("p.last_seen_at IS NOT NULL AND datetime(p.last_seen_at) >= datetime('now','-7 day')");
+  }
+  const countries = readValues("countries");
+  if (countries.length) {
+    clauses.push("COALESCE(up.location_visibility,'city') != 'hidden'");
+  }
+  if (searchParams.get("location")?.trim()) {
+    clauses.push("COALESCE(up.location_visibility,'city') = 'city'");
+  }
+  if (countries.length) {
+    clauses.push(`(${countries.map(() => "(LOWER(p.location)=? OR LOWER(p.location) LIKE ? ESCAPE '\\' OR LOWER(p.location) LIKE ? ESCAPE '\\')").join(" OR ")})`);
+    for (const country of countries) {
+      const escaped = country.replace(/[\\%_]/g, "\\$&");
+      params.push(country, `%, ${escaped}`, `%,${escaped}`);
+    }
+  }
+  const preferences = discoveryPreferenceFilters(searchParams.get("preferences") || "");
+  clauses.push(...preferences.clauses);
+  params.push(...preferences.params);
 
   const smoking = searchParams.get("smokers");
   addListFilter("smoking", smoking === "true" ? ["yes_occasionally", "yes_regularly"] : smoking === "false" ? ["no"] : readValues("smokers"));
@@ -597,35 +620,27 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
   if (distance) {
     if (!viewer || viewer.latitude === null || viewer.longitude === null) clauses.push("0=1");
     else {
-      const latitudeDelta = distance / 111.32;
-      const longitudeDelta = distance / (111.32 * Math.max(0.1, Math.cos(viewer.latitude * Math.PI / 180)));
-      clauses.push("p.latitude BETWEEN ? AND ? AND p.longitude BETWEEN ? AND ?");
-      params.push(viewer.latitude - latitudeDelta, viewer.latitude + latitudeDelta, viewer.longitude - longitudeDelta, viewer.longitude + longitudeDelta);
+      // Latitude bounds use the index where available. The exact distance
+      // handles the antimeridian and poles without longitude assumptions.
+      const latitudeDelta = distance / 111.19;
+      clauses.push("COALESCE(up.location_visibility,'city') = 'city' AND p.latitude BETWEEN ? AND ? AND geo_distance_km(p.latitude,p.longitude,?,?) <= ?");
+      params.push(viewer.latitude - latitudeDelta, viewer.latitude + latitudeDelta, viewer.latitude, viewer.longitude, distance);
     }
   }
 
   const where = `FROM profiles p LEFT JOIN user_privacy_preferences up ON up.uid=p.uid WHERE ${clauses.join(" AND ")}`;
   const requestedOrder = searchParams.get("orderBy");
-  const orderBy = requestedOrder === "newest" ? "p.created_at DESC" : "p.last_seen_at DESC";
-  const candidateLimit = distance ? 501 : limit + 1;
-  const candidateOffset = distance ? 0 : offset;
+  const orderBy = requestedOrder === "closest" ? "distance_km IS NULL, distance_km ASC, p.uid" :
+    requestedOrder === "newest" ? "p.created_at DESC, p.uid" :
+    requestedOrder === "likes" ? "(SELECT COUNT(*) FROM swipes s WHERE s.target_uid=p.uid AND s.action IN ('like','super_like')) DESC, p.uid" :
+    "p.last_seen_at DESC, p.uid";
   const [rows, count] = await Promise.all([
-    db.prepare(`SELECT p.*,COALESCE(up.location_visibility,'city') AS privacy_location_visibility ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
-      .bind(...params, candidateLimit, candidateOffset).all<Record<string, unknown>>(),
+    db.prepare(`SELECT p.*,CASE WHEN COALESCE(up.location_visibility,'city') = 'city' THEN geo_distance_km(p.latitude,p.longitude,?,?) END AS distance_km ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
+      .bind(viewer?.latitude ?? null, viewer?.longitude ?? null, ...params, limit, offset).all<Record<string, unknown>>(),
     db.prepare(`SELECT COUNT(*) AS count ${where}`).bind(...params).first<{ count: number }>(),
   ]);
 
-  const candidates = rows.results || [];
-  const haversineKm = (lat: number, lng: number, otherLat: number, otherLng: number) => {
-    const radians = (value: number) => value * Math.PI / 180;
-    const dLat = radians(otherLat - lat), dLng = radians(otherLng - lng);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat)) * Math.cos(radians(otherLat)) * Math.sin(dLng / 2) ** 2;
-    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  };
-  const withinRadius = distance && viewer && viewer.latitude !== null && viewer.longitude !== null
-    ? candidates.filter((row) => typeof row.latitude === "number" && typeof row.longitude === "number" && haversineKm(viewer.latitude!, viewer.longitude!, row.latitude, row.longitude) <= distance)
-    : candidates;
-  const visibleRows = distance ? withinRadius.slice(offset, offset + limit) : withinRadius.slice(0, limit);
+  const visibleRows = rows.results || [];
   const parseArray = (value: unknown): string[] => {
     if (Array.isArray(value)) return value.map(String);
     if (typeof value !== "string") return [];
@@ -636,21 +651,17 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
     name: String(row.full_name || ""),
     age: Number(row.age || 0),
     verified: row.verified === "verified",
-    distance: typeof row.latitude === "number" && typeof row.longitude === "number" && viewer && viewer.latitude !== null && viewer.longitude !== null
-      ? Math.round(haversineKm(viewer.latitude!, viewer.longitude!, row.latitude, row.longitude) * 10) / 10 : 0,
+    distance: typeof row.distance_km === "number" ? Math.round(row.distance_km * 10) / 10 : null,
     photos: parseArray(row.photos),
     interests: parseArray(row.interests),
     prompts: {},
     activityScore: 0,
     mutualCount: 0,
   }));
-  if (requestedOrder === "closest") {
-    results.sort((a, b) => a.distance - b.distance);
-  }
   return json({
     results,
-    total: distance ? withinRadius.length : Number(count?.count || 0),
-    hasMore: distance ? withinRadius.length > offset + limit || candidates.length === candidateLimit : offset + results.length < Number(count?.count || 0),
+    total: Number(count?.count || 0),
+    hasMore: offset + results.length < Number(count?.count || 0),
     filters: { activeLocation: searchParams.get("location") || "", activeFilters: Object.fromEntries(searchParams.entries()) },
   });
 }
@@ -739,18 +750,19 @@ async function handleSavedSearchFilters(c: Ctx): Promise<Response> {
   if (!name || !body?.filters || typeof body.filters !== "object" || Array.isArray(body.filters)) return err("A filter name and filter object are required.", 400);
   const filtersJson = JSON.stringify(body.filters);
   if (filtersJson.length > 10_000) return err("Filter data is too large.", 413);
-  const existing = await db.prepare("SELECT id FROM saved_search_filters WHERE uid=? AND name=?").bind(auth.uid, name).first<{ id: string }>();
-  if (!existing) {
-    const count = await db.prepare("SELECT COUNT(*) AS count FROM saved_search_filters WHERE uid=?").bind(auth.uid).first<{ count: number }>();
-    if (Number(count?.count || 0) >= 20) return err("You can save up to 20 searches.", 409);
-  }
   const now = nowIso();
-  const savedId = existing?.id || crypto.randomUUID();
-  const row = await db.prepare("INSERT INTO saved_search_filters(id,uid,name,filters_json,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(uid,name) DO UPDATE SET filters_json=excluded.filters_json,updated_at=excluded.updated_at RETURNING created_at,updated_at")
-    .bind(savedId, auth.uid, name, filtersJson, now, now).first<{ created_at: string; updated_at: string }>();
+  const savedId = crypto.randomUUID();
+  const row = await db.prepare(`INSERT INTO saved_search_filters(id,uid,name,filters_json,created_at,updated_at)
+    SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM saved_search_filters WHERE uid=? AND name=?)
+      OR (SELECT COUNT(*) FROM saved_search_filters WHERE uid=?) < 20
+    ON CONFLICT(uid,name) DO UPDATE SET filters_json=excluded.filters_json,updated_at=excluded.updated_at
+    RETURNING id,created_at,updated_at`)
+    .bind(savedId, auth.uid, name, filtersJson, now, now, auth.uid, name, auth.uid)
+    .first<{ id: string; created_at: string; updated_at: string }>();
+  if (!row) return err("You can save up to 20 searches.", 409);
   return json({
     ok: true,
-    id: savedId,
+    id: row.id,
     name,
     filters: body.filters,
     createdAt: row?.created_at || now,
@@ -761,7 +773,7 @@ async function handleSavedSearchFilters(c: Ctx): Promise<Response> {
 async function handleDeleteSavedSearchFilter(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
-  const idOrName = decodeURIComponent((c.req.param("id") || "").trim());
+  const idOrName = (c.req.param("id") || "").trim();
   if (!idOrName || idOrName.length > 120) return err("Filter identifier is required.", 400);
   const res = await getDB()
     .prepare("DELETE FROM saved_search_filters WHERE uid = ? AND (id = ? OR name = ?)")

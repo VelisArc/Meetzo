@@ -51,6 +51,17 @@ class UserRepository @Inject constructor() : BaseRepository() {
     private val _errorMessage = MutableLiveData<String?>(null)
     val errorMessage: LiveData<String?> = _errorMessage
 
+    suspend fun getSavedDiscoverySearches(): Result<SavedDiscoverySearchesDto> =
+        safeApiCall("Failed to load saved searches") { userApi.getSavedDiscoverySearches() }
+
+    suspend fun saveDiscoverySearch(name: String, filters: DiscoverFilterState): Result<SavedDiscoverySearchDto> =
+        safeApiCall("Failed to save search") {
+            userApi.saveDiscoverySearch(SaveDiscoverySearchRequest(name, online.meetzo.app.utils.SavedDiscoverySearchCodec.encode(filters)))
+        }
+
+    suspend fun deleteDiscoverySearch(id: String): Result<Unit> =
+        safeUnitCall("Failed to delete search") { userApi.deleteDiscoverySearch(id) }
+
     suspend fun loadMyProfile(): Result<ProfileUserData> {
         _isLoading.postValue(true)
         val uid = secureStorage.getUserId()
@@ -173,6 +184,9 @@ class UserRepository @Inject constructor() : BaseRepository() {
         val result = safeApiCall("Failed to load discovery deck") {
             userApi.getDiscover(
                 limit = limit,
+                gender = normalized.gender.takeIf { it.isNotBlank() },
+                minAge = normalized.ageMin,
+                maxAge = normalized.ageMax,
                 country = if (targetCountries.size == 1) targetCountries.first() else null,
                 countries = if (targetCountries.size > 1) targetCountries.joinToString(",") else null,
                 verifiedOnly = if (normalized.verifiedOnly) true else null,

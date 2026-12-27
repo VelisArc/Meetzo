@@ -21,6 +21,7 @@ import { nowIso } from "../shared/common.js";
 import { refreshProfileStatsQuietly } from "./stats.js";
 import { recordCapturedError } from "./errorTracker.js";
 import { renderMeetzoEmailHtml } from "./emailTemplate.js";
+import { recordAccountActivity } from "./activityLog.js";
 import type { AppVariables } from "./env.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -185,6 +186,7 @@ export async function recordLoginEvent(
 export async function recordLogin(c: AppContext, uid: string, emailHint?: string): Promise<void> {
   const meta = requestMeta(c);
   await recordLoginEvent(getDB(), { uid, emailHint, ...meta });
+  await recordAccountActivity(uid, "login").catch(() => {});
 }
 
 async function sendNewDeviceAlert(email: string, locale: string, meta: RequestMeta): Promise<void> {
@@ -270,7 +272,7 @@ export function normalizeTrafficPath(path: string): string {
 /** Noise that would otherwise dominate the chart and buy nothing. */
 function skipTraffic(path: string, method: string): boolean {
   if (method === "OPTIONS") return true;
-  if (path === "/health" || path === "/api/health" || path === "/") return true;
+  if (path === "/health" || path === "/ready" || path === "/api/health" || path === "/") return true;
   if (path === "/api/health/analytics") return true;
   if (path.startsWith("/photos/")) return true;
   if (path.startsWith("/api/internal/")) return true;

@@ -50,6 +50,7 @@ import {
   createAdminProcessingActivity,
   createAdminRetentionPolicy,
   deleteAdminRetentionPolicy,
+  deleteAdminRetentionAssignment,
   dryRunAdminRetentionPolicy,
   executeAdminRetentionPolicy,
   getAdminComplianceAudit,
@@ -60,6 +61,7 @@ import {
   getAdminProcessingRegister,
   getAdminRetentionExecutions,
   getAdminRetentionPolicies,
+  getAdminRetentionAssignments,
   getAdminUserConsentHistory,
   liftAdminLegalHold,
   updateAdminDsarRequest,
@@ -139,7 +141,28 @@ export default function DataGovernancePage() {
 
   // Table assignment modal
   const [assignPolicyId, setAssignPolicyId] = useState<string | null>(null);
-  const [tableAssign, setTableAssign] = useState({ tableName: "", columnName: "created_at", priority: "0" });
+  const [tableAssign, setTableAssign] = useState({ tableName: "", columnName: "created_at", priority: "0", condition: "" });
+  const [assignments, setAssignments] = useState<Row[]>([]);
+  async function openAssignments(id: string) {
+    setAssignPolicyId(id);
+    setAssignments([]);
+    try {
+      const result = await getAdminRetentionAssignments(id);
+      setAssignments(result.assignments);
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Could not load assignments", "danger");
+    }
+  }
+  async function removeAssignment(id: string) {
+    try {
+      await deleteAdminRetentionAssignment(id);
+      setAssignments((rows) => rows.filter((row) => str(row.id) !== id));
+      await load();
+      toast("Assignment removed", "ok");
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Could not remove assignment", "danger");
+    }
+  }
 
   // Legal hold modal
   const [holdModalOpen, setHoldModalOpen] = useState(false);
@@ -306,7 +329,9 @@ export default function DataGovernancePage() {
     setBusyId(`exec-${id}`);
     try {
       const res = await executeAdminRetentionPolicy(id);
-      toast(`Retention executed (${num(res.result?.recordsDeleted ?? res.result?.records_deleted)} records affected)`, "ok");
+      const status = str(res.result?.status);
+      toast(`Retention ${status}: ${num(res.result?.recordsAffected)} records affected`,
+        status === "failed" ? "danger" : "ok");
       await load();
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : "Retention execution failed", "danger");
@@ -334,15 +359,21 @@ export default function DataGovernancePage() {
     if (!assignPolicyId || !canManage) return;
     setBusyId("assign-table");
     try {
+      const condition = tableAssign.condition.trim() ? JSON.parse(tableAssign.condition) : undefined;
+      if (condition !== undefined && (!condition || typeof condition !== "object" || Array.isArray(condition) ||
+          Object.values(condition).some((value) => value !== null && typeof value !== "string" && typeof value !== "number"))) {
+        throw new Error("Filters must be a JSON object with scalar values.");
+      }
       await assignAdminRetentionTable({
         policyId: assignPolicyId,
         tableName: tableAssign.tableName.trim(),
         columnName: tableAssign.columnName.trim() || undefined,
+        condition,
         priority: Number(tableAssign.priority) || 0,
       });
       toast("Table assignment linked to policy", "ok");
       setAssignPolicyId(null);
-      setTableAssign({ tableName: "", columnName: "created_at", priority: "0" });
+      setTableAssign({ tableName: "", columnName: "created_at", priority: "0", condition: "" });
       await load();
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : "Could not assign table", "danger");
@@ -572,7 +603,11 @@ export default function DataGovernancePage() {
               title={`Dry-run preview: ${dryRunResult.policyName}`}
               action={<Btn size="xs" variant="ghost" onClick={() => setDryRunResult(null)}>Dismiss</Btn>}
             >
-              {`Would affect ${num(dryRunResult.result.recordsEvaluated ?? dryRunResult.result.records_evaluated)} evaluated / ${num(dryRunResult.result.recordsDeleted ?? dryRunResult.result.records_deleted)} eligible records (${num(dryRunResult.result.recordsHeld ?? dryRunResult.result.records_held)} protected by legal holds).`}
+              {str(dryRunResult.result.status) === "failed"
+                ? `Preview failed: ${str(dryRunResult.result.errorMessage) || "Check policy assignments."}`
+                : str(dryRunResult.result.status) === "skipped_hold"
+                  ? `Preview includes ${num(dryRunResult.result.recordsAffected)} eligible records. One or more tables are on hold.`
+                  : `Preview includes ${num(dryRunResult.result.recordsAffected)} eligible records.`}
             </Notice>
           )}
 
@@ -599,7 +634,7 @@ export default function DataGovernancePage() {
                       </div>
                       {canManage && (
                         <div className="flex flex-wrap gap-2">
-                          <Btn size="xs" variant="secondary" onClick={() => setAssignPolicyId(id)}>Link table</Btn>
+                          <Btn size="xs" variant="secondary" onClick={() => void openAssignments(id)}>Manage tables</Btn>
                           <Btn size="xs" variant="secondary" disabled={busyId === `dry-${id}`} onClick={() => void handleDryRun(pol)}>Dry-run</Btn>
                           <ConfirmButton
                             size="xs"
@@ -938,10 +973,22 @@ export default function DataGovernancePage() {
 
       {/* Assign Table Modal */}
       <Modal open={Boolean(assignPolicyId)} onClose={() => setAssignPolicyId(null)} title="Link table to retention policy">
+        <div className="mb-4 space-y-2">
+          {assignments.map((row) => (
+            <div key={str(row.id)} className="flex items-center justify-between gap-2 rounded-lg border border-border p-2">
+              <span className="text-[12px]">{str(row.table_name)} · {str(row.column_name) || "created_at"} · {str(row.condition_json) || "All rows"}</span>
+              <ConfirmButton size="xs" variant="ghost" confirmTitle="Remove this assignment?" onConfirm={() => void removeAssignment(str(row.id))}>Remove</ConfirmButton>
+            </div>
+          ))}
+        </div>
         <form onSubmit={(e) => void handleAssignTable(e)} className="space-y-3">
           <label className="block text-[12px] font-semibold text-primary-muted">
             Table name
             <input className={`${inputCls} mt-1`} required value={tableAssign.tableName} onChange={(e) => setTableAssign((p) => ({ ...p, tableName: e.target.value }))} placeholder="e.g. traffic_log" />
+          </label>
+          <label className="block text-[12px] font-semibold text-primary-muted">
+            Equality filters as JSON, optional
+            <input className={`${inputCls} mt-1`} value={tableAssign.condition} onChange={(e) => setTableAssign((p) => ({ ...p, condition: e.target.value }))} placeholder={'{"path":"/example"}'} />
           </label>
           <label className="block text-[12px] font-semibold text-primary-muted">
             Timestamp column

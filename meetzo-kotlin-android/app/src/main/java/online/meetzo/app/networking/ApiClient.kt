@@ -95,6 +95,7 @@ class ApiClient(
             "/api/account/export",
             "/api/privacy/control-center",
             "/api/privacy/exports",
+            "/api/privacy/dsar",
             "/api/push/devices",
             "/api/events",
             "/api/errors/report",
@@ -107,6 +108,7 @@ class ApiClient(
             "/api/notifications/delete-all",
         )
         private val INCOMPLETE_PROFILE_ALLOWED_PREFIXES = listOf(
+            "/api/privacy/dsar/",
             "/api/auth/",
             "/api/otp/",
             "/api/account/export/",

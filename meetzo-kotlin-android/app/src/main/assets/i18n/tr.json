@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "Gizlilik talepleri",
+    "access": "Erişim talep et",
+    "portability": "Veri taşınabilirliği talep et",
+    "refresh": "Talepleri yenile",
+    "submitted": "Gizlilik talebi gönderildi.",
+    "save": "Kaydet",
+    "withdraw": "Geri çek",
+    "confirm": "Bu gizlilik talebi geri çekilsin mi?"
+  },
+  "savedDiscovery": {
+    "title": "Kayıtlı aramalar",
+    "name": "Arama adı",
+    "save": "Geçerli filtreleri kaydet",
+    "empty": "Henüz kayıtlı arama yok",
+    "unsupported": "Bazı filtreler bu cihazda kullanılamıyor.",
+    "deleteTitle": "Kayıtlı arama silinsin mi?"
+  },
+  "accountActivity": {
+    "title": "Etkinlik geçmişi",
+    "all": "Tümü",
+    "loadMore": "Daha fazla yükle",
+    "retry": "Tekrar dene",
+    "empty": "Henüz kayıtlı etkinlik yok.",
+    "loadFailed": "Etkinlik geçmişin yüklenemedi.",
+    "period": "30 gün",
+    "login": "Giriş",
+    "logout": "Çıkış",
+    "profile_update": "Profil güncellendi",
+    "swipe": "Profil kaydırma",
+    "match": "Yeni eşleşme",
+    "message": "Mesaj gönderildi",
+    "purchase": "Satın alma",
+    "account_deletion": "Hesap silme"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "İki taraf da katılmalıdır. Couple Space eşleşmesi 10 puanla başlar. İkinizin de orada mesaj gönderdiği her gün 1 puan kazanırsınız; çift dışındaki her yeni eşleşme veya kabul edilen arkadaş bağlantısı 10 puan, başka yerde sohbet edilen her gün 1 puan düşürür. Yalnızca Meetzo etkinliği sayılır; uygulama dışındaki davranış tahmin edilmez. Profiller ve ülkeler ancak ikiniz de izin verirseniz gösterilir.",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Ayarlardan silme isteği gönderin. Profiliniz hemen gizlenir. 30 gün içinde kendiniz yeniden etkinleştirebilirsiniz. Sonrasında 180. günden önce desteğe başvurun. 180. günde gerekli yasal ve fatura kayıtları dışında veriler kalıcı olarak silinir."
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Silme işlemi siz onayladığınız anda çalışır: profil, medya dosyaları ve sizi tanımlayan satırlar aynı istek içinde kaldırılır ve bu işlem geri alınamaz. Veritabanı ve fotoğraf dizininin gece yedekleri aynı sunucuda 14 gün saklanır, dolayısıyla silinen bir hesap o süre içinde son yedekten de kaybolur. Kimlik sağlayıcının tuttuğu giriş kaydı bizim veritabanımızdan ayrıdır ve sunucuda sahipsiz hesaplar temizlendiğinde silinir."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

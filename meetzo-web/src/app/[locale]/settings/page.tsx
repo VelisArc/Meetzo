@@ -10,6 +10,7 @@ import {
   Laptop,
   Megaphone,
   ShieldAlert,
+  ShieldCheck,
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -20,6 +21,7 @@ const SECTIONS: Array<{
   icon: LucideIcon;
 }> = [
   { key: "sessions", href: "/settings/sessions", icon: Laptop },
+  { key: "security", href: "/settings/security", icon: ShieldCheck },
   { key: "activity", href: "/settings/activity", icon: Activity },
   { key: "data", href: "/settings/data", icon: DatabaseBackup },
   { key: "limits", href: "/settings/limits", icon: Gauge },
@@ -30,6 +32,7 @@ const SECTIONS: Array<{
 
 export default function SettingsHubPage() {
   const t = useTranslations("settingsHub");
+  const security = useTranslations("accountSecurity");
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
@@ -51,8 +54,8 @@ export default function SettingsHubPage() {
                 <Icon className="h-5 w-5 text-slate-600" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-slate-900">{t(`sections.${section.key}.title`)}</span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{t(`sections.${section.key}.description`)}</span>
+                <span className="block text-sm font-medium text-slate-900">{section.key === "security" ? security("title") : t(`sections.${section.key}.title`)}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{section.key === "security" ? security("description") : t(`sections.${section.key}.description`)}</span>
               </span>
               <ArrowRight size={15} className="shrink-0 text-slate-400" />
             </Link>

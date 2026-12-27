@@ -902,15 +902,16 @@
     "twoFactorDesc": "இந்தக் கணக்கு அங்கீகாரப் பயன்பாட்டால் பாதுகாக்கப்பட்டுள்ளது.",
     "twoFactorCodeLabel": "அங்கீகாரம் அல்லது காப்புக் குறியீடு",
     "twoFactorPlaceholder": "123456 அல்லது XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "7 நாள் அவகாசம் முடிந்ததால் இக்கணக்கின் அனைத்து தரவும் நிரந்தரமாக நீக்கப்பட்டது.",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "கணக்கு நீக்க திட்டமிடப்பட்டுள்ளது",
-    "pendingDeletionDesc": "கணக்கை நீக்க கோரியுள்ளீர்கள். 7 நாள் அவகாசத்தில் அணுகல் முடக்கப்பட்டுள்ளது. நீக்கத்தை ரத்து செய்ய இப்போது கணக்கை இயக்கவும்.",
-    "pendingDeletionDays": "நிரந்தர நீக்கத்திற்கு {days} நாள்(கள்) உள்ளன ({date}).",
+    "pendingDeletionDesc": "அமைப்புகளில் நீக்கக் கோருங்கள். சுயவிவரம் உடனே மறைக்கப்படும். 30 நாட்களுக்குள் நீங்களே மீண்டும் செயல்படுத்தலாம். அதன் பிறகு 180 ஆம் நாளுக்கு முன் ஆதரவைத் தொடர்புகொள்ளுங்கள். 180 ஆம் நாளில் தேவையான சட்ட மற்றும் கட்டணப் பதிவுகளைத் தவிர தரவு நிரந்தரமாக நீக்கப்படும்.",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "கணக்கை இயக்கி நீக்கத்தை ரத்து செய்",
     "reactivationFailed": "கணக்கை மீண்டும் இயக்க முடியவில்லை. மீண்டும் முயலவும்.",
     "cancelBackToLogin": "ரத்து செய்து உள்நுழைவுக்குத் திரும்பு"
   },
   "filters": {
+    "androidSearchUnsupported": "இந்தத் தேடலில் Android-க்கு மட்டும் உரிய வடிகட்டிகள் உள்ளன.",
     "preferences": "விருப்பங்கள்",
     "curate": "வடிவமை",
     "findYourMatch": "உங்கள் பொருத்தத்தைக் கண்டறியுங்கள்",
@@ -1608,7 +1609,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "அமைப்புகளில் நீக்கக் கோருங்கள். சுயவிவரம் உடனே மறைக்கப்படும். 30 நாட்களுக்குள் நீங்களே மீண்டும் செயல்படுத்தலாம். அதன் பிறகு 180 ஆம் நாளுக்கு முன் ஆதரவைத் தொடர்புகொள்ளுங்கள். 180 ஆம் நாளில் தேவையான சட்ட மற்றும் கட்டணப் பதிவுகளைத் தவிர தரவு நிரந்தரமாக நீக்கப்படும்."
       },
       {
         "id": "whatGetsDeleted",
@@ -1623,7 +1624,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "நீங்கள் உறுதிப்படுத்திய உடனேயே நீக்கம் இயங்குகிறது: சுயவிவரம், மீடியா கோப்புகள், உங்களை விவரிக்கும் வரிசைகள் ஆகியவை அதே கோரிக்கையில் நீக்கப்படுகின்றன; இந்தச் செயலை மீட்டெடுக்க முடியாது. தரவுத்தள மற்றும் படக் கோப்பக தரவுநகல்கள் ஒவ்வொரு இரவும் இயங்கி அதே சர்வரில் 14 நாட்கள் வைக்கப்படுகின்றன, ஆகவே நீக்கப்பட்ட கணக்கு அக்காலத்திற்குள் கடைசி தரவுநகலிலிருந்தும் மறைந்துவிடும். அடையாள வழங்குநரிடம் உள்ள சைன்-இன் பதிவு எங்கள் தரவுத்தளத்திலிருந்து தனித்தது; சர்வரில் உரிமையாளரில்லாத கணக்குகள் சுத்தம் செய்யப்படும்போது அதுவும் நீக்கப்படும்."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "எதிர்வினைகள் & பதில்கள்"
   },
   "webhookConsole": {
+    "rotationOverlap": "தற்போதைய கையொப்பத்தை ஒரு மணி நேரம் செயல்பாட்டில் வைக்கவும். அப்போது புதிய கையொப்பம் X-Meetzo-Next-Signature-V1 இல் அனுப்பப்படும்.",
     "eyebrow": "ஒருங்கிணைப்புகள்",
     "title": "வெப்ஹூக்குகள்",
     "intro": "Meetzo நிகழ்வு சந்தாக்களையும் அனுப்பல் வரலாற்றையும் நிர்வகிக்கவும்.",
@@ -3669,6 +3671,9 @@
         "login": "உள்நுழையவும்",
         "logout": "வெளியேறு",
         "profile_updated": "சுயவிவரம் புதுப்பிக்கப்பட்டது",
+        "swipe": "சுயவிவர ஸ்வைப்",
+        "purchase": "கொள்முதல்",
+        "account_deletion": "கணக்கு நீக்கம்",
         "password_changed": "கடவுச்சொல் மாற்றப்பட்டது",
         "email_verified": "மின்னஞ்சல் சரிபார்க்கப்பட்டது",
         "photo_added": "புகைப்படம் சேர்க்கப்பட்டது",

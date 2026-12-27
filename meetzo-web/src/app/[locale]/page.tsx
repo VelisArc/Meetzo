@@ -11,7 +11,6 @@ import { useFiltersStore, getSelectedCountries, FILTER_HEIGHT_MIN, FILTER_HEIGHT
 import { discoverProfiles, getLastDiscoverError, recordSwipe, rewindSwipe, getSwipeRewindState, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
 import { isPremiumActive } from "@/lib/plans";
-import { getApiUrl } from "@/lib/api";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
@@ -346,18 +345,6 @@ export default function DiscoverPage() {
       setLastPassedProfile(null);
       if (result.match) {
         playSound("match");
-        void user.getIdToken().then((idToken) =>
-          fetch(getApiUrl("/api/push"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-            body: JSON.stringify({
-              toUid: target.uid,
-              kind: "match",
-              name: myNameRef.current,
-            }),
-          }).catch(() => {})
-        ).catch(() => {});
-
         void getMatches(user.uid).then(setMatches).catch(() => {});
 
         setMatchedProfile(target);
@@ -371,10 +358,6 @@ export default function DiscoverPage() {
     }
   }, [user, needsOnboarding, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile, applyQuotaCounters, refreshQuota]);
 
-  const myNameRef = useRef("Someone");
-  useEffect(() => {
-    myNameRef.current = storeProfile?.fullName || "Someone";
-  }, [storeProfile?.fullName]);
 
   const swipeProfile = useCallback(async (target: UserProfile, action: "like" | "pass" | "super_like") => {
     if (!user) return;
@@ -452,18 +435,6 @@ export default function DiscoverPage() {
       setLastPassedProfile(null);
       if (result.match) {
         playSound("match");
-        void user.getIdToken().then((idToken) =>
-          fetch(getApiUrl("/api/push"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-            body: JSON.stringify({
-              toUid: target.uid,
-              kind: "match",
-              name: myNameRef.current,
-            }),
-          }).catch(() => {})
-        ).catch(() => {});
-
         void getMatches(user.uid).then(setMatches).catch(() => {});
 
         setMatchedProfile(target);

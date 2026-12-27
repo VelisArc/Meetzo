@@ -66,5 +66,5 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideMobileRepository(): MobileRepository = MobileRepository()
+    fun provideMobileRepository(chatRepository: online.meetzo.app.repository.ChatRepository): MobileRepository = MobileRepository(chatRepository)
 }

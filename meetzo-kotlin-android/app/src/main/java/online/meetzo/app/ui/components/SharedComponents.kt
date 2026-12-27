@@ -663,11 +663,13 @@ fun ProfileDetailSheet(
 fun GlobalFilterSheet(
     current: DiscoverFilterState,
     userCountry: String? = null,
+    userViewModel: online.meetzo.app.viewmodel.UserViewModel,
     onApply: (DiscoverFilterState) -> Unit,
     onDismiss: () -> Unit
 ) {
     var state by remember(current) { mutableStateOf(current.normalized()) }
     var countrySearch by remember { mutableStateOf("") }
+    var expandedPreferenceGroup by remember { mutableStateOf<String?>(null) }
     val normalizedUserCountry = remember(userCountry) { userCountry?.trim().orEmpty() }
     val selectedCountries = state.effectiveCountries()
     val locationMode = when {
@@ -714,6 +716,12 @@ fun GlobalFilterSheet(
                     Text("Reset")
                 }
             }
+
+            SavedDiscoverySearchPanel(
+                filters = state.normalized(),
+                viewModel = userViewModel,
+                onSelect = { selected -> state = selected; countrySearch = "" }
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Location Scope", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -933,6 +941,35 @@ fun GlobalFilterSheet(
                 }
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(online.meetzo.app.utils.I18nManager.t("filters.gender", "Gender"), fontWeight = FontWeight.Medium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "" to ("common.default" to "Default"),
+                        "everyone" to ("filters.everyone" to "Everyone"),
+                        "woman" to ("filters.women" to "Women"),
+                        "man" to ("filters.men" to "Men"),
+                        "non_binary" to ("labels.nonBinary" to "Non-binary")
+                    ).forEach { (value, label) ->
+                        FilterChip(selected = state.gender == value, onClick = { state = state.copy(gender = value) },
+                            label = { Text(online.meetzo.app.utils.I18nManager.t(label.first, label.second)) })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(online.meetzo.app.utils.I18nManager.t("filters.ageRange", "Age range"), fontWeight = FontWeight.Medium)
+                    Switch(checked = state.ageMin != null || state.ageMax != null, onCheckedChange = { enabled ->
+                        state = state.copy(ageMin = if (enabled) 18 else null, ageMax = if (enabled) 60 else null)
+                    })
+                }
+                if (state.ageMin != null || state.ageMax != null) {
+                    val minAge = state.ageMin ?: 18
+                    val maxAge = state.ageMax ?: 60
+                    Text("$minAge – $maxAge", fontSize = 13.sp)
+                    MeetzoRangeSlider(value = minAge.toFloat()..maxAge.toFloat(), valueRange = 18f..60f,
+                        onValueChange = { state = state.copy(ageMin = it.start.toInt(), ageMax = it.endInclusive.toInt()) })
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -974,6 +1011,38 @@ fun GlobalFilterSheet(
                         },
                         label = { Text(tag, fontSize = 12.sp) }
                     )
+                }
+            }
+
+            Text(online.meetzo.app.utils.I18nManager.t("filters.preferences", "Preferences"), fontWeight = FontWeight.Medium)
+            ProfileOptions.discoveryPreferenceGroups.forEach { (column, label, options) ->
+                val selectedCount = state.preferences.count { it.startsWith("$column:") }
+                val groupLabel = online.meetzo.app.utils.I18nManager.t("profile.$column", label)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        expandedPreferenceGroup = if (expandedPreferenceGroup == column) null else column
+                    }.padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (selectedCount > 0) "$groupLabel ($selectedCount)" else groupLabel)
+                    Icon(if (expandedPreferenceGroup == column) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+                }
+                if (expandedPreferenceGroup == column) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        options.forEach { (key, optionLabel) ->
+                            val tag = "$column:$key"
+                            val selected = tag in state.preferences
+                            FilterChip(
+                                selected = selected,
+                                enabled = selected || state.preferences.size < 40,
+                                onClick = {
+                                    state = state.copy(preferences = if (selected) state.preferences - tag else state.preferences + tag)
+                                },
+                                label = { Text(online.meetzo.app.utils.I18nManager.t("labels.${ProfileOptions.optionLabelKey(key)}", optionLabel), fontSize = 12.sp) }
+                            )
+                        }
+                    }
                 }
             }
 

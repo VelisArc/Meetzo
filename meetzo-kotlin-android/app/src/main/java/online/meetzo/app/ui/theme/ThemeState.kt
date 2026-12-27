@@ -1,5 +1,7 @@
 package online.meetzo.app.ui.theme
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +14,19 @@ import online.meetzo.app.utils.AppPreferences
  * settings updates the UI immediately across the app.
  */
 object ThemeState {
+    private var accessibilityStore: SharedPreferences? = null
+    private var accessibilityUid: String? = null
+
+    /** Restore the last confirmed settings immediately, including while offline. */
+    fun selectAccessibilityAccount(context: Context, uid: String?) {
+        accessibilityStore = context.applicationContext.getSharedPreferences("accessibility_runtime", Context.MODE_PRIVATE)
+        accessibilityUid = uid?.takeIf { it.isNotBlank() }
+        val key = accessibilityUid
+        val store = accessibilityStore
+        highContrast = key != null && store?.getBoolean("$key:contrast", false) == true
+        reducedMotion = key != null && store?.getBoolean("$key:motion", false) == true
+        textScale = if (key == null) 1.0f else (store?.getFloat("$key:scale", 1.0f) ?: 1.0f).coerceIn(0.75f, 2.5f)
+    }
 
     var mode by mutableStateOf(AppPreferences.THEME_SYSTEM)
         private set
@@ -50,7 +65,14 @@ object ThemeState {
         this.reducedMotion = reducedMotion
         this.reducedTransparency = reducedTransparency
         this.readingMode = readingMode
-        this.textScale = textScale.coerceIn(1.0f, 2.0f)
+        this.textScale = textScale.coerceIn(0.75f, 2.5f)
+        accessibilityUid?.let { key ->
+            accessibilityStore?.edit()
+                ?.putBoolean("$key:contrast", this.highContrast)
+                ?.putBoolean("$key:motion", this.reducedMotion)
+                ?.putFloat("$key:scale", this.textScale)
+                ?.apply()
+        }
         this.thickFocusIndicator = thickFocusIndicator
     }
 

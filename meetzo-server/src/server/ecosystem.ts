@@ -13,6 +13,8 @@ import { getLoyaltyStatus, getLoyaltyTransactions, processDailyLogin, claimAchie
 import { submitMoodCheckin, getMoodAnalytics, getWellnessInsights, acknowledgeInsight, getDailyMoodStats } from "./moodDetection.js";
 import { evaluatePlatformFlag, type PlatformFlagRow } from "./featureFlags.js";
 import { createMatchWithinMonthlyLimit } from "./matchQuota.js";
+import { RETRYABLE_JOB_SQL, retryDurableJobs } from "./durableJobRecovery.js";
+import { FlagRevisionConflict, platformFlagHistory, savePlatformFlag } from "./platformFlagChanges.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 type Role = "owner" | "admin" | "manager" | "viewer";
@@ -833,20 +835,57 @@ async function handleAdminFlags(c: Ctx): Promise<Response> {
   if (!auth) return fail(c, "Admin access required.", 403);
   const db = getDB();
   if (c.req.method === "GET") {
-    const rows = await db.prepare("SELECT key,description,enabled,rollout_percent,rules_json,updated_by,updated_at FROM platform_feature_flags ORDER BY key").all<Record<string, unknown>>();
+    const rows = await db.prepare("SELECT key,description,enabled,rollout_percent,rules_json,revision,updated_by,updated_at FROM platform_feature_flags ORDER BY key").all<Record<string, unknown>>();
     return json(c, rows.results || []);
   }
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const key = cleanText(body.key, 80).toLowerCase();
   if (!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(key)) return fail(c, "Flag keys must be stable lowercase identifiers.");
-  const enabled = body.enabled === true ? 1 : 0;
-  const rollout = Math.max(0, Math.min(100, Number.isInteger(body.rolloutPercent) ? Number(body.rolloutPercent) : 0));
+  if (typeof body.enabled !== "boolean" || !Number.isInteger(body.rolloutPercent) ||
+      Number(body.rolloutPercent) < 0 || Number(body.rolloutPercent) > 100) return fail(c, "Invalid flag state or rollout percentage.");
   const description = cleanText(body.description, 500);
-  const rules = body.rules && typeof body.rules === "object" && !Array.isArray(body.rules) ? JSON.stringify(body.rules).slice(0, 2000) : "{}";
-  await db.prepare("INSERT INTO platform_feature_flags(key,description,enabled,rollout_percent,rules_json,updated_by,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET description=excluded.description,enabled=excluded.enabled,rollout_percent=excluded.rollout_percent,rules_json=excluded.rules_json,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
-    .bind(key, description, enabled, rollout, rules, auth.uid, nowIso()).run();
-  await audit(auth.uid, auth.role, "feature_flag_update", "feature_flag", key, JSON.stringify({ enabled: Boolean(enabled), rollout }));
-  return json(c, { ok: true, key, enabled: Boolean(enabled), rolloutPercent: rollout });
+  if (body.rules !== undefined && (!body.rules || typeof body.rules !== "object" || Array.isArray(body.rules) ||
+      JSON.stringify(body.rules).length > 2000)) return fail(c, "Invalid flag rules.");
+  if (body.expectedRevision !== undefined && (!Number.isInteger(body.expectedRevision) || Number(body.expectedRevision) < 0))
+    return fail(c, "Invalid flag revision.");
+  try {
+    const flag = savePlatformFlag({
+      key, description: body.description === undefined ? undefined : description,
+      enabled: body.enabled, rolloutPercent: Number(body.rolloutPercent),
+      rules: body.rules as Record<string, unknown> | undefined,
+      createOnly: body.createOnly === true,
+      expectedRevision: body.expectedRevision as number | undefined, actor: auth.uid, reason: cleanText(body.reason, 500),
+    });
+    await audit(auth.uid, auth.role, "feature_flag_update", "feature_flag", key, JSON.stringify({ revision: flag.revision }));
+    return json(c, { ok: true, key, enabled: Boolean(flag.enabled), rolloutPercent: flag.rollout_percent, revision: flag.revision });
+  } catch (error) {
+    if (error instanceof FlagRevisionConflict) return fail(c, error.message, 409);
+    throw error;
+  }
+}
+
+async function handleFlagHistory(c: Ctx): Promise<Response> {
+  const auth = await requireAdmin(c, c.req.method !== "GET");
+  if (!auth) return fail(c, "Admin access required.", 403);
+  const key = c.req.param("key");
+  if (!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(key)) return fail(c, "Invalid flag key.");
+  if (c.req.method === "GET") return json(c, { changes: platformFlagHistory(key) });
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const reason = cleanText(body.reason, 500);
+  if (!reason || !Number.isInteger(body.revision) || Number(body.revision) < 0 ||
+      !Number.isInteger(body.expectedRevision) || Number(body.expectedRevision) < 0)
+    return fail(c, "A revision, current revision and reason are required.");
+  try {
+    const flag = savePlatformFlag({ key, actor: auth.uid, reason, restoreRevision: Number(body.revision),
+      expectedRevision: Number(body.expectedRevision) });
+    await audit(auth.uid, auth.role, "feature_flag_restore", "feature_flag", key,
+      JSON.stringify({ fromRevision: body.revision, revision: flag.revision, reason }));
+    return json(c, { ok: true, revision: flag.revision });
+  } catch (error) {
+    if (error instanceof FlagRevisionConflict) return fail(c, error.message, 409);
+    if (error instanceof RangeError) return fail(c, error.message, 404);
+    throw error;
+  }
 }
 
 async function handleExperiments(c: Ctx): Promise<Response> {
@@ -911,6 +950,34 @@ async function handleAdminTrust(c: Ctx): Promise<Response> {
   if (!auth) return fail(c, "Admin access required.", 403);
   const db = getDB();
   if (c.req.method === "GET") {
+    if (c.req.query("ticketQueue") === "1") {
+      if (auth.role !== "owner" && auth.role !== "admin") return fail(c, "Support access required.", 403);
+      const requestedOffset = Number(c.req.query("offset") || 0);
+      const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
+      const rows = await db.prepare(`SELECT id,uid,category,subject,status,priority,updated_at
+        FROM support_tickets WHERE status IN ('open','waiting_support')
+        ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,updated_at,id
+        LIMIT 51 OFFSET ?`).bind(offset).all<Record<string, unknown>>();
+      const tickets = rows.results || [];
+      return json(c, { tickets: tickets.slice(0, 50), nextOffset: tickets.length > 50 ? offset + 50 : null });
+    }
+    const ticketId = c.req.query("ticketId");
+    if (ticketId) {
+      if (auth.role !== "owner" && auth.role !== "admin") return fail(c, "Support access required.", 403);
+      if (!ID_RE.test(ticketId)) return fail(c, "Invalid ticket identifier.");
+      const ticket = await db.prepare("SELECT id,uid,category,subject,status,priority,created_at,updated_at FROM support_tickets WHERE id=?")
+        .bind(ticketId).first<Record<string, unknown>>();
+      if (!ticket) return fail(c, "Ticket not found.", 404);
+      const requestedOffset = Number(c.req.query("offset") || 0);
+      const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
+      const [messages, count] = await Promise.all([
+        db.prepare(`SELECT id,author_role,message,created_at FROM support_ticket_messages
+          WHERE ticket_id=? ORDER BY created_at ASC,id ASC LIMIT 50 OFFSET ?`).bind(ticketId, offset).all<Record<string, unknown>>(),
+        db.prepare("SELECT COUNT(*) AS total FROM support_ticket_messages WHERE ticket_id=?").bind(ticketId).first<{ total: number }>(),
+      ]);
+      const nextOffset = offset + (messages.results || []).length;
+      return json(c, { ticket, messages: messages.results || [], nextOffset: nextOffset < Number(count?.total ?? 0) ? nextOffset : null });
+    }
     const [signals, reports, appeals, tickets, metrics, recentRuns, auditRows, verifications] = await Promise.all([
       db.prepare(`SELECT s.id,s.uid,s.source,s.signal_code,s.severity,s.evidence_hash,s.status,s.created_at,p.full_name,
         (SELECT COUNT(*) FROM moderation_signals x WHERE x.uid=s.uid AND x.status='open') AS repeat_signals
@@ -924,7 +991,7 @@ async function handleAdminTrust(c: Ctx): Promise<Response> {
         (SELECT COUNT(*) FROM appeals WHERE status!='open' AND resolved_at IS NOT NULL AND julianday(resolved_at)-julianday(created_at)<=3) AS appeals_sla_72h,
         (SELECT COUNT(*) FROM community_events WHERE datetime(starts_at) >= datetime('now','-30 days')) AS events_30d,
         (SELECT COUNT(*) FROM speed_date_votes WHERE datetime(created_at) >= datetime('now','-30 days')) AS speed_votes_30d`).first<Record<string, number>>(),
-      db.prepare("SELECT id,worker,started_at,finished_at,status,processed,error_code FROM ecosystem_job_runs ORDER BY started_at DESC LIMIT 25").all<Record<string, unknown>>(),
+      db.prepare("SELECT id,worker,started_at,finished_at,status,processed,error_code,details_json FROM ecosystem_job_runs ORDER BY started_at DESC LIMIT 25").all<Record<string, unknown>>(),
       db.prepare("SELECT id,actor_uid,action,target_type,target_id,reason,created_at FROM moderation_audit ORDER BY created_at DESC LIMIT 50").all<Record<string, unknown>>(),
       db.prepare(`SELECT v.id,v.uid,v.kind,v.status,v.created_at,p.full_name FROM profile_verification_requests v
         LEFT JOIN profiles p ON p.uid=v.uid WHERE v.status='pending' ORDER BY v.created_at LIMIT 100`).all<Record<string, unknown>>(),
@@ -958,11 +1025,30 @@ async function handleAdminTrust(c: Ctx): Promise<Response> {
     const next = ["waiting_user", "waiting_support", "resolved", "closed", "open"].includes(status) ? status : "waiting_user";
     const ticket = await db.prepare("SELECT uid FROM support_tickets WHERE id=?").bind(id).first<{ uid: string }>();
     if (!ticket) return fail(c, "Ticket not found.", 404);
-    if (reply) await db.prepare("INSERT INTO support_ticket_messages(id,ticket_id,author_uid,author_role,message,created_at) VALUES(?,?,?,'support',?,?)")
-      .bind(crypto.randomUUID(), id, auth.uid, reply, nowIso()).run();
-    await db.prepare("UPDATE support_tickets SET status=?,updated_at=?,resolved_at=CASE WHEN ?='resolved' THEN ? ELSE NULL END WHERE id=?")
-      .bind(next, nowIso(), next, nowIso(), id).run();
-    await audit(auth.uid, auth.role, "support_ticket_update", "ticket", id, JSON.stringify({ status: next }));
+    const stamp = nowIso();
+    const detail = JSON.stringify({ status: next });
+    const statements = [
+      db.prepare("UPDATE support_tickets SET status=?,updated_at=?,resolved_at=CASE WHEN ?='resolved' THEN ? ELSE NULL END WHERE id=?")
+        .bind(next, stamp, next, stamp, id),
+      db.prepare("INSERT INTO admin_audit_log (actor_uid,actor_role,action,target_type,target_id,detail,created_at) VALUES (?,?,?,?,?,?,?)")
+        .bind(auth.uid, auth.role, "support_ticket_update", "ticket", id, detail, stamp),
+      db.prepare("INSERT INTO moderation_audit (id,actor_uid,action,target_type,target_id,reason,created_at) VALUES (?,?,?,?,?,?,?)")
+        .bind(crypto.randomUUID(), auth.uid, "support_ticket_update", "ticket", id, detail, stamp),
+    ];
+    if (reply) {
+      const messageId = crypto.randomUUID();
+      statements.push(db.prepare("INSERT INTO support_ticket_messages(id,ticket_id,author_uid,author_role,message,created_at) VALUES(?,?,?,'support',?,?)")
+        .bind(messageId, id, auth.uid, reply, stamp));
+      // Pending-deletion members cannot open the inbox. Queue their staff reply
+      // for transactional email in the same commit as the reply.
+      statements.push(db.prepare(`INSERT OR IGNORE INTO durable_jobs
+        (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+        SELECT ?,'notification_email',?,'queued',0,5,?,?,? FROM profiles
+        WHERE uid=? AND deletion_scheduled_at IS NOT NULL AND email IS NOT NULL AND email!=''`)
+        .bind(`support-reply:${messageId}`, JSON.stringify({ kind: "support_reply", toUid: ticket.uid, supportMessageId: messageId }),
+          stamp, stamp, stamp, ticket.uid));
+    }
+    await db.batch(statements);
     return json(c, { ok: true, status: next });
   }
   if (action === "appeal") {
@@ -1003,18 +1089,18 @@ async function handleReliability(c: Ctx): Promise<Response> {
   const db = getDB();
   if (c.req.method === "POST") {
     const body = await c.req.json().catch(() => ({})) as { id?: unknown; action?: unknown };
-    const id = cleanText(body.id, 128);
-    if (body.action !== "retry" || !ID_RE.test(id)) return fail(c, "Invalid queue action.");
-    const result = await db.prepare(`UPDATE durable_jobs SET status='queued',attempts=0,run_at=?,locked_at=NULL,last_error='',updated_at=?
-      WHERE id=? AND status IN ('failed','dead')`).bind(nowIso(), nowIso(), id).run();
-    if (Number(result.meta?.changes ?? 0) !== 1) return fail(c, "Only failed or dead jobs can be retried.", 409);
+    const id = typeof body.id === "string" ? body.id : "";
+    if (body.action !== "retry" || !/^[A-Za-z0-9_:-]{3,256}$/.test(id)) return fail(c, "Invalid queue action.");
+    if (retryDurableJobs(id) !== 1) return fail(c, "This job is unavailable for retry.", 409);
     await audit(auth.uid, auth.role, "durable_job_retry", "job", id);
     return json(c, { ok: true, status: "queued" });
   }
   const [queue, failed, runs, migrations] = await Promise.all([
     db.prepare("SELECT status,COUNT(*) AS count FROM durable_jobs GROUP BY status").all<{ status: string; count: number }>(),
-    db.prepare("SELECT id,kind,attempts,max_attempts,run_at,last_error,updated_at FROM durable_jobs WHERE status IN ('failed','dead') ORDER BY updated_at DESC LIMIT 50").all<Record<string, unknown>>(),
-    db.prepare("SELECT id,worker,started_at,finished_at,status,processed,error_code FROM ecosystem_job_runs ORDER BY started_at DESC LIMIT 50").all<Record<string, unknown>>(),
+    db.prepare(`SELECT id,kind,attempts,max_attempts,run_at,last_error,updated_at,
+      CASE WHEN ${RETRYABLE_JOB_SQL} THEN 1 ELSE 0 END AS retryable
+      FROM durable_jobs WHERE status IN ('failed','dead') ORDER BY updated_at DESC LIMIT 50`).all<Record<string, unknown>>(),
+    db.prepare("SELECT id,worker,started_at,finished_at,status,processed,error_code,details_json FROM ecosystem_job_runs ORDER BY started_at DESC LIMIT 50").all<Record<string, unknown>>(),
     db.prepare("SELECT name,applied_at FROM _cf_migrations ORDER BY name DESC LIMIT 10").all<Record<string, unknown>>(),
   ]);
   return json(c, { role: auth.role, queue: queue.results || [], failed: failed.results || [], runs: runs.results || [], migrations: migrations.results || [], providerConfiguration: { mail: Boolean(process.env.RESEND_API_KEY), translation: Boolean(process.env.GOOGLE_TRANSLATE_API_KEY), speech: Boolean(process.env.GOOGLE_SPEECH_API_KEY), calendarExport: true, mapsLinks: true, ticketLinks: true, crm: false } });
@@ -2245,6 +2331,8 @@ export function registerEcosystemRoutes(app: Hono<{ Variables: AppVariables }>):
   app.post("/api/profile/verification", handleVerification);
   app.get("/api/admin/ecosystem/flags", handleAdminFlags);
   app.put("/api/admin/ecosystem/flags", handleAdminFlags);
+  app.get("/api/admin/ecosystem/flags/:key/history", handleFlagHistory);
+  app.post("/api/admin/ecosystem/flags/:key/restore", handleFlagHistory);
   app.get("/api/admin/ecosystem/experiments", handleExperiments);
   app.post("/api/admin/ecosystem/experiments", handleExperiments);
   app.get("/api/admin/ecosystem/trust", handleAdminTrust);

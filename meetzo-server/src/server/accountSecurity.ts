@@ -267,20 +267,21 @@ function isLocked(row: TwoFactorRow | null): boolean {
   return Boolean(row?.locked_until && Date.parse(row.locked_until) > Date.now());
 }
 
-async function registerFailure(uid: string, row: TwoFactorRow | null): Promise<{ locked: boolean; lockedUntil: string | null }> {
-  const attempts = (row?.failed_attempts ?? 0) + 1;
-  const lockedUntil = attempts >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCKOUT_MS).toISOString() : null;
-  await getDB().prepare(`INSERT INTO user_two_factor (uid, failed_attempts, locked_until, updated_at)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT(uid) DO UPDATE SET failed_attempts = excluded.failed_attempts, locked_until = excluded.locked_until, updated_at = excluded.updated_at`)
-    .bind(uid, lockedUntil ? 0 : attempts, lockedUntil, nowIso())
-    .run();
+async function registerFailure(uid: string): Promise<{ locked: boolean; lockedUntil: string | null }> {
+  const now = nowIso();
+  const until = new Date(Date.now() + LOCKOUT_MS).toISOString();
+  // Update the current counter in the database so simultaneous attempts cannot
+  // overwrite one another or clear an active lockout.
+  const result = await getDB().prepare(`UPDATE user_two_factor SET
+    failed_attempts = CASE WHEN locked_until > ? THEN failed_attempts
+      WHEN failed_attempts + 1 >= ? THEN 0 ELSE failed_attempts + 1 END,
+    locked_until = CASE WHEN locked_until > ? THEN locked_until
+      WHEN failed_attempts + 1 >= ? THEN ? ELSE NULL END, updated_at = ?
+    WHERE uid = ? AND enabled = 1 RETURNING locked_until`)
+    .bind(now, MAX_FAILED_ATTEMPTS, now, MAX_FAILED_ATTEMPTS, until, now, uid)
+    .all<{ locked_until: string | null }>();
+  const lockedUntil = result.results[0]?.locked_until ?? null;
   return { locked: Boolean(lockedUntil), lockedUntil };
-}
-
-async function clearFailures(uid: string): Promise<void> {
-  await getDB().prepare("UPDATE user_two_factor SET failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE uid = ?")
-    .bind(nowIso(), uid).run();
 }
 
 // ---------------------------------------------------------------------------
@@ -306,18 +307,24 @@ export async function recordSecurityEvent(
   metadata?: Record<string, unknown>,
 ): Promise<void> {
   try {
-    await getDB().prepare(`INSERT INTO security_events (id, uid, type, ip, user_agent, metadata_json, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .bind(
-        crypto.randomUUID(),
-        uid,
-        type,
-        request.ip ? String(request.ip).slice(0, 64) : null,
-        request.userAgent ? String(request.userAgent).slice(0, 300) : null,
-        metadata ? JSON.stringify(metadata).slice(0, 2000) : null,
-        nowIso(),
-      )
-      .run();
+    const stamp = nowIso();
+    // The reconciled schema retains required columns from the original
+    // security_events table alongside the account-security fields.
+    const db = getDB();
+    const columns = db.raw.prepare("PRAGMA table_info(security_events)").all() as Array<{ name: string }>;
+    const legacy = columns.some(column => column.name === "event_type");
+    const values = [crypto.randomUUID(), uid, type,
+      request.ip ? String(request.ip).slice(0, 64) : legacy ? "" : null,
+      request.userAgent ? String(request.userAgent).slice(0, 300) : legacy ? "" : null,
+      metadata ? JSON.stringify(metadata).slice(0, 2000) : null, stamp];
+    if (legacy) {
+      await db.prepare(`INSERT INTO security_events
+        (id,uid,type,ip,user_agent,metadata_json,created_at,user_id,event_type,timestamp)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(...values, uid, type, stamp).run();
+    } else {
+      await db.prepare(`INSERT INTO security_events (id,uid,type,ip,user_agent,metadata_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`).bind(...values).run();
+    }
   } catch (error) {
     // The audit trail must never take the auth path down with it; log and move on.
     console.warn("[security-events] failed to record event:", error instanceof Error ? error.message : error);
@@ -342,17 +349,34 @@ interface SecurityEventOut {
 async function listSecurityEvents(uid: string, limit: number, offset: number): Promise<{ events: SecurityEventOut[]; total: number }> {
   const db = getDB();
   const cap = Math.min(Math.max(limit, 1), 100);
-  const [eventRows, eventCount, loginRows, loginCount] = await Promise.all([
-    db.prepare("SELECT id, type, ip, user_agent, metadata_json, created_at FROM security_events WHERE uid = ? ORDER BY created_at DESC LIMIT ? OFFSET ?")
-      .bind(uid, cap, Math.min(offset, 10000)).all<Record<string, unknown>>(),
-    db.prepare("SELECT COUNT(*) AS cnt FROM security_events WHERE uid = ?").bind(uid).first<{ cnt: number }>(),
-    db.prepare("SELECT id, device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT ? OFFSET ?")
-      .bind(uid, cap, Math.min(offset, 10000)).all<Record<string, unknown>>(),
-    db.prepare("SELECT COUNT(*) AS cnt FROM login_logs WHERE uid = ?").bind(uid).first<{ cnt: number }>(),
+  // Page the combined feed after ordering, so offsets do not skip entries
+  // independently in both sources.
+  const [rows, count] = await Promise.all([
+    db.prepare(`SELECT id, type, ip, user_agent, metadata_json, created_at, device, country, source
+      FROM (
+        SELECT id, type, ip, user_agent, metadata_json, created_at, NULL AS device, NULL AS country, 'security' AS source
+          FROM security_events WHERE uid = ?
+        UNION ALL
+        SELECT id, 'login' AS type, ip, NULL AS user_agent, NULL AS metadata_json, created_at, device, country, 'login' AS source
+          FROM login_logs WHERE uid = ?
+      ) ORDER BY julianday(created_at) DESC, source DESC, id DESC LIMIT ? OFFSET ?`)
+      .bind(uid, uid, cap, offset).all<Record<string, unknown>>(),
+    db.prepare(`SELECT (SELECT COUNT(*) FROM security_events WHERE uid = ?) +
+      (SELECT COUNT(*) FROM login_logs WHERE uid = ?) AS cnt`).bind(uid, uid).first<{ cnt: number }>(),
   ]);
 
   const merged: SecurityEventOut[] = [];
-  for (const row of eventRows.results || []) {
+  for (const row of rows.results || []) {
+    if (row.source === "login") {
+      merged.push({
+        id: `login-${row.id}`, type: "login",
+        at: row.created_at ? String(row.created_at) : null,
+        ip: row.ip ? String(row.ip) : null,
+        device: row.device ? String(row.device) : null,
+        country: row.country ? String(row.country) : null,
+      });
+      continue;
+    }
     let metadata: Record<string, unknown> | null = null;
     try {
       metadata = row.metadata_json ? (JSON.parse(String(row.metadata_json)) as Record<string, unknown>) : null;
@@ -366,20 +390,9 @@ async function listSecurityEvents(uid: string, limit: number, offset: number): P
       metadata,
     });
   }
-  for (const row of loginRows.results || []) {
-    merged.push({
-      id: `login-${row.id}`,
-      type: "login",
-      at: row.created_at ? String(row.created_at) : null,
-      ip: row.ip ? String(row.ip) : null,
-      device: row.device ? String(row.device) : null,
-      country: row.country ? String(row.country) : null,
-    });
-  }
-  merged.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
   return {
-    events: merged.slice(offset, offset + cap),
-    total: Number(eventCount?.cnt ?? 0) + Number(loginCount?.cnt ?? 0),
+    events: merged,
+    total: Number(count?.cnt ?? 0),
   };
 }
 
@@ -438,38 +451,52 @@ export function isSecondFactorFailure(result: SecondFactorResult): result is Sec
 
 export async function verifySecondFactor(uid: string, rawCode: string): Promise<SecondFactorResult> {
   const code = String(rawCode || "").trim();
-  const row = await getTwoFactorRow(uid);
-  if (!row || row.enabled !== 1 || !row.secret_encrypted) {
-    return { ok: false, status: 400, error: "Two-factor authentication is not enabled for this account." };
-  }
-  if (isLocked(row)) {
-    return { ok: false, status: 429, error: "Too many failed attempts. Try again in 15 minutes.", lockedUntil: row.locked_until };
-  }
+  // Retry when another verification or a settings change wins the update.
+  // A backup code is accepted only by the request that removes its hash.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const row = await getTwoFactorRow(uid);
+    if (!row || row.enabled !== 1 || !row.secret_encrypted) {
+      return { ok: false, status: 400, error: "Two-factor authentication is not enabled for this account." };
+    }
+    if (isLocked(row)) {
+      return { ok: false, status: 429, error: "Too many failed attempts. Try again in 15 minutes.", lockedUntil: row.locked_until };
+    }
 
-  const secret = decryptSecret(row.secret_encrypted);
-  if (secret && /^\d{6}$/.test(code.replace(/\s/g, "")) && verifyTotpCode(secret, code)) {
-    await clearFailures(uid);
-    await getDB().prepare("UPDATE user_two_factor SET last_verified_at = ?, updated_at = ? WHERE uid = ?")
-      .bind(nowIso(), nowIso(), uid).run();
-    return { ok: true, via: "totp" };
-  }
+    const secret = decryptSecret(row.secret_encrypted);
+    if (secret && /^\d{6}$/.test(code.replace(/\s/g, "")) && verifyTotpCode(secret, code)) {
+      const now = nowIso();
+      const result = await getDB().prepare(`UPDATE user_two_factor SET failed_attempts = 0,
+        locked_until = NULL, last_verified_at = ?, updated_at = ?
+        WHERE uid = ? AND enabled = 1 AND secret_encrypted = ?
+          AND (locked_until IS NULL OR locked_until <= ?)`)
+        .bind(now, now, uid, row.secret_encrypted, now).run();
+      if (Number(result.meta?.changes ?? 0) === 1) return { ok: true, via: "totp" };
+      continue;
+    }
 
-  const hashes = parseBackupHashes(row);
-  if (hashes.length > 0) {
+    const hashes = parseBackupHashes(row);
     const target = hashBackupCode(code);
     const index = hashes.findIndex((h) => safeEqual(h, target));
     if (index >= 0) {
       const remaining = hashes.filter((_, i) => i !== index);
-      await getDB().prepare("UPDATE user_two_factor SET backup_code_hashes = ?, backup_codes_remaining = ?, failed_attempts = 0, locked_until = NULL, last_verified_at = ?, updated_at = ? WHERE uid = ?")
-        .bind(JSON.stringify(remaining), remaining.length, nowIso(), nowIso(), uid).run();
-      return { ok: true, via: "backup_code" };
+      const now = nowIso();
+      const result = await getDB().prepare(`UPDATE user_two_factor SET backup_code_hashes = ?,
+        backup_codes_remaining = ?, failed_attempts = 0, locked_until = NULL,
+        last_verified_at = ?, updated_at = ?
+        WHERE uid = ? AND enabled = 1 AND secret_encrypted = ? AND backup_code_hashes = ?
+          AND (locked_until IS NULL OR locked_until <= ?)`)
+        .bind(JSON.stringify(remaining), remaining.length, now, now, uid,
+          row.secret_encrypted, row.backup_code_hashes, now).run();
+      if (Number(result.meta?.changes ?? 0) === 1) return { ok: true, via: "backup_code" };
+      continue;
     }
-  }
 
-  const { locked, lockedUntil } = await registerFailure(uid, row);
-  return locked
-    ? { ok: false, status: 429, error: "Too many failed attempts. Try again in 15 minutes.", lockedUntil }
-    : { ok: false, status: 401, error: "Invalid authentication code." };
+    const { locked, lockedUntil } = await registerFailure(uid);
+    return locked
+      ? { ok: false, status: 429, error: "Too many failed attempts. Try again in 15 minutes.", lockedUntil }
+      : { ok: false, status: 401, error: "Invalid authentication code." };
+  }
+  return { ok: false, status: 409, error: "Authentication settings changed. Try again." };
 }
 
 // ---------------------------------------------------------------------------
@@ -573,10 +600,13 @@ export async function handleTwoFactorSetup(c: AppContext): Promise<Response> {
   }
 
   const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
-  await db.prepare(`INSERT INTO user_two_factor (uid, pending_secret_encrypted, pending_expires_at, created_at, updated_at)
+  const setup = await db.prepare(`INSERT INTO user_two_factor (uid, pending_secret_encrypted, pending_expires_at, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(uid) DO UPDATE SET pending_secret_encrypted = excluded.pending_secret_encrypted, pending_expires_at = excluded.pending_expires_at, updated_at = excluded.updated_at`)
+    ON CONFLICT(uid) DO UPDATE SET pending_secret_encrypted = excluded.pending_secret_encrypted,
+      pending_expires_at = excluded.pending_expires_at, updated_at = excluded.updated_at
+    WHERE user_two_factor.enabled = 0`)
     .bind(auth.uid, secretEnc, expiresAt, nowIso(), nowIso()).run();
+  if (Number(setup.meta?.changes ?? 0) !== 1) return err("Two-factor authentication is already enabled.", 409, origin);
 
   const account = auth.email || auth.uid;
   return json({ secret, otpauthUrl: buildOtpauthUrl(account, secret), expiresInSeconds: 600 }, 200, origin);
@@ -608,12 +638,14 @@ export async function handleTwoFactorEnable(c: AppContext): Promise<Response> {
 
   const backupCodes = generateBackupCodes(BACKUP_CODE_COUNT);
   const hashes = backupCodes.map(hashBackupCode);
-  await db.prepare(`UPDATE user_two_factor SET
+  const enabled = await db.prepare(`UPDATE user_two_factor SET
       secret_encrypted = ?, pending_secret_encrypted = NULL, pending_expires_at = NULL,
       enabled = 1, enabled_at = ?, disabled_at = NULL, backup_code_hashes = ?, backup_codes_remaining = ?,
       failed_attempts = 0, locked_until = NULL, updated_at = ?
-    WHERE uid = ?`)
-    .bind(row.pending_secret_encrypted, nowIso(), JSON.stringify(hashes), hashes.length, nowIso(), auth.uid).run();
+    WHERE uid = ? AND enabled = 0 AND pending_secret_encrypted = ? AND pending_expires_at > ?`)
+    .bind(row.pending_secret_encrypted, nowIso(), JSON.stringify(hashes), hashes.length, nowIso(), auth.uid,
+      row.pending_secret_encrypted, nowIso()).run();
+  if (Number(enabled.meta?.changes ?? 0) !== 1) return err("Setup changed or expired. Start again.", 409, origin);
 
   await recordSecurityEvent(auth.uid, "two_factor_enabled", requestMetaOf(c));
   return json({ ok: true, backupCodes }, 200, origin);
@@ -627,17 +659,20 @@ export async function handleTwoFactorDisable(c: AppContext): Promise<Response> {
   const code = typeof body.code === "string" ? body.code : "";
   if (!code.trim()) return err("Enter a code from your authenticator app or a backup code.", 400, origin);
 
+  const row = await getTwoFactorRow(auth.uid);
+  if (!row?.secret_encrypted || row.enabled !== 1) return err("Two-factor authentication is not enabled.", 400, origin);
   const verification = await verifySecondFactor(auth.uid, code);
   if (isSecondFactorFailure(verification)) {
-    return json({ error: verification.error, lockedUntil: verification.lockedUntil ?? null }, verification.status as 400 | 401 | 429, origin);
+    return json({ error: verification.error, lockedUntil: verification.lockedUntil ?? null }, verification.status as 400 | 401 | 409 | 429, origin);
   }
 
-  await getDB().prepare(`UPDATE user_two_factor SET
+  const result = await getDB().prepare(`UPDATE user_two_factor SET
       secret_encrypted = NULL, pending_secret_encrypted = NULL, pending_expires_at = NULL,
       enabled = 0, disabled_at = ?, backup_code_hashes = '[]', backup_codes_remaining = 0,
       failed_attempts = 0, locked_until = NULL, updated_at = ?
-    WHERE uid = ?`)
-    .bind(nowIso(), nowIso(), auth.uid).run();
+    WHERE uid = ? AND enabled = 1 AND secret_encrypted = ?`)
+    .bind(nowIso(), nowIso(), auth.uid, row.secret_encrypted).run();
+  if (Number(result.meta?.changes ?? 0) !== 1) return err("Security settings changed. Try again.", 409, origin);
   await recordSecurityEvent(auth.uid, "two_factor_disabled", requestMetaOf(c), { via: verification.via });
   return json({ ok: true }, 200, origin);
 }
@@ -655,7 +690,7 @@ export async function handleTwoFactorVerify(c: AppContext): Promise<Response> {
     if (verification.status === 401) {
       await recordSecurityEvent(auth.uid, "two_factor_failed", requestMetaOf(c), { context: "step_up" });
     }
-    return json({ error: verification.error, lockedUntil: verification.lockedUntil ?? null }, verification.status as 400 | 401 | 429, origin);
+    return json({ error: verification.error, lockedUntil: verification.lockedUntil ?? null }, verification.status as 400 | 401 | 409 | 429, origin);
   }
   if (verification.via === "backup_code") {
     await recordSecurityEvent(auth.uid, "backup_code_used", requestMetaOf(c), { context: "step_up" });
@@ -676,15 +711,21 @@ export async function handleTwoFactorBackupCodes(c: AppContext): Promise<Respons
   if (!row || row.enabled !== 1 || !row.secret_encrypted) {
     return err("Two-factor authentication is not enabled.", 400, origin);
   }
-  const secret = decryptSecret(row.secret_encrypted);
-  if (!secret || !verifyTotpCode(secret, code)) {
+  if (!/^\d{6}$/.test(code.replace(/\s/g, ""))) {
     return err("Enter the current 6-digit code from your authenticator app.", 401, origin);
+  }
+  const verification = await verifySecondFactor(auth.uid, code);
+  if (isSecondFactorFailure(verification)) {
+    return json({ error: verification.error, lockedUntil: verification.lockedUntil ?? null },
+      verification.status as 400 | 401 | 409 | 429, origin);
   }
 
   const backupCodes = generateBackupCodes(BACKUP_CODE_COUNT);
   const hashes = backupCodes.map(hashBackupCode);
-  await getDB().prepare("UPDATE user_two_factor SET backup_code_hashes = ?, backup_codes_remaining = ?, updated_at = ? WHERE uid = ?")
-    .bind(JSON.stringify(hashes), hashes.length, nowIso(), auth.uid).run();
+  const result = await getDB().prepare(`UPDATE user_two_factor SET backup_code_hashes = ?,
+    backup_codes_remaining = ?, updated_at = ? WHERE uid = ? AND enabled = 1 AND secret_encrypted = ?`)
+    .bind(JSON.stringify(hashes), hashes.length, nowIso(), auth.uid, row.secret_encrypted).run();
+  if (Number(result.meta?.changes ?? 0) !== 1) return err("Security settings changed. Try again.", 409, origin);
   await recordSecurityEvent(auth.uid, "backup_codes_regenerated", requestMetaOf(c));
   return json({ ok: true, backupCodes }, 200, origin);
 }
@@ -692,8 +733,10 @@ export async function handleTwoFactorBackupCodes(c: AppContext): Promise<Respons
 export async function handleSecurityEvents(c: AppContext): Promise<Response> {
   const auth = authed(c);
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
-  const limit = Math.min(Math.max(Number(c.req.query("limit") || 25) || 25, 1), 100);
-  const offset = Math.max(0, Number(c.req.query("offset") || 0) || 0);
+  const requestedLimit = Number(c.req.query("limit") || 25);
+  const requestedOffset = Number(c.req.query("offset") || 0);
+  const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(Math.trunc(requestedLimit), 1), 100) : 25;
+  const offset = Number.isSafeInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0;
   const { events, total } = await listSecurityEvents(auth.uid, limit, offset);
   return json({ events, total, limit, offset }, 200, c.req.header("origin"));
 }

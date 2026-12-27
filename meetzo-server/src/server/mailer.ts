@@ -17,6 +17,8 @@ export interface TransactionalEmailInput {
   paragraphs: string[];
   /** Optional pre-rendered HTML body; when set, paragraphs are ignored. */
   html?: string;
+  /** Stable provider idempotency key for retryable deliveries. */
+  idempotencyKey?: string;
 }
 
 function escapeHtml(value: string): string {
@@ -42,14 +44,16 @@ export async function sendTransactionalEmail(input: TransactionalEmailInput): Pr
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: AbortSignal.timeout(15_000),
       headers: {
         Authorization: `Bearer ${RESEND_API_KEY}`,
         "Content-Type": "application/json",
+        ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}),
       },
       body: JSON.stringify({ from: RESEND_FROM, to: [to], subject: input.subject, html }),
     });
     if (!res.ok) {
-      console.warn("[mailer] resend rejected mail:", res.status, await res.text().catch(() => ""));
+      console.warn("[mailer] resend rejected mail:", res.status);
       return false;
     }
     return true;

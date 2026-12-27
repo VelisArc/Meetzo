@@ -1,6 +1,7 @@
 import { WebSocket, WebSocketServer } from "ws";
 import { createHash, randomUUID } from "node:crypto";
 import { getDB } from "./env.js";
+import { resolveRealtimeMatchAccess, visibleRealtimePartners, realtimeVisibility } from "./realtimeAccess.js";
 import { config } from "../config.js";
 import { verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { verifyAccessToken } from "./jwt.js";
@@ -8,6 +9,8 @@ import { accountAllowsSession, accountRestricted, isProfileSetupComplete, readSe
 import { nowIso } from "../shared/common.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { emitWebhookEvent } from "./webhookDeliveries.js";
+import { recordAccountActivity } from "./activityLog.js";
+import { enqueuePushNotification } from "./pushDispatch.js";
 
 // ---------------------------------------------------------------------------
 // Chat server - ports the Durable Objects logic to Node.js
@@ -100,7 +103,6 @@ type ChatSocket = WebSocket & { attachment?: SocketAttachment };
 const sockets = new Map<string, ChatSocket>();
 const wsById = new Map<string, ChatSocket>();
 const planCache = new Map<string, { tier: string; at: number; stale: boolean }>();
-const partnerCache = new Map<string, { partners: Set<string>; at: number }>();
 const sendLimits = new Map<string, number[]>();
 const authAttempts = new Map<string, { count: number; firstAttempt: number }>();
 /** Lifetime counter per socket: an authenticated socket re-authing forever is a
@@ -194,60 +196,43 @@ function socketSessionIsActive(ws: ChatSocket): boolean {
 }
 
 async function hasMatchAccess(matchId: string, uid: string, targetUid = "", scope: "chat" | "call" = "chat"): Promise<boolean> {
-  if (!matchId || !uid || !config.internalApiUrl) return false;
-  const speedCall = scope === "call" && matchId.startsWith("speedcall_");
-  const cached = speedCall ? null : matchAccessCache.get(matchId);
-  if (cached && Date.now() - cached.at < MATCH_ACCESS_CACHE_MS) {
-    if (!cached.users.includes(uid)) return false;
-    return !targetUid || cached.users.includes(targetUid);
-  }
   try {
-    const query = new URLSearchParams({ matchId, uid, scope });
-    if (targetUid) query.set("targetUid", targetUid);
-    const res = await internalApiFetch(`${config.internalApiUrl}/api/internal/match-access?${query}`, {
-      headers: { "x-internal-secret": config.internalSecret },
-    });
-    if (!res.ok) return false;
-    const data = await res.json() as { allowed?: boolean; users?: unknown[] };
-    const allowed = data?.allowed === true;
-    if (allowed && Array.isArray(data.users) && !speedCall) {
-      matchAccessCache.set(matchId, { users: data.users as string[], at: Date.now() });
-    }
-    return allowed;
-  } catch {
-    return false;
-  }
+    const users = await resolveRealtimeMatchAccess(matchId, uid, targetUid, scope);
+    if (!users) { matchAccessCache.delete(matchId); return false; }
+    matchAccessCache.set(matchId, { users, at: Date.now() });
+    return true;
+  } catch { matchAccessCache.delete(matchId); return false; }
 }
 
 async function getPartners(uid: string): Promise<Set<string>> {
-  const cached = partnerCache.get(uid);
-  if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.partners;
-  const partners = new Set<string>();
-  try {
-    if (config.internalApiUrl) {
-      const res = await internalApiFetch(`${config.internalApiUrl}/api/internal/match-partners?uid=${encodeURIComponent(uid)}`, {
-        headers: { "x-internal-secret": config.internalSecret },
-      });
-      if (res.ok) {
-        const data = await res.json() as { partners?: unknown[] };
-        for (const p of data?.partners || []) if (typeof p === "string" && p) partners.add(p);
-      }
-    }
-  } catch {}
-  if (partnerCache.size > 2000) evictOldest(partnerCache);
-  partnerCache.set(uid, { partners, at: Date.now() });
-  return partners;
+  return visibleRealtimePartners(uid);
 }
 
 async function sendPresenceToPartners(uid: string, online: boolean): Promise<void> {
   try {
+    const visibility = await realtimeVisibility(uid);
     const lastSeenAt = nowIso();
     try {
       await getDB().prepare("UPDATE profiles SET last_seen_at = ? WHERE uid = ?").bind(lastSeenAt, uid).run();
     } catch { /* non-fatal */ }
+    if (!visibility.online) return;
     const partners = await getPartners(uid);
-    for (const p of partners) sendToUid(p, "presence_update", { uid, online, lastSeenAt });
+    for (const p of partners) sendToUid(p, "presence_update", { uid, online, lastSeenAt: visibility.lastSeen ? lastSeenAt : null });
   } catch {}
+}
+
+/** Clear previously visible presence immediately when a privacy setting changes. */
+export async function notifyPresencePolicyChanged(uid: string): Promise<void> {
+  try {
+    const policy = await realtimeVisibility(uid);
+    const partners = await getPartners(uid);
+    const row = await getDB().prepare("SELECT last_seen_at FROM profiles WHERE uid=?").bind(uid)
+      .first<{ last_seen_at: string | null }>();
+    const online = policy.online && countSocketsForUid(uid) > 0;
+    for (const partner of partners) sendToUid(partner, "presence_update", {
+      uid, online, lastSeenAt: policy.lastSeen ? row?.last_seen_at ?? null : null,
+    });
+  } catch (error) { console.warn("presence policy notification failed:", error instanceof Error ? error.name : "unknown"); }
 }
 
 async function resolveTier(uid: string): Promise<string> {
@@ -325,7 +310,7 @@ export async function deliverScheduledMessage(input: {
       const wire = { id: messageId, matchId, senderUid, content, replyTo, timestamp, read: false };
       const sent = sendToUid(recipientUid, "new_message", wire);
       sendToUid(senderUid, "new_message", wire);
-      if (sent === 0) await pushForUid(recipientUid, matchId, senderUid);
+      if (sent === 0) await pushForUid(recipientUid, matchId, senderUid, messageId);
     }
     return "delivered";
   } catch {
@@ -379,18 +364,15 @@ async function notifyTelegramChat(uid: string, senderUid: string, matchId: strin
   } catch {}
 }
 
-async function pushForUid(uid: string, matchId: string, fromUid: string): Promise<void> {
+async function pushForUid(uid: string, matchId: string, fromUid: string, messageId: string): Promise<void> {
   try {
     if (!canNotify(`push:${uid}:${matchId}`)) return;
     if (!canNotifyToday(uid)) return;
-    // Use the in-process internal endpoint. The previous public /api/push call
-    // only existed on the Next.js host, which is now a static Pages export.
-    await internalApiFetch(`${config.internalApiUrl}/api/internal/push-send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
-      body: JSON.stringify({ toUid: uid, kind: "chat", fromUid, matchId }),
-    });
-  } catch {}
+    const jobId = `chat-push:${createHash("sha256").update(JSON.stringify([uid, matchId, messageId])).digest("hex")}`;
+    await enqueuePushNotification({ toUid: uid, kind: "chat", fromUid, matchId }, jobId);
+  } catch (error) {
+    console.warn("[chat_push_enqueue_failed]", { uid, code: error instanceof Error ? error.name : "unknown" });
+  }
 }
 
 async function touchMatch(matchId: string, targetUid: string, lastMessage = ""): Promise<void> {
@@ -596,7 +578,10 @@ async function persistNewMessage(matchId: string, m: ChatMessage): Promise<"inse
       JSON.stringify(m.deletedBy ?? []),
     ).run();
 
-    if (Number(result.meta?.changes ?? 0) > 0) return "inserted";
+    if (Number(result.meta?.changes ?? 0) > 0) {
+      await recordAccountActivity(m.senderUid, "message", m.id).catch(() => {});
+      return "inserted";
+    }
 
     const existing = await db.prepare(
       `SELECT match_id, sender_uid, COALESCE(content, encrypted_content, '') AS content, reply_to
@@ -848,7 +833,7 @@ let heartbeatTimer: NodeJS.Timeout | null = null;
  * Dropping a cache entry only costs a re-read: conversations are write-through
  * persisted, and the other three are derived from the database.
  */
-const CACHE_LIMITS = { plan: 5000, matchAccess: 5000, partners: 5000, conversations: 2000 } as const;
+const CACHE_LIMITS = { plan: 5000, matchAccess: 5000, conversations: 2000 } as const;
 
 function capMap<T>(map: Map<string, T>, max: number): void {
   while (map.size > max) evictOldest(map as Map<string, unknown>);
@@ -856,7 +841,6 @@ function capMap<T>(map: Map<string, T>, max: number): void {
 
 function sweepCaches(now: number): void {
   for (const [uid, entry] of planCache) if (now - entry.at > PLAN_CACHE_TTL_MS) planCache.delete(uid);
-  for (const [uid, entry] of partnerCache) if (now - entry.at > PLAN_CACHE_TTL_MS) partnerCache.delete(uid);
   for (const [key, entry] of matchAccessCache) if (now - entry.at > MATCH_ACCESS_CACHE_MS) matchAccessCache.delete(key);
   // notifyDaily had no eviction at all: one permanent entry per uid that ever
   // received a notification. Stale days are dropped and the map is capped.
@@ -864,7 +848,6 @@ function sweepCaches(now: number): void {
   for (const [uid, entry] of notifyDaily) if (entry.day !== today) notifyDaily.delete(uid);
   capMap(notifyDaily, 5000);
   capMap(planCache, CACHE_LIMITS.plan);
-  capMap(partnerCache, CACHE_LIMITS.partners);
   capMap(matchAccessCache, CACHE_LIMITS.matchAccess);
   capMap(conversations, CACHE_LIMITS.conversations);
 }
@@ -988,14 +971,19 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const onlineSet = getOnlineUids();
       const online: Record<string, boolean> = {};
       const lastSeen: Record<string, string | null> = {};
-      for (const u of allowedUids) online[u] = onlineSet.has(u);
+      const visibility = new Map<string, Awaited<ReturnType<typeof realtimeVisibility>>>();
+      for (const u of allowedUids) {
+        const policy = await realtimeVisibility(u);
+        visibility.set(u, policy);
+        online[u] = policy.online && onlineSet.has(u);
+      }
       if (allowedUids.length > 0) {
         try {
           const rows = await getDB()
             .prepare(`SELECT uid, last_seen_at FROM profiles WHERE uid IN (${allowedUids.map(() => "?").join(",")})`)
             .bind(...allowedUids)
             .all<{ uid: string; last_seen_at: string | null }>();
-          for (const r of rows.results || []) lastSeen[r.uid] = r.last_seen_at ?? null;
+          for (const r of rows.results || []) lastSeen[r.uid] = visibility.get(r.uid)?.lastSeen ? r.last_seen_at ?? null : null;
         } catch { /* ignore */ }
       }
       send(socketId, "presence_status", { request_id: requestId, online, lastSeen });
@@ -1119,7 +1107,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       if (sentCount > 0) {
         send(socketId, "message_delivered", { messageId: id, matchId });
       } else {
-        await pushForUid(targetUid, matchId, uid);
+        await pushForUid(targetUid, matchId, uid, id);
         await notifyTelegramChat(targetUid, uid, matchId, preview, id);
       }
 
@@ -1203,6 +1191,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
 
     if (event === "typing") {
       if (!(await isProfileSetupComplete(uid))) return;
+      if (!(await realtimeVisibility(uid)).typing) return;
       if (!checkLimit(uid, "typing", 90, 60_000)) return;
       const { matchId, targetUid } = payload || {};
       if (!matchId || !targetUid || !(await hasMatchAccess(matchId, uid, targetUid))) return;
@@ -1227,6 +1216,10 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const resolvedTargetUid = targetUid || matchAccessCache.get(matchId)?.users.find((u) => u !== uid) || "";
       const ids = Array.isArray(messageIds) ? messageIds.filter((x) => typeof x === "string").slice(0, 500) : [];
       if (ids.length === 0) return;
+      if (!(await realtimeVisibility(uid)).readReceipts) {
+        sendToUid(uid, "messages_read", { matchId, byUid: uid, messageIds: ids }, socketId);
+        return;
+      }
       const idSet = new Set(ids);
       const messages = await loadConversation(matchId);
       const changed: string[] = [];
@@ -1240,7 +1233,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       }
       if (resolvedTargetUid) {
         const receipt = { matchId, byUid: uid, messageIds: changed.length ? changed : ids };
-        sendToUid(resolvedTargetUid, "messages_read", receipt);
+        if ((await realtimeVisibility(uid)).readReceipts) sendToUid(resolvedTargetUid, "messages_read", receipt);
         sendToUid(uid, "messages_read", receipt, socketId);
       }
       return;
@@ -1451,6 +1444,21 @@ export function revokeLiveSessions(uids: Array<string | null | undefined>, reaso
       closeWs(ws, reason === "account_suspended" ? 4003 : 4001, reason);
       closed++;
     }
+  }
+  return closed;
+}
+
+/** Close only sockets belonging to the revoked device sessions. The database
+ * check in send and receive also enforces revocation on other API instances. */
+export function revokeLiveDeviceSessions(uid: string, sessionId?: string, exceptSessionId?: string): number {
+  if (!uid || (!sessionId && !exceptSessionId)) return 0;
+  let closed = 0;
+  for (const ws of liveSockets()) {
+    const attachment = ws.attachment;
+    if (attachment?.uid !== uid || !attachment.sid) continue;
+    if (sessionId ? attachment.sid !== sessionId : attachment.sid === exceptSessionId) continue;
+    closeWs(ws, 4001, "session_revoked");
+    closed++;
   }
   return closed;
 }

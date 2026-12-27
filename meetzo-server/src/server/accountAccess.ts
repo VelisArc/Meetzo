@@ -78,6 +78,7 @@ const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
   "/api/account/export",
   "/api/privacy/control-center",
   "/api/privacy/exports",
+  "/api/privacy/dsar",
   "/api/push/devices",
   "/api/events",
   "/api/feedback",
@@ -97,6 +98,7 @@ const INCOMPLETE_PROFILE_ALLOWED_EXACT_PATHS = new Set([
 ]);
 
 const INCOMPLETE_PROFILE_ALLOWED_PREFIXES = [
+  "/api/privacy/dsar/",
   "/api/auth/",
   "/api/otp/",
   "/api/account/export/",

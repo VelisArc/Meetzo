@@ -1,6 +1,7 @@
 import DatabaseModule from "better-sqlite3";
 import type { Database as SqliteDatabase, RunResult, Statement } from "better-sqlite3";
 import type { D1PreparedStatement, D1Result, D1Database } from "../server/env.js";
+import { geographicDistanceKm } from "../shared/geography.js";
 
 // better-sqlite3 is CommonJS (`export =` a constructor). Node's ESM interop puts
 // the constructor on the default export, while some bundlers wrap it in
@@ -155,6 +156,7 @@ export class D1DatabaseAdapter implements D1Database {
 
   constructor(dbPath: string) {
     this.raw = new DatabaseCtor(dbPath);
+    this.raw.function("geo_distance_km", { deterministic: true }, geographicDistanceKm);
     this.raw.pragma("journal_mode = WAL");
     this.raw.pragma("synchronous = NORMAL");
     this.raw.pragma("busy_timeout = 5000");

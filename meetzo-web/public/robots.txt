@@ -31,4 +31,4 @@ Disallow: /*/safety/plan
 Disallow: /*/safety/trusted-contact
 Disallow: /*/support
 
-Sitemap: https://meetzo.online/sitemap.xml
+Sitemap: https://www.meetzo.online/sitemap.xml

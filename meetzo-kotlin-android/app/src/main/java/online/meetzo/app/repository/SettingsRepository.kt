@@ -56,9 +56,8 @@ class SettingsRepository @Inject constructor() : BaseRepository() {
     suspend fun getAuthSessions(): Result<AuthSessionsResponse> =
         safeApiCall("Failed to load device sessions") { api.getAuthSessions() }
 
-    suspend fun getSecurityEvents(limit: Int = 25, offset: Int = 0): Result<List<SecurityEventDto>> =
+    suspend fun getSecurityEvents(limit: Int = 25, offset: Int = 0): Result<SecurityEventsResponse> =
         safeApiCall("Failed to load account security activity") { api.getSecurityEvents(limit, offset) }
-            .map { it.events }
 
     suspend fun revokeOtherSessions(): Result<RevokeOtherSessionsResponse> =
         safeApiCall("Failed to sign out other devices") { api.revokeOtherSessions() }
@@ -68,6 +67,15 @@ class SettingsRepository @Inject constructor() : BaseRepository() {
 
     suspend fun requestDataExport(format: String = "json"): Result<DataExportResponse> =
         safeApiCall("Failed to request export") { api.requestDataExport(DataExportRequest(format)) }
+
+    suspend fun getPrivacyRequests(): Result<List<PrivacyRequestDto>> =
+        safeApiCall("Failed to load privacy requests") { api.getPrivacyRequests() }.map { it.requests }
+
+    suspend fun requestPrivacyExport(type: String, format: String): Result<PrivacyExportResponse> =
+        safeApiCall("Failed to request privacy export") { api.requestPrivacyExport(PrivacyExportRequest(type, format)) }
+
+    suspend fun withdrawPrivacyRequest(id: String): Result<PrivacyWithdrawResponse> =
+        safeApiCall("Failed to withdraw privacy request") { api.withdrawPrivacyRequest(id) }
 
     suspend fun downloadDataExportText(exportId: String): Result<String> = withContext(Dispatchers.IO) {
         try {
@@ -84,8 +92,36 @@ class SettingsRepository @Inject constructor() : BaseRepository() {
         }
     }
 
-    suspend fun getActivityLog(limit: Int = 50, offset: Int = 0): Result<ActivityLogResponse> =
-        safeApiCall("Failed to load activity log") { api.getActivityLog(limit, offset) }
+    suspend fun saveDataExport(
+        exportId: String,
+        resolver: android.content.ContentResolver,
+        destination: android.net.Uri,
+        privacyRequest: Boolean = false
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val response = if (privacyRequest) api.downloadPrivacyExport(exportId) else api.downloadDataExport(exportId)
+            if (!response.isSuccessful) {
+                response.errorBody()?.close()
+                return@withContext Result.failure(Exception("Export download failed (${response.code()})"))
+            }
+            val body = response.body() ?: return@withContext Result.failure(Exception("Empty export response"))
+            body.use { source ->
+                val output = resolver.openOutputStream(destination, "wt")
+                    ?: throw IllegalStateException("Could not open the selected file")
+                output.use { source.byteStream().copyTo(it) }
+            }
+            Result.success(Unit)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    suspend fun getActivityLog(limit: Int = 50, offset: Int = 0, action: String? = null, cursor: String? = null): Result<ActivityLogResponse> =
+        safeApiCall("Failed to load activity log") { api.getActivityLog(limit, offset, action, cursor) }
+
+    suspend fun getActivityStats() = safeApiCall("Failed to load activity statistics") { api.getActivityStats() }
 
     suspend fun getRateLimits(): Result<RateLimitsResponse> =
         safeApiCall("Failed to load rate limits") { api.getRateLimits() }

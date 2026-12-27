@@ -1,252 +1,198 @@
 #!/usr/bin/env node
 "use strict";
 
-/**
- * Production restore script for Meetzo backups.
- *
- * Usage: node scripts/restore.cjs <backup-timestamp-or-latest>
- *   Or: BACKUP_FILE=/path/to/meetzo-YYYYMMDD-HHMMSS.db node scripts/restore.cjs
- *
- * This script performs an atomic restore of a backup snapshot:
- * 1. Validates the backup file exists and is readable
- * 2. Stops the running API server gracefully
- * 3. Backs up the current live database (optional safety copy)
- * 4. Atomically swaps in the restored database
- * 5. Validates the restored database integrity
- * 6. Restarts the API server
- *
- * Env: BACKUP_DIR, DB_PATH, BACKUP_MAX_AGE_HOURS, SKIP_LIVE_BACKUP
- *
- * Safety:
- * - Requires confirmation before destructive operation (unless --force)
- * - Creates a .bak file of the previous live database
- * - Only restores snapshots newer than configured age limit
- */
-
+// Run on the systemd host with permission to manage the configured unit.
+// See RECOVERY.md before restoring production data.
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { spawn, execFileSync } = require("node:child_process");
+const readline = require("node:readline/promises");
+const { execFileSync } = require("node:child_process");
 const Database = require("better-sqlite3");
-const readline = require("node:readline");
+const { inspectPhotoArchive, extractPhotoArchive } = require("./backup-archive.cjs");
 
-const BACKUP_DIR = process.env.BACKUP_DIR || "/opt/meetzo/backups";
-const LIVE_DB = process.env.DB_PATH || "data/meetzo.db";
-const LIVE_PHOTOS = process.env.PHOTOS_DIR || path.join(path.dirname(LIVE_DB), "photos");
-const MAX_AGE_HOURS = Math.max(6, Number(process.env.BACKUP_MAX_AGE_HOURS || 36));
-const FORCE = process.argv.includes("--force") || process.argv.includes("-f");
-const SKIP_LIVE_BACKUP = process.env.SKIP_LIVE_BACKUP === "true";
+const backupDir = path.resolve(process.env.BACKUP_DIR || "/opt/meetzo/backups");
+const live = path.resolve(process.env.DB_PATH || "data/meetzo.db");
+const photos = path.resolve(process.env.PHOTOS_DIR || path.join(path.dirname(live), "photos"));
+const unit = process.env.RESTORE_SYSTEMD_UNIT || "meetzo.service";
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(name);
+const systemctl = (...command) => execFileSync("systemctl", [...command, unit], { encoding: "utf8" }).trim();
 
-const SERVER_DIR = path.resolve(__dirname, "..");
-const SERVER_ENTRY = path.join(SERVER_DIR, "dist", "index.mjs");
-
-function newest(prefix, ext) {
-  const files = fs
-    .readdirSync(BACKUP_DIR)
-    .filter((f) => f.startsWith(prefix) && f.endsWith(ext))
-    .sort();
-  return files.length ? path.join(BACKUP_DIR, files[files.length - 1]) : null;
-}
-
-function readManifest() {
-  for (const name of ["latest.json", "last-status.json"]) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(path.join(BACKUP_DIR, name), "utf8"));
-      if (parsed && parsed.databases) return parsed;
-    } catch {
-      /* try the next file */
-    }
+function readinessConfig() {
+  const url = new URL(process.env.RESTORE_READY_URL || `http://127.0.0.1:${process.env.PORT || 8080}/ready`);
+  if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
+    throw new Error("RESTORE_READY_URL must be a loopback HTTP endpoint");
   }
-  return null;
+  const timeout = Number(process.env.RESTORE_READY_TIMEOUT_MS || 30000);
+  if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 300000) throw new Error("Invalid readiness timeout");
+  return { url, timeout };
 }
 
-function sha256(file) {
-  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+async function waitForReadiness() {
+  const { url, timeout } = readinessConfig();
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(Math.min(2000, Math.max(1, deadline - Date.now()))), redirect: "error" });
+      if (response.ok) {
+        const body = await response.json();
+        if (body.ok === true && body.service === "meetzo-api") return;
+      }
+    } catch { /* service may still be starting */ }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(500, Math.max(0, deadline - Date.now()))));
+  }
+  throw new Error("Restored service did not become ready: " + url);
 }
 
-function prompt(question) {
-  return new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(question, (answer) => {
-      rl.close();
-      resolve(answer);
-    });
-  });
+function hash(file) {
+  const fd = fs.openSync(file, "r");
+  const digest = crypto.createHash("sha256");
+  const buffer = Buffer.alloc(1024 * 1024);
+  try {
+    for (;;) {
+      const size = fs.readSync(fd, buffer);
+      if (!size) break;
+      digest.update(buffer.subarray(0, size));
+    }
+    return digest.digest("hex");
+  } finally { fs.closeSync(fd); }
+}
+
+function verifyFile(file, entry) {
+  if (!entry?.sha256 || hash(file) !== entry.sha256) throw new Error("Backup checksum mismatch or missing checksum: " + file);
+  if (entry.bytes && fs.statSync(file).size !== entry.bytes) throw new Error("Backup size mismatch: " + file);
+}
+
+function checkDatabase(file) {
+  const db = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    if (db.pragma("integrity_check", { simple: true }) !== "ok") throw new Error("Database integrity check failed");
+    db.prepare("SELECT uid FROM profiles LIMIT 1").all();
+  } finally { db.close(); }
+}
+
+function setOwner(file, owner) {
+  if (process.platform !== "linux" || process.getuid?.() !== 0) return;
+  const stat = fs.lstatSync(file);
+  if (stat.isSymbolicLink()) throw new Error("Unexpected symbolic link: " + file);
+  fs.chownSync(file, owner.uid, owner.gid);
+  if (stat.isDirectory()) for (const child of fs.readdirSync(file)) setOwner(path.join(file, child), owner);
+}
+
+function stagePhotos(archive, staging) {
+  return extractPhotoArchive(archive, staging).directory;
 }
 
 async function main() {
-  console.log("=".repeat(60));
-  console.log("Meetzo Production Restore Script");
-  console.log("=".repeat(60));
-
-  // Determine backup file to restore
-  let backupFile = null;
-
-  if (process.env.BACKUP_FILE) {
-    backupFile = process.env.BACKUP_FILE;
-  } else if (process.argv[2]) {
-    // First arg is expected to be timestamp or "latest"
-    if (process.argv[2] === "latest") {
-      backupFile = newest("meetzo-", ".db");
-    } else {
-      backupFile = path.join(BACKUP_DIR, `meetzo-${process.argv[2]}.db`);
-    }
-  } else {
-    backupFile = newest("meetzo-", ".db");
+  const manifestPath = path.resolve(process.env.BACKUP_MANIFEST || path.join(backupDir, "latest.json"));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  if (!manifest.ok || !manifest.databases?.meetzo?.file) throw new Error("A successful backup manifest is required");
+  const age = (Date.now() - Date.parse(manifest.at)) / 3600000;
+  const maxAge = Number(process.env.BACKUP_MAX_AGE_HOURS || 36);
+  if (!Number.isFinite(age) || age < 0 || !Number.isFinite(maxAge) || maxAge <= 0) throw new Error("Invalid backup age");
+  if (age > maxAge && !flag("--allow-old")) throw new Error("Backup exceeds age limit; use --allow-old to override");
+  const entry = manifest.databases.meetzo;
+  const source = path.join(path.dirname(manifestPath), path.basename(entry.file));
+  if (process.env.BACKUP_FILE && path.resolve(process.env.BACKUP_FILE) !== source) throw new Error("BACKUP_FILE must match the manifest");
+  if (args.find((arg) => !arg.startsWith("-")) && args.find((arg) => !arg.startsWith("-")) !== "latest" &&
+      path.basename(source) !== "meetzo-" + args.find((arg) => !arg.startsWith("-")) + ".db") throw new Error("Timestamp does not match the manifest");
+  verifyFile(source, entry);
+  checkDatabase(source);
+  const photoEntry = flag("--database-only") ? null : manifest.photos;
+  const archive = photoEntry ? path.join(path.dirname(manifestPath), path.basename(photoEntry.file)) : null;
+  if (archive) {
+    verifyFile(archive, photoEntry);
+    inspectPhotoArchive(archive);
   }
-
-  if (!backupFile || !fs.existsSync(backupFile)) {
-    console.error("ERROR: No backup file found. Specify one or use 'latest'.");
-    process.exit(1);
+  console.log("Validated backup", source, "age hours", age.toFixed(1), archive ? "with photos" : "database only");
+  if (flag("--dry-run")) return;
+  if (!/^[a-zA-Z0-9_.@-]+\.service$/.test(unit)) throw new Error("Invalid systemd service name");
+  if (!flag("--force")) {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await rl.question("Replace production data? Type yes: ");
+    rl.close();
+    if (answer !== "yes") return console.log("Restore cancelled");
   }
-
-  const manifest = readManifest();
-  const entry = manifest?.databases?.meetzo;
-
-  console.log(`\nBackup file: ${path.basename(backupFile)}`);
-  console.log(`Manifest timestamp: ${manifest?.stamp || "unknown"}`);
-  console.log(`Live database: ${LIVE_DB}`);
-
-  // Check age
-  const ageHours = manifest?.at ? (Date.now() - Date.parse(manifest.at)) / 3_600_000 : NaN;
-  console.log(`Backup age: ${Number.isFinite(ageHours) ? ageHours.toFixed(1) : "unknown"}h (max: ${MAX_AGE_HOURS}h)`);
-
-  if (!FORCE) {
-    console.log("\nWARNING: This will replace the live database with the backup.");
-    const answer = await prompt("Type 'yes' to confirm: ");
-    if (answer !== "yes") {
-      console.log("Restore cancelled.");
-      process.exit(0);
-    }
-  }
-
-  // Backup live database if exists
-  const restored = path.join(path.dirname(LIVE_DB), `meetzo-restore-${Date.now()}.db`);
-  const liveExists = fs.existsSync(LIVE_DB);
-
-  if (liveExists && !SKIP_LIVE_BACKUP) {
-    console.log(`\nBacking up live database to ${path.basename(restored)}...`);
-    fs.copyFileSync(LIVE_DB, restored);
-    console.log("Live backup complete.");
-  } else if (!liveExists) {
-    console.log("\nNo live database to back up.");
-  } else if (SKIP_LIVE_BACKUP) {
-    console.log("\nSkipping live database backup (SKIP_LIVE_BACKUP=true).");
-  }
-
-  // Stop the server
-  console.log("\nStopping API server...");
+  fs.mkdirSync(path.dirname(live), { recursive: true });
+  const staging = fs.mkdtempSync(path.join(path.dirname(live), ".restore-"));
+  let photoStage;
+  let stopped = false;
+  let swapped = false;
+  let photoMoved = false;
+  let photoInstalled = false;
+  let wasActive = false;
+  const stamp = Date.now();
+  const rollback = live + ".before-restore-" + stamp;
+  const oldPhotos = photos + ".before-restore-" + stamp;
+  const existed = fs.existsSync(live);
+  const owner = fs.statSync(existed ? live : path.dirname(live));
+  const photoOwner = fs.statSync(fs.existsSync(photos) ? photos : path.dirname(live));
   try {
-    const pidFile = path.join(SERVER_DIR, "meetzo.pid");
-    if (fs.existsSync(pidFile)) {
-      const pid = parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
-      if (!isNaN(pid)) {
-        process.kill(pid, "SIGTERM");
-        console.log(`Sent SIGTERM to PID ${pid}`);
-        // Wait for graceful shutdown
-        await new Promise((resolve) => setTimeout(resolve, 5000));
+    const stagedDb = path.join(staging, "database.db");
+    fs.copyFileSync(source, stagedDb);
+    fs.chmodSync(stagedDb, 0o600);
+    verifyFile(stagedDb, entry);
+    checkDatabase(stagedDb);
+    setOwner(stagedDb, owner);
+    let stagedPhotos;
+    if (archive) {
+      fs.mkdirSync(path.dirname(photos), { recursive: true });
+      photoStage = fs.mkdtempSync(path.join(path.dirname(photos), ".restore-photos-"));
+      stagedPhotos = stagePhotos(archive, photoStage);
+      setOwner(stagedPhotos, photoOwner);
+    }
+    const state = systemctl("show", "--property=ActiveState", "--value");
+    if (!["active", "inactive", "failed"].includes(state)) throw new Error("Service is transitioning: " + state);
+    wasActive = state === "active";
+    if (wasActive) readinessConfig();
+    systemctl("stop");
+    stopped = true;
+    if (!["inactive", "failed"].includes(systemctl("show", "--property=ActiveState", "--value"))) throw new Error("Service did not stop");
+    if (existed) {
+      const db = new Database(live, { fileMustExist: true });
+      try {
+        await db.backup(rollback);
+        const checkpoint = db.pragma("wal_checkpoint(TRUNCATE)")[0];
+        if (checkpoint && checkpoint.busy) throw new Error("Live database is still in use");
+      } finally { db.close(); }
+      fs.chmodSync(rollback, 0o600);
+      checkDatabase(rollback);
+    }
+    for (const suffix of ["-wal", "-shm"]) {
+      if (fs.existsSync(live + suffix)) throw new Error("SQLite sidecar remains; inspect before restoring: " + live + suffix);
+    }
+    fs.renameSync(stagedDb, live);
+    swapped = true;
+    if (stagedPhotos) {
+      if (fs.existsSync(photos)) { fs.renameSync(photos, oldPhotos); photoMoved = true; }
+      fs.renameSync(stagedPhotos, photos);
+      photoInstalled = true;
+    }
+    checkDatabase(live);
+    if (wasActive) {
+      systemctl("start");
+      await waitForReadiness();
+    }
+    console.log("Restore complete. Rollback database:", existed ? rollback : "(none)", "Previous photos:", photoMoved ? oldPhotos : "(none)");
+  } catch (error) {
+    if (swapped) {
+      // Stop any newly started service before attempting rollback.
+      systemctl("stop");
+      for (const suffix of ["-wal", "-shm"]) {
+        if (fs.existsSync(live + suffix)) throw new Error("Rollback requires manual inspection of SQLite sidecars; backup: " + rollback);
       }
-    }
-  } catch (e) {
-    console.log(`Server stop note: ${e.message}`);
+      if (existed) fs.copyFileSync(rollback, live);
+      else fs.unlinkSync(live);
+      if (photoInstalled) fs.renameSync(photos, path.join(photoStage, "failed-restore"));
+      if (photoMoved) fs.renameSync(oldPhotos, photos);
+      if (wasActive) systemctl("start");
+    } else if (stopped && wasActive) systemctl("start");
+    throw error;
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+    if (photoStage) fs.rmSync(photoStage, { recursive: true, force: true });
   }
-
-  // Validate backup integrity
-  console.log("\nValidating backup integrity...");
-  const integrityDb = new Database(backupFile, { readonly: true });
-  const integrity = integrityDb.prepare("PRAGMA integrity_check").get().integrity_check;
-
-  if (integrity !== "ok") {
-    console.error(`ERROR: Backup integrity check failed: ${integrity}`);
-    process.exit(1);
-  }
-  console.log("Backup integrity: OK");
-
-  // Verify checksum if manifest has it
-  if (entry?.sha256) {
-    const actualSha = sha256(backupFile);
-    if (actualSha !== entry.sha256) {
-      console.error(`ERROR: Checksum mismatch! Expected ${entry.sha256}, got ${actualSha}`);
-      process.exit(1);
-    }
-    console.log("Checksum verification: OK");
-  }
-
-  // Atomically swap databases
-  console.log(`\nRestoring ${path.basename(backupFile)} to ${path.basename(LIVE_DB)}...`);
-
-  // Ensure directory exists
-  const dir = path.dirname(LIVE_DB);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-
-  // Atomic rename
-  const staging = `${LIVE_DB}.staging`;
-  fs.copyFileSync(backupFile, staging);
-  fs.chmodSync(staging, 0o600);
-  fs.renameSync(staging, LIVE_DB);
-  console.log("Database restore complete.");
-
-  // Validate restored database can be opened
-  const restoredDb = new Database(LIVE_DB);
-  const tableCount = restoredDb.prepare("SELECT COUNT(*) c FROM sqlite_master WHERE type='table'").get().c;
-  console.log(`Restored database has ${tableCount} tables.`);
-  restoredDb.close();
-
-  // Restore photos directory if archive exists
-  try {
-    const photoTar = newest("photos-", ".tar.gz");
-    if (photoTar && manifest?.photos?.file) {
-      console.log(`\nRestoring photos from ${path.basename(photoTar)}...`);
-      const photoEntry = manifest.photos;
-      execFileSync("tar", ["-xzf", photoTar, "-C", dir], { stdio: "inherit" });
-      if (photoEntry?.entries) {
-        console.log(`Restored ${photoEntry.entries} photo files.`);
-      }
-    } else {
-      console.log("No photo archive to restore.");
-    }
-  } catch (e) {
-    console.log(`Photo restore note: ${e.message}`);
-  }
-
-  // Clean up temp file
-  if (fs.existsSync(restored)) {
-    fs.unlinkSync(restored);
-  }
-
-  console.log("\n" + "=".repeat(60));
-  console.log("RESTORE COMPLETE. Starting API server...");
-  console.log("=".repeat(60));
-
-  // Restart server
-  const server = spawn(process.execPath, [SERVER_ENTRY], {
-    cwd: SERVER_DIR,
-    env: {
-      ...process.env,
-      DB_PATH: LIVE_DB,
-      DATA_DIR: dir,
-      PHOTOS_DIR: path.join(dir, "photos"),
-      NODE_ENV: "production",
-      AUTO_MIGRATE: "false",
-    },
-    stdio: "inherit",
-  });
-
-  // Write PID for systemd integration
-  fs.writeFileSync(path.join(SERVER_DIR, "meetzo.pid"), String(server.pid), "utf8");
-
-  server.on("exit", (code) => {
-    console.log(`Server exited with code ${code}`);
-    fs.unlinkSync(path.join(SERVER_DIR, "meetzo.pid"));
-  });
-
-  console.log(`Server started with PID ${server.pid}`);
 }
 
-main().catch((err) => {
-  console.error("Restore error:", err && err.message ? err.message : String(err));
-  process.exit(1);
-});
+main().catch((error) => { console.error("Restore failed:", error.message); process.exitCode = 1; });

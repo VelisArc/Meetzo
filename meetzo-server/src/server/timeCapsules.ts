@@ -20,6 +20,21 @@ const MAX_MEDIA = 8 * 1024 * 1024;
 const THEMES = new Set(["rose", "ocean", "sunset", "lavender", "forest", "midnight"]);
 const REACTIONS = new Set(["heart", "laugh", "wow", "sad", "thumbs_up", "celebrate"]);
 const MIME_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+async function cancelSealedCapsule(id: string, mediaKey: string | null, stamp: string, dueAt?: string): Promise<boolean> {
+  const db = getDB();
+  const results = await db.batch([
+    db.prepare(`UPDATE time_capsules SET status='cancelled',cancelled_at=?,updated_at=?,media_key=NULL,media_type=NULL
+      WHERE id=? AND status='sealed' AND media_key IS ? AND (? IS NULL OR unlock_at<=?)`)
+      .bind(stamp, stamp, id, mediaKey, dueAt ?? null, dueAt ?? null),
+    ...(mediaKey ? [db.prepare(`INSERT OR IGNORE INTO durable_jobs
+      (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+      SELECT ?,'media_delete',?,'queued',0,10,?,?,? WHERE changes()=1`)
+      .bind(`media-delete:${crypto.createHash("sha256").update(mediaKey).digest("hex")}`,
+        JSON.stringify({ key: mediaKey }), stamp, stamp, stamp)] : []),
+  ]);
+  return Number(results[0].meta?.changes) === 1;
+}
 const IDEAS = [
   { id: "future-self", category: "future", prompt: "What do you hope your future self remembers about today?" },
   { id: "first-date", category: "connection", prompt: "What moment from getting to know each other would you like to remember?" },
@@ -49,8 +64,8 @@ function responseJson<T>(c: Ctx, data: T, status = 200): Response { return json(
 /** Advance due capsules idempotently; called on reads and by the maintenance worker. */
 export async function processDueTimeCapsules(limit = 500): Promise<number> {
   const now = nowIso();
-  const due = await getDB().prepare(`SELECT id,recipient_uid,title,sender_uid FROM time_capsules WHERE status='sealed' AND unlock_at<=? ORDER BY unlock_at LIMIT ?`)
-    .bind(now, Math.max(1, Math.min(5000, Math.trunc(limit)))).all<{ id: string; recipient_uid: string; title: string; sender_uid: string }>();
+  const due = await getDB().prepare(`SELECT id,recipient_uid,title,sender_uid,media_key FROM time_capsules WHERE status='sealed' AND unlock_at<=? ORDER BY unlock_at LIMIT ?`)
+    .bind(now, Math.max(1, Math.min(5000, Math.trunc(limit)))).all<{ id: string; recipient_uid: string; title: string; sender_uid: string; media_key: string | null }>();
   let changed = 0;
   for (const row of due.results || []) {
     // A block in either direction at delivery time cancels the capsule:
@@ -58,9 +73,7 @@ export async function processDueTimeCapsules(limit = 500): Promise<number> {
     const blocked = await getDB().prepare("SELECT 1 AS blocked FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1")
       .bind(row.sender_uid, row.recipient_uid, row.recipient_uid, row.sender_uid).first();
     if (blocked) {
-      const cancelled = await getDB().prepare(`UPDATE time_capsules SET status='cancelled',cancelled_at=?,updated_at=? WHERE id=? AND status='sealed' AND unlock_at<=?`)
-        .bind(now, now, row.id, now).run();
-      if (Number(cancelled.meta?.changes || 0) > 0) {
+      if (await cancelSealedCapsule(row.id, row.media_key, now, now)) {
         changed++;
         await getDB().prepare("INSERT INTO time_capsule_events(capsule_id,actor_uid,action,created_at) VALUES(?,NULL,'cancelled_block',?)")
           .bind(row.id, now).run();
@@ -282,7 +295,7 @@ export function registerTimeCapsulesRoutes(app: any): void {
     if (row.sender_uid !== viewer) return responseError(c, "Only the sender can withdraw this capsule.", 403);
     const now = nowIso();
     if (row.status !== "sealed") return responseError(c, "A delivered capsule can no longer be withdrawn.", 409);
-    await getDB().prepare("UPDATE time_capsules SET status='cancelled',cancelled_at=?,updated_at=? WHERE id=? AND status='sealed'").bind(now, now, row.id).run();
+    if (!(await cancelSealedCapsule(row.id, row.media_key, now))) return responseError(c, "The capsule changed. Refresh and try again.", 409);
     await event(row.id, viewer, "cancelled");
     return responseJson(c, { ok: true, status: "cancelled" });
   });
@@ -337,10 +350,26 @@ export function registerTimeCapsulesRoutes(app: any): void {
     await getPhotos().put(key, bytes, { httpMetadata: { contentType: file.type }, customMetadata: { private: "true", capsuleId: row.id } });
     const now = nowIso();
     try {
-      await getDB().prepare("UPDATE time_capsules SET media_key=?,media_type=?,updated_at=? WHERE id=? AND sender_uid=? AND status='sealed'").bind(key, file.type, now, row.id, viewer).run();
-      await event(row.id, viewer, "media_added");
+      const db = getDB();
+      const results = await db.batch([
+        db.prepare(`UPDATE time_capsules SET media_key=?,media_type=?,updated_at=?
+          WHERE id=? AND sender_uid=? AND status='sealed' AND media_key IS ?`)
+          .bind(key, file.type, now, row.id, viewer, row.media_key),
+        db.prepare(`INSERT INTO time_capsule_events(capsule_id,actor_uid,action,created_at)
+          SELECT ?,?,'media_added',? WHERE EXISTS (SELECT 1 FROM time_capsules WHERE id=? AND media_key=?)`)
+          .bind(row.id, viewer, now, row.id, key),
+        ...(row.media_key ? [db.prepare(`INSERT OR IGNORE INTO durable_jobs
+          (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+          SELECT ?,'media_delete',?,'queued',0,10,?,?,? WHERE EXISTS
+            (SELECT 1 FROM time_capsules WHERE id=? AND media_key=?)`)
+          .bind(`media-delete:${crypto.createHash("sha256").update(row.media_key).digest("hex")}`,
+            JSON.stringify({ key: row.media_key }), now, now, now, row.id, key)] : []),
+      ]);
+      if (Number(results[0].meta?.changes) !== 1) {
+        await getPhotos().delete(key);
+        return responseError(c, "The capsule changed. Refresh and try again.", 409);
+      }
     } catch (error) { await getPhotos().delete(key).catch(() => {}); throw error; }
-    if (row.media_key) await getPhotos().delete(row.media_key).catch(() => {});
     return responseJson(c, { ok: true, mediaType: file.type });
   });
   app.get("/api/capsules/:id/media", async (c: Ctx) => {
@@ -358,8 +387,19 @@ export function registerTimeCapsulesRoutes(app: any): void {
     if (isResponse(loaded)) return loaded;
     const { row, viewer } = loaded;
     if (row.sender_uid !== viewer || row.status !== "sealed") return responseError(c, "Only the sender can remove a photo from a sealed capsule.", 403);
-    await getDB().prepare("UPDATE time_capsules SET media_key=NULL,media_type=NULL,updated_at=? WHERE id=? AND sender_uid=? AND status='sealed'").bind(nowIso(), row.id, viewer).run();
-    if (row.media_key) await getPhotos().delete(row.media_key).catch(() => {});
+    const db = getDB();
+    const stamp = nowIso();
+    const results = await db.batch([
+      db.prepare(`UPDATE time_capsules SET media_key=NULL,media_type=NULL,updated_at=?
+        WHERE id=? AND sender_uid=? AND status='sealed' AND media_key IS ?`)
+        .bind(stamp, row.id, viewer, row.media_key),
+      ...(row.media_key ? [db.prepare(`INSERT OR IGNORE INTO durable_jobs
+        (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+        SELECT ?,'media_delete',?,'queued',0,10,?,?,? WHERE changes()=1`)
+        .bind(`media-delete:${crypto.createHash("sha256").update(row.media_key).digest("hex")}`,
+          JSON.stringify({ key: row.media_key }), stamp, stamp, stamp)] : []),
+    ]);
+    if (Number(results[0].meta?.changes) !== 1) return responseError(c, "The capsule changed. Refresh and try again.", 409);
     await event(row.id, viewer, "media_removed");
     return responseJson(c, { ok: true });
   });

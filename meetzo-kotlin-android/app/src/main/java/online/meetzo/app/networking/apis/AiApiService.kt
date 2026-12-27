@@ -11,6 +11,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Headers
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -24,6 +25,12 @@ import retrofit2.http.Query
  * NEW: AI Profile Optimizer endpoints matching `meetzo-server/src/server/aiProfileOptimizerRoutes.ts`
  */
 interface AiApiService {
+
+    @GET("api/coach/insights")
+    suspend fun getMemberCoachInsights(@Query("limit") limit: Int = 20): Response<List<MemberCoachInsightDto>>
+
+    @PATCH("api/coach/insights/{id}/read")
+    suspend fun markMemberCoachInsightRead(@Path("id") id: String): Response<OkResponse>
 
     // Existing endpoints
     @GET("api/insights")
@@ -517,4 +524,16 @@ data class CategoryScoreDto(
     @SerialName("category") val category: String = "",
     @SerialName("score") val score: Int = 0,
     @SerialName("status") val status: String = ""
+)
+
+
+@Serializable
+data class MemberCoachInsightDto(
+    val id: String,
+    @SerialName("insight_type") val insightType: String = "",
+    val title: String = "",
+    val content: String = "",
+    val strength: String = "",
+    @SerialName("is_read") val isRead: Int = 0,
+    @SerialName("created_at") val createdAt: String = ""
 )

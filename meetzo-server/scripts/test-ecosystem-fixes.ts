@@ -28,6 +28,7 @@ const { registerCoupleSpaceRoutes } = await import("../src/server/coupleSpace.js
 const { registerVideoProfilesRoutes } = await import("../src/server/videoProfiles.js");
 const { handleAdminUserUpdate, handlePhotoServe } = await import("../src/server/api.js");
 const { optionalUser, requireUser, handleAuthMe, handleAuthToken, handlePasswordLogin } = await import("../src/server/auth.js");
+const { handleRevokeOtherSessions } = await import("../src/server/auth.js");
 const { hashPassword } = await import("../src/server/passwords.js");
 const { isIncompleteProfileMutationAllowed } = await import("../src/server/accountAccess.js");
 const { createChatServer } = await import("../src/server/chat.js");
@@ -318,6 +319,7 @@ authApp.post("/login", handlePasswordLogin);
 authApp.get("/me", optionalUser, handleAuthMe);
 authApp.post("/token", handleAuthToken);
 authApp.get("/private", requireUser, (c) => c.json({ ok: true }));
+authApp.post("/revoke-others", requireUser, handleRevokeOtherSessions);
 const credentials = () => authApp.request("/login", {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "loyalty2@example.com", password }),
 });
@@ -365,6 +367,25 @@ try {
   socket.send(JSON.stringify({ event: "authenticate", payload: { idToken: freshSession.accessToken } }));
   const [frame] = await accepted;
   assert.equal(JSON.parse(String(frame)).event, "authenticated");
+  const otherLogin = await credentials();
+  assert.equal(otherLogin.status, 200);
+  const otherSession = await otherLogin.json() as { accessToken: string };
+  const otherSocket = new WebSocket("ws://127.0.0.1:" + address.port + "/chat");
+  try {
+    await once(otherSocket, "open", { signal: AbortSignal.timeout(5000) });
+    const otherAccepted = once(otherSocket, "message", { signal: AbortSignal.timeout(5000) });
+    otherSocket.send(JSON.stringify({ event: "authenticate", payload: { idToken: otherSession.accessToken } }));
+    assert.equal(JSON.parse(String((await otherAccepted)[0])).event, "authenticated");
+    const otherClosed = once(otherSocket, "close", { signal: AbortSignal.timeout(5000) });
+    assert.equal((await authApp.request("/revoke-others", {
+      method: "POST", headers: { Authorization: "Bearer " + freshSession.accessToken },
+    })).status, 200);
+    assert.equal((await otherClosed)[0], 4001);
+    assert.equal(socket.readyState, WebSocket.OPEN, "the current device remains connected");
+    assert.ok(db.raw.prepare("SELECT 1 FROM security_events WHERE uid=? AND type='sessions_revoked' LIMIT 1")
+      .get("user-loyalty-2"), "device revocation is recorded in the security history");
+    assert.equal((await authApp.request("/private", { headers: { Authorization: "Bearer " + otherSession.accessToken } })).status, 401);
+  } finally { otherSocket.terminate(); }
   const revoked = once(socket, "close", { signal: AbortSignal.timeout(5000) });
   assert.equal((await setModerationStatus("banned")).status, 200);
   const [code, reason] = await revoked;

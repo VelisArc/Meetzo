@@ -181,7 +181,7 @@ export function updateAdminUser(
 
 export function deleteAdminUser(
   uid: string,
-  mode: "permanent" | "schedule_7d" | "cancel_deletion" = "permanent",
+  mode: "permanent" | "schedule_7d" | "schedule_180d" | "cancel_deletion" = "permanent",
   reason?: string,
 ): Promise<{ ok: boolean; mode?: string; scheduledAt?: string; erasedObjects?: number }> {
   return request(`/api/admin/user/${encodeURIComponent(uid)}${qs({ mode })}`, {
@@ -730,6 +730,7 @@ export interface FeatureFlagRow {
   enabled: number;
   rollout_percent: number;
   rules_json?: string;
+  revision?: number;
   updated_by?: string | null;
   updated_at?: string | null;
 }
@@ -744,8 +745,30 @@ export function updateAdminEcosystemFlag(body: {
   rolloutPercent: number;
   description?: string;
   rules?: Record<string, unknown>;
-}): Promise<{ ok: boolean; key: string; enabled: boolean; rolloutPercent: number }> {
+  expectedRevision?: number;
+  reason?: string;
+  createOnly?: boolean;
+}): Promise<{ ok: boolean; key: string; enabled: boolean; rolloutPercent: number; revision: number }> {
   return request("/api/admin/ecosystem/flags", { method: "PUT", body: JSON.stringify(body) });
+}
+
+export interface PlatformFlagChange {
+  revision: number;
+  previous_json: string | null;
+  current_json: string;
+  actor_uid: string;
+  reason: string;
+  created_at: string;
+}
+
+export function getPlatformFlagHistory(key: string): Promise<{ changes: PlatformFlagChange[] }> {
+  return request(`/api/admin/ecosystem/flags/${encodeURIComponent(key)}/history`);
+}
+
+export function restorePlatformFlag(key: string, revision: number, expectedRevision: number, reason: string): Promise<{ ok: boolean; revision: number }> {
+  return request(`/api/admin/ecosystem/flags/${encodeURIComponent(key)}/restore`, {
+    method: "POST", body: JSON.stringify({ revision, expectedRevision, reason }),
+  });
 }
 
 export interface EcosystemTrustPayload {
@@ -984,9 +1007,18 @@ export function assignAdminRetentionTable(body: {
   policyId: string;
   tableName: string;
   columnName?: string;
+  condition?: Record<string, string | number | null>;
   priority?: number;
 }): Promise<{ ok: boolean; id: string }> {
   return request("/api/admin/retention/assignments", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminRetentionAssignments(policyId: string): Promise<{ assignments: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/retention/policies/${encodeURIComponent(policyId)}/assignments`);
+}
+
+export function deleteAdminRetentionAssignment(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/retention/assignments/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export function dryRunAdminRetentionPolicy(policyId: string): Promise<{ result: Record<string, unknown> }> {
@@ -999,6 +1031,33 @@ export function executeAdminRetentionPolicy(policyId: string): Promise<{ result:
 
 export function getAdminRetentionExecutions(query: { limit?: number; offset?: number } = {}): Promise<{ executions: Array<Record<string, unknown>> }> {
   return request(`/api/admin/retention/executions${qs({ limit: query.limit, offset: query.offset })}`);
+}
+
+export function getAdminRetentionExecutionDetails(id: string): Promise<{
+  executionId: string;
+  details: Array<{ assignment_id: string; table_name: string; cutoff_at: string | null; records_affected: number; status: string; error_message: string | null }>;
+}> {
+  return request(`/api/admin/retention/executions/${encodeURIComponent(id)}/details`);
+}
+
+export function recordAdminRetentionEvent(body: {
+  eventName: string; uid: string; sourceId: string; occurredAt: string;
+}): Promise<{ id: string; created: boolean }> {
+  return request("/api/admin/retention/events", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminRetentionJurisdictions(uid: string): Promise<{ jurisdictions: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/retention/jurisdictions${qs({ uid })}`);
+}
+
+export function assignAdminRetentionJurisdiction(body: {
+  uid: string; code: string; sourceReference: string; expiresAt?: string;
+}): Promise<{ id: string }> {
+  return request("/api/admin/retention/jurisdictions", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function revokeAdminRetentionJurisdiction(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/retention/jurisdictions/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export function getAdminLegalHolds(query: { status?: string; limit?: number; offset?: number } = {}): Promise<{ holds: Array<Record<string, unknown>> }> {
@@ -1440,6 +1499,8 @@ export interface AdminUser360Payload {
   consent: Record<string, unknown> | null;
   incidents: Array<Record<string, unknown>>;
   dsars: Array<Record<string, unknown>>;
+  restrictedSections?: string[];
+  unavailableSections?: string[];
 }
 
 export function getAdminUser360(uid: string): Promise<AdminUser360Payload> {

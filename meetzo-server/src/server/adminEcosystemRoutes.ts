@@ -31,6 +31,7 @@ import { getDB, err, json, type AppVariables } from "./env.js";
 import { requireAdminAccess } from "./adminAccess.js";
 import { recordAudit } from "./adminEcosystem.js";
 import { runSingleEcosystemWorker, type EcosystemWorkerKey } from "./ecosystemWorkers.js";
+import { retryDurableJobs } from "./durableJobRecovery.js";
 import { nowIso } from "../shared/common.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -40,6 +41,9 @@ const WORKER_KEYS: ReadonlySet<EcosystemWorkerKey> = new Set([
   "messages",
   "checkins",
   "push_notify",
+  "media_delete",
+  "notification_email",
+  "billing_notification",
   "notifications",
   "meetups",
   "webhooks",
@@ -50,6 +54,17 @@ const WORKER_KEYS: ReadonlySet<EcosystemWorkerKey> = new Set([
   "legal_holds",
   "dsar_slas",
   "retention_policies",
+  "scheduled_checkins",
+  "message_retention",
+  "broadcasts",
+  "digests",
+  "notification_retention",
+  "meetup_reminders",
+  "meetup_expiry",
+  "album_grants",
+  "account_deletions",
+  "run_history_retention",
+  "export_expiry",
 ]);
 
 const VIRTUAL_ITEM_CATEGORIES = new Set([
@@ -631,6 +646,71 @@ export function registerAdminEcosystemRoutes(app: Hono<{ Variables: AppVariables
   // -------------------------------------------------------------------------
   // Worker Reliability & On-Demand Operations
   // -------------------------------------------------------------------------
+  app.get("/api/admin/ecosystem/billing-reconciliation", async (c: AppContext) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403, c.req.header("origin"));
+    const db = getDB();
+    const stale = new Date(Date.now() - 10 * 60_000).toISOString();
+    const [unclaimed, orphaned, pending, reviews] = await Promise.all([
+      db.prepare(`SELECT p.id,p.uid,p.rzp_payment_id AS payment_id,p.plan_id,p.created_at
+        FROM payments p LEFT JOIN payment_fulfillments f ON f.payment_id=p.rzp_payment_id
+        WHERE COALESCE(p.provider,'razorpay')='razorpay' AND p.status='captured'
+          AND p.rzp_payment_id IS NOT NULL AND p.rzp_payment_id<>'' AND f.payment_id IS NULL
+        ORDER BY p.created_at DESC LIMIT 100`).all<Record<string, unknown>>(),
+      db.prepare(`SELECT f.payment_id,f.uid,f.plan_id,f.created_at FROM payment_fulfillments f
+        WHERE NOT EXISTS(SELECT 1 FROM payments p WHERE p.rzp_payment_id=f.payment_id)
+        ORDER BY f.created_at DESC LIMIT 100`).all<Record<string, unknown>>(),
+      db.prepare(`SELECT id,uid,plan_id,created_at FROM payments WHERE (provider='revenuecat' OR substr(id,1,3)='rc_')
+        AND status='pending' AND datetime(created_at)<datetime(?) ORDER BY created_at DESC LIMIT 100`)
+        .bind(stale).all<Record<string, unknown>>(),
+      db.prepare("SELECT id,uid,provider,plan_id,reason,created_at FROM subscription_billing_reviews WHERE status='open' ORDER BY created_at DESC LIMIT 100")
+        .all<Record<string, unknown>>(),
+    ]);
+    // Historical discrepancies require provider and entitlement review. Never
+    // automatically grant a second term based on a missing legacy record.
+    return json({ capturedWithoutClaim: unclaimed.results || [], claimWithoutLedger: orphaned.results || [],
+      staleStoreClaims: pending.results || [], subscriptionReviews: reviews.results || [], checkedAt: nowIso(), limitPerCategory: 100 }, 200, c.req.header("origin"));
+  });
+
+  app.post("/api/admin/ecosystem/billing-reconciliation/reviews/:id/resolve", async (c: AppContext) => {
+    const admin = await requireAdminAccess(c, "admin");
+    if (!admin) return err("Admin access required", 403, c.req.header("origin"));
+    const body = await c.req.json().catch(() => null) as { note?: unknown } | null;
+    const note = typeof body?.note === "string" ? body.note.trim() : "";
+    if (note.length < 5 || note.length > 1000) return err("A review note of 5 to 1000 characters is required", 400, c.req.header("origin"));
+    const id = c.req.param("id");
+    const db = getDB();
+    const result = await db.prepare(`UPDATE subscription_billing_reviews SET status='reviewed',reviewed_at=?,reviewed_by=?,review_note=?
+      WHERE id=? AND status='open'`).bind(nowIso(), admin.uid, note, id).run();
+    if (Number(result.meta?.changes) !== 1) return err("Open review not found", 404, c.req.header("origin"));
+    await recordAudit(db, { actorUid: admin.uid, actorRole: admin.role, action: "billing.subscription.review",
+      targetType: "subscription_billing_review", targetId: id, detail: note });
+    return json({ ok: true }, 200, c.req.header("origin"));
+  });
+
+  app.get("/api/admin/ecosystem/worker-runs", async (c: AppContext) => {
+    const admin = await requireAdminAccess(c);
+    if (!admin) return err("Admin access required", 403, c.req.header("origin"));
+    const rawLimit = Number(c.req.query("limit") || 50);
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.trunc(rawLimit))) : 50;
+    const before = c.req.query("before") || "";
+    const beforeId = c.req.query("beforeId") || "";
+    const status = c.req.query("status") || "";
+    if ((before || beforeId) && (!before || !Number.isFinite(Date.parse(before)) || before.length > 40 || !beforeId || beforeId.length > 128)) {
+      return err("Invalid run cursor", 400, c.req.header("origin"));
+    }
+    if (status && !["running", "ok", "degraded", "failed"].includes(status)) return err("Invalid run status", 400, c.req.header("origin"));
+    const rows = await getDB().prepare(`SELECT id,worker,started_at,finished_at,status,processed,error_code,details_json
+      FROM ecosystem_job_runs WHERE (?='' OR status=?)
+      AND (?='' OR started_at<? OR (started_at=? AND id<?))
+      ORDER BY started_at DESC,id DESC LIMIT ?`)
+      .bind(status, status, before, before, before, beforeId, limit + 1).all<Record<string, unknown>>();
+    const found = rows.results || [];
+    const runs = found.slice(0, limit);
+    const last = runs[runs.length - 1];
+    return json({ runs, next: found.length > limit && last ? { before: last.started_at, beforeId: last.id } : null }, 200, c.req.header("origin"));
+  });
+
   app.post("/api/admin/ecosystem/workers/run", async (c: AppContext) => {
     const admin = await requireAdminAccess(c, "admin");
     if (!admin) return err("Admin access required", 403, c.req.header("origin"));
@@ -651,7 +731,7 @@ export function registerAdminEcosystemRoutes(app: Hono<{ Variables: AppVariables
       detail: `status=${result.status} processed=${result.processed}`,
     });
 
-    return json({ ok: result.status !== "failed", ...result }, 200, c.req.header("origin"));
+    return json({ ok: result.status !== "failed" && result.status !== "busy", ...result }, 200, c.req.header("origin"));
   });
 
   app.post("/api/admin/ecosystem/reliability/retry-all", async (c: AppContext) => {
@@ -659,13 +739,7 @@ export function registerAdminEcosystemRoutes(app: Hono<{ Variables: AppVariables
     if (!admin) return err("Admin access required", 403, c.req.header("origin"));
 
     const db = getDB();
-    const now = nowIso();
-    const res = await db
-      .prepare("UPDATE durable_jobs SET status='queued', attempts=0, run_at=?, locked_at=NULL, last_error='', updated_at=? WHERE status IN ('failed','dead')")
-      .bind(now, now)
-      .run();
-
-    const requeued = Number(res.meta?.changes ?? 0);
+    const requeued = retryDurableJobs();
     await recordAudit(db, {
       actorUid: admin.uid,
       actorRole: admin.role,
@@ -687,6 +761,26 @@ export function registerAdminEcosystemRoutes(app: Hono<{ Variables: AppVariables
 
     const uid = c.req.param("uid");
     const db = getDB();
+    if (!(await db.prepare("SELECT 1 FROM profiles WHERE uid=?").bind(uid).first())) {
+      return err("Member not found", 404, c.req.header("origin"));
+    }
+    if (["privacy.read", "safety.read", "economy.read"].some((permission) => admin.permissions.includes(permission))) {
+      await db.prepare(`INSERT INTO admin_audit_log(actor_uid,actor_role,action,target_type,target_id,detail,created_at)
+        VALUES(?,?,'member_360_read','user',?,'Sensitive telemetry accessed',?)`)
+        .bind(admin.uid, admin.role, uid, nowIso()).run();
+    }
+    const unavailableSections: string[] = [];
+    const restrictedSections: string[] = [];
+    const section = async <T>(name: string, fallback: T, load: () => Promise<T>, permission?: string): Promise<T> => {
+      if (permission && !admin.permissions.includes(permission)) {
+        restrictedSections.push(name);
+        return fallback;
+      }
+      try { return await load(); } catch {
+        unavailableSections.push(name);
+        return fallback;
+      }
+    };
 
     const [
       trust,
@@ -698,30 +792,34 @@ export function registerAdminEcosystemRoutes(app: Hono<{ Variables: AppVariables
       incidents,
       dsars,
     ] = await Promise.all([
-      db.prepare("SELECT score, overall_score, tier, risk_level, last_updated FROM trust_scores WHERE uid = ? OR user_id = ? LIMIT 1")
-        .bind(uid, uid).first<Record<string, unknown>>().catch(() => null),
-      db.prepare(`
+      section("trust", null as Record<string, unknown> | null, () => db.prepare(`SELECT score,
+        COALESCE(overall_score,score) AS overall_score,COALESCE(tier,level) AS tier,risk_level,last_updated
+        FROM trust_scores WHERE uid=? OR user_id=? ORDER BY last_updated DESC LIMIT 1`)
+        .bind(uid, uid).first<Record<string, unknown>>(), "safety.read"),
+      section("balances", [] as Record<string, unknown>[], () => db.prepare(`
         SELECT ucb.currency_id, ucb.balance, ucb.lifetime_earned, ucb.lifetime_spent,
                vc.code, vc.name, vc.symbol
         FROM user_currency_balances ucb
         JOIN virtual_currencies vc ON vc.id = ucb.currency_id
         WHERE ucb.uid = ?
-      `).bind(uid).all<Record<string, unknown>>().then((r) => r.results || []).catch(() => []),
-      db.prepare("SELECT id, source, status, duration_min, impressions, taps, started_at, ends_at FROM spotlight_sessions WHERE uid = ? ORDER BY started_at DESC LIMIT 3")
-        .bind(uid).all<Record<string, unknown>>().then((r) => r.results || []).catch(() => []),
-      db.prepare("SELECT id, status, reason, duration_days, starts_at, ends_at FROM dating_pauses WHERE uid = ? ORDER BY created_at DESC LIMIT 3")
-        .bind(uid).all<Record<string, unknown>>().then((r) => r.results || []).catch(() => []),
-      db.prepare("SELECT id, display_name, category, is_verified, is_active, subscriber_count, monthly_earnings FROM creator_profiles WHERE uid = ?")
-        .bind(uid).first<Record<string, unknown>>().catch(() => null),
-      db.prepare("SELECT data_processing, marketing_emails, push_notifications, location_tracking, analytics, ai_profiling, third_party_sharing, updated_at FROM consent_preferences WHERE uid = ?")
-        .bind(uid).first<Record<string, unknown>>().catch(() => null),
-      db.prepare("SELECT id, type, severity, status, description, created_at FROM safety_incidents WHERE reported_uid = ? OR reporter_uid = ? ORDER BY created_at DESC LIMIT 5")
-        .bind(uid, uid).all<Record<string, unknown>>().then((r) => r.results || []).catch(() => []),
-      db.prepare("SELECT id, request_type, status, priority, sla_deadline, created_at FROM dsar_requests WHERE uid = ? ORDER BY created_at DESC LIMIT 5")
-        .bind(uid).all<Record<string, unknown>>().then((r) => r.results || []).catch(() => []),
+      `).bind(uid).all<Record<string, unknown>>().then((r) => r.results || []), "economy.read"),
+      section("spotlight", [] as Record<string, unknown>[], () => db.prepare("SELECT id, source, status, duration_min, impressions, taps, started_at, ends_at FROM spotlight_sessions WHERE uid = ? ORDER BY started_at DESC LIMIT 3")
+        .bind(uid).all<Record<string, unknown>>().then((r) => r.results || [])),
+      section("datingPause", [] as Record<string, unknown>[], () => db.prepare("SELECT id, status, duration_days, starts_at, ends_at FROM dating_pauses WHERE uid = ? ORDER BY created_at DESC LIMIT 3")
+        .bind(uid).all<Record<string, unknown>>().then((r) => r.results || [])),
+      section("creator", null as Record<string, unknown> | null, () => db.prepare(`SELECT id, display_name,
+        COALESCE(category, json_extract(categories,'$[0]')) AS category, is_verified, is_active, subscriber_count
+        ${admin.permissions.includes("economy.read") ? ", monthly_earnings" : ""} FROM creator_profiles WHERE uid = ?`)
+        .bind(uid).first<Record<string, unknown>>()),
+      section("consent", null as Record<string, unknown> | null, () => db.prepare("SELECT data_processing, marketing_emails, push_notifications, location_tracking, analytics, ai_profiling, third_party_sharing, updated_at FROM consent_preferences WHERE uid = ?")
+        .bind(uid).first<Record<string, unknown>>(), "privacy.read"),
+      section("incidents", [] as Record<string, unknown>[], () => db.prepare("SELECT id, type, severity, status, created_at FROM safety_incidents WHERE reported_uid = ? OR reporter_uid = ? ORDER BY created_at DESC LIMIT 5")
+        .bind(uid, uid).all<Record<string, unknown>>().then((r) => r.results || []), "safety.read"),
+      section("dsars", [] as Record<string, unknown>[], () => db.prepare("SELECT id, request_type, status, priority, sla_deadline, created_at FROM dsar_requests WHERE uid = ? ORDER BY created_at DESC LIMIT 5")
+        .bind(uid).all<Record<string, unknown>>().then((r) => r.results || []), "privacy.read"),
     ]);
 
-    return json({
+    return c.json({
       uid,
       trust,
       balances,
@@ -731,6 +829,8 @@ export function registerAdminEcosystemRoutes(app: Hono<{ Variables: AppVariables
       consent,
       incidents,
       dsars,
-    }, 200, c.req.header("origin"));
+      restrictedSections,
+      unavailableSections,
+    }, 200, { "Cache-Control": "no-store" });
   });
 }

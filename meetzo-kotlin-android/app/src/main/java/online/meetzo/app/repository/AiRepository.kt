@@ -17,6 +17,12 @@ class AiRepository @Inject constructor() : BaseRepository() {
     private val api: AiApiService = apiClient.aiApi()
 
     // ============================================================================
+    suspend fun getMemberCoachInsights(): Result<List<MemberCoachInsightDto>> =
+        safeApiCall("Failed to load coach insights") { api.getMemberCoachInsights() }
+
+    suspend fun markMemberCoachInsightRead(id: String): Result<Unit> =
+        safeUnitCall("Failed to mark insight read") { api.markMemberCoachInsightRead(id) }
+
     // Existing Methods
     // ============================================================================
     suspend fun getInsights(): Result<List<AiRecommendationDto>> =

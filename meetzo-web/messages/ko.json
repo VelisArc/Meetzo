@@ -991,15 +991,16 @@
     "twoFactorDesc": "이 계정은 인증 앱으로 보호되어 있습니다.",
     "twoFactorCodeLabel": "인증 코드 또는 백업 코드",
     "twoFactorPlaceholder": "123456 또는 XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "7일 유예 기간이 종료되어 모든 계정의 데이터가 영구 삭제되었습니다.",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "계정 삭제 예정됨",
-    "pendingDeletionDesc": "최근 계정 삭제를 요청하셨습니다. 7일 유예 기간 동안 프로필 접근이 제한됩니다. 삭제를 취소하려면 지금 계정을 활성화하세요.",
-    "pendingDeletionDays": "영구 삭제까지 {days}일 남음 ({date}).",
+    "pendingDeletionDesc": "설정에서 삭제를 신청하면 프로필이 즉시 숨겨집니다. 30일 이내에는 직접 재활성화할 수 있습니다. 이후에는 180일이 되기 전에 고객 지원에 문의하세요. 180일째에 필요한 법률 및 결제 기록을 제외한 데이터가 영구 삭제됩니다.",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "계정 활성화 및 삭제 취소",
     "reactivationFailed": "계정을 재활성화할 수 없습니다. 다시 시도해 주세요.",
     "cancelBackToLogin": "취소하고 로그인으로 돌아가기"
   },
   "filters": {
+    "androidSearchUnsupported": "이 검색에는 Android 전용 필터가 포함됩니다.",
     "preferences": "선호 설정",
     "curate": "맞춤 설정",
     "findYourMatch": "나의 매치 찾기",
@@ -1697,7 +1698,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "설정에서 삭제를 신청하면 프로필이 즉시 숨겨집니다. 30일 이내에는 직접 재활성화할 수 있습니다. 이후에는 180일이 되기 전에 고객 지원에 문의하세요. 180일째에 필요한 법률 및 결제 기록을 제외한 데이터가 영구 삭제됩니다."
       },
       {
         "id": "whatGetsDeleted",
@@ -1712,7 +1713,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "삭제는 귀하가 확정한 바로 그 순간 실행됩니다: 프로필, 미디어 파일, 귀하를 설명하는 행이 같은 요청 안에서 제거되며 이 작업은 되돌릴 수 없습니다. 데이터베이스와 사진 디렉터리의 심야 백업이 같은 서버에 14일간 보관되므로, 삭제된 계정은 그 기간 안에 마지막 백업에서도 사라집니다. 인증 제공자가 보관하는 로그인 기록은 당사 데이터베이스와 별개이며, 서버에서 소유자가 없는 계정을 정리할 때 함께 삭제됩니다."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "반응 및 답장"
   },
   "webhookConsole": {
+    "rotationOverlap": "현재 서명을 한 시간 동안 유지합니다. 이 기간에는 새 서명이 X-Meetzo-Next-Signature-V1로 전송됩니다.",
     "eyebrow": "연동",
     "title": "웹훅",
     "intro": "Meetzo 이벤트 구독과 전송 기록을 관리하세요.",
@@ -3669,6 +3671,9 @@
         "login": "로그인",
         "logout": "로그아웃",
         "profile_updated": "프로필 업데이트",
+        "swipe": "프로필 스와이프",
+        "purchase": "구매",
+        "account_deletion": "계정 삭제",
         "password_changed": "비밀번호 변경",
         "email_verified": "이메일 인증",
         "photo_added": "사진 추가",

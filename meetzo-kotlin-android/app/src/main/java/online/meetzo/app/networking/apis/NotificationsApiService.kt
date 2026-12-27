@@ -19,6 +19,13 @@ import retrofit2.http.Query
  */
 interface NotificationsApiService {
 
+    @GET("api/sync")
+    suspend fun getNotificationRevision(
+        @Query("clientId") clientId: String = "android-notification-view",
+        @Query("entityTypes") entityTypes: String = "notification",
+        @Query("cursor") cursor: String = "latest"
+    ): Response<NotificationRevisionResponse>
+
     @GET("api/notifications")
     @Headers("Content-Type: application/json")
     suspend fun getNotifications(
@@ -85,6 +92,9 @@ interface NotificationsApiService {
     @Headers("Content-Type: application/json")
     suspend fun sendTestPush(): Response<PushTestResponse>
 }
+
+@Serializable
+data class NotificationRevisionResponse(val nextCursor: String? = null)
 
 @Serializable
 data class NotificationDto(

@@ -991,15 +991,16 @@
     "twoFactorDesc": "Ce compte est protégé par une application d'authentification.",
     "twoFactorCodeLabel": "Code d'authentification ou de secours",
     "twoFactorPlaceholder": "123456 ou XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "Le délai de grâce de 7 jours est expiré et toutes les données ont été définitivement supprimées.",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "Compte programmé pour suppression",
-    "pendingDeletionDesc": "Vous avez demandé la suppression du compte. L'accès au profil est bloqué pendant 7 jours. Réactivez votre compte maintenant pour annuler la suppression.",
-    "pendingDeletionDays": "{days} jour(s) restant(s) avant la suppression définitive ({date}).",
+    "pendingDeletionDesc": "Demandez la suppression dans les paramètres. Votre profil est masqué immédiatement. Vous pouvez le réactiver sous 30 jours. Ensuite, contactez le support avant le 180e jour. Les données sont supprimées définitivement au 180e jour, sauf les éléments nécessaires aux obligations légales et de facturation.",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "Activer le compte et annuler la suppression",
     "reactivationFailed": "Impossible de réactiver votre compte. Veuillez réessayer.",
     "cancelBackToLogin": "Annuler et revenir à la connexion"
   },
   "filters": {
+    "androidSearchUnsupported": "Cette recherche inclut des filtres propres à Android.",
     "preferences": "Préférences",
     "curate": "Personnaliser",
     "findYourMatch": "Trouve ton match",
@@ -1697,7 +1698,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "Demandez la suppression dans les paramètres. Votre profil est masqué immédiatement. Vous pouvez le réactiver sous 30 jours. Ensuite, contactez le support avant le 180e jour. Les données sont supprimées définitivement au 180e jour, sauf les éléments nécessaires aux obligations légales et de facturation."
       },
       {
         "id": "whatGetsDeleted",
@@ -1712,7 +1713,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "La suppression s'exécute au moment même où vous la confirmez : le profil, les fichiers média et les lignes qui vous décrivent sont retirés lors de la même requête, et cette action est irréversible. Les sauvegardes nocturnes de la base de données et du répertoire de photos sont conservées sur le même serveur pendant 14 jours, si bien qu'un compte supprimé disparaît de la dernière sauvegarde dans ce délai. Le journal de connexion détenu par le fournisseur d'identité est distinct de notre base de données et est effacé lors du nettoyage des comptes orphelins sur le serveur."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "Réactions et réponses"
   },
   "webhookConsole": {
+    "rotationOverlap": "Conserver la signature actuelle pendant une heure. La nouvelle signature est envoyée dans X-Meetzo-Next-Signature-V1 pendant cette période.",
     "eyebrow": "INTÉGRATIONS",
     "title": "Webhooks",
     "intro": "Gérez vos abonnements aux événements Meetzo et leur historique de livraison.",
@@ -3669,6 +3671,9 @@
         "login": "Connexion",
         "logout": "Déconnexion",
         "profile_updated": "Profil mis à jour",
+        "swipe": "Balayage de profil",
+        "purchase": "Achat",
+        "account_deletion": "Suppression du compte",
         "password_changed": "Mot de passe changé",
         "email_verified": "E-mail vérifié",
         "photo_added": "Photo ajoutée",

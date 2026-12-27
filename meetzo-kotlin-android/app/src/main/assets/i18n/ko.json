@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "개인정보 요청",
+    "access": "접근 요청",
+    "portability": "데이터 이동 요청",
+    "refresh": "요청 새로고침",
+    "submitted": "개인정보 요청을 제출했습니다.",
+    "save": "저장",
+    "withdraw": "철회",
+    "confirm": "이 개인정보 요청을 철회할까요?"
+  },
+  "savedDiscovery": {
+    "title": "저장된 검색",
+    "name": "검색 이름",
+    "save": "현재 필터 저장",
+    "empty": "저장된 검색이 없습니다",
+    "unsupported": "일부 필터는 이 기기에서 사용할 수 없습니다.",
+    "deleteTitle": "저장된 검색을 삭제할까요?"
+  },
+  "accountActivity": {
+    "title": "활동 기록",
+    "all": "전체",
+    "loadMore": "더 보기",
+    "retry": "다시 시도",
+    "empty": "아직 기록된 활동이 없습니다.",
+    "loadFailed": "활동 기록을 불러올 수 없습니다.",
+    "period": "30일",
+    "login": "로그인",
+    "logout": "로그아웃",
+    "profile_update": "프로필 업데이트",
+    "swipe": "프로필 스와이프",
+    "match": "새 매치",
+    "message": "메시지 전송",
+    "purchase": "구매",
+    "account_deletion": "계정 삭제"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "두 사람 모두 동의해야 합니다. Couple Space 매칭은 10점으로 시작합니다. 두 사람이 그곳에서 메시지를 보낸 날마다 1점을 얻고, 커플 외부의 새 매칭이나 수락된 친구 연결마다 10점, 외부 채팅 하루마다 1점이 차감됩니다. Meetzo 활동만 계산하며 앱 외부 행동은 추측하지 않습니다. 프로필과 국가는 두 사람 모두 허용할 때만 표시됩니다.",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "설정에서 삭제를 신청하면 프로필이 즉시 숨겨집니다. 30일 이내에는 직접 재활성화할 수 있습니다. 이후에는 180일이 되기 전에 고객 지원에 문의하세요. 180일째에 필요한 법률 및 결제 기록을 제외한 데이터가 영구 삭제됩니다."
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "삭제는 귀하가 확정한 바로 그 순간 실행됩니다: 프로필, 미디어 파일, 귀하를 설명하는 행이 같은 요청 안에서 제거되며 이 작업은 되돌릴 수 없습니다. 데이터베이스와 사진 디렉터리의 심야 백업이 같은 서버에 14일간 보관되므로, 삭제된 계정은 그 기간 안에 마지막 백업에서도 사라집니다. 인증 제공자가 보관하는 로그인 기록은 당사 데이터베이스와 별개이며, 서버에서 소유자가 없는 계정을 정리할 때 함께 삭제됩니다."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

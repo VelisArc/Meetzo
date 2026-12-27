@@ -66,8 +66,8 @@ export async function recordAPIMetrics(
     method,
     statusCode,
     responseTimeMs,
-    requestSizeBytes || null,
-    responseSizeBytes || null,
+    requestSizeBytes ?? null,
+    responseSizeBytes ?? null,
     uid || null,
     ipAddress || null,
     errorMessage || null,
@@ -193,7 +193,11 @@ export async function getAPIHealthMetrics(
     };
   });
 
-  return { metrics, total: metrics.reduce((sum, m) => sum + m.totalRequests, 0) };
+  // The endpoint limit restricts the displayed groups, not the request count.
+  const count = await db.prepare(`
+    SELECT COUNT(*) AS total FROM traffic_log WHERE ${sqlConditions.join(" AND ")}
+  `).bind(...params).first<{ total: number }>();
+  return { metrics, total: Number(count?.total ?? 0) };
 }
 
 /**

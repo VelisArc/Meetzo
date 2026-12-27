@@ -151,6 +151,7 @@ import {
   handleDeleteOtpSend,
   handleDeleteOtpVerify,
   handleAccountReactivate,
+  handleReactivationSupport,
   authAbuseGuard,
 } from "./server/auth.js";
 import { injectInternalSecret } from "./server/env.js";
@@ -160,6 +161,17 @@ import { injectInternalSecret } from "./server/env.js";
 // ---------------------------------------------------------------------------
 
 const app = new Hono<{ Variables: AppVariables }>();
+const restoreDrill = process.env.RESTORE_DRILL_MODE === "true";
+if (restoreDrill) {
+  // A restored database contains real queued work. A drill must never dispatch
+  // it or expose normal application routes, even with production credentials.
+  app.use("*", async (c, next) => {
+    if (c.req.method !== "GET" || !["/ready", "/health", "/api/health"].includes(c.req.path)) {
+      return c.json({ error: "Unavailable in restore drill" }, 503);
+    }
+    await next();
+  });
+}
 
 // Global security headers (defense-in-depth alongside Cloudflare & Nginx).
 app.use("*", async (c, next) => {
@@ -220,8 +232,22 @@ app.use("/api/otp/*", authBodyLimit, authAbuseGuard);
 // hard-coded string turns the endpoint that decides whether a deploy landed
 // into a permanent lie.
 const SERVICE_VERSION = process.env.APP_VERSION || "unknown";
+let acceptingTraffic = false;
 app.get("/health", (c) => c.json({ ok: true, service: "meetzo-api", version: SERVICE_VERSION }));
 app.get("/api/health", (c) => c.json({ ok: true, service: "meetzo-api", version: SERVICE_VERSION }));
+// Liveness remains available during draining. Readiness also checks the
+// application's database schema before a load balancer sends new traffic.
+app.get("/ready", async (c) => {
+  if (!acceptingTraffic) return c.json({ ok: false }, 503);
+  try {
+    await getDB().prepare("SELECT uid FROM profiles LIMIT 1").first();
+    if (!acceptingTraffic) return c.json({ ok: false }, 503);
+    return c.json({ ok: true, service: "meetzo-api", version: SERVICE_VERSION,
+      ...(restoreDrill ? { drillId: process.env.RESTORE_DRILL_ID } : {}) });
+  } catch {
+    return c.json({ ok: false }, 503);
+  }
+});
 app.get("/", (c) => c.json({ ok: true, service: "meetzo-api", version: SERVICE_VERSION }));
 
 // Static files for photos (public read)
@@ -519,6 +545,7 @@ app.post("/api/auth/signout", handleAuthSignout);
 app.post("/api/otp/send", handleDeleteOtpSend);
 app.post("/api/otp/verify", handleDeleteOtpVerify);
 app.post("/api/account/reactivate", handleAccountReactivate);
+app.post("/api/account/reactivation-support", handleReactivationSupport);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
 // Android's native Credential Manager posts a Google-issued ID token here;
@@ -774,6 +801,7 @@ httpServer.maxHeadersCount = 100;
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
 httpServer.on("upgrade", (req, socket, head) => {
+  if (restoreDrill) { socket.destroy(); return; }
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
     if (url.pathname === "/chat" || url.pathname === "/api/chat") {
@@ -796,6 +824,9 @@ createChatServer(wss);
 // ---------------------------------------------------------------------------
 
 async function start(): Promise<void> {
+  if (restoreDrill && (config.host !== "127.0.0.1" || config.autoMigrate)) {
+    throw new Error("Restore drills require loopback binding and disabled auto-migration");
+  }
   // Loudly surface a half-configured deployment. Falling back to the public
   // dev secrets in production would let anyone forge a session or read OTPs,
   // so the dev fallbacks are only allowed outside production; in production the
@@ -847,18 +878,21 @@ async function start(): Promise<void> {
   // against yesterday's statistics, and deliberately fire-and-forget: the
   // table is derived data, so failing to refresh it must not take the API down
   // — the ranker just scores everyone against neutral priors until it works.
-  void refreshProfileStatsQuietly(getDB());
+  if (!restoreDrill) void refreshProfileStatsQuietly(getDB());
 
   // Retention for the append-only log tables (traffic, logins, events, expired
   // rate-limit windows). Without this they grow forever on the same disk as the
   // photos.
-  startMaintenance();
-  startDateSafetyReminders();
-  startCoupleSpaceReminders();
-  startEcosystemWorkers();
-  startPresenceCleanup();
+  if (!restoreDrill) {
+    startMaintenance();
+    startDateSafetyReminders();
+    startCoupleSpaceReminders();
+    startEcosystemWorkers();
+    startPresenceCleanup();
+  }
 
   httpServer.listen(config.port, config.host, () => {
+    acceptingTraffic = true;
     console.log(`Meetzo API listening on ${config.host}:${config.port}`);
     console.log(`WebSocket chat on ws://${config.host}:${config.port}/chat`);
     console.log(`Internal API on ${config.internalApiUrl}`);
@@ -873,7 +907,7 @@ async function start(): Promise<void> {
     } catch (err) {
       console.warn("[startup] could not read Firebase config:", err instanceof Error ? err.message : err);
     }
-    void selfCheckInternalApiUrl();
+    if (!restoreDrill) void selfCheckInternalApiUrl();
   });
 }
 
@@ -943,32 +977,38 @@ process.on("uncaughtException", (err) => {
   });
 });
 
-// Graceful shutdown
-process.on("SIGINT", async () => {
-  console.log("Shutting down...");
-  wss.close();
-  httpServer.close();
-  await stopMaintenance();
-  stopDateSafetyReminders();
-  stopCoupleSpaceReminders();
-  stopEcosystemWorkers();
-  stopPresenceCleanup();
-  closeDB();
-  process.exit(0);
-});
-
-process.on("SIGTERM", async () => {
-  console.log("Shutting down...");
-  wss.close();
-  httpServer.close();
-  await stopMaintenance();
-  stopDateSafetyReminders();
-  stopCoupleSpaceReminders();
-  stopEcosystemWorkers();
-  stopPresenceCleanup();
-  closeDB();
-  process.exit(0);
-});
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  acceptingTraffic = false;
+  console.log(`[shutdown] ${signal}: draining requests and workers`);
+  const deadline = setTimeout(() => {
+    console.error("[shutdown] Drain deadline exceeded");
+    for (const client of wss.clients) client.terminate();
+    httpServer.closeAllConnections();
+    process.exit(1);
+  }, 20_000);
+  try {
+    const httpDrained = new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    const socketsDrained = new Promise<void>((resolve) => wss.close(() => resolve()));
+    for (const client of wss.clients) client.close(1001, "Server shutting down");
+    stopDateSafetyReminders();
+    stopCoupleSpaceReminders();
+    stopPresenceCleanup();
+    await Promise.all([httpDrained, socketsDrained, stopEcosystemWorkers()]);
+    await stopMaintenance();
+    closeDB();
+    clearTimeout(deadline);
+    process.exit(0);
+  } catch (error) {
+    clearTimeout(deadline);
+    console.error("[shutdown] Drain failed", error);
+    process.exit(1);
+  }
+}
+process.on("SIGINT", () => { void shutdown("SIGINT"); });
+process.on("SIGTERM", () => { void shutdown("SIGTERM"); });
 
 start().catch((e) => {
   console.error("Failed to start:", e);

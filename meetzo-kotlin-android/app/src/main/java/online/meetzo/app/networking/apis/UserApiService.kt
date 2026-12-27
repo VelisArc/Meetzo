@@ -25,6 +25,15 @@ import retrofit2.http.Query
  */
 interface UserApiService {
 
+    @GET("api/search/filters")
+    suspend fun getSavedDiscoverySearches(): Response<SavedDiscoverySearchesDto>
+
+    @POST("api/search/filters")
+    suspend fun saveDiscoverySearch(@Body request: SaveDiscoverySearchRequest): Response<SavedDiscoverySearchDto>
+
+    @DELETE("api/search/filters/{id}")
+    suspend fun deleteDiscoverySearch(@Path("id") id: String): Response<OkResponse>
+
     @GET("api/profile")
     @Headers("Content-Type: application/json")
     suspend fun getProfile(@Query("uid") uid: String? = null): Response<ProfileUserData>

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { BarChart3, Calendar, History } from "lucide-react";
 import { useActivityLog } from "@/hooks/useActivityLog";
 import { apiFetch } from "@/lib/database";
+import { useAuth } from "@/components/AuthProvider";
 
 interface ActivityLogProps {
   title?: string;
@@ -35,6 +36,18 @@ const ACTION_ICONS: Record<string, string> = {
   premium_upgraded: "💎",
   referral_applied: "🎁",
   data_export_requested: "📥",
+  profile_update: "✏️",
+  swipe: "👆",
+  match: "💘",
+  message: "💬",
+  purchase: "🛍️",
+  account_deletion: "🗑️",
+};
+
+const ACTION_TRANSLATIONS: Record<string, string> = {
+  profile_update: "profile_updated",
+  match: "match_created",
+  message: "message_sent",
 };
 
 /** Action keys are server-owned identifiers; translate the known ones and
@@ -45,23 +58,27 @@ function humanizeAction(action: string): string {
 
 export function ActivityLog({ title, limit = 50 }: ActivityLogProps) {
   const t = useTranslations("settingsHub.activity");
+  const { user } = useAuth();
+  const uid = user?.uid;
   const [actionFilter, setActionFilter] = useState<string | null>(null);
-  const [stats, setStats] = useState<ActivityStats | null>(null);
+  const [statsRecord, setStats] = useState<{ uid: string; data: ActivityStats } | null>(null);
+  const stats = statsRecord && statsRecord.uid === uid ? statsRecord.data : null;
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useActivityLog(actionFilter || undefined, true, limit);
 
   useEffect(() => {
     let active = true;
+    if (!uid) return () => { active = false; };
     void apiFetch("/api/me/activity-stats")
       .then(async (res) => {
         if (!res.ok) return null;
         return res.json() as Promise<ActivityStats>;
       })
       .then((payload) => {
-        if (active && payload && typeof payload.total === "number") setStats(payload);
+        if (active && payload && typeof payload.total === "number") setStats({ uid, data: payload });
       })
       .catch(() => { /* stats strip is progressive enhancement */ });
     return () => { active = false; };
-  }, []);
+  }, [uid]);
 
   const activities = data?.pages?.flatMap((page) => page.activities) || [];
   const hasMore = hasNextPage ?? false;
@@ -76,11 +93,8 @@ export function ActivityLog({ title, limit = 50 }: ActivityLogProps) {
   const maxStatCount = Math.max(1, ...topStatEntries.map(([, count]) => count));
 
   const actionLabel = (action: string): string => {
-    try {
-      return t(`actions.${action}`);
-    } catch {
-      return humanizeAction(action);
-    }
+    const key = `actions.${ACTION_TRANSLATIONS[action] ?? action}`;
+    return t.has(key) ? t(key) : humanizeAction(action);
   };
 
   return (

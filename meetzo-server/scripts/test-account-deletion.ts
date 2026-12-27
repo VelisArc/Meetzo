@@ -84,9 +84,9 @@ function cleanupPredicates(source: string): Map<string, Set<string>> {
 /** The account-deletion handler's body. */
 function deletionBody(): string {
   const api = fs.readFileSync(path.join(ROOT, "src", "server", "api.ts"), "utf8");
-  const start = api.indexOf("export async function handleAccountDelete");
-  assert.ok(start > 0, "handleAccountDelete not found");
-  const end = api.indexOf("// /api/admin/* (admin-only routes)", start);
+  const start = api.indexOf("export async function executePermanentAccountDeletion");
+  assert.ok(start > 0, "executePermanentAccountDeletion not found");
+  const end = api.indexOf("let deletionSweepCursor:", start);
   return api.slice(start, end > 0 ? end : undefined);
 }
 
@@ -95,7 +95,10 @@ function internalDeletionBody(): string {
   const start = internal.indexOf("export async function handleInternalAccountDelete");
   assert.ok(start > 0, "handleInternalAccountDelete not found");
   const end = internal.indexOf("export function registerInternalRoutes", start);
-  return internal.slice(start, end > 0 ? end : undefined);
+  const handler = internal.slice(start, end > 0 ? end : undefined);
+  assert.match(handler, /await executePermanentAccountDeletion\(getDB\(\), uid\)/,
+    "internal deletion must use the shared erasure service");
+  return deletionBody();
 }
 
 function accountMediaSource(): string {
@@ -191,7 +194,7 @@ check("message search rows are erased through the FTS delete trigger", () => {
 
 check("match-linked rows are removed before their match rows", () => {
   for (const [name, source] of [["member", body], ["internal", internalBody]] as const) {
-    const parent = source.indexOf('db.prepare("DELETE FROM matches WHERE users LIKE ?")');
+    const parent = source.indexOf('db.prepare("DELETE FROM matches WHERE EXISTS');
     assert.ok(parent >= 0, `${name} purge must delete the member's matches`);
     for (const table of ["call_metrics", "disappearing_messages_config", "video_call_recordings"]) {
       const child = source.indexOf(`db.prepare("DELETE FROM ${table} WHERE`);
@@ -228,7 +231,7 @@ check("member and internal deletion share the fail-closed media purge", () => {
 
 check("the storage namespace registry includes every upload surface", () => {
   const mediaPurge = accountMediaSource();
-  for (const namespace of ["chat/${uid}/", "private-albums/${uid}/", "voice-intros/${uid}/"]) {
+  for (const namespace of ["chat/${uid}/", "private-albums/${uid}/", "voice-intros/${uid}/", "time-capsules/${uid}/"]) {
     assert.ok(mediaPurge.includes(namespace), `missing account-owned media namespace ${namespace}`);
   }
 });

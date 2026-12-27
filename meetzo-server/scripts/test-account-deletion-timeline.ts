@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { canSelfReactivate, DAY_MS, SELF_REACTIVATION_DAYS, ACCOUNT_RETENTION_DAYS } from "../src/server/accountDeletionTimeline.js";
+const start = Date.parse("2026-01-01T00:00:00Z");
+const requested = new Date(start).toISOString();
+assert.equal(SELF_REACTIVATION_DAYS, 30);
+assert.equal(ACCOUNT_RETENTION_DAYS, 180);
+assert.equal(canSelfReactivate(requested, start), true);
+assert.equal(canSelfReactivate(requested, start + 30 * DAY_MS - 1), true);
+assert.equal(canSelfReactivate(requested, start + 30 * DAY_MS), false);
+assert.equal(canSelfReactivate(requested, start + 180 * DAY_MS), false);
+assert.equal(canSelfReactivate(null, start), false);
+console.log("Account deletion timeline boundaries passed");

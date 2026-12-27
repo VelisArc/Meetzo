@@ -1,3 +1,4 @@
+import { ACCOUNT_RETENTION_DAYS, SELF_REACTIVATION_DAYS } from "./accountDeletionTimeline.js";
 import { parseStoryVideoEdits, renderStoryVideo, StoryRendererBusy } from "./storyVideo.js";
 import { bodyLimit } from "hono/body-limit";
 import { Context } from "hono";
@@ -7,8 +8,13 @@ import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp, type D1DatabaseAdapter } from "./env.js";
 import { getAdminRole, configuredOwnerUids } from "./adminAccess.js";
 import { handleAccountExport } from "./accountExport.js";
+import { recordAccountActivity } from "./activityLog.js";
+import { discoveryPreferenceFilters } from "./discoveryPreferences.js";
 import { isProfileSetupComplete, profileIncompletePayload } from "./accountAccess.js";
 import { deleteAccountMedia } from "./accountMedia.js";
+import { isAccountErasureHeld } from "./legalHoldAccess.js";
+import { isLegacyVerificationOnly, isProfilePhotoReferenced, ownedProfilePhotoKey, profilePhotoCleanupJob } from "./profileMediaCleanup.js";
+import { isCanonicalStorageKey, isPrivateStorageNamespace } from "../shared/storageKeys.js";
 import { loadPublicPromptAnswers } from "./profilePromptAnswers.js";
 import { config } from "../config.js";
 import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, cityFromProfileLocation, isPremiumActive, FREE_DAILY_LIKES, FREE_MONTHLY_MATCHES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
@@ -28,6 +34,7 @@ import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
 import { dispatchOrQueuePushNotification, dispatchPush } from "./pushDispatch.js";
+import { registerOwnedPushDevice, registerLegacyPushToken } from "./pushDeviceOwnership.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { createNotification } from "./notifications.js";
 import { emitWebhookEvent } from "./webhookDeliveries.js";
@@ -300,7 +307,10 @@ export function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean)
     // emitted on every public profile and every discover row, so any signed-in
     // (or anonymous share-link) caller could download another member's selfie
     // from `/photos/<key>`. Owner and console admin only.
-    verifiedPhotoUrl: isOwnerOrAdmin ? row.verified_photo_url ?? null : null,
+    verifiedPhotoUrl: isOwnerOrAdmin && typeof row.verified_photo_url === "string"
+      ? row.verified_photo_url.startsWith("verification-selfies/") || ownedProfilePhotoKey(row.verified_photo_url, String(row.uid))
+        ? `/api/profile/verification-photo?uid=${encodeURIComponent(String(row.uid))}` : row.verified_photo_url
+      : null,
     incognito: isOwnerOrAdmin ? Boolean(row.incognito) : false,
     incognitoRaw: row.incognito,
     referralCode: isOwnerOrAdmin ? row.referral_code ?? null : null,
@@ -564,7 +574,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     if (!rl.allowed) return err("Too many profile updates", 429, origin);
 
     const existingCodeRow = await db.prepare(
-      "SELECT referral_code, plan_tier, premium_status, premium_expires_at, age_min, age_max FROM profiles WHERE uid = ?"
+      "SELECT referral_code, plan_tier, premium_status, premium_expires_at, age_min, age_max, photos, verified_photo_url FROM profiles WHERE uid = ?"
     ).bind(auth.uid).first<{
       referral_code: string | null;
       plan_tier: string | null;
@@ -572,6 +582,8 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       premium_expires_at: string | null;
       age_min: number | null;
       age_max: number | null;
+      photos: string | null;
+      verified_photo_url: string | null;
     }>();
 
     const submitted = new Map(
@@ -695,28 +707,25 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       }
 
       if (sk === "verified_photo_url") {
-        if (!setupAlreadyComplete || typeof v !== "string") continue;
-        const selfie = v.trim();
-        if (!/^https:\/\//i.test(selfie) || selfie.length > 600) continue;
-        updates.push(`${sk} = ?`);
-        params.push(selfie);
+        // Verification evidence is submitted through the authenticated upload route.
         continue;
       }
       if (sk === "push_subscription") {
         if (typeof v !== "string" || v.length > 4000) continue;
+        let subscription: { endpoint: string; keys: { p256dh: string; auth: string } };
         try {
           const s = JSON.parse(v);
-          if (!s?.endpoint || typeof s.keys?.p256dh !== "string" || typeof s.keys?.auth !== "string") continue;
+          if (typeof s?.endpoint !== "string" || !isAllowedWebPushEndpoint(s.endpoint) ||
+            typeof s.keys?.p256dh !== "string" || typeof s.keys?.auth !== "string") continue;
+          subscription = s;
         } catch { continue; }
-        updates.push(`${sk} = ?`);
-        params.push(v);
+        await registerLegacyPushToken(auth.uid, "web", JSON.stringify(subscription), subscription.endpoint);
         continue;
       }
 
       if (sk === "fcm_token") {
-        if (typeof v !== "string" || v.length > 4096) continue;
-        updates.push(`${sk} = ?`);
-        params.push(v);
+        if (typeof v !== "string" || v.length < 20 || v.length > 4096 || /\s/.test(v)) continue;
+        await registerLegacyPushToken(auth.uid, "fcm", v, v);
         continue;
       }
 
@@ -748,11 +757,29 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       .map((statement) => statement.split(" = ")[0])
       .filter((field) => field !== "updated_at" && !VOLATILE_PROFILE_FIELDS.has(field)))];
     if (updates.length > 1) {
-      await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+      const mediaChanged = updates.some((item) => item.startsWith("photos =") || item.startsWith("verified_photo_url ="));
+      const oldMedia = mediaChanged && existingCodeRow ? [
+        ...parseJsonArray(existingCodeRow.photos), existingCodeRow.verified_photo_url,
+      ] : [];
+      const nextPhotos = updates.some((item) => item.startsWith("photos ="))
+        ? submitted.get("photos") : parseJsonArray(existingCodeRow?.photos ?? null);
+      const nextVerified = updates.some((item) => item.startsWith("verified_photo_url ="))
+        ? submitted.get("verified_photo_url") : existingCodeRow?.verified_photo_url;
+      const retained = new Set([...(Array.isArray(nextPhotos) ? nextPhotos : []), nextVerified]
+        .map((value) => ownedProfilePhotoKey(value, auth.uid)).filter((key): key is string => !!key));
+      const keys = [...new Set(oldMedia.map((value) => ownedProfilePhotoKey(value, auth.uid))
+        .filter((key): key is string => !!key && !retained.has(key)))];
+      const stamp = nowIso();
+      await db.batch([
+        db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params),
+        ...keys.map((key) => profilePhotoCleanupJob(key, stamp)),
+      ]);
     }
 
     const saved = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first();
     if (saved && changedFields.length) {
+      await recordAccountActivity(auth.uid, "profile_update")
+        .catch((error) => console.warn("Account activity could not be recorded:", error instanceof Error ? error.name : "unknown"));
       await emitWebhookEvent("profile.updated", {
         uid: auth.uid,
         fields: changedFields,
@@ -827,20 +854,7 @@ export async function handlePushDevices(c: AppContext): Promise<Response> {
 
     const tokenHash = crypto.createHash("sha256").update(`${auth.uid}\0${kind}\0${tokenIdentity}`).digest("hex");
     const stamp = nowIso();
-    await db.prepare(`
-      INSERT INTO push_devices(id,uid,kind,platform,token_hash,token,created_at,updated_at,last_seen_at)
-      VALUES(?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(uid,kind,token_hash) DO UPDATE SET
-        platform=excluded.platform,token=excluded.token,updated_at=excluded.updated_at,last_seen_at=excluded.last_seen_at
-    `).bind(tokenHash, auth.uid, kind, platform, tokenHash, token, stamp, stamp, stamp).run();
-    if (kind === "fcm") {
-      await db.prepare("UPDATE profiles SET fcm_token=NULL WHERE uid=? AND fcm_token=?").bind(auth.uid, rawToken).run();
-    } else {
-      await db.prepare("UPDATE profiles SET push_subscription=NULL WHERE uid=? AND push_subscription=?").bind(auth.uid, rawToken).run();
-    }
-    await db.prepare(`DELETE FROM push_devices WHERE uid=? AND id IN (
-      SELECT id FROM push_devices WHERE uid=? ORDER BY last_seen_at DESC LIMIT -1 OFFSET 20
-    )`).bind(auth.uid, auth.uid).run();
+    await registerOwnedPushDevice({ uid: auth.uid, id: tokenHash, kind, platform, token, identity: tokenIdentity, stamp });
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
 
@@ -867,7 +881,8 @@ export async function handlePushDevices(c: AppContext): Promise<Response> {
     const cleanup = [db.prepare("DELETE FROM push_devices WHERE uid=? AND kind=? AND token_hash=?")
       .bind(auth.uid, kind, tokenHash)];
     if (kind === "fcm") cleanup.push(db.prepare("UPDATE profiles SET fcm_token=NULL WHERE uid=? AND fcm_token=?").bind(auth.uid, rawToken));
-    else cleanup.push(db.prepare("UPDATE profiles SET push_subscription=NULL WHERE uid=? AND push_subscription=?").bind(auth.uid, rawToken));
+    else cleanup.push(db.prepare(`UPDATE profiles SET push_subscription=NULL WHERE uid=? AND
+      (CASE WHEN json_valid(push_subscription) THEN json_extract(push_subscription,'$.endpoint') END)=?`).bind(auth.uid, tokenIdentity));
     await db.batch(cleanup);
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
@@ -987,6 +1002,7 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
 
     const contentType = c.req.header("content-type") || "";
     if (!contentType.startsWith("image/")) return err("Content-Type must be an image type", 415, origin);
+    if (Number(c.req.header("content-length") || 0) > 15_000_000) return err("File exceeds 15MB limit", 413, origin);
 
     const arrayBuffer = await c.req.arrayBuffer();
     if (arrayBuffer.byteLength === 0) return err("Empty file", 400, origin);
@@ -994,12 +1010,13 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
 
     // Sniff image type
     const buf = Buffer.from(arrayBuffer);
-    let ext = "jpg";
-    let mime = "image/jpeg";
-    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) { ext = "png"; mime = "image/png"; }
-    else if (buf[0] === 0xFF && buf[1] === 0xD8) { ext = "jpg"; mime = "image/jpeg"; }
-    else if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) { ext = "webp"; mime = "image/webp"; }
-    else if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) { ext = "gif"; mime = "image/gif"; }
+    let ext: string;
+    let mime: string;
+    if (buf.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) { ext = "png"; mime = "image/png"; }
+    else if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) { ext = "jpg"; mime = "image/jpeg"; }
+    else if (buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") { ext = "webp"; mime = "image/webp"; }
+    else if (["GIF87a", "GIF89a"].includes(buf.toString("ascii", 0, 6))) { ext = "gif"; mime = "image/gif"; }
+    else return err("Unsupported image format", 415, origin);
 
     const key = `${auth.uid}/${Date.now()}_${crypto.randomBytes(16).toString("hex")}.${ext}`;
     await photos.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { uid: auth.uid, uploadedAt: nowIso() } });
@@ -1009,7 +1026,8 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
 
   if (method === "GET") {
     const key = url.searchParams.get("key") || "";
-    if (!key) return err("key required", 400, origin);
+    if (!isCanonicalStorageKey(key)) return err("Invalid key", 400, origin);
+    if (isPrivateStorageNamespace(key) || await isLegacyVerificationOnly(key)) return err("Photo not found", 404, origin);
 
     const object = await photos.get(key);
     if (!object || object.customMetadata?.private === "true" || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
@@ -1029,13 +1047,11 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
   }
 
   if (method === "DELETE") {
-    let key = url.searchParams.get("key") || "";
-    if (key.startsWith("http")) {
-      try { key = new URL(key).pathname.replace(/^\//, ""); } catch { return err("Invalid key", 400, origin); }
-    }
-    if (!key || !key.startsWith(`${auth.uid}/`)) return err("Invalid key", 400, origin);
-    await photos.delete(key);
-    return json({ ok: true }, 200, origin);
+    const key = ownedProfilePhotoKey(url.searchParams.get("key"), auth.uid);
+    if (!key) return err("Invalid key", 400, origin);
+    if (await isProfilePhotoReferenced(key)) return err("Remove this photo from the profile first", 409, origin);
+    await db.batch([profilePhotoCleanupJob(key, nowIso())]);
+    return json({ ok: true, queued: true }, 202, origin);
   }
 
   return c.json({ error: "Method not allowed" }, 405);
@@ -1123,6 +1139,89 @@ export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
 /** Public voice/video introductions are opt-in profile media, stored apart
  * from chat attachments. Only the owner can replace/remove an intro; other
  * profiles receive the media URL but never the storage key metadata. */
+export async function handleVerificationPhoto(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  const origin = c.req.header("origin");
+  if (!auth) return err("Unauthorized", 401, origin);
+  const db = getDB();
+  if (c.req.method === "GET") {
+    const uid = new URL(c.req.url).searchParams.get("uid") || auth.uid;
+    if (uid !== auth.uid) {
+      const admin = await requirePermission(c, "users.moderate");
+      if (admin instanceof Response) return admin;
+    }
+    const row = await db.prepare("SELECT verified_photo_url FROM profiles WHERE uid=?").bind(uid)
+      .first<{ verified_photo_url: string | null }>();
+    let key = row?.verified_photo_url || "";
+    const legacyKey = ownedProfilePhotoKey(key, uid);
+    if (legacyKey) {
+      const legacy = await getPhotos().get(legacyKey);
+      if (!legacy) return err("Photo not found", 404, origin);
+      const extension = legacyKey.split(".").pop();
+      const privateKey = `verification-selfies/${uid}/${crypto.randomUUID()}.${extension}`;
+      await getPhotos().put(privateKey, new Uint8Array(await legacy.arrayBuffer()), {
+        httpMetadata: { contentType: legacy.httpMetadata?.contentType }, customMetadata: { private: "true" },
+      });
+      try {
+        const results = await db.batch([
+          db.prepare("UPDATE profiles SET verified_photo_url=? WHERE uid=? AND verified_photo_url=?")
+            .bind(privateKey, uid, key),
+          profilePhotoCleanupJob(legacyKey, nowIso()),
+        ]);
+        if (Number(results[0].meta?.changes) !== 1) {
+          await getPhotos().delete(privateKey);
+          return err("Photo changed. Refresh and retry.", 409, origin);
+        }
+      } catch (error) {
+        await getPhotos().delete(privateKey).catch(() => {});
+        throw error;
+      }
+      key = privateKey;
+      // The queued job retries if immediate deletion fails.
+      if (!(await isProfilePhotoReferenced(legacyKey))) await getPhotos().delete(legacyKey).catch(() => {});
+    }
+    if (!key.startsWith(`verification-selfies/${uid}/`)) return err("Photo not found", 404, origin);
+    const object = await getPhotos().get(key);
+    if (!object) return err("Photo not found", 404, origin);
+    return new Response(object.body, { headers: { ...corsHeaders(origin),
+      "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+      "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+  }
+  if (c.req.method !== "POST") return err("Method not allowed", 405, origin);
+  if (!(await isProfileSetupComplete(auth.uid))) return err("Complete your profile first", 409, origin);
+  const limit = await checkRateLimit(db, `verification-photo:${auth.uid}`, 5, 86_400_000, true);
+  if (!limit.allowed) return err("Verification upload limit reached", 429, origin);
+  if (Number(c.req.header("content-length") || 0) > 15_000_000) return err("Photo too large", 413, origin);
+  const bytes = Buffer.from(await c.req.arrayBuffer());
+  if (bytes.length > 15_000_000) return err("Photo too large", 413, origin);
+  const format = bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? ["png", "image/png"] :
+    bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? ["jpg", "image/jpeg"] :
+    bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? ["webp", "image/webp"] : null;
+  if (!format || bytes.length < 32) return err("Unsupported image", 415, origin);
+  const row = await db.prepare("SELECT verified_photo_url FROM profiles WHERE uid=?").bind(auth.uid)
+    .first<{ verified_photo_url: string | null }>();
+  if (!row) return err("Profile not found", 404, origin);
+  const key = `verification-selfies/${auth.uid}/${crypto.randomUUID()}.${format[0]}`;
+  await getPhotos().put(key, bytes, { httpMetadata: { contentType: format[1] }, customMetadata: { private: "true" } });
+  const stamp = nowIso();
+  try {
+    const old = row.verified_photo_url || "";
+    const results = await db.batch([
+      db.prepare("UPDATE profiles SET verified_photo_url=?,verified='pending',updated_at=? WHERE uid=? AND verified_photo_url IS ?")
+        .bind(key, stamp, auth.uid, row.verified_photo_url),
+      ...(old.startsWith(`verification-selfies/${auth.uid}/`) ? [profilePhotoCleanupJob(old, stamp)] : []),
+    ]);
+    if (Number(results[0].meta?.changes) !== 1) {
+      await getPhotos().delete(key);
+      return err("Verification changed. Refresh and retry.", 409, origin);
+    }
+  } catch (error) {
+    await getPhotos().delete(key).catch(() => {});
+    throw error;
+  }
+  return json({ ok: true, verifiedPhotoUrl: `/api/profile/verification-photo?uid=${encodeURIComponent(auth.uid)}`, verified: "pending" }, 201, origin);
+}
+
 export async function handleVoiceIntro(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
   const origin = c.req.header("origin");
@@ -1130,12 +1229,22 @@ export async function handleVoiceIntro(c: AppContext): Promise<Response> {
   const db = getDB();
   const row = await db.prepare("SELECT voice_intro_url FROM profiles WHERE uid=?").bind(auth.uid).first<{ voice_intro_url: string | null }>();
   if (!row) return err("Profile not found", 404, origin);
+  const oldUrl = row.voice_intro_url;
+  const oldKey = oldUrl?.split("/photos/")[1] || "";
+  const cleanupKey = oldKey.startsWith(`voice-intros/${auth.uid}/`) ? oldKey : "";
+  const cleanup = (stamp: string) => db.prepare(`INSERT OR IGNORE INTO durable_jobs
+    (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+    SELECT ?,'media_delete',?,'queued',0,10,?,?,? WHERE changes()=1`)
+    .bind(`media-delete:${crypto.createHash("sha256").update(cleanupKey).digest("hex")}`,
+      JSON.stringify({ key: cleanupKey }), stamp, stamp, stamp);
   if (c.req.method === "DELETE") {
-    const oldUrl = row.voice_intro_url || "";
-    const key = oldUrl.startsWith("/photos/") ? oldUrl.slice("/photos/".length) : "";
-    if (key.startsWith(`voice-intros/${auth.uid}/`)) await getPhotos().delete(key).catch(() => {});
-    await db.prepare("UPDATE profiles SET voice_intro_url=NULL,voice_intro_mime=NULL,voice_intro_updated_at=NULL,updated_at=? WHERE uid=?")
-      .bind(nowIso(), auth.uid).run();
+    const stamp = nowIso();
+    const results = await db.batch([
+      db.prepare("UPDATE profiles SET voice_intro_url=NULL,voice_intro_mime=NULL,voice_intro_updated_at=NULL,updated_at=? WHERE uid=? AND voice_intro_url IS ?")
+        .bind(stamp, auth.uid, oldUrl),
+      ...(cleanupKey ? [cleanup(stamp)] : []),
+    ]);
+    if (Number(results[0].meta?.changes) !== 1) return err("Introduction changed. Refresh and try again.", 409, origin);
     return json({ ok: true }, 200, origin);
   }
   if (c.req.method !== "POST") return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
@@ -1155,11 +1264,21 @@ export async function handleVoiceIntro(c: AppContext): Promise<Response> {
   const bytes = Buffer.from(await file.arrayBuffer());
   const key = `voice-intros/${auth.uid}/${crypto.randomUUID()}.${extension}`;
   await getPhotos().put(key, bytes, { httpMetadata: { contentType: mime }, customMetadata: { uid: auth.uid, kind: "profile_voice_intro", uploadedAt: nowIso() } });
-  const oldUrl = row.voice_intro_url || "";
-  const oldKey = oldUrl.startsWith("/photos/") ? oldUrl.slice("/photos/".length) : "";
-  await db.prepare("UPDATE profiles SET voice_intro_url=?,voice_intro_mime=?,voice_intro_updated_at=?,updated_at=? WHERE uid=?")
-    .bind(photoUrlFor(key), mime, nowIso(), nowIso(), auth.uid).run();
-  if (oldKey.startsWith(`voice-intros/${auth.uid}/`)) await getPhotos().delete(oldKey).catch(() => {});
+  const stamp = nowIso();
+  try {
+    const results = await db.batch([
+      db.prepare("UPDATE profiles SET voice_intro_url=?,voice_intro_mime=?,voice_intro_updated_at=?,updated_at=? WHERE uid=? AND voice_intro_url IS ?")
+        .bind(photoUrlFor(key), mime, stamp, stamp, auth.uid, oldUrl),
+      ...(cleanupKey ? [cleanup(stamp)] : []),
+    ]);
+    if (Number(results[0].meta?.changes) !== 1) {
+      await getPhotos().delete(key);
+      return err("Introduction changed. Refresh and try again.", 409, origin);
+    }
+  } catch (error) {
+    await getPhotos().delete(key).catch(() => {});
+    throw error;
+  }
   return json({ ok: true, url: photoUrlFor(key) }, 201, origin);
 }
 
@@ -1195,7 +1314,8 @@ export async function handlePhotoServe(c: AppContext): Promise<Response> {
   } catch {
     return err("Invalid photo key", 400, origin);
   }
-  if (!key || key.startsWith("couple-memories/") || key.startsWith("time-capsules/")) return err("Photo not found", 404, origin);
+  if (!isCanonicalStorageKey(key) || isPrivateStorageNamespace(key)) return err("Photo not found", 404, origin);
+  if (await isLegacyVerificationOnly(key)) return err("Photo not found", 404, origin);
 
   let head: {
     size?: number;
@@ -1364,11 +1484,6 @@ interface DiscoverViewer {
 }
 
 /** Columns a FilterSheet preference tag (`column:value`) may target. */
-const DISCOVER_PREFERENCE_COLUMNS = new Set([
-  "kids", "drinking", "smoking", "exercise", "diet", "chronotype",
-  "education", "religion", "politics", "ethnicity", "languages", "zodiac",
-]);
-
 /** Escapes `%`/`_` so user-supplied text cannot widen a LIKE pattern. */
 function likeEscape(value: string): string {
   return value.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -1397,7 +1512,6 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   conditions: string[];
   params: unknown[];
-  maxDistanceKm: number | null;
 } {
   const conditions: string[] = [
     "p.uid != ?",
@@ -1521,6 +1635,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
     )
   ).slice(0, 20);
   if (countries.length > 0) {
+    conditions.push("COALESCE((SELECT location_visibility FROM user_privacy_preferences WHERE uid=p.uid),'city') != 'hidden'");
     const perCountry = countries.map(() => "(p.location = ? OR p.location LIKE ? ESCAPE '\\' OR p.location LIKE ? ESCAPE '\\')").join(" OR ");
     conditions.push(`(${perCountry})`);
     for (const country of countries) {
@@ -1530,25 +1645,9 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   }
 
   // Preferences: OR within one column, AND across columns.
-  const byColumn = new Map<string, string[]>();
-  for (const tag of (url.searchParams.get("preferences") || "").split(",")) {
-    const [column, ...rest] = tag.split(":");
-    const value = rest.join(":").trim();
-    if (!column || !value || !DISCOVER_PREFERENCE_COLUMNS.has(column)) continue;
-    if (!/^[a-z0-9_]+$/i.test(value)) continue;
-    const list = byColumn.get(column) || [];
-    if (!list.includes(value)) list.push(value);
-    byColumn.set(column, list);
-  }
-  for (const [column, values] of byColumn) {
-    if (column === "languages") {
-      conditions.push(`(${values.map(() => "p.languages LIKE ? ESCAPE '\\'").join(" OR ")})`);
-      for (const value of values) params.push(`%"${likeEscape(value)}"%`);
-    } else {
-      conditions.push(`p.${column} IN (${values.map(() => "?").join(", ")})`);
-      params.push(...values);
-    }
-  }
+  const preferences = discoveryPreferenceFilters(url.searchParams.get("preferences") || "");
+  conditions.push(...preferences.clauses);
+  params.push(...preferences.params);
 
   // Exclude already swiped and blocked (either direction).
   conditions.push("p.uid NOT IN (SELECT target_uid FROM swipes WHERE swiper_uid = ?)");
@@ -1558,15 +1657,20 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   conditions.push("p.uid NOT IN (SELECT blocker_uid FROM blocks WHERE blocked_uid = ?)");
   params.push(uid);
 
-  // Distance is applied in JS (haversine) because SQLite has no trig functions;
-  // callers fetch extra candidates so filtering before LIMIT still fills the deck.
+  // Apply distance before the ranking pool limit so nearby candidates cannot
+  // be displaced by more recently active profiles outside the radius.
   const rawDistance = num("maxDistanceKm");
   const maxDistanceKm = rawDistance && rawDistance > 0 && rawDistance < 20000 ? rawDistance : null;
   if (maxDistanceKm !== null) {
-    conditions.push("p.latitude IS NOT NULL AND p.longitude IS NOT NULL");
+    if (me.latitude === null || me.longitude === null) conditions.push("0=1");
+    else {
+      const latitudeDelta = maxDistanceKm / 111.19;
+      conditions.push("p.latitude BETWEEN ? AND ? AND COALESCE((SELECT location_visibility FROM user_privacy_preferences WHERE uid=p.uid),'city') = 'city' AND geo_distance_km(p.latitude,p.longitude,?,?) <= ?");
+      params.push(me.latitude - latitudeDelta, me.latitude + latitudeDelta, me.latitude, me.longitude, maxDistanceKm);
+    }
   }
 
-  return { conditions, params, maxDistanceKm };
+  return { conditions, params };
 }
 
 function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
@@ -1580,6 +1684,7 @@ function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
   const lat = row.latitude as number | null;
   const lon = row.longitude as number | null;
   if (
+    row.privacy_location_visibility === "city" &&
     typeof me.latitude === "number" && typeof me.longitude === "number" &&
     typeof lat === "number" && typeof lon === "number"
   ) {
@@ -1700,7 +1805,6 @@ async function buildRankedPool(
   uid: string,
   conditions: string[],
   params: unknown[],
-  maxDistanceKm: number | null,
 ): Promise<{ ranked: RankedCandidate[]; alpha: number; pool: number }> {
   const db = getDB();
 
@@ -1714,17 +1818,6 @@ async function buildRankedPool(
   `).bind(...params, DISCOVER_CANDIDATE_POOL).all<Record<string, unknown>>();
 
   let candidates = rows.results || [];
-  if (maxDistanceKm !== null) {
-    candidates = candidates.filter((row) => {
-      const lat = row.latitude as number | null;
-      const lon = row.longitude as number | null;
-      if (
-        typeof me.latitude !== "number" || typeof me.longitude !== "number" ||
-        typeof lat !== "number" || typeof lon !== "number"
-      ) return false;
-      return haversineKm(me.latitude, me.longitude, lat, lon) <= maxDistanceKm;
-    });
-  }
 
   // Tag currently active Spotlight sessions before ranking so the ranker can
   // place them in its disclosed reserved slot. Discovery must not reorder its
@@ -1844,8 +1937,8 @@ export async function handleDiscover(c: AppContext): Promise<Response> {
 
   if (!me) return c.json([], 200, corsHeaders(origin));
 
-  const { conditions, params, maxDistanceKm } = buildDiscoverFilters(url, me, auth.uid);
-  const rankedPool = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
+  const { conditions, params } = buildDiscoverFilters(url, me, auth.uid);
+  const rankedPool = await buildRankedPool(me, auth.uid, conditions, params);
   const ranked = rankedPool.ranked;
   const { alpha, pool } = rankedPool;
 
@@ -1881,8 +1974,8 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
 
   if (!me) return c.json({ date, picks: [] }, 200, corsHeaders(origin));
 
-  const { conditions, params, maxDistanceKm } = buildDiscoverFilters(url, me, auth.uid);
-  const rankedPool = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
+  const { conditions, params } = buildDiscoverFilters(url, me, auth.uid);
+  const rankedPool = await buildRankedPool(me, auth.uid, conditions, params);
   const ranked = rankedPool.ranked;
   const { alpha, pool } = rankedPool;
 
@@ -2161,6 +2254,14 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
       .catch((error) => console.warn("match webhook could not be queued:", error instanceof Error ? error.name : "unknown"));
   }
   if (progression.length) await Promise.all(progression).catch((error) => console.error("gamification swipe update failed:", error));
+  if (isNewLike || chargedSuperLike) {
+    await recordAccountActivity(auth.uid, "swipe")
+      .catch((error) => console.warn("Account activity could not be recorded:", error instanceof Error ? error.name : "unknown"));
+  }
+  if (match && mutualMatch && (isNewLike || chargedSuperLike)) {
+    await Promise.all([recordAccountActivity(auth.uid, "match"), recordAccountActivity(targetUid, "match")])
+      .catch((error) => console.warn("Match activity could not be recorded:", error instanceof Error ? error.name : "unknown"));
+  }
 
   return c.json({
     matched: match,
@@ -3371,9 +3472,9 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// /api/account (DELETE / POST /api/account/delete) — 7-day deletion request + permanent erasure after 7 days
+// /api/account (DELETE / POST /api/account/delete) — 180-day deletion request with 30-day self-reactivation
 // ---------------------------------------------------------------------------
-export const ACCOUNT_DELETION_GRACE_DAYS = 7;
+export const ACCOUNT_DELETION_GRACE_DAYS = ACCOUNT_RETENTION_DAYS;
 
 export async function handleAccountDelete(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
@@ -3438,8 +3539,8 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
     uid: auth.uid,
     category: "safety",
     kind: "company_deletion_scheduled",
-    title: "Account Deletion Scheduled (7-Day Grace Period)",
-    body: `Your account is hidden from Meetzo and scheduled for permanent deletion on ${scheduledFor.slice(0, 10)}. Sign in and activate your account within 7 days to cancel deletion.`,
+    title: "Account Deletion Scheduled",
+    body: `Your account is hidden from Meetzo and scheduled for permanent deletion on ${scheduledFor.slice(0, 10)}. Sign in within 30 days to reactivate. After that, contact support before the deletion date.`,
     url: "/settings",
     dedupeKey: `deletion-scheduled:${auth.uid}:${scheduledFor.slice(0, 10)}`,
     priority: 5,
@@ -3449,7 +3550,8 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       badge: "Meetzo Official",
       accent: "amber",
       scheduledFor,
-      graceDays: ACCOUNT_DELETION_GRACE_DAYS,
+      graceDays: SELF_REACTIVATION_DAYS,
+      retentionDays: ACCOUNT_DELETION_GRACE_DAYS,
     },
   }).catch(() => {});
 
@@ -3459,7 +3561,8 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
     {
       ok: true,
       scheduledDeletion: true,
-      graceDays: ACCOUNT_DELETION_GRACE_DAYS,
+      graceDays: SELF_REACTIVATION_DAYS,
+      retentionDays: ACCOUNT_DELETION_GRACE_DAYS,
       deletionRequestedAt: now,
       deletionScheduledAt: scheduledFor,
     },
@@ -3470,15 +3573,20 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
 
 /**
  * Permanently erases all media and database records for a member once their
- * 7-day deletion request window has expired (or immediately when executed by
+ * 180-day deletion retention period has expired (or immediately when executed by
  * scheduled cleanup).
  */
 export async function executePermanentAccountDeletion(
   db: D1DatabaseAdapter,
   targetUid: string,
-): Promise<{ ok: boolean; erasedObjects: number; status?: number; error?: string }> {
+): Promise<{ ok: boolean; erasedObjects: number; chatMatchIds?: string[]; status?: number; error?: string }> {
   const uid = String(targetUid || "").trim();
   if (!uid) return { ok: false, erasedObjects: 0, status: 400, error: "Invalid uid" };
+  try {
+    if (isAccountErasureHeld(uid)) return { ok: false, erasedObjects: 0, status: 409, error: "Account erasure is on hold." };
+  } catch {
+    return { ok: false, erasedObjects: 0, status: 503, error: "Could not check account holds. Please retry." };
+  }
 
   // Remove uploaded objects before their database references. On storage
   // failure keep the account intact so the cleanup worker can retry safely.
@@ -3494,7 +3602,6 @@ export async function executePermanentAccountDeletion(
   // recreate would reset it. Only a one-way device digest is kept, with no uid.
   await retainFraudSignalsOnDelete(db, uid);
 
-  const likePattern = `%"${uid}"%`;
   // An unlinkable stand-in for the person. Nothing that survives the
   // deletion may still carry their uid.
   const erasedUid = `erased:${crypto.createHash("sha256").update(uid).digest("hex").slice(0, 24)}`;
@@ -3504,8 +3611,8 @@ export async function executePermanentAccountDeletion(
     // thread in memory, and without a purge it keeps replaying the erased
     // person's messages to the other participant.
     const matchRows = await db
-      .prepare("SELECT id FROM matches WHERE users LIKE ?")
-      .bind(likePattern)
+      .prepare("SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?)")
+      .bind(uid)
       .all<{ id: string }>();
     erasedMatchIds = (matchRows.results || []).map((row) => row.id);
 
@@ -3513,9 +3620,9 @@ export async function executePermanentAccountDeletion(
       // These records can belong to a match even when the erased member was
       // not the original caller or the person who enabled disappearing mode.
       // Remove them while the match row is still available to the subqueries.
-      db.prepare("DELETE FROM call_metrics WHERE caller_uid = ? OR callee_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, uid, likePattern),
-      db.prepare("DELETE FROM disappearing_messages_config WHERE enabled_by_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
-      db.prepare("DELETE FROM video_call_recordings WHERE initiator_uid = ? OR participant_uids_json LIKE ? OR consent_given_json LIKE ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern, likePattern, likePattern),
+      db.prepare("DELETE FROM call_metrics WHERE caller_uid = ? OR callee_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid, uid),
+      db.prepare("DELETE FROM disappearing_messages_config WHERE enabled_by_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid),
+      db.prepare("DELETE FROM video_call_recordings WHERE initiator_uid = ? OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(video_call_recordings.participant_uids_json) THEN video_call_recordings.participant_uids_json ELSE '[]' END) member WHERE member.type='text' AND member.value=?) OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(video_call_recordings.consent_given_json) THEN video_call_recordings.consent_given_json ELSE '[]' END) member WHERE member.type='text' AND member.value=?) OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid, uid, uid),
       // Remove message children before their messages. Replies have enforced
       // foreign keys; the other records must not outlive an erased thread.
       // Additional ecosystem tables holding account identifiers
@@ -3865,16 +3972,16 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM voice_messages WHERE sender_uid = ?").bind(uid),
       db.prepare("DELETE FROM voice_video_settings WHERE user_id = ?").bind(uid),
       db.prepare("DELETE FROM xp_log WHERE user_id = ?").bind(uid),
-      db.prepare("DELETE FROM message_replies WHERE sender_uid = ? OR user_id = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, uid, likePattern),
-      db.prepare("DELETE FROM message_reactions WHERE uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?))").bind(uid, uid, likePattern),
-      db.prepare("DELETE FROM message_read_receipts WHERE uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?))").bind(uid, uid, likePattern),
-      db.prepare("DELETE FROM message_edits WHERE edited_by_uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?))").bind(uid, uid, likePattern),
-      db.prepare("DELETE FROM message_mentions WHERE mentioned_uid = ? OR mentioned_by_uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?))").bind(uid, uid, uid, likePattern),
-      db.prepare("DELETE FROM voice_message_metadata WHERE message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?))").bind(uid, likePattern),
-      db.prepare("DELETE FROM pinned_messages WHERE pinned_by_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
-      db.prepare("DELETE FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
+      db.prepare("DELETE FROM message_replies WHERE sender_uid = ? OR user_id = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid, uid),
+      db.prepare("DELETE FROM message_reactions WHERE uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?)))").bind(uid, uid, uid),
+      db.prepare("DELETE FROM message_read_receipts WHERE uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?)))").bind(uid, uid, uid),
+      db.prepare("DELETE FROM message_edits WHERE edited_by_uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?)))").bind(uid, uid, uid),
+      db.prepare("DELETE FROM message_mentions WHERE mentioned_uid = ? OR mentioned_by_uid = ? OR message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?)))").bind(uid, uid, uid, uid),
+      db.prepare("DELETE FROM voice_message_metadata WHERE message_id IN (SELECT id FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?)))").bind(uid, uid),
+      db.prepare("DELETE FROM pinned_messages WHERE pinned_by_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid),
+      db.prepare("DELETE FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid),
       db.prepare("DELETE FROM match_participants WHERE uid = ?").bind(uid),
-      db.prepare("DELETE FROM matches WHERE users LIKE ?").bind(likePattern),
+      db.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?)").bind(uid),
       db.prepare("DELETE FROM matches WHERE user1_uid = ? OR user2_uid = ? OR uid_a = ? OR uid_b = ? OR matched_uid = ? OR uid = ?").bind(uid, uid, uid, uid, uid, uid),
       db.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ? OR uid = ?").bind(uid, uid, uid),
       db.prepare("DELETE FROM swipe_rewind_usage WHERE uid = ?").bind(uid),
@@ -3975,10 +4082,10 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM dating_pauses WHERE uid = ?").bind(uid),
       // Feature tables keep user-owned content, safety data, credentials and
       // analytics. Remove it with the account; remove children before owners.
-      db.prepare("DELETE FROM chat_folder_members WHERE folder_id IN (SELECT id FROM chat_folders WHERE uid = ?) OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
+      db.prepare("DELETE FROM chat_folder_members WHERE folder_id IN (SELECT id FROM chat_folders WHERE uid = ?) OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid),
       db.prepare("DELETE FROM chat_folders WHERE uid = ?").bind(uid),
-      db.prepare("DELETE FROM chat_themes WHERE uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
-      db.prepare("DELETE FROM chat_exports WHERE uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
+      db.prepare("DELETE FROM chat_themes WHERE uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid),
+      db.prepare("DELETE FROM chat_exports WHERE uid = ? OR match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(matches.users) THEN matches.users ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid),
       db.prepare("DELETE FROM ai_profile_analyses WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM ai_conversation_starters WHERE sender_uid = ?").bind(uid),
       db.prepare("DELETE FROM ai_content_moderation WHERE uid = ? OR reviewer_uid = ?").bind(uid, uid),
@@ -4028,6 +4135,8 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM sos_alerts WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM background_checks WHERE uid = ? OR paid_by_uid = ? OR user_id = ?").bind(uid, uid, uid),
       db.prepare("DELETE FROM consent_records WHERE uid = ?").bind(uid),
+      db.prepare("DELETE FROM retention_trigger_events WHERE uid = ?").bind(uid),
+      db.prepare("DELETE FROM retention_jurisdictions WHERE uid = ?").bind(uid),
       // Data Governance: the member's consent ledger, denormalized preferences,
       // DSAR requests and their communications, and export jobs all go with the
       // account. The compliance audit trail is retained for regulatory review
@@ -4070,8 +4179,8 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM at_compatibility_tests WHERE tested_by_uid = ?").bind(uid),
       db.prepare("UPDATE community_moderation_queue SET moderator_uid = ? WHERE moderator_uid = ?").bind(erasedUid, uid),
       db.prepare("DELETE FROM date_plan_checkins WHERE checked_by_uid = ? OR plan_id IN (SELECT id FROM date_plans WHERE host_uid = ? OR target_uid = ?)").bind(uid, uid, uid),
-      db.prepare("DELETE FROM group_match_invitations WHERE inviter_uid = ? OR invitee_uid = ? OR group_match_id IN (SELECT id FROM group_matches WHERE initiator_uid = ? OR member_uids_json LIKE ?)").bind(uid, uid, uid, likePattern),
-      db.prepare("DELETE FROM group_matches WHERE initiator_uid = ? OR member_uids_json LIKE ?").bind(uid, likePattern),
+      db.prepare("DELETE FROM group_match_invitations WHERE inviter_uid = ? OR invitee_uid = ? OR group_match_id IN (SELECT id FROM group_matches WHERE initiator_uid = ? OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(group_matches.member_uids_json) THEN group_matches.member_uids_json ELSE '[]' END) member WHERE member.type='text' AND member.value=?))").bind(uid, uid, uid, uid),
+      db.prepare("DELETE FROM group_matches WHERE initiator_uid = ? OR EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(group_matches.member_uids_json) THEN group_matches.member_uids_json ELSE '[]' END) member WHERE member.type='text' AND member.value=?)").bind(uid, uid),
       db.prepare("DELETE FROM mentorship_requests WHERE mentor_uid = ? OR mentee_uid = ?").bind(uid, uid),
       db.prepare("UPDATE moderation_actions SET moderator_uid = ? WHERE moderator_uid = ?").bind(erasedUid, uid),
       db.prepare("UPDATE moderation_actions SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
@@ -4152,6 +4261,7 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM wellness_insights WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM wellness_plans WHERE uid = ?").bind(uid),
       db.prepare("UPDATE admin_feature_flags SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, uid),
+      db.prepare("UPDATE platform_flag_changes SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, uid),
       // Communities, events and speed-date sessions outlive the host: keeping
       // them is better than deleting other members' history, so the owner is
       // replaced by the same unlinkable stand-in used for the ledgers.
@@ -4176,6 +4286,9 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM unmatch_events WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
       // The Telegram bridge kept the person's messages and their display name.
       db.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+      db.prepare("DELETE FROM telegram_group_joins WHERE user_id IN (SELECT telegram_id FROM profiles WHERE uid = ? AND telegram_id IS NOT NULL)").bind(uid),
+      db.prepare("DELETE FROM telegram_group_admins WHERE user_id IN (SELECT telegram_id FROM profiles WHERE uid = ? AND telegram_id IS NOT NULL)").bind(uid),
+      db.prepare("DELETE FROM telegram_state WHERE telegram_id IN (SELECT telegram_id FROM profiles WHERE uid = ? AND telegram_id IS NOT NULL)").bind(uid),
       db.prepare("UPDATE telegram_group_bans SET by_uid = ? WHERE by_uid = ?").bind(erasedUid, uid),
       // An outstanding native OAuth handoff could otherwise issue a session
       // after the profile has been erased. Delete its one-use codes with it.
@@ -4188,6 +4301,15 @@ export async function executePermanentAccountDeletion(
       db.prepare("DELETE FROM device_registry WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM local_versions WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM offline_entities WHERE uid = ?").bind(uid),
+      db.prepare("DELETE FROM offline_entity_changes WHERE uid = ?").bind(uid),
+      db.prepare("DELETE FROM offline_operation_receipts WHERE uid = ?").bind(uid),
+      db.prepare("DELETE FROM offline_conflict_proposals WHERE uid = ?").bind(uid),
+      db.prepare("DELETE FROM sync_operations WHERE owner_uid = ?").bind(uid),
+      db.prepare("DELETE FROM sync_operation_feed WHERE owner_uid = ?").bind(uid),
+      db.prepare("DELETE FROM sync_client_state WHERE owner_uid = ?").bind(uid),
+      db.prepare("DELETE FROM sync_entity_versions WHERE owner_uid = ?").bind(uid),
+      db.prepare("DELETE FROM sync_write_context WHERE owner_uid = ?").bind(uid),
+      db.prepare("DELETE FROM member_coach_insights WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM search_index WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM user_safety_settings WHERE uid = ?").bind(uid),
       db.prepare("DELETE FROM webhook_deliveries WHERE webhook_id IN (SELECT id FROM webhooks WHERE uid = ?)").bind(uid),
@@ -4198,6 +4320,8 @@ export async function executePermanentAccountDeletion(
       db.prepare("UPDATE content_moderation_logs SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
       db.prepare("UPDATE ml_inference_logs SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
       db.prepare("UPDATE voice_command_logs SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
+      db.prepare(`DELETE FROM durable_jobs WHERE kind='billing_notification'
+        AND json_extract(CASE WHEN json_valid(payload_json) THEN payload_json ELSE '{}' END,'$.toUid')=?`).bind(uid),
       db.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
     ]);
   } catch (error) {
@@ -4233,23 +4357,34 @@ export async function executePermanentAccountDeletion(
   // connection keeps receiving partner messages for the life of the process.
   revokeLiveSessions([uid], "account_deleted");
 
-  return { ok: true, erasedObjects };
+  return { ok: true, erasedObjects, chatMatchIds: erasedMatchIds };
 }
 
 
+let deletionSweepCursor: { scheduled_for: string; uid: string } | null = null;
 export async function processDueAccountDeletions(nowMs = Date.now()): Promise<{ count: number; degraded: boolean }> {
   const db = getDB();
   const stamp = new Date(nowMs).toISOString();
   try {
-    const due = await db.prepare(
-      "SELECT uid FROM account_deletion_requests WHERE status = 'pending' AND datetime(scheduled_for) <= datetime(?) ORDER BY scheduled_for ASC LIMIT 25"
-    ).bind(stamp).all<{ uid: string }>();
+    const cursor = deletionSweepCursor;
+    const due = await db.prepare(`SELECT uid,scheduled_for FROM account_deletion_requests
+      WHERE status='pending' AND datetime(scheduled_for)<=datetime(?)
+        AND (? IS NULL OR scheduled_for>? OR (scheduled_for=? AND uid>?))
+      ORDER BY scheduled_for,uid LIMIT 25`)
+      .bind(stamp, cursor?.scheduled_for ?? null, cursor?.scheduled_for ?? null,
+        cursor?.scheduled_for ?? null, cursor?.uid ?? "").all<{ uid: string; scheduled_for: string }>();
+    // Held requests remain pending. Advance the cursor so they cannot starve
+    // later requests, then wrap around to revisit them on a subsequent sweep.
+    const rows = due.results || [];
+    deletionSweepCursor = rows.length === 25 ? rows[rows.length - 1] : null;
     let count = 0;
-    for (const row of due.results || []) {
+    let degraded = false;
+    for (const row of rows) {
       const res = await executePermanentAccountDeletion(db, row.uid);
       if (res.ok) count++;
+      else if (res.status !== 409) degraded = true;
     }
-    return { count, degraded: false };
+    return { count, degraded };
   } catch (error) {
     console.warn("[account_deletion_sweep]", error instanceof Error ? error.name : "unknown");
     return { count: 0, degraded: true };
@@ -4785,7 +4920,7 @@ async function ledgerAndLiveRefunded(
 function describeRevocation(details: RevocationDetails): string {
   if (details.skipped) return `clawback skipped (${details.skipped})`;
   const parts: string[] = [];
-  if (details.subscriptionRevoked) parts.push("subscription reset to free");
+  if (details.subscriptionRevoked) parts.push("subscription adjusted");
   if (details.superLikesRemoved > 0) parts.push(`superLikes-${details.superLikesRemoved}`);
   if (details.complimentsRemoved > 0) parts.push(`compliments-${details.complimentsRemoved}`);
   if (details.boostSecondsRemoved >= 3600) parts.push(`boost-${Math.round(details.boostSecondsRemoved / 3600)}h`);
@@ -4965,6 +5100,7 @@ async function executeRazorpayRefundClaimed(
       try {
         revocation = await revokePlanEntitlements(String(row.uid), planId, {
           force: revokeMode === "always",
+          paymentRowId: row.id,
         });
         if (revocation.skipped) await releaseEntitlementRevocation(row.id);
       } catch (e) {
@@ -5098,6 +5234,7 @@ export async function handleAdminPaymentRevoke(c: AppContext): Promise<Response>
   try {
     revocation = await revokePlanEntitlements(String(row.uid), planId, {
       force: body.force === true,
+      paymentRowId: row.id,
     });
   } catch (e) {
     await releaseEntitlementRevocation(row.id);
@@ -5698,7 +5835,7 @@ export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
   const modeParam = (new URL(c.req.url).searchParams.get("mode") || body.mode || "permanent").trim();
   const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 240) : "admin_manual_action";
 
-  if (modeParam === "schedule_7d") {
+  if (modeParam === "schedule_180d" || modeParam === "schedule_7d") {
     const requestedAt = nowIso();
     const scheduledAt = new Date(Date.now() + ACCOUNT_DELETION_GRACE_DAYS * 24 * 60 * 60 * 1000).toISOString();
     revokeLiveSessions([uid], "account_deletion_scheduled");
@@ -5727,8 +5864,8 @@ export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
       uid,
       category: "safety",
       kind: "company_deletion_scheduled",
-      title: "Account Deletion Scheduled (7-Day Grace Window)",
-      body: "An administrator scheduled your account for deletion. You can reactivate within 7 days by signing in before permanent erasure.",
+      title: "Account Deletion Scheduled",
+      body: "An administrator scheduled your account for deletion. You can reactivate within 30 days by signing in, or contact support before permanent erasure.",
       url: "/auth",
       dedupeKey: `deletion-scheduled:${uid}:${requestedAt}`,
       priority: 5,
@@ -5740,12 +5877,14 @@ export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
       action: "user.delete_scheduled",
       targetType: "profile",
       targetId: uid,
-      detail: `Scheduled 7d deletion (${target.email || target.full_name || uid}) · ${reason}`,
+      detail: `Scheduled 180d deletion (${target.email || target.full_name || uid}) · ${reason}`,
     });
-    return c.json({ ok: true, mode: "schedule_7d", scheduledAt }, 200, corsHeaders(origin));
+    return c.json({ ok: true, mode: "schedule_180d", scheduledAt }, 200, corsHeaders(origin));
   }
 
   if (modeParam === "cancel_deletion") {
+    const deadline = Date.parse(String(target.deletion_scheduled_at));
+    if (!Number.isFinite(deadline) || Date.now() >= deadline) return c.json({ error: "The deletion deadline has passed." }, 410, corsHeaders(origin));
     const now = nowIso();
     await db.prepare(`
       UPDATE profiles
@@ -5779,10 +5918,15 @@ export async function handleAdminUserDelete(c: AppContext): Promise<Response> {
     return c.json({ ok: true, mode: "cancel_deletion" }, 200, corsHeaders(origin));
   }
 
+  try {
+    if (isAccountErasureHeld(uid)) return c.json({ error: "Account erasure is on hold." }, 409, corsHeaders(origin));
+  } catch {
+    return c.json({ error: "Could not check account holds. Please retry." }, 503, corsHeaders(origin));
+  }
   revokeLiveSessions([uid], "account_deleted");
   const purged = await executePermanentAccountDeletion(db, uid);
   if (!purged.ok) {
-    const errStatus = (purged.status === 503 ? 503 : 500) as 500 | 503;
+    const errStatus = purged.status === 409 ? 409 : purged.status === 503 ? 503 : 500;
     return c.json({ error: purged.error || "Could not permanently delete account" }, errStatus, corsHeaders(origin));
   }
   await recordAudit(db, {
@@ -7091,11 +7235,13 @@ export function registerApiRoutes(app: any): void {
   app.delete("/api/push/devices/:id", handlePushDeviceById);
   app.post("/api/push/test", handlePushTest);
   app.post("/api/profile/voice-intro", handleVoiceIntro);
+  app.get("/api/profile/verification-photo", handleVerificationPhoto);
+  app.post("/api/profile/verification-photo", bodyLimit({ maxSize: 15_000_000, onError: (c) => c.json({ error: "Photo too large" }, 413) }), handleVerificationPhoto);
   app.delete("/api/profile/voice-intro", handleVoiceIntro);
   // Read-only legacy recovery for old encrypted chats. New clients have no
   // key generation or backup-upload path.
   app.get("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
-  app.post("/api/photo", handlePhoto);
+  app.post("/api/photo", bodyLimit({ maxSize: 15_000_000, onError: (c) => c.json({ error: "File exceeds 15MB limit" }, 413) }), handlePhoto);
   app.post("/api/story-media", bodyLimit({
     maxSize: 45_000_000, onError: (c) => c.json({ error: "Story media must be 45 MB or smaller." }, 413),
   }), handleStoryVideoUpload);

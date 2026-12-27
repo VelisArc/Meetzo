@@ -56,6 +56,10 @@ try {
     touch_accommodations: { hold_duration: 300, tap_assistance: true },
   });
   assert.equal(secondUpdate.status, 200, "conflict update succeeds with multiple fields");
+  assert.equal((await request("PUT", "/preferences", { fontScale: 1.25 })).status, 200);
+  assert.equal((await request("PUT", "/preferences", { font_scale: 9 })).status, 400);
+  assert.equal((await request("PUT", "/preferences", { reduced_motion: "false" })).status, 400);
+  assert.equal((await request("PUT", "/preferences", { touch_accommodations: [] })).status, 400);
 
   const highContrast = await request("POST", "/presets/high_contrast/apply", {});
   assert.equal(highContrast.status, 200, "high contrast preset applies");

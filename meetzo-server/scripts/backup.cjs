@@ -19,6 +19,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const Database = require("better-sqlite3");
+const { inspectPhotoArchive } = require("./backup-archive.cjs");
 
 const BACKUP_DIR = process.env.BACKUP_DIR || "/opt/meetzo/backups";
 const RETAIN_DAYS = Math.max(3, Number(process.env.BACKUP_RETAIN_DAYS || 14));
@@ -71,8 +72,16 @@ function fail(message, statusPath) {
 
 function sha256(file) {
   const hash = crypto.createHash("sha256");
-  hash.update(fs.readFileSync(file));
-  return hash.digest("hex");
+  const fd = fs.openSync(file, "r");
+  const buffer = Buffer.alloc(1024 * 1024);
+  try {
+    for (;;) {
+      const size = fs.readSync(fd, buffer);
+      if (!size) break;
+      hash.update(buffer.subarray(0, size));
+    }
+    return hash.digest("hex");
+  } finally { fs.closeSync(fd); }
 }
 
 /** Opens a database read-only, runs a query, closes it, returns the value. */
@@ -163,8 +172,7 @@ function snapshotPhotos(stamp) {
   // Trim/CRLF-normalize: GNU tar on Linux ends directories with "/", but the
   // Windows build of bsdtar (used for local drills) leaves a trailing "\r" on
   // every line, which made a healthy archive look short.
-  const listing = execFileSync("tar", ["-tzf", dest], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  const entries = listing.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.endsWith("/"));
+  const entries = inspectPhotoArchive(dest).names.filter((line) => !line.endsWith("/"));
   const liveFiles = countFiles(PHOTOS_DIR);
   if (entries.length !== liveFiles) {
     throw new Error(`photo archive holds ${entries.length} files, disk has ${liveFiles}`);
@@ -197,7 +205,7 @@ function countFiles(dir) {
   return total;
 }
 
-const ARTIFACT = /^(meetzo|chat|photos|env)-(\d{8}-\d{6})\.(db|tar\.gz|env)$/;
+const ARTIFACT = /^(meetzo|chat|photos|env|manifest)-(\d{8}-\d{6})\.(db|tar\.gz|env|json)$/;
 
 /**
  * Keeps the newest RETAIN_DAYS days of sets and never leaves fewer than three
@@ -310,11 +318,20 @@ function copyOffsite(artifacts) {
 }
 
 let runStamp = null;
+let lockFd = null;
+const lockPath = path.join(BACKUP_DIR, ".backup.lock");
 
 async function main() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true, mode: 0o700 });
+  // Do not let overlapping manual and scheduled runs prune or overwrite
+  // each other's artifacts. A stale lock requires operator inspection.
+  lockFd = fs.openSync(lockPath, "wx", 0o600);
+  fs.writeFileSync(lockFd, String(process.pid));
   const statusPath = path.join(BACKUP_DIR, "last-status.json");
   const stamp = stampNow();
+  if (["meetzo-" + stamp + ".db", "manifest-" + stamp + ".json"].some((name) => fs.existsSync(path.join(BACKUP_DIR, name)))) {
+    throw new Error("A backup already exists for this timestamp; retry in the next second");
+  }
   runStamp = stamp;
 
   const sets = {};
@@ -331,7 +348,7 @@ async function main() {
     log(`${source.label}: ${sets[source.label].bytes} bytes, ${counted}`);
   }
 
-  if (!Object.keys(sets).length) fail("no databases were found to back up", statusPath);
+  if (!Object.keys(sets).length) throw new Error("no databases were found to back up");
 
   const photos = snapshotPhotos(stamp);
   if (photos) log(`photos: ${photos.entries} files, ${photos.bytes} bytes`);
@@ -356,8 +373,16 @@ async function main() {
     pruned: pruning,
     offsitePruned: offsitePruning,
   };
-  fs.writeFileSync(statusPath, JSON.stringify(record, null, 2), { mode: 0o600 });
-  fs.writeFileSync(path.join(BACKUP_DIR, "latest.json"), JSON.stringify(record, null, 2), { mode: 0o600 });
+  const manifest = JSON.stringify(record, null, 2);
+  const writeManifest = (file) => {
+    const temp = file + ".tmp";
+    fs.writeFileSync(temp, manifest, { mode: 0o600 });
+    fs.renameSync(temp, file);
+  };
+  writeManifest(path.join(BACKUP_DIR, `manifest-${stamp}.json`));
+  if (OFFSITE_DIR) writeManifest(path.join(OFFSITE_DIR, `manifest-${stamp}.json`));
+  writeManifest(path.join(BACKUP_DIR, "latest.json"));
+  writeManifest(statusPath);
   runStamp = null;
 
   log(`done: ${Object.keys(sets).join(", ")}${photos ? ", photos" : ""} -> ${BACKUP_DIR}`);
@@ -365,5 +390,21 @@ async function main() {
 
 main().catch((err) => {
   cleanupStamp(runStamp);
-  fail(err && err.message ? err.message : String(err), path.join(BACKUP_DIR, "last-status.json"));
+  if (lockFd === null) {
+    console.error("[backup] Could not acquire backup lock:", err.message);
+    process.exitCode = 1;
+    return;
+  }
+  console.error("[backup] FAILED:", err && err.message ? err.message : String(err));
+  try {
+    fs.writeFileSync(path.join(BACKUP_DIR, "last-status.json"), JSON.stringify({
+      ok: false, error: String(err?.message || err), at: new Date().toISOString(),
+    }), { mode: 0o600 });
+  } catch { /* exit status still reports failure */ }
+  process.exitCode = 1;
+}).finally(() => {
+  if (lockFd !== null) {
+    fs.closeSync(lockFd);
+    fs.unlinkSync(lockPath);
+  }
 });

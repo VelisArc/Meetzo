@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "隐私请求",
+    "access": "请求访问",
+    "portability": "请求数据迁移",
+    "refresh": "刷新请求",
+    "submitted": "隐私请求已提交。",
+    "save": "保存",
+    "withdraw": "撤回",
+    "confirm": "撤回此隐私请求？"
+  },
+  "savedDiscovery": {
+    "title": "已保存的搜索",
+    "name": "搜索名称",
+    "save": "保存当前筛选条件",
+    "empty": "暂无已保存的搜索",
+    "unsupported": "部分筛选条件无法在此设备上使用。",
+    "deleteTitle": "删除已保存的搜索？"
+  },
+  "accountActivity": {
+    "title": "活动记录",
+    "all": "全部",
+    "loadMore": "加载更多",
+    "retry": "重试",
+    "empty": "尚无活动记录。",
+    "loadFailed": "无法加载你的活动记录。",
+    "period": "30天",
+    "login": "登录",
+    "logout": "退出",
+    "profile_update": "资料已更新",
+    "swipe": "滑动个人资料",
+    "match": "新配对",
+    "message": "已发送消息",
+    "purchase": "购买",
+    "account_deletion": "删除账户"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "双方都需同意参与。Couple Space 匹配从 10 分开始。双方在其中互发消息的每一天加 1 分；每次建立新的外部匹配或接受好友连接扣 10 分，外部聊天每一天扣 1 分。只统计 Meetzo 内的活动，不推断应用外行为。只有双方都允许才会显示资料和国家/地区。",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "请在设置中申请删除账户。个人资料会立即隐藏。30天内可以自行重新激活。此后请在第180天之前联系客服。第180天将永久删除账户数据，必要的法律及账单记录除外。"
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "删除在你确认的那一刻就执行：资料、媒体文件以及描述你的那些行记录在同一个请求内被移除，且该操作无法撤销。数据库和照片目录的夜间备份保存在同一台服务器上，保留 14 天，因此被删除的账户会在该期限内从最后一次备份中消失。身份提供方保存的登录记录独立于我们的数据库，会在服务器上清理无主账户时一并删除。"
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

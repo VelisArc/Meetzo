@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "プライバシーのリクエスト",
+    "access": "アクセスを請求",
+    "portability": "データ移行を請求",
+    "refresh": "リクエストを更新",
+    "submitted": "リクエストを送信しました。",
+    "save": "保存",
+    "withdraw": "取り下げる",
+    "confirm": "このリクエストを取り下げますか？"
+  },
+  "savedDiscovery": {
+    "title": "保存した検索",
+    "name": "検索名",
+    "save": "現在のフィルターを保存",
+    "empty": "保存した検索はまだありません",
+    "unsupported": "一部のフィルターはこの端末で使用できません。",
+    "deleteTitle": "保存した検索を削除しますか？"
+  },
+  "accountActivity": {
+    "title": "アクティビティ履歴",
+    "all": "すべて",
+    "loadMore": "さらに読み込む",
+    "retry": "もう一度試す",
+    "empty": "まだ記録されたアクティビティはありません。",
+    "loadFailed": "アクティビティ履歴を読み込めませんでした。",
+    "period": "30日",
+    "login": "ログイン",
+    "logout": "ログアウト",
+    "profile_update": "プロフィール更新",
+    "swipe": "プロフィールのスワイプ",
+    "match": "新しいマッチ",
+    "message": "メッセージ送信",
+    "purchase": "購入",
+    "account_deletion": "アカウント削除"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "双方の同意が必要です。Couple Spaceのマッチは10ポイントから始まります。2人ともそこでメッセージを送った日は1ポイント獲得し、ペア以外の新しいマッチまたは承認済みの友達関係ごとに10ポイント、外部チャットの日ごとに1ポイント減点されます。Meetzo内の活動のみを数え、アプリ外の行動は推測しません。プロフィールと国は双方の許可がある場合のみ表示されます。",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "設定から削除を申請してください。プロフィールはすぐに非表示になります。30日以内は自分で再有効化できます。その後は180日目までにサポートへご連絡ください。180日目に必要な法務・請求記録を除き、データは完全に削除されます。"
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "削除はあなたが確定した瞬間に実行されます：プロフィール、メディアファイル、あなたを記述する行が同じリクエスト内で除去され、この操作は取り消せません。データベースと写真ディレクトリのバックアップは毎晩実行され、同じサーバー上に14日間保持されます。そのため削除されたアカウントはその期間内に最後のバックアップからも消えます。認証プロバイダーが保持するサインイン記録は当社のデータベースとは別のもので、サーバー上で孤立化したアカウントを整理する際に削除されます。"
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

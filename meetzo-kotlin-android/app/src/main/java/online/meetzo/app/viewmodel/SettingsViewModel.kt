@@ -77,6 +77,13 @@ class SettingsViewModel @Inject constructor(
 
     private val _securityEventsError = MutableLiveData<String?>(null)
     val securityEventsError: LiveData<String?> = _securityEventsError
+    private val _securityEventsTotal = MutableLiveData(0)
+    val securityEventsTotal: LiveData<Int> = _securityEventsTotal
+    private val _securityEventsLoading = MutableLiveData(false)
+    val securityEventsLoading: LiveData<Boolean> = _securityEventsLoading
+    private val _securityEventsHasMore = MutableLiveData(false)
+    val securityEventsHasMore: LiveData<Boolean> = _securityEventsHasMore
+    private var securityEventsOffset = 0
 
     private val _passwordStrength = MutableLiveData<PasswordStrengthResponse?>(null)
     val passwordStrength: LiveData<PasswordStrengthResponse?> = _passwordStrength
@@ -104,17 +111,33 @@ class SettingsViewModel @Inject constructor(
             userRepo.loadBlockedUsers()
             settingsRepo.getPrivacyControlCenter().onSuccess { _privacyCenter.postValue(it) }
             settingsRepo.getAuthSessions().onSuccess { _authSessions.postValue(it) }
-            settingsRepo.getSecurityEvents()
-                .onSuccess {
-                    _securityEvents.postValue(it)
-                    _securityEventsError.postValue(null)
-                }
-                .onFailure {
-                    _securityEvents.postValue(emptyList())
-                    _securityEventsError.postValue(it.message ?: "Failed to load account security activity")
-                }
+            loadSecurityEvents()
             notificationsRepo.getPushDevices().onSuccess { _pushDevices.postValue(it) }
             _isLoading.value = false
+        }
+    }
+
+    fun loadSecurityEvents(append: Boolean = false) {
+        if (_securityEventsLoading.value == true) return
+        _securityEventsLoading.value = true
+        _securityEventsError.value = null
+        val offset = if (append) securityEventsOffset else 0
+        viewModelScope.launch {
+            try {
+                settingsRepo.getSecurityEvents(limit = 25, offset = offset)
+                    .onSuccess { page ->
+                        val previous = if (append) _securityEvents.value.orEmpty() else emptyList()
+                        _securityEvents.value = (previous + page.events).distinctBy { it.id }
+                        securityEventsOffset = page.offset + page.events.size
+                        _securityEventsTotal.value = page.total
+                        _securityEventsHasMore.value = page.events.isNotEmpty() && securityEventsOffset < page.total
+                    }
+                    .onFailure {
+                        _securityEventsError.value = it.message ?: "Failed to load account security activity"
+                    }
+            } finally {
+                _securityEventsLoading.value = false
+            }
         }
     }
 
@@ -211,7 +234,7 @@ class SettingsViewModel @Inject constructor(
                 val delRes = userRepo.deleteAccountWithProof(proof)
                 delRes.onSuccess {
                     _accountDeleted.value = true
-                    _message.value = "Account scheduled for deletion (7-day grace window)"
+                    _message.value = "Account deletion requested. Self-reactivation is available for 30 days."
                 }.onFailure {
                     _message.value = it.message ?: "Account deletion failed"
                 }
@@ -231,8 +254,20 @@ class SettingsViewModel @Inject constructor(
     suspend fun regenerateTwoFactorBackupCodes(code: String) = settingsRepo.regenerateTwoFactorBackupCodes(code)
     suspend fun verifyTwoFactor(code: String) = settingsRepo.verifyTwoFactor(code)
     suspend fun requestDataExport(format: String = "json") = settingsRepo.requestDataExport(format)
+    suspend fun getPrivacyRequests() = settingsRepo.getPrivacyRequests()
+    suspend fun requestPrivacyExport(type: String, format: String) = settingsRepo.requestPrivacyExport(type, format)
+    suspend fun withdrawPrivacyRequest(id: String) = settingsRepo.withdrawPrivacyRequest(id)
+    suspend fun savePrivacyExport(id: String, resolver: android.content.ContentResolver, destination: android.net.Uri) =
+        settingsRepo.saveDataExport(id, resolver, destination, privacyRequest = true)
     suspend fun downloadDataExport(exportId: String) = settingsRepo.downloadDataExportText(exportId)
-    suspend fun getActivityLog(limit: Int = 50, offset: Int = 0) = settingsRepo.getActivityLog(limit, offset)
+
+    suspend fun saveDataExport(
+        exportId: String,
+        resolver: android.content.ContentResolver,
+        destination: android.net.Uri
+    ) = settingsRepo.saveDataExport(exportId, resolver, destination)
+    suspend fun getActivityLog(limit: Int = 50, offset: Int = 0, action: String? = null, cursor: String? = null) = settingsRepo.getActivityLog(limit, offset, action, cursor)
+    suspend fun getActivityStats() = settingsRepo.getActivityStats()
     suspend fun getRateLimits() = settingsRepo.getRateLimits()
     suspend fun getSpotlightAnalytics() = settingsRepo.getSpotlightAnalytics()
     suspend fun getSupportTickets() = settingsRepo.getSupportTickets()

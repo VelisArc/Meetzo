@@ -991,15 +991,16 @@
     "twoFactorDesc": "このアカウントは認証アプリで保護されています。",
     "twoFactorCodeLabel": "認証コードまたはバックアップコード",
     "twoFactorPlaceholder": "123456 または XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "7日間の猶予期間が終了したため、アカウントの全データは完全に削除されました。",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "アカウントは削除予定です",
-    "pendingDeletionDesc": "アカウント削除が申請されています。7日間の猶予期間中はプロフィールにアクセスできません。削除を取り消すにはアカウントを有効化してください。",
-    "pendingDeletionDays": "完全削除まで残り {days} 日 ({date})。",
+    "pendingDeletionDesc": "設定から削除を申請してください。プロフィールはすぐに非表示になります。30日以内は自分で再有効化できます。その後は180日目までにサポートへご連絡ください。180日目に必要な法務・請求記録を除き、データは完全に削除されます。",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "アカウントを有効化して削除をキャンセル",
     "reactivationFailed": "アカウントを再有効化できませんでした。再試行してください。",
     "cancelBackToLogin": "キャンセルしてログインに戻る"
   },
   "filters": {
+    "androidSearchUnsupported": "この検索にはAndroid専用のフィルターが含まれています。",
     "preferences": "設定",
     "curate": "カスタマイズ",
     "findYourMatch": "あなたのマッチを見つける",
@@ -1697,7 +1698,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "設定から削除を申請してください。プロフィールはすぐに非表示になります。30日以内は自分で再有効化できます。その後は180日目までにサポートへご連絡ください。180日目に必要な法務・請求記録を除き、データは完全に削除されます。"
       },
       {
         "id": "whatGetsDeleted",
@@ -1712,7 +1713,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "削除はあなたが確定した瞬間に実行されます：プロフィール、メディアファイル、あなたを記述する行が同じリクエスト内で除去され、この操作は取り消せません。データベースと写真ディレクトリのバックアップは毎晩実行され、同じサーバー上に14日間保持されます。そのため削除されたアカウントはその期間内に最後のバックアップからも消えます。認証プロバイダーが保持するサインイン記録は当社のデータベースとは別のもので、サーバー上で孤立化したアカウントを整理する際に削除されます。"
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "リアクションと返信"
   },
   "webhookConsole": {
+    "rotationOverlap": "現在の署名を1時間維持します。その間、新しい署名は X-Meetzo-Next-Signature-V1 で送信されます。",
     "eyebrow": "連携",
     "title": "Webhook",
     "intro": "Meetzoのイベント購読と配信履歴を管理します。",
@@ -3669,6 +3671,9 @@
         "login": "ログイン",
         "logout": "ログアウト",
         "profile_updated": "プロフィール更新",
+        "swipe": "プロフィールのスワイプ",
+        "purchase": "購入",
+        "account_deletion": "アカウント削除",
         "password_changed": "パスワード変更",
         "email_verified": "メール認証",
         "photo_added": "写真追加",

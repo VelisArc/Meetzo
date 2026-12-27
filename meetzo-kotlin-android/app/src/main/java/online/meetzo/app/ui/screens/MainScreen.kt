@@ -347,6 +347,7 @@ fun MainScreen(navController: NavController, initialTab: Int = 0) {
         GlobalFilterSheet(
             current = filterState ?: DiscoverFilterState(),
             userCountry = myProfile?.country,
+            userViewModel = userViewModel,
             onApply = { nextFilters ->
                 filterSheetOpen = false
                 userViewModel.updateFilters(nextFilters, myProfile?.uid ?: authUser?.uid)

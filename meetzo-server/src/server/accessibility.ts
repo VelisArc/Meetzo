@@ -32,7 +32,7 @@ async function saveAccessibilityPreferences(uid: string, entries: Array<[string,
   const columns: string[] = [];
   const values: unknown[] = [];
 
-  for (const [field, value] of entries) {
+  for (const [field, value] of new Map(entries)) {
     if (!ACCESSIBILITY_PREFERENCE_FIELDS.has(field)) continue;
     columns.push(field === "touch_accommodations" ? "touch_accommodations_json" : field);
     values.push(value !== null && typeof value === "object" ? JSON.stringify(value) : value);
@@ -77,7 +77,42 @@ const ACCESSIBILITY_FIELD_ALIASES: Record<string, string> = {
   screenReaderHints: "screen_reader_optimized",
   captionsAlways: "caption_enabled",
   colorBlindMode: "color_blind_mode",
+  fontScale: "font_scale",
 };
+
+const BOOLEAN_PREFERENCES = new Set([
+  "high_contrast_mode", "reduced_motion", "reduced_transparency", "screen_reader_optimized",
+  "announce_notifications", "announce_live_regions", "mono_audio", "caption_enabled",
+  "audio_description_enabled", "voice_control_enabled", "switch_control_enabled",
+  "keyboard_navigation_only", "sticky_keys", "slow_keys", "simplified_ui",
+  "reduced_content_density", "reading_mode", "text_to_speech_enabled",
+  "distraction_free_mode", "auto_play_media", "sign_language_enabled",
+]);
+const NUMERIC_PREFERENCES: Record<string, [number, number]> = {
+  font_scale: [0.75, 2.5], text_to_speech_rate: [0.5, 2], text_to_speech_pitch: [0.5, 2],
+};
+const ENUM_PREFERENCES: Record<string, string[]> = {
+  high_contrast_theme: ["dark", "light", "auto"],
+  color_blind_mode: ["none", "protanopia", "deuteranopia", "tritanopia", "achromatopsia", "auto"],
+  font_family: ["system", "dyslexic_friendly", "high_legibility", "monospace", "custom"],
+  focus_indicator_style: ["default", "thick", "high_contrast", "custom"],
+  cursor_size: ["default", "large", "extra_large"],
+  screen_reader_verbosity: ["minimal", "standard", "verbose"],
+  caption_size: ["small", "medium", "large"], caption_style: ["default", "high_contrast", "outlined"],
+  preferred_sign_language: ["ASL", "BSL", "ISL", "LSF", "DGS", "LSE", "Libras", "Auslan", "JSL", "KSL", "CSL", "TSL"],
+  sign_language_avatar_style: ["realistic", "cartoon", "minimal"],
+  preset_profile: ["low_vision", "blind", "motor_impaired", "cognitive", "deaf", "color_blind", "photosensitive", "custom"],
+};
+
+function validPreference(field: string, value: unknown): boolean {
+  if (BOOLEAN_PREFERENCES.has(field)) return value === true || value === false || value === 0 || value === 1;
+  const range = NUMERIC_PREFERENCES[field];
+  if (range) return typeof value === "number" && Number.isFinite(value) && value >= range[0] && value <= range[1];
+  if (ENUM_PREFERENCES[field]) return typeof value === "string" && ENUM_PREFERENCES[field].includes(value);
+  if (field === "touch_accommodations") return typeof value === "object" && value !== null &&
+    !Array.isArray(value) && JSON.stringify(value).length <= 2048;
+  return typeof value === "string" && value.length <= (field === "custom_css" ? 8192 : 120);
+}
 
 export async function handleUpdateAccessibilityPreferences(c: Ctx): Promise<Response> {
   const auth = user(c);
@@ -88,11 +123,13 @@ export async function handleUpdateAccessibilityPreferences(c: Ctx): Promise<Resp
   for (const [rawField, rawValue] of Object.entries(body)) {
     if (rawValue === undefined || rawValue === null) continue;
     if (rawField === "largeText") {
+      if (typeof rawValue !== "boolean") return err("Invalid largeText preference", 400);
       updates.push(["font_scale", rawValue ? 1.2 : 1.0]);
       continue;
     }
     const field = ACCESSIBILITY_FIELD_ALIASES[rawField] || rawField;
     if (!ACCESSIBILITY_PREFERENCE_FIELDS.has(field)) continue;
+    if (!validPreference(field, rawValue)) return err(`Invalid accessibility preference: ${field}`, 400);
     updates.push([field, typeof rawValue === "boolean" ? (rawValue ? 1 : 0) : rawValue]);
   }
   if (updates.length === 0) return err("No valid updates", 400);

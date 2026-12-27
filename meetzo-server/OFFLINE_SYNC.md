@@ -42,7 +42,8 @@ and a JSON body.
 | `POST /api/sync/offline/device` | `{ deviceId, deviceName, platform, appVersion, osVersion, capabilities[] }` | `{ deviceId, isPrimary, syncIntervalMs, serverTime }` |
 | `POST /api/sync/offline/delta` | `{ deviceId, entityTypes[], cursors[], maxEntities? }` | `{ entities[], cursors[], conflicts[], hasMore }` |
 | `POST /api/sync/offline/batch` | `{ deviceId, operations[] }` | `{ results[], conflicts[] }` |
-| `POST /api/sync/offline/conflict` | `{ deviceId, entityType, entityId, resolution, mergedData? }` | resolved `SyncEntity` |
+| `POST /api/sync/offline/conflict` | `{ deviceId, entityType, entityId, resolution, mergedData?, expectedVersion? }` | resolved `SyncEntity` |
+| `GET /api/sync/offline/conflicts?deviceId=…&limit=25&cursor=…` | Registered device ID and optional page cursor | `{ conflicts, hasMore, nextCursor }` |
 | `POST /api/sync/offline/search-index` | `{ deviceId, updates[] }` | `{ updated }` |
 | `POST /api/sync/offline/analytics` | `{ deviceId, sessionId, events[] }` | `{ accepted }` |
 
@@ -51,14 +52,40 @@ A batch operation is
 Requests are bounded (500 batch operations, 500 index updates, 500 analytics
 events, 2000 delta entities) so one client cannot enqueue unbounded work.
 
+The delta limit applies across all requested types. Persist each returned
+cursor only after applying its entities, including records with `isDeleted:
+true`. Repeat the request with the returned cursors while `hasMore` is true.
+The opaque cursor contains a monotonic change sequence maintained by database
+triggers. A changed entity receives a new sequence even when timestamps tie or
+the clock moves backward. Timestamp-only cursors are replayed from the start
+once on upgrade. `lastSyncAt` is informational and must not replace the cursor.
+Physical deletion removes the change entry. Use the sync delete operation for
+deletions that must propagate to other devices.
+
+Each successful batch operation is recorded under the account, device and
+operation ID in the same transaction as the entity and local version. Retry a
+lost response with the identical operation ID and payload to obtain the original
+result. Reusing an ID for a different payload is rejected. Receipts are removed
+when the underlying entity is physically deleted. Patch responses contain the
+merged entity, and deletes produce a versioned tombstone with no content.
+
 ## Conflict rules
 
 - Delta sync reports a `concurrent_update` conflict when the device's local
   version is newer than the stored entity.
-- A batch write reports a conflict (instead of applying) when the local version
-  is newer than the operation's timestamp, except for deletes.
+- A batch write reports a conflict when its submitted version differs from
+  the current server version. A stale delete reports `delete_vs_update`
+  and preserves the newer record until the client resolves the conflict.
+  Clients should submit the last server version they observed. Client
+  timestamps do not decide conflicts.
 - `POST /api/sync/offline/conflict` resolves explicitly with `local_wins`,
   `remote_wins` or `merge` (optionally with client-supplied `mergedData`).
+  Supply `expectedVersion` to reject a resolution with HTTP 409 if the
+  server changed since the conflict was displayed. Remote wins preserves
+  deletion tombstones. The latest rejected operation for each device and
+  entity is retained until resolution or a successful write. Local wins applies
+  that operation, including patches and deletes. A resolution without an
+  expected version also rejects changes since the conflict was recorded.
 
 ## Tests
 

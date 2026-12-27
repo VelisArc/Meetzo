@@ -26,6 +26,10 @@ The body is the event payload. `X-Meetzo-Event` contains its event type. `X-Meet
 
 Use `POST /api/integrations/webhooks/{subscriptionId}/test` to queue a `webhook.test` event. Rotate a compromised signing key with `POST /api/integrations/webhooks/{subscriptionId}/rotate-secret`; the new secret is returned once, though a request already in flight can finish with the previous key. Disable a subscription to stop new events and abandon queued work; an in-flight request can still finish. Delete a subscription to remove its subscription and delivery history.
 
+For a planned rotation, send `{"graceSeconds":3600}` to the rotation endpoint. The optional overlap can be 1–86400 seconds and defaults to zero. During overlap the existing signature headers use the old key, while `X-Meetzo-Next-Signature` and `X-Meetzo-Next-Signature-V1` carry the new key's signatures in the same formats. Migrate the receiver to accept the new signatures and continue accepting the standard headers after expiry. Check timestamps and deduplicate delivery IDs when verifying. The worker removes expired old keys from the live table. A second overlapping rotation is rejected until the first expires. For a compromised key, rotate without overlap to stop using it immediately for newly prepared deliveries. Requests already in flight may still complete.
+
+Outbound delivery resolves and validates public IPv4 addresses for each attempt, pins the connection to a validated address, and does not follow redirects. DNS waits are limited to five seconds, HTTP requests to ten seconds, and response bodies to 64 KB.
+
 ## Public event payloads
 
 | Event | Payload |
@@ -36,3 +40,11 @@ Use `POST /api/integrations/webhooks/{subscriptionId}/test` to queue a `webhook.
 | `webhook.test` | `{ "id", "type": "webhook.test", "createdAt", "data": { "subscriptionId" } }`. Sent only to the requested active subscription. |
 
 List available public types and their JSON Schemas with `GET /api/integrations/events`.
+
+## Developer webhooks
+
+The developer-platform webhook endpoints also use the durable delivery worker
+for failed requests. Retries retain the original delivery ID and support the
+legacy `X-Webhook-Signature`, `X-Webhook-Event`, and `X-Webhook-Delivery`
+headers alongside the Meetzo signature headers. The worker makes up to five
+total attempts and recovers pending work after a process restart.

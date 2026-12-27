@@ -193,6 +193,16 @@ class AuthRepository @Inject constructor() : BaseRepository() {
             if (response.code() == 403) {
                 val raw = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
                 val json = runCatching { org.json.JSONObject(raw) }.getOrNull()
+                if (json != null && json.optBoolean("requiresSupport", false)) {
+                    val token = json.optString("supportToken").trim()
+                    if (token.isNotBlank()) {
+                        _pendingDeletionChallenge.postValue(PendingDeletionChallenge(
+                            reactivationToken = "", supportToken = token,
+                            deletionScheduledAt = json.optString("deletionScheduledAt").ifBlank { null }
+                        ))
+                        return@withContext Result.failure(Exception("Support is required to reactivate this account."))
+                    }
+                }
                 if (json != null && json.optBoolean("requiresReactivation", false)) {
                     val reactToken = json.optString("reactivationToken").trim()
                     if (reactToken.isNotBlank()) {
@@ -254,6 +264,11 @@ class AuthRepository @Inject constructor() : BaseRepository() {
         }.onSuccess {
             _pendingDeletionChallenge.postValue(null)
         }
+
+    suspend fun requestReactivationSupport(token: String): Result<Unit> =
+        safeUnitCall("Could not request account support") {
+            authApi.requestReactivationSupport(ReactivationSupportRequest(token))
+        }.onSuccess { _pendingDeletionChallenge.postValue(null) }
 
     suspend fun resetPassword(email: String, code: String, password: String): Result<Unit> =
         executeAuthResponseCall("Password reset failed") {

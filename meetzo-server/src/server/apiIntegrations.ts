@@ -495,13 +495,35 @@ export async function handleRotateWebhookSecret(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
   const subscriptionId = c.req.param("subscriptionId");
+  const rawBody = await c.req.text();
+  let body: { graceSeconds?: unknown };
+  try {
+    const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return err("Invalid rotation options", 400);
+    body = parsed as { graceSeconds?: unknown };
+  } catch {
+    return err("Invalid rotation options", 400);
+  }
+  const graceSeconds = body.graceSeconds ?? 0;
+  if (typeof graceSeconds !== "number" || !Number.isInteger(graceSeconds) || graceSeconds < 0 || graceSeconds > 86400) {
+    return err("graceSeconds must be an integer between 0 and 86400", 400);
+  }
   const limited = await checkRateLimit(getDB(), `webhook:rotate:${auth.uid}`, 5, 24 * 60 * 60_000);
   if (!limited.allowed) return err("Secret rotation limit reached. Try again tomorrow.", 429);
   const secret = crypto.randomBytes(32).toString("hex");
-  const result = await getDB().prepare("UPDATE webhook_subscriptions SET secret = ?, updated_at = ? WHERE id = ? AND uid = ?")
-    .bind(secret, nowIso(), subscriptionId, auth.uid).run();
-  if (Number(result.meta?.changes ?? 0) === 0) return err("Subscription not found", 404);
-  return json({ id: subscriptionId, secret, rotatedAt: nowIso() });
+  const rotatedAt = nowIso();
+  const graceExpiresAt = graceSeconds ? new Date(Date.now() + graceSeconds * 1000).toISOString() : null;
+  const result = await getDB().prepare(`UPDATE webhook_subscriptions
+    SET previous_secret = CASE WHEN ? IS NOT NULL THEN secret ELSE NULL END,
+      previous_secret_expires_at = ?, secret = ?, updated_at = ?
+    WHERE id = ? AND uid = ? AND (? IS NULL OR previous_secret_expires_at IS NULL OR previous_secret_expires_at <= ?)`)
+    .bind(graceExpiresAt, graceExpiresAt, secret, rotatedAt, subscriptionId, auth.uid, graceExpiresAt, rotatedAt).run();
+  if (Number(result.meta?.changes ?? 0) === 0) {
+    const existing = await getDB().prepare("SELECT id FROM webhook_subscriptions WHERE id = ? AND uid = ?")
+      .bind(subscriptionId, auth.uid).first();
+    return existing ? err("A signing key overlap is already active", 409) : err("Subscription not found", 404);
+  }
+  return json({ id: subscriptionId, secret, rotatedAt, graceExpiresAt });
 }
 
 export async function handleTestWebhookSubscription(c: Ctx): Promise<Response> {

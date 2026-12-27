@@ -52,6 +52,8 @@ async function main(): Promise<void> {
     "chat/member-a/",
     "private-albums/member-a/",
     "voice-intros/member-a/",
+    "time-capsules/member-a/",
+    "verification-selfies/member-a/",
   ]);
 
   const bucket = new MemoryBucket([
@@ -60,16 +62,19 @@ async function main(): Promise<void> {
     "chat/member-a/message/1.jpg",
     "private-albums/member-a/album/1.jpg",
     "voice-intros/member-a/intro.webm",
+    "time-capsules/member-a/capsule/secret.jpg",
+    "time-capsules/member-b/capsule/keep.jpg",
     "member-a-other/profile/keep.jpg",
     "chat/member-b/message/keep.jpg",
   ]);
   bucket.pageSize = 1;
 
   const removed = await deleteAccountMediaFromBucket(bucket, "member-a");
-  assert.equal(removed, 5, "all owner media should be removed across every page and namespace");
+  assert.equal(removed, 6, "all owner media should be removed across every page and namespace");
   assert.deepEqual([...bucket.objects].sort(), [
     "chat/member-b/message/keep.jpg",
     "member-a-other/profile/keep.jpg",
+    "time-capsules/member-b/capsule/keep.jpg",
   ]);
   assert.ok(bucket.deletedBatches.every((batch) => batch.length <= 500));
 

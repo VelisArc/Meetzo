@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { recordSubscriptionSource, recordSubscriptionReview, restoreSubscriptionSource, subscriptionSnapshot } from "./subscriptionBillingSource.js";
 import Razorpay from "razorpay";
 import type { Context, Hono } from "hono";
 import { getDB, checkRateLimit, json, err, clientIp, type AppVariables } from "./env.js";
@@ -7,6 +8,7 @@ import { calculateDiscountedAmount } from "../shared/coupons.js";
 import { FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, nowIso } from "../shared/common.js";
 import { getSettingsSection, validateCouponFromDb, type BusinessSettings } from "./adminEcosystem.js";
 import { createNotification } from "./notifications.js";
+import { recordAccountActivity } from "./activityLog.js";
 
 // ---------------------------------------------------------------------------
 // Razorpay billing on the VM.
@@ -100,22 +102,6 @@ function str(value: unknown, max = MAX_FIELD_LENGTH): string {
 // Ledger helpers
 // ---------------------------------------------------------------------------
 
-/** Returns true when this caller owns fulfilment for the payment. */
-async function claimPayment(paymentId: string, uid: string, planId: string): Promise<boolean> {
-  const r = await getDB()
-    .prepare(
-      `INSERT OR IGNORE INTO payment_fulfillments (payment_id, uid, plan_id, created_at)
-       VALUES (?, ?, ?, datetime('now'))`
-    )
-    .bind(paymentId, uid, planId)
-    .run();
-  return (r.meta?.changes ?? 0) > 0;
-}
-
-async function releasePayment(paymentId: string): Promise<void> {
-  await getDB().prepare("DELETE FROM payment_fulfillments WHERE payment_id = ?").bind(paymentId).run();
-}
-
 /** Atomically claim the right to claw back a payment's entitlements.
  *  Returns true only for the caller that flipped entitlement_revoked 0 → 1,
  *  so a webhook and an admin refund racing each other can never both subtract
@@ -196,104 +182,108 @@ export async function recordPayment(input: {
       input.refundReason || null
     )
     .run();
+  if (input.status === "captured" && input.rzpPaymentId) {
+    // Provider callbacks can be replayed. The payment identity deduplicates
+    // history even when capture arrives through both verification and a webhook.
+    await recordAccountActivity(input.uid, "purchase", id).catch(() => {});
+  }
   return existed ? "updated" : "inserted";
 }
 
-/**
- * Grants a paid plan. Subscriptions stack onto any remaining term (never
- * shorten a renewal); consumable packs add credits.
- */
-async function applyPlan(uid: string, planId: string, _paymentId: string): Promise<{ expiresAt: string }> {
+/** Apply the entitlement synchronously so the grant and its payment claim can
+ * commit in the same SQLite transaction. No network calls occur in this step. */
+function grantPlan(uid: string, planId: string): string {
   const plan = PLANS_BY_ID[planId];
   if (!plan) throw new Error("Unknown plan.");
-
-  const db = getDB();
-  const now = new Date().toISOString();
-
+  const db = getDB().raw;
+  const now = nowIso();
+  const sets: string[] = ["updated_at = ?"];
+  const params: unknown[] = [now];
   if (plan.type === "consumable") {
     const credits = plan.consumableCredits || {};
     const boostHours = (credits.boosts ?? 0) * 24;
-    const sets: string[] = ["updated_at = ?"];
-    const params: unknown[] = [now];
-
     if (boostHours > 0) {
-      sets.push("boost_active = 1");
-      sets.push(
-        "boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')"
-      );
+      sets.push("boost_active = 1", "boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')");
       params.push(boostHours * 3600);
     }
-    if (credits.superLikes) {
-      sets.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?");
-      params.push(credits.superLikes);
+    if (credits.superLikes) { sets.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?"); params.push(credits.superLikes); }
+    if (credits.compliments) { sets.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?"); params.push(credits.compliments); }
+  } else {
+    sets.push("plan_tier = ?", "premium_status = 'active'",
+      "premium_expires_at = datetime(MAX(COALESCE(strftime('%s', premium_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')",
+      "likes_remaining = 99999", "super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?)",
+      "super_likes_reset = ?");
+    params.push(planId, (plan.durationDays ?? 30) * 86400, PREMIUM_WEEKLY_SUPER_LIKES, now);
+    if (planId === "premium_yearly") {
+      sets.push("boost_active = 1", "boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')");
+      params.push(24 * 3600);
     }
-    if (credits.compliments) {
-      sets.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?");
-      params.push(credits.compliments);
+  }
+  const changed = db.prepare("UPDATE profiles SET " + sets.join(", ") + " WHERE uid = ?").run(...params, uid);
+  if (changed.changes !== 1) throw new Error("Payment account not found.");
+  const row = db.prepare("SELECT premium_expires_at FROM profiles WHERE uid=?").get(uid) as { premium_expires_at?: string } | undefined;
+  return plan.type === "consumable" ? now : row?.premium_expires_at || "";
+}
+
+export async function notifyPlan(uid: string, planId: string, paymentId: string, expiresAt: string): Promise<void> {
+  const plan = PLANS_BY_ID[planId];
+  if (!plan) return;
+  // A queued notification may run after a refund or reversal. Only announce
+  // a grant that still has a captured ledger entry for this member and plan.
+  const captured = await getDB().prepare(`SELECT id FROM payments WHERE uid=? AND plan_id=?
+    AND (id=? OR rzp_payment_id=?) AND status='captured' LIMIT 1`)
+    .bind(uid, planId, paymentId, paymentId).first();
+  if (!captured) return;
+  const consumable = plan.type === "consumable";
+  await createNotification({
+    uid, category: "billing", kind: consumable ? "purchase" : "subscription_active",
+    title: consumable ? "Your pack is ready" : "Premium is active",
+    body: consumable ? `${plan.label} has been added to your account.` : `${plan.label} is now active on your account.`,
+    url: consumable ? "/purchases" : "/premium", entityType: "plan", entityId: planId,
+    dedupeKey: `billing:${paymentId}:${planId}`, priority: 3,
+    metadata: { planId, type: plan.type, expiresAt },
+  });
+}
+
+/** Queue notification delivery in the same transaction as the entitlement. */
+function queuePlanNotification(uid: string, planId: string, paymentId: string, expiresAt: string): void {
+  const stamp = nowIso();
+  getDB().raw.prepare(`INSERT OR IGNORE INTO durable_jobs
+    (id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at)
+    VALUES(?,'billing_notification',?,'queued',0,8,?,?,?)`)
+    .run(`billing-notification:${paymentId}`, JSON.stringify({ toUid: uid, kind: "billing", planId, paymentId, expiresAt }), stamp, stamp, stamp);
+}
+
+/** Capture ledger, claim and entitlement atomically. A process crash rolls the
+ * transaction back, so a redelivery can safely retry the entire grant. */
+export async function fulfillRazorpayPayment(input: {
+  uid: string; orderId: string; paymentId: string; planId: string; amount: number; currency: string;
+}): Promise<boolean> {
+  const db = getDB().raw;
+  const id = `${input.orderId}_${input.paymentId}`;
+  const fulfill = db.transaction(() => {
+    const existing = db.prepare("SELECT status FROM payments WHERE id=?").get(id) as { status: string } | undefined;
+    if (existing && ["refunded", "partially_refunded", "failed"].includes(existing.status)) return null;
+    const claim = db.prepare("INSERT OR IGNORE INTO payment_fulfillments(payment_id,uid,plan_id,created_at) VALUES(?,?,?,datetime('now'))")
+      .run(input.paymentId, input.uid, input.planId);
+    if (!claim.changes) return null;
+    const now = nowIso();
+    db.prepare(`INSERT INTO payments(id,uid,order_id,rzp_payment_id,amount,currency,plan_id,plan_name,status,created_at,paid_at,provider)
+      VALUES(?,?,?,?,?,?,?,?,'captured',?,?,'razorpay') ON CONFLICT(id) DO UPDATE SET status='captured',paid_at=COALESCE(payments.paid_at,excluded.paid_at)`)
+      .run(id,input.uid,input.orderId,input.paymentId,input.amount,input.currency,input.planId,input.planId,now,now);
+    const prior = subscriptionSnapshot(input.uid);
+    const expiresAt = grantPlan(input.uid, input.planId);
+    if (PLANS_BY_ID[input.planId]?.type === "subscription") {
+      recordSubscriptionSource(input.uid, "razorpay", id, input.planId, expiresAt, prior);
     }
-
-    params.push(uid);
-    await db.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...params).run();
-    void createNotification({
-      uid,
-      category: "billing",
-      kind: "purchase",
-      title: "Your pack is ready",
-      body: `${plan.label} has been added to your account.`,
-      url: "/purchases",
-      entityType: "plan",
-      entityId: planId,
-      dedupeKey: `billing:${_paymentId}:${planId}`,
-      priority: 3,
-      metadata: { planId, type: plan.type },
-    }).catch(() => {});
-    return { expiresAt: now };
-  }
-
-  const durationDays = plan.durationDays ?? 30;
-  const sets: string[] = [
-    "plan_tier = ?",
-    "premium_status = 'active'",
-    // MAX(expiry, now) keeps an early renewal from shortening an active term
-    // and stops an expired term from shortening a fresh purchase.
-    "premium_expires_at = datetime(MAX(COALESCE(strftime('%s', premium_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')",
-    "likes_remaining = 99999",
-    // Premium floor: never throw away Super Likes bought in a top-up pack.
-    "super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?)",
-    "super_likes_reset = ?",
-    "updated_at = ?",
-  ];
-  const params: unknown[] = [planId, durationDays * 86400, PREMIUM_WEEKLY_SUPER_LIKES, now, now];
-
-  if (planId === "premium_yearly") {
-    sets.push("boost_active = 1");
-    sets.push(
-      "boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')"
-    );
-    params.push(24 * 3600);
-  }
-
-  params.push(uid);
-  await db.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...params).run();
-
-  const row = await db
-    .prepare("SELECT premium_expires_at FROM profiles WHERE uid = ?")
-    .bind(uid)
-    .first<{ premium_expires_at: string }>();
-  void createNotification({
-    uid,
-    category: "billing",
-    kind: "subscription_active",
-    title: "Premium is active",
-    body: `${plan.label} is now active on your account.`,
-    url: "/premium",
-    entityType: "plan",
-    entityId: planId,
-    dedupeKey: `billing:${_paymentId}:${planId}`,
-    priority: 3,
-    metadata: { planId, type: plan.type, expiresAt: row?.premium_expires_at || "" },
-  }).catch(() => {});
-  return { expiresAt: row?.premium_expires_at || "" };
+    queuePlanNotification(input.uid, input.planId, input.paymentId, expiresAt);
+    return expiresAt;
+  });
+  const expiresAt = fulfill();
+  if (expiresAt === null) return false;
+  await recordAccountActivity(input.uid, "purchase", id).catch(() => {});
+  await notifyPlan(input.uid, input.planId, input.paymentId, expiresAt).catch(() => {});
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -332,7 +322,7 @@ function parseDbTimestamp(value: string | null | undefined): number | null {
 export async function revokePlanEntitlements(
   uid: string,
   planId: string,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; paymentRowId?: string } = {},
 ): Promise<RevocationDetails> {
   const db = getDB();
   const now = new Date().toISOString();
@@ -370,6 +360,24 @@ export async function revokePlanEntitlements(
   }
 
   if (plan.type === "subscription") {
+    if (opts.paymentRowId && !opts.force) {
+      const restore = db.raw.transaction(() => {
+        const row = db.raw.prepare("SELECT provider,rzp_payment_id FROM payments WHERE id=? AND uid=?").get(opts.paymentRowId, uid) as { provider: string | null; rzp_payment_id: string | null } | undefined;
+        const provider = row?.provider || (row?.rzp_payment_id ? "razorpay" : "");
+        if (provider !== "razorpay" && provider !== "revenuecat") return false;
+        return restoreSubscriptionSource(uid, provider, planId, opts.paymentRowId!);
+      });
+      if (!restore()) {
+        const row = db.raw.prepare("SELECT provider,rzp_payment_id FROM payments WHERE id=? AND uid=?").get(opts.paymentRowId, uid) as { provider: string | null; rzp_payment_id: string | null } | undefined;
+        const provider = row?.provider || (row?.rzp_payment_id ? "razorpay" : "");
+        if (provider === "razorpay" || provider === "revenuecat")
+          recordSubscriptionReview("payment:" + opts.paymentRowId, uid, provider, planId, "subscription_source_requires_review");
+        details.skipped = "subscription_source_requires_review";
+        return details;
+      }
+      details.subscriptionRevoked = true;
+      return details;
+    }
     if (!opts.force && profile.plan_tier !== planId) {
       // A different plan is active now (e.g. Razorpay renewal made after this
       // purchase, or a currency-store subscription). Don't wipe it.
@@ -395,6 +403,7 @@ export async function revokePlanEntitlements(
       .bind(FREE_DAILY_LIKES, now, uid)
       .run();
     details.subscriptionRevoked = true;
+    db.raw.prepare("DELETE FROM subscription_billing_sources WHERE uid=?").run(uid);
     return details;
   }
 
@@ -627,34 +636,11 @@ export async function handleVerifyPayment(c: AppContext): Promise<Response> {
       throw new Error("Payment is not captured for this order.");
     }
 
-    // Idempotency: verify-payment and the webhook can both process the same
-    // capture. Only the first caller grants the plan.
-    const claimed = await claimPayment(paymentId, user.uid, orderPlanId);
-    if (!claimed) {
-      return json({ success: true, alreadyFulfilled: true }, 200, origin);
-    }
-
-    try {
-      // Ledger first, entitlement second: recordPayment is idempotent, so a
-      // failure that releases the claim lets a retry converge on one row.
-      // applyPlan is not idempotent — running it first would double the term
-      // if the ledger write then failed.
-      await recordPayment({
-        uid: user.uid,
-        orderId,
-        rzpPaymentId: paymentId,
-        amount: order.amount ?? payment.amount ?? 0,
-        currency: order.currency || payment.currency || "INR",
-        planId: orderPlanId,
-        planName: orderPlanId,
-        status: "captured",
-      });
-      await applyPlan(user.uid, orderPlanId, paymentId);
-    } catch (e) {
-      // Let a webhook retry fulfil after a transient write failure.
-      await releasePayment(paymentId).catch(() => {});
-      throw e;
-    }
+    const fulfilled = await fulfillRazorpayPayment({
+      uid: user.uid, orderId, paymentId, planId: orderPlanId,
+      amount: order.amount ?? payment.amount ?? 0, currency: order.currency || payment.currency || "INR",
+    });
+    if (!fulfilled) return json({ success: true, alreadyFulfilled: true }, 200, origin);
 
     return json({ success: true }, 200, origin);
   } catch (e) {
@@ -773,26 +759,12 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
       try {
         const resolved = await resolvePayment(paymentEntity.id, paymentEntity);
         if (!resolved.uid || !resolved.planId) throw new Error("Payment is missing order metadata.");
-
-        const claimed = await claimPayment(paymentEntity.id, resolved.uid, resolved.planId);
-        if (claimed) {
-          await applyPlan(resolved.uid, resolved.planId, paymentEntity.id);
-          await recordPayment({
-            uid: resolved.uid,
-            orderId: paymentEntity.order_id,
-            rzpPaymentId: paymentEntity.id,
-            amount: resolved.amount,
-            currency: resolved.currency,
-            planId: resolved.planId,
-            planName: resolved.planId,
-            status: "captured",
-          });
-        }
+        await fulfillRazorpayPayment({
+          uid: resolved.uid, orderId: paymentEntity.order_id, paymentId: paymentEntity.id,
+          planId: resolved.planId, amount: resolved.amount, currency: resolved.currency,
+        });
       } catch (e) {
         console.error("Webhook activation failed:", e);
-        // Release the claim so Razorpay's redelivery can fulfil the purchase
-        // instead of short-circuiting on claimed === false forever.
-        await releasePayment(paymentEntity.id).catch(() => {});
         return err("Activation failed", 500);
       }
       return json({ ok: true });
@@ -902,7 +874,7 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
           const shouldRevoke = isSubscription ? fullyRefunded : true;
           if (shouldRevoke && (await claimEntitlementRevocation(original.id))) {
             try {
-              const revocation = await revokePlanEntitlements(payment.uid, payment.planId);
+              const revocation = await revokePlanEntitlements(payment.uid, payment.planId, { paymentRowId: original.id });
               // Nothing was actually clawed back (e.g. a different plan is
               // active now) — hand the claim back so a later refund can retry.
               if (revocation.skipped) await releaseEntitlementRevocation(original.id);
@@ -949,6 +921,7 @@ const RC_SECRET = process.env.REVENUECAT_WEBHOOK_SECRET || "";
 const RC_ALLOW_SANDBOX = process.env.REVENUECAT_ALLOW_SANDBOX === "true";
 
 interface RevenueCatEventBody {
+  transaction_id?: string;
   id?: string;
   type?: string;
   app_user_id?: string;
@@ -1037,54 +1010,6 @@ function rcExpiryIso(event: RevenueCatEventBody): string | null {
   return null;
 }
 
-/**
- * Ledger row keyed by the RevenueCat event id. recordPayment() builds its own
- * id from the Razorpay order, which would never collide with the id this
- * webhook deduplicates on, so store events get their own insert.
- */
-async function rcLedger(
-  id: string,
-  input: { uid: string; productId: string; planId: string; amount: number; currency: string; status: string },
-): Promise<void> {
-  const now = new Date().toISOString();
-  await getDB()
-    .prepare(
-      `INSERT INTO payments
-         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at, provider)
-       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'revenuecat')
-       ON CONFLICT(id) DO UPDATE SET
-         status = excluded.status,
-         provider = excluded.provider,
-         plan_id = excluded.plan_id,
-         plan_name = excluded.plan_name`
-    )
-    .bind(
-      id,
-      input.uid,
-      `rc:${input.productId}`,
-      input.amount,
-      input.currency || "USD",
-      input.planId,
-      input.productId || input.planId,
-      input.status,
-      now,
-      input.status === "captured" ? now : null,
-    )
-    .run();
-}
-
-/**
- * Undo the event-id claim for a delivery that is deliberately skipped without
- * granting anything. The claim row is the only `pending` row in `payments`, so
- * this cannot touch a completed ledger entry. Without it a later retry (after
- * the product mapping is configured or the profile exists) is answered
- * `already_processed` and the purchase is never fulfilled. Never call this
- * after a partial grant — that would let a retry apply the term twice.
- */
-async function releaseRevenueCatClaim(ledgerId: string): Promise<void> {
-  await getDB().prepare("DELETE FROM payments WHERE id = ? AND status = 'pending'").bind(ledgerId).run();
-}
-
 export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin") || null;
 
@@ -1126,156 +1051,84 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
   const product = (event.product_identifier || "").trim();
   const planId = rcPlanMap()[product] || "";
 
-  const claim = await db
-    .prepare(
-      `INSERT OR IGNORE INTO payments
-         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at)
-       VALUES (?, ?, ?, '', 0, ?, ?, ?, 'pending', ?, NULL)`
-    )
-    .bind(ledgerId, uid, `rc:${product}`, event.currency || "USD", planId, product || planId, nowIso())
-    .run();
-  if (Number(claim?.meta?.changes ?? 0) === 0) {
-    return json({ ok: true, skipped: "already_processed" });
+  if (RC_GRANTING_EVENTS.has(type)) {
+    if (!planId || !PLANS_BY_ID[planId]) return json({ ok: true, skipped: "unmapped_product", product });
+    try {
+      const raw = db.raw;
+      const grant = raw.transaction(() => {
+        const profile = raw.prepare("SELECT premium_expires_at FROM profiles WHERE uid=?").get(uid) as { premium_expires_at: string | null } | undefined;
+        if (!profile) return { status: "unknown_uid" as const };
+        const stamp = nowIso();
+        const claim = raw.prepare(`INSERT OR IGNORE INTO payments
+          (id,uid,order_id,rzp_payment_id,amount,currency,plan_id,plan_name,status,created_at,paid_at,provider)
+          VALUES(?,?,?,'',?,?,?,?,'captured',?,?,'revenuecat')`)
+          .run(ledgerId, uid, `rc:${product}`, Math.round(Number(event.price || 0) * 100),
+            event.currency || "USD", planId, product || planId, stamp, stamp);
+        if (!claim.changes) return { status: "already_processed" as const };
+        const prior = subscriptionSnapshot(uid);
+        let expiresAt = grantPlan(uid, planId);
+        const expiry = rcExpiryIso(event);
+        if (expiry && PLANS_BY_ID[planId].type === "subscription") {
+          const previous = profile.premium_expires_at || "";
+          expiresAt = previous && Date.parse(previous) > Date.parse(expiry) ? previous : expiry;
+          raw.prepare("UPDATE profiles SET premium_expires_at=?,premium_status='active' WHERE uid=?").run(expiresAt, uid);
+        }
+        if (PLANS_BY_ID[planId].type === "subscription") {
+          recordSubscriptionSource(uid, "revenuecat", ledgerId, planId, expiresAt, prior, event.transaction_id || null);
+        }
+        queuePlanNotification(uid, planId, ledgerId, expiresAt);
+        return { status: "granted" as const, expiresAt };
+      });
+      const result = grant();
+      if (result.status !== "granted") return json({ ok: true, skipped: result.status });
+      await notifyPlan(uid, planId, ledgerId, result.expiresAt).catch(() => {});
+      return json({ ok: true, granted: planId, uid });
+    } catch (error) {
+      console.error("[revenuecat] atomic grant failed:", error instanceof Error ? error.message : "unknown");
+      return err("RevenueCat webhook handling failed", 500, origin);
+    }
   }
 
+  if (!RC_REVOKING_EVENTS.has(type) && type !== "CANCELLATION") return json({ ok: true, ignored: type });
   try {
-    if (RC_GRANTING_EVENTS.has(type)) {
-      if (!planId || !PLANS_BY_ID[planId]) {
-        console.warn("[revenuecat] no plan mapping for product", { product, uid, type, ledgerId });
-        await releaseRevenueCatClaim(ledgerId);
-        return json({ ok: true, skipped: "unmapped_product", product });
-      }
-      const profile = await db
-        .prepare("SELECT uid, premium_expires_at FROM profiles WHERE uid = ?")
-        .bind(uid)
-        .first<{ uid: string; premium_expires_at: string | null }>();
-      if (!profile) {
-        console.warn("[revenuecat] purchase for an unknown uid", { uid, product, ledgerId });
-        await releaseRevenueCatClaim(ledgerId);
-        return json({ ok: true, skipped: "unknown_uid" });
-      }
-      const previousExpiry = profile.premium_expires_at || "";
-
-      await applyPlan(uid, planId, ledgerId);
-
-      // The store owns this subscription's term, so its expiry wins over the
-      // catalogue's placeholder duration that applyPlan just added (a two-day
-      // trial must not silently become thirty days). It is still floored at the
-      // expiry the subscriber already had, because that may have been paid for
-      // through Razorpay on the web and no webhook here is allowed to shorten
-      // somebody's paid access.
-      const expiry = rcExpiryIso(event);
-      if (expiry) {
-        const targetIso = previousExpiry && new Date(previousExpiry).getTime() > new Date(expiry).getTime()
-          ? previousExpiry
-          : expiry;
-        await db
-          .prepare("UPDATE profiles SET premium_expires_at = ?, premium_status = 'active' WHERE uid = ?")
-          .bind(targetIso, uid)
-          .run();
-      }
-
-      await rcLedger(ledgerId, {
-        uid,
-        productId: product,
-        planId,
-        amount: Math.round(Number(event.price || 0) * 100),
-        currency: event.currency || "USD",
-        status: "captured",
-      });
-      return json({ ok: true, granted: planId, uid });
-    }
-
-    if (RC_REVOKING_EVENTS.has(type)) {
-      // A refund of a Super Like pack must not cancel the annual subscription
-      // bought on the web. Only a subscription product can revoke premium, and
-      // only when it is the plan currently active on this account.
+    const raw = db.raw;
+    const process = raw.transaction(() => {
+      if (raw.prepare("SELECT 1 FROM payments WHERE id=?").get(ledgerId)) return { skipped: "already_processed" };
       const revokedPlan = planId ? PLANS_BY_ID[planId] : undefined;
-      if (!revokedPlan || revokedPlan.type !== "subscription") {
-        await rcLedger(ledgerId, {
-          uid,
-          productId: product,
-          planId: planId || product,
-          amount: 0,
-          currency: event.currency || "USD",
-          status: type === "REFUND" ? "refunded" : "expired",
-        });
-        return json({ ok: true, skipped: "non_subscription_revocation", product });
+      let revoke = false;
+      if (RC_REVOKING_EVENTS.has(type) && revokedPlan?.type === "subscription") {
+        const profile = raw.prepare("SELECT plan_tier,premium_expires_at FROM profiles WHERE uid=?")
+          .get(uid) as { plan_tier: string | null; premium_expires_at: string | null } | undefined;
+        if (!profile) return { skipped: "unknown_uid" };
+        const expiry = rcExpiryIso(event);
+        if (type === "EXPIRATION" && expiry && Date.parse(expiry) > Date.now()) return { skipped: "expiry_in_future" };
+        if (profile.plan_tier !== planId) return { skipped: "different_active_plan", active: profile.plan_tier };
+        if (profile.premium_expires_at && expiry && Date.parse(profile.premium_expires_at) > Date.parse(expiry) + 1000) {
+          return { skipped: "longer_term_active" };
+        }
+        if (!expiry || (type === "REFUND" && !event.transaction_id)) {
+          recordSubscriptionReview(ledgerId, uid, "revenuecat", planId, "missing_expiry");
+          return { skipped: "subscription_source_requires_review" };
+        }
+        revoke = true;
       }
-
-      const profile = await db
-        .prepare("SELECT plan_tier, premium_expires_at FROM profiles WHERE uid = ?")
-        .bind(uid)
-        .first<{ plan_tier: string | null; premium_expires_at: string | null }>();
-      if (!profile) {
-        await releaseRevenueCatClaim(ledgerId);
-        return json({ ok: true, skipped: "unknown_uid" });
+      const status = type === "CANCELLATION" ? "cancelled" : type === "REFUND" ? "refunded" : "expired";
+      raw.prepare(`INSERT INTO payments
+        (id,uid,order_id,rzp_payment_id,amount,currency,plan_id,plan_name,status,created_at,provider)
+        VALUES(?,?,?,'',0,?,?,?,?,?,'revenuecat')`)
+        .run(ledgerId, uid, `rc:${product}`, event.currency || "USD", planId || product, product || planId, status, nowIso());
+      if (revoke) {
+        if (!restoreSubscriptionSource(uid, "revenuecat", planId, undefined, event.transaction_id)) {
+          recordSubscriptionReview(ledgerId, uid, "revenuecat", planId, "subscription_source_requires_review");
+          return { skipped: "subscription_source_requires_review" };
+        }
+        return { revoked: type, uid };
       }
-
-      const expiry = rcExpiryIso(event);
-      if (type === "EXPIRATION" && expiry && new Date(expiry).getTime() > Date.now()) {
-        // Renewed already; this expiration event is stale.
-        await releaseRevenueCatClaim(ledgerId);
-        return json({ ok: true, skipped: "expiry_in_future" });
-      }
-      if (profile.plan_tier !== planId) {
-        // Another plan (web Razorpay or a different store subscription) is what
-        // the account is actually on; this revocation belongs to a plan that is
-        // no longer active. Do not wipe unrelated paid access.
-        await releaseRevenueCatClaim(ledgerId);
-        return json({ ok: true, skipped: "different_active_plan", active: profile.plan_tier });
-      }
-      if (
-        profile.premium_expires_at &&
-        expiry &&
-        new Date(profile.premium_expires_at).getTime() > new Date(expiry).getTime() + 60 * 60_000
-      ) {
-        // The account holds a longer term than this store says it sold (for
-        // example a Razorpay renewal). Leave the longer term in place.
-        await releaseRevenueCatClaim(ledgerId);
-        return json({ ok: true, skipped: "longer_term_active" });
-      }
-
-      // Back on the free plan, with the free daily allowance — the same
-      // semantics as the API's internal deactivation, so web and store agree.
-      await db
-        .prepare(
-          `UPDATE profiles
-              SET plan_tier = 'free', premium_status = 'inactive', premium_expires_at = NULL,
-                  likes_remaining = ?, boost_active = 0, boost_expires_at = NULL, updated_at = ?
-            WHERE uid = ?`
-        )
-        .bind(FREE_DAILY_LIKES, new Date().toISOString(), uid)
-        .run();
-      await rcLedger(ledgerId, {
-        uid,
-        productId: product,
-        planId: planId || product,
-        amount: 0,
-        currency: event.currency || "USD",
-        status: type === "REFUND" ? "refunded" : "expired",
-      });
-      return json({ ok: true, revoked: type, uid });
-    }
-
-    if (type === "CANCELLATION") {
-      // Auto-renew off: access continues until the paid term ends, so nothing
-      // changes here beyond the ledger row.
-      await rcLedger(ledgerId, {
-        uid,
-        productId: product,
-        planId: planId || product,
-        amount: 0,
-        currency: event.currency || "USD",
-        status: "cancelled",
-      });
-      return json({ ok: true, noted: "cancellation" });
-    }
-
-    await releaseRevenueCatClaim(ledgerId);
-    return json({ ok: true, ignored: type });
-  } catch (e) {
-    console.error("[revenuecat] webhook handling failed:", e instanceof Error ? e.message : e);
+      return type === "CANCELLATION" ? { noted: "cancellation" } : { skipped: "non_subscription_revocation", product };
+    });
+    return json({ ok: true, ...process() });
+  } catch (error) {
+    console.error("[revenuecat] atomic event failed:", error instanceof Error ? error.message : "unknown");
     return err("RevenueCat webhook handling failed", 500, origin);
   }
 }

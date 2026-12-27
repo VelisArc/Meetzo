@@ -298,7 +298,7 @@ export async function sendPush(
     // Only clear the stored token when every project that could send agrees it
     // is gone; a token unknown to the legacy project is still valid for the new
     // one (and vice versa).
-    stale: attempted > 0 && staleCount === attempted,
+    stale: attempted > 0 && attempted === accounts.length && staleCount === attempted,
     error: lastError || "no Firebase project could send this message",
   };
 }

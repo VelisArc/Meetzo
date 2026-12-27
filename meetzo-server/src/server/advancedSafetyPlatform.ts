@@ -1000,6 +1000,8 @@ export async function handleUpdateSafetySettings(c: Ctx): Promise<Response> {
     await db.prepare(`INSERT INTO user_safety_settings (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).bind(...values).run();
   }
 
+  const { notifyPresencePolicyChanged } = await import("./chat.js");
+  await notifyPresencePolicyChanged(auth.uid);
   return json(c, { ok: true });
 }
 

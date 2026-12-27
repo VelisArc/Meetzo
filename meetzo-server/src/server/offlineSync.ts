@@ -174,6 +174,9 @@ export class DeviceOwnershipError extends Error {
   }
 }
 
+class ResolutionVersionError extends Error {}
+class MissingSyncEntityError extends Error {}
+
 // ============================================================================
 // Sync Engine (Server-side)
 // ============================================================================
@@ -234,15 +237,23 @@ class OfflineSyncEngine {
     const newCursors: SyncCursor[] = [];
     const conflicts: SyncConflict[] = [];
 
-    for (const entityType of entityTypes) {
+    let hasMore = false;
+    // Prioritize the least advanced type so a busy stream cannot starve the
+    // remaining types when the shared page limit is reached repeatedly.
+    const orderedTypes = [...new Set(entityTypes)].sort((a, b) =>
+      this.decodeCursor(cursorMap.get(a)?.cursor ?? "") - this.decodeCursor(cursorMap.get(b)?.cursor ?? ""));
+    for (const entityType of orderedTypes) {
       const cursor = cursorMap.get(entityType);
-      const since = toNumber(cursor?.lastSyncAt, 0);
+      // Replay timestamp-only cursors once to recover previously missed changes.
+      const since = this.decodeCursor(cursor?.cursor ?? "");
+      const remaining = limit - allEntities.length;
+      const rows = await this.getChangedEntities(uid, deviceId, entityType, since, remaining + 1);
+      if (rows.length > remaining) hasMore = true;
+      const page = rows.slice(0, remaining);
+      const entities = page.map((row) => row.entity);
 
-      const entities = await this.getChangedEntities(uid, entityType, since, limit);
-
-      for (const entity of entities) {
-        const localVersion = await this.getLocalVersion(uid, deviceId, entityType, entity.id);
-        if (localVersion && localVersion.timestamp > entity.updatedAt) {
+      for (const { entity, localVersion } of page) {
+        if (localVersion && localVersion.version > entity.version) {
           conflicts.push({
             entityType,
             entityId: entity.id,
@@ -261,10 +272,10 @@ class OfflineSyncEngine {
 
       allEntities.push(...entities);
 
-      const lastEntity = entities[entities.length - 1];
+      const sequence = page[page.length - 1]?.sequence ?? since;
       newCursors.push({
         entityType,
-        cursor: this.encodeCursor(lastEntity?.updatedAt || since),
+        cursor: this.encodeCursor(sequence),
         lastSyncAt: Date.now(),
       });
     }
@@ -273,7 +284,7 @@ class OfflineSyncEngine {
       entities: allEntities,
       cursors: newCursors,
       conflicts,
-      hasMore: allEntities.length >= limit,
+      hasMore,
     };
   }
 
@@ -296,7 +307,7 @@ class OfflineSyncEngine {
         if (result.conflict) conflicts.push(result.conflict);
       } catch (error) {
         results.push({
-          operationId: op.id,
+          operationId: op?.id || "unknown",
           success: false,
           error: error instanceof Error ? error.message : "Unknown error",
         });
@@ -437,16 +448,36 @@ class OfflineSyncEngine {
     entityId: string,
     resolution: "local_wins" | "remote_wins" | "merge",
     mergedData?: any,
+    expectedVersion?: number,
   ): Promise<SyncEntity> {
-    const localVersion = await this.getLocalVersion(uid, deviceId, entityType, entityId);
-    const remoteVersion = await this.getRemoteVersion(uid, entityType, entityId);
+    return this.db.transaction((): SyncEntity => {
+    const localVersion = this.getLocalVersion(uid, deviceId, entityType, entityId);
+    const remoteVersion = this.getRemoteVersion(uid, entityType, entityId);
+    if (!remoteVersion) throw new MissingSyncEntityError("Entity not found");
+    const entityKey = this.rowId(uid, entityType, entityId);
+    const proposal = this.db.prepare(`
+      SELECT server_version, operation, data FROM offline_conflict_proposals
+      WHERE uid = ? AND device_id = ? AND entity_key = ?
+    `).get(uid, deviceId, entityKey) as { server_version: number; operation: string; data: string } | undefined;
+    if (expectedVersion !== undefined && expectedVersion !== remoteVersion.version) {
+      throw new ResolutionVersionError("Entity changed while resolving the conflict");
+    }
+    if (expectedVersion === undefined && proposal && proposal.server_version !== remoteVersion.version) {
+      throw new ResolutionVersionError("Entity changed while resolving the conflict");
+    }
+    const row = this.db.prepare("SELECT is_deleted FROM offline_entities WHERE uid = ? AND id = ?")
+      .get(uid, this.rowId(uid, entityType, entityId)) as { is_deleted: number };
+    const isDeleted = resolution === "remote_wins" ? Boolean(Number(row.is_deleted)) :
+      resolution === "local_wins" && proposal?.operation === "delete";
+    const proposedData = proposal ? parseJson<any>(proposal.data, null) : localVersion?.data;
 
     let resolvedData: any;
     let newVersion: number;
 
     switch (resolution) {
       case "local_wins":
-        resolvedData = localVersion?.data ?? remoteVersion?.data ?? null;
+        resolvedData = proposal?.operation === "patch" ? this.mergeData(proposedData, remoteVersion.data) :
+          proposal ? proposedData : proposedData ?? remoteVersion.data ?? null;
         newVersion = Math.max(localVersion?.version || 0, remoteVersion?.version || 0) + 1;
         break;
       case "remote_wins":
@@ -454,22 +485,27 @@ class OfflineSyncEngine {
         newVersion = Math.max(localVersion?.version || 0, remoteVersion?.version || 0) + 1;
         break;
       case "merge":
-        resolvedData = mergedData ?? this.mergeData(localVersion?.data, remoteVersion?.data);
+        resolvedData = mergedData ?? this.mergeData(proposedData, remoteVersion.data);
         newVersion = Math.max(localVersion?.version || 0, remoteVersion?.version || 0) + 1;
         break;
       default:
         throw new Error("resolution must be local_wins, remote_wins or merge");
     }
+    if (isDeleted) resolvedData = null;
 
     const newChecksum = this.computeChecksum(JSON.stringify(resolvedData));
     const now = Date.now();
     const id = this.rowId(uid, entityType, entityId);
 
     this.db.prepare(`
-      INSERT OR REPLACE INTO offline_entities
+      INSERT INTO offline_entities
         (id, uid, entity_type, entity_data, version, checksum, created_at, updated_at,
          synced_at, is_dirty, is_deleted, sync_priority, device_id, metadata)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, '{}')
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, '{}')
+      ON CONFLICT(id) DO UPDATE SET entity_data = excluded.entity_data,
+        version = excluded.version, checksum = excluded.checksum,
+        updated_at = excluded.updated_at, synced_at = excluded.synced_at,
+        is_dirty = 0, is_deleted = excluded.is_deleted, device_id = excluded.device_id
     `).run(
       id,
       uid,
@@ -477,19 +513,22 @@ class OfflineSyncEngine {
       JSON.stringify(resolvedData),
       newVersion,
       newChecksum,
-      remoteVersion?.timestamp ? new Date(remoteVersion.timestamp).toISOString() : now,
+      remoteVersion.timestamp || now,
       now,
       now,
+      isDeleted ? 1 : 0,
       deviceId,
     );
 
-    await this.updateLocalVersion(uid, deviceId, entityType, entityId, {
+    this.updateLocalVersion(uid, deviceId, entityType, entityId, {
       version: newVersion,
       timestamp: now,
       deviceId,
       checksum: newChecksum,
       data: resolvedData,
     });
+    this.db.prepare(`DELETE FROM offline_conflict_proposals
+      WHERE uid = ? AND device_id = ? AND entity_key = ?`).run(uid, deviceId, entityKey);
 
     return {
       id: entityId,
@@ -498,30 +537,39 @@ class OfflineSyncEngine {
       version: newVersion,
       checksum: newChecksum,
       updatedAt: now,
-      isDeleted: false,
+      isDeleted,
       deviceId,
     };
+    }).immediate();
   }
 
   // ==========================================================================
   // Private Methods
   // ==========================================================================
 
-  private async getChangedEntities(uid: string, entityType: string, since: number, limit: number): Promise<SyncEntity[]> {
-    // 0135 declared these columns as TEXT, so a lexicographic comparison would
-    // treat "1000" < "999". Cast both sides to INTEGER for a numeric window.
+  private async getChangedEntities(uid: string, deviceId: string, entityType: string, since: number, limit: number): Promise<Array<{ sequence: number; entity: SyncEntity; localVersion: EntityVersion | null }>> {
     const rows = this.db.prepare(`
-      SELECT * FROM offline_entities
-      WHERE uid = ? AND entity_type = ? AND CAST(updated_at AS INTEGER) > ?
-        AND COALESCE(is_deleted, 0) = 0
-      ORDER BY CAST(updated_at AS INTEGER) ASC
+      SELECT e.*, c.sequence, lv.id AS local_id, lv.version AS local_version,
+        lv.timestamp AS local_timestamp, lv.checksum AS local_checksum, lv.data AS local_data
+      FROM offline_entity_changes c
+      JOIN offline_entities e ON e.id = c.entity_key AND e.uid = c.uid
+      LEFT JOIN local_versions lv ON lv.uid = c.uid AND lv.device_id = ? AND lv.entity_type = c.entity_type
+        AND lv.entity_id = substr(e.id, length(c.uid) + length(c.entity_type) + 3)
+      WHERE c.uid = ? AND c.entity_type = ? AND c.sequence > ?
+      ORDER BY c.sequence ASC
       LIMIT ?
-    `).all(uid, entityType, since, limit) as Row[];
+    `).all(deviceId, uid, entityType, since, limit) as Row[];
 
-    return rows.map((row) => this.toEntity(row));
+    return rows.map((row) => ({
+      sequence: toNumber(row.sequence), entity: this.toEntity(row),
+      localVersion: row.local_id ? {
+        version: toNumber(row.local_version), timestamp: toNumber(row.local_timestamp), deviceId,
+        checksum: String(row.local_checksum ?? ""), data: parseJson(row.local_data, null),
+      } : null,
+    }));
   }
 
-  private async getLocalVersion(uid: string, deviceId: string, entityType: string, entityId: string): Promise<EntityVersion | null> {
+  private getLocalVersion(uid: string, deviceId: string, entityType: string, entityId: string): EntityVersion | null {
     const row = this.db.prepare(`
       SELECT * FROM local_versions
       WHERE uid = ? AND device_id = ? AND entity_type = ? AND entity_id = ?
@@ -531,7 +579,7 @@ class OfflineSyncEngine {
     return row ? this.toVersion(row) : null;
   }
 
-  private async getRemoteVersion(uid: string, entityType: string, entityId: string): Promise<EntityVersion | null> {
+  private getRemoteVersion(uid: string, entityType: string, entityId: string): EntityVersion | null {
     const row = this.db.prepare(`
       SELECT * FROM offline_entities WHERE uid = ? AND entity_type = ? AND id = ?
     `).get(uid, entityType, this.rowId(uid, entityType, entityId)) as Row | undefined;
@@ -547,13 +595,13 @@ class OfflineSyncEngine {
     };
   }
 
-  private async updateLocalVersion(
+  private updateLocalVersion(
     uid: string,
     deviceId: string,
     entityType: string,
     entityId: string,
     version: EntityVersion,
-  ): Promise<void> {
+  ): void {
     this.db.prepare(`
       INSERT OR REPLACE INTO local_versions
         (id, uid, device_id, entity_type, entity_id, version, timestamp, checksum, data)
@@ -572,115 +620,115 @@ class OfflineSyncEngine {
   }
 
   private async applyOperation(uid: string, deviceId: string, op: BatchOperation): Promise<BatchResult> {
-    if (!op?.id || !op.entityType || !op.entityId || !op.operation) {
+    if (!op || typeof op.id !== "string" || !op.id || op.id.length > 200 || typeof op.entityType !== "string" ||
+        !/^[A-Za-z0-9_-]{1,80}$/.test(op.entityType) || typeof op.entityId !== "string" ||
+        !op.entityId || op.entityId.length > 256 || !op.operation ||
+        !Number.isSafeInteger(op.version) || op.version < 0 || op.version >= Number.MAX_SAFE_INTEGER || !Number.isFinite(op.timestamp)) {
       return { operationId: op?.id || "unknown", success: false, error: "Invalid operation" };
     }
 
-    const now = Date.now();
-    const checksum = op.checksum || this.computeChecksum(JSON.stringify(op.data ?? {}));
-    const id = this.rowId(uid, op.entityType, op.entityId);
-
-    const localVersion = await this.getLocalVersion(uid, deviceId, op.entityType, op.entityId);
-    if (localVersion && localVersion.timestamp > toNumber(op.timestamp, now) && op.operation !== "delete") {
-      return {
-        operationId: op.id,
-        success: false,
-        conflict: {
-          entityType: op.entityType,
-          entityId: op.entityId,
-          localVersion,
-          remoteVersion: {
-            version: toNumber(op.version),
-            timestamp: toNumber(op.timestamp, now),
-            deviceId,
-            checksum,
-            data: op.data,
-          },
-          conflictType: "concurrent_update",
-        },
-      };
+    if (!["create", "update", "delete", "patch"].includes(op.operation)) {
+      return { operationId: op.id, success: false, error: `Unsupported operation: ${String(op.operation)}` };
     }
-
-    switch (op.operation) {
-      case "create":
-      case "update":
-        this.db.prepare(`
-          INSERT OR REPLACE INTO offline_entities
-            (id, uid, entity_type, entity_data, version, checksum, created_at, updated_at,
-             synced_at, is_dirty, is_deleted, sync_priority, device_id, metadata)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, '{}')
-        `).run(
-          id,
-          uid,
-          op.entityType,
-          JSON.stringify(op.data ?? null),
-          toNumber(op.version),
-          checksum,
-          localVersion?.timestamp || now,
-          now,
-          now,
-          deviceId,
-        );
-        break;
-
-      case "delete":
-        this.db.prepare(`
-          UPDATE offline_entities
-          SET is_deleted = 1, is_dirty = 0, updated_at = ?, synced_at = ?
-          WHERE uid = ? AND entity_type = ? AND id = ?
-        `).run(now, now, uid, op.entityType, id);
-        break;
-
-      case "patch": {
-        const existing = await this.getRemoteVersion(uid, op.entityType, op.entityId);
-        const base = existing?.data && typeof existing.data === "object" ? existing.data : {};
-        const merged = { ...base, ...(op.data || {}) };
-        const mergedChecksum = this.computeChecksum(JSON.stringify(merged));
-        if (existing) {
-          this.db.prepare(`
-            UPDATE offline_entities
-            SET entity_data = ?, version = CAST(version AS INTEGER) + 1, checksum = ?, updated_at = ?, synced_at = ?
-            WHERE uid = ? AND entity_type = ? AND id = ?
-          `).run(JSON.stringify(merged), mergedChecksum, now, now, uid, op.entityType, id);
-        } else {
-          // A patch for an entity this account does not have yet is an upsert:
-          // reporting success while writing nothing lost the client's change.
-          this.db.prepare(`
-            INSERT OR REPLACE INTO offline_entities
-              (id, uid, entity_type, entity_data, version, checksum, created_at, updated_at,
-               synced_at, is_dirty, is_deleted, sync_priority, device_id, metadata)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, '{}')
-          `).run(id, uid, op.entityType, JSON.stringify(merged), toNumber(op.version), mergedChecksum, now, now, now, deviceId);
+    if (op.operation === "patch" && (op.data === null || typeof op.data !== "object" || Array.isArray(op.data))) {
+      return { operationId: op.id, success: false, error: "Patch data must be an object" };
+    }
+    return this.db.transaction((): BatchResult => {
+      const now = Date.now();
+      const id = this.rowId(uid, op.entityType, op.entityId);
+      const requestHash = this.computeChecksum(JSON.stringify([
+        op.entityType, op.entityId, op.operation, op.data ?? null, op.version, op.timestamp,
+      ]));
+      const receipt = this.db.prepare(`
+        SELECT request_hash, result_json FROM offline_operation_receipts
+        WHERE uid = ? AND device_id = ? AND operation_id = ?
+      `).get(uid, deviceId, op.id) as Row | undefined;
+      if (receipt) {
+        if (receipt.request_hash !== requestHash) {
+          return { operationId: op.id, success: false, error: "Operation id already used for a different request" };
         }
-        break;
+        return JSON.parse(String(receipt.result_json)) as BatchResult;
+      }
+      const row = this.db.prepare("SELECT * FROM offline_entities WHERE uid = ? AND id = ?").get(uid, id) as Row | undefined;
+      const incomingChecksum = this.computeChecksum(JSON.stringify(op.data ?? null));
+
+      const serverVersion: EntityVersion | null = row ? {
+        version: toNumber(row.version), timestamp: toNumber(row.updated_at),
+        deviceId: String(row.device_id ?? ""), checksum: String(row.checksum ?? ""),
+        data: parseJson(row.entity_data, null),
+      } : null;
+      // The submitted version is the last server version the client observed.
+      // Device clocks can differ, and queued writes may be days old.
+      if (!serverVersion && op.version > 1) {
+        return { operationId: op.id, success: false, error: "Unknown entity version" };
+      }
+      const conflictingVersion = serverVersion && op.version !== serverVersion.version ? serverVersion : null;
+      if (conflictingVersion) {
+        this.db.prepare(`
+          INSERT INTO offline_conflict_proposals (uid, device_id, entity_key, server_version, operation, data, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(uid, device_id, entity_key) DO UPDATE SET
+            server_version = excluded.server_version, operation = excluded.operation,
+            data = excluded.data, updated_at = excluded.updated_at
+        `).run(uid, deviceId, id, conflictingVersion.version, op.operation, JSON.stringify(op.data ?? null), now);
+        return {
+          operationId: op.id,
+          success: false,
+          conflict: {
+            entityType: op.entityType,
+            entityId: op.entityId,
+            localVersion: conflictingVersion,
+            remoteVersion: {
+              version: op.version,
+              timestamp: op.timestamp,
+              deviceId,
+              checksum: incomingChecksum,
+              data: op.data,
+            },
+            conflictType: op.version > conflictingVersion.version ? "version_mismatch" :
+              op.operation === "delete" ? "delete_vs_update" : "concurrent_update",
+          },
+        };
       }
 
-      default:
-        return { operationId: op.id, success: false, error: `Unsupported operation: ${String(op.operation)}` };
-    }
-
-    await this.updateLocalVersion(uid, deviceId, op.entityType, op.entityId, {
-      version: toNumber(op.version) + 1,
-      timestamp: now,
-      deviceId,
-      checksum,
-      data: op.data,
-    });
-
-    return {
-      operationId: op.id,
-      success: true,
-      entity: {
-        id: op.entityId,
-        entityType: op.entityType,
-        data: op.data,
-        version: toNumber(op.version) + 1,
-        checksum,
-        updatedAt: now,
-        isDeleted: op.operation === "delete",
-        deviceId,
-      },
-    };
+      const previousData = row ? parseJson<unknown>(row.entity_data, null) : null;
+      const base = previousData && typeof previousData === "object" && !Array.isArray(previousData) ? previousData : {};
+      const data = op.operation === "delete" ? null : op.operation === "patch" ? { ...base, ...op.data } : op.data ?? null;
+      const checksum = this.computeChecksum(JSON.stringify(data));
+      const version = Math.max(toNumber(row?.version), toNumber(op.version)) + 1;
+      const isDeleted = op.operation === "delete";
+      this.db.prepare(`
+        INSERT INTO offline_entities
+          (id, uid, entity_type, entity_data, version, checksum, created_at, updated_at,
+           synced_at, is_dirty, is_deleted, sync_priority, device_id, metadata)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, '{}')
+        ON CONFLICT(id) DO UPDATE SET
+          entity_data = excluded.entity_data, version = excluded.version,
+          checksum = excluded.checksum, updated_at = excluded.updated_at,
+          synced_at = excluded.synced_at, is_dirty = 0, is_deleted = excluded.is_deleted,
+          device_id = excluded.device_id
+      `).run(id, uid, op.entityType, JSON.stringify(data), version, checksum,
+        row?.created_at ?? now, now, now, isDeleted ? 1 : 0, deviceId);
+      this.db.prepare(`
+        INSERT OR REPLACE INTO local_versions
+          (id, uid, device_id, entity_type, entity_id, version, timestamp, checksum, data)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(this.localRowId(uid, deviceId, op.entityType, op.entityId), uid, deviceId,
+        op.entityType, op.entityId, version, now, checksum, JSON.stringify(data));
+      const result: BatchResult = {
+        operationId: op.id,
+        success: true,
+        entity: { id: op.entityId, entityType: op.entityType, data, version, checksum, updatedAt: now, isDeleted, deviceId },
+      };
+      this.db.prepare(`
+        INSERT INTO offline_operation_receipts
+          (uid, device_id, operation_id, entity_key, request_hash, result_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(uid, deviceId, op.id, id, requestHash, JSON.stringify(result), now);
+      this.db.prepare(`DELETE FROM offline_conflict_proposals
+        WHERE uid = ? AND device_id = ? AND entity_key = ?`).run(uid, deviceId, id);
+      return result;
+    })();
   }
 
   private async indexEntity(uid: string, update: SearchIndexUpdate): Promise<void> {
@@ -717,13 +765,14 @@ class OfflineSyncEngine {
     return createHash("sha256").update(data).digest("hex");
   }
 
-  private encodeCursor(timestamp: number): string {
-    return Buffer.from(JSON.stringify({ t: timestamp })).toString("base64");
+  private encodeCursor(sequence: number): string {
+    return Buffer.from(JSON.stringify({ v: 2, s: sequence })).toString("base64");
   }
 
   private decodeCursor(cursor: string): number {
     try {
-      return toNumber(JSON.parse(Buffer.from(cursor, "base64").toString()).t, 0);
+      const value = JSON.parse(Buffer.from(cursor, "base64").toString()) as { v?: unknown; s?: unknown };
+      return value.v === 2 && Number.isSafeInteger(value.s) && Number(value.s) >= 0 ? Number(value.s) : 0;
     } catch {
       return 0;
     }
@@ -795,7 +844,11 @@ export async function handleDeltaSync(c: Context): Promise<Response> {
     const uid = currentUid(c);
     if (!uid) return c.json({ error: "Unauthorized" }, 401);
     const body = await c.req.json<DeltaSyncRequest>().catch(() => null);
-    if (!body || !body.deviceId || !Array.isArray(body.entityTypes)) {
+    if (!body || typeof body.deviceId !== "string" || !body.deviceId || !Array.isArray(body.entityTypes) ||
+        body.entityTypes.length > 50 || body.entityTypes.some((type) => typeof type !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(type)) ||
+        (body.cursors !== undefined && (!Array.isArray(body.cursors) || body.cursors.length > 50 ||
+          body.cursors.some((cursor) => !cursor || typeof cursor.entityType !== "string" || typeof cursor.cursor !== "string" || cursor.cursor.length > 2048))) ||
+        (body.maxEntities !== undefined && (!Number.isSafeInteger(body.maxEntities) || body.maxEntities < 1))) {
       return c.json({ error: "deviceId and entityTypes are required" }, 400);
     }
     if (!(await verifyDeviceOwnership(uid, body.deviceId))) return c.json({ error: "Forbidden" }, 403);
@@ -811,7 +864,7 @@ export async function handleBatchSync(c: Context): Promise<Response> {
     const uid = currentUid(c);
     if (!uid) return c.json({ error: "Unauthorized" }, 401);
     const body = await c.req.json<BatchSyncRequest>().catch(() => null);
-    if (!body || !body.deviceId || !Array.isArray(body.operations)) {
+    if (!body || typeof body.deviceId !== "string" || !body.deviceId || !Array.isArray(body.operations) || body.operations.length > MAX_BATCH_OPERATIONS) {
       return c.json({ error: "deviceId and operations are required" }, 400);
     }
     if (!(await verifyDeviceOwnership(uid, body.deviceId))) return c.json({ error: "Forbidden" }, 403);
@@ -827,7 +880,7 @@ export async function handleSearchIndexUpdate(c: Context): Promise<Response> {
     const uid = currentUid(c);
     if (!uid) return c.json({ error: "Unauthorized" }, 401);
     const body = await c.req.json<SearchIndexUpdateRequest>().catch(() => null);
-    if (!body || !body.deviceId || !Array.isArray(body.updates)) {
+    if (!body || typeof body.deviceId !== "string" || !body.deviceId || !Array.isArray(body.updates) || body.updates.length > MAX_SEARCH_UPDATES) {
       return c.json({ error: "deviceId and updates are required" }, 400);
     }
     if (!(await verifyDeviceOwnership(uid, body.deviceId))) return c.json({ error: "Forbidden" }, 403);
@@ -843,7 +896,7 @@ export async function handleAnalyticsFlush(c: Context): Promise<Response> {
     const uid = currentUid(c);
     if (!uid) return c.json({ error: "Unauthorized" }, 401);
     const body = await c.req.json<AnalyticsFlushRequest>().catch(() => null);
-    if (!body || !body.deviceId || !Array.isArray(body.events)) {
+    if (!body || typeof body.deviceId !== "string" || !body.deviceId || !Array.isArray(body.events) || body.events.length > MAX_ANALYTICS_EVENTS) {
       return c.json({ error: "deviceId and events are required" }, 400);
     }
     if (!(await verifyDeviceOwnership(uid, body.deviceId))) return c.json({ error: "Forbidden" }, 403);
@@ -885,8 +938,13 @@ export async function handleConflictResolution(c: Context): Promise<Response> {
       entityId: string;
       resolution: "local_wins" | "remote_wins" | "merge";
       mergedData?: any;
+      expectedVersion?: number;
     }>().catch(() => null);
-    if (!body || !body.deviceId || !body.entityType || !body.entityId) {
+    if (!body || typeof body.deviceId !== "string" || !body.deviceId ||
+        typeof body.entityType !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(body.entityType) ||
+        typeof body.entityId !== "string" || !body.entityId || body.entityId.length > 256 ||
+        !["local_wins", "remote_wins", "merge"].includes(body.resolution) ||
+        (body.expectedVersion !== undefined && (!Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0))) {
       return c.json({ error: "deviceId, entityType and entityId are required" }, 400);
     }
     if (!(await verifyDeviceOwnership(uid, body.deviceId))) return c.json({ error: "Forbidden" }, 403);
@@ -897,11 +955,56 @@ export async function handleConflictResolution(c: Context): Promise<Response> {
       body.entityId,
       body.resolution,
       body.mergedData,
+      body.expectedVersion,
     );
     return c.json(result);
   } catch (error) {
+    if (error instanceof ResolutionVersionError) return c.json({ error: error.message }, 409);
+    if (error instanceof MissingSyncEntityError) return c.json({ error: error.message }, 404);
     return c.json({ error: errorMessage(error, "Conflict resolution failed") }, 500);
   }
+}
+
+/** Recover unresolved edits after a device restarts. Cursors are scoped to the
+ * authenticated account and registered device by every query. */
+export async function handleListConflicts(c: Context): Promise<Response> {
+  const uid = currentUid(c);
+  if (!uid) return c.json({ error: "Unauthorized" }, 401);
+  const deviceId = c.req.query("deviceId") || "";
+  const limitRaw = c.req.query("limit") || "25";
+  const cursor = c.req.query("cursor") || "";
+  if (!deviceId || deviceId.length > 256 || !/^\d{1,3}$/.test(limitRaw) || Number(limitRaw) < 1 || Number(limitRaw) > 100 ||
+      (cursor && !/^[A-Za-z0-9_-]{1,2048}$/.test(cursor))) {
+    return c.json({ error: "Invalid conflict page parameters" }, 400);
+  }
+  if (!(await verifyDeviceOwnership(uid, deviceId))) return c.json({ error: "Forbidden" }, 403);
+  const after = cursor ? Buffer.from(cursor, "base64url").toString("utf8") : "";
+  if (cursor && (!after.startsWith(`${uid}:`) || Buffer.from(after).toString("base64url") !== cursor)) {
+    return c.json({ error: "Invalid conflict cursor" }, 400);
+  }
+  const limit = Number(limitRaw);
+  const rows = await getDB().prepare(`SELECT p.entity_key,p.server_version,p.operation,p.data,p.updated_at,
+      e.entity_type,e.entity_data,e.version,e.is_deleted
+    FROM offline_conflict_proposals p JOIN offline_entities e ON e.id=p.entity_key AND e.uid=p.uid
+    WHERE p.uid=? AND p.device_id=? AND p.entity_key>? ORDER BY p.entity_key LIMIT ?`)
+    .bind(uid, deviceId, after, limit + 1).all<{
+      entity_key: string; server_version: number; operation: string; data: string; updated_at: number;
+      entity_type: string; entity_data: string; version: number; is_deleted: number;
+    }>();
+  const page = (rows.results || []).slice(0, limit);
+  const hasMore = (rows.results?.length || 0) > limit;
+  const conflicts = page.map((row) => ({
+    entityType: row.entity_type,
+    entityId: row.entity_key.slice(`${uid}:${row.entity_type}:`.length),
+    operation: row.operation,
+    proposedData: parseJson<unknown>(row.data, null),
+    proposedAgainstVersion: row.server_version,
+    currentVersion: row.version,
+    currentData: row.is_deleted ? null : parseJson<unknown>(row.entity_data, null),
+    currentDeleted: Boolean(row.is_deleted),
+    updatedAt: row.updated_at,
+  }));
+  return c.json({ conflicts, hasMore, nextCursor: hasMore ? Buffer.from(page[page.length - 1].entity_key).toString("base64url") : null }, 200, { "Cache-Control": "no-store" });
 }
 
 /**
@@ -915,4 +1018,5 @@ export function registerOfflineSyncRoutes(app: any): void {
   app.post("/api/sync/offline/analytics", handleAnalyticsFlush);
   app.post("/api/sync/offline/device", handleDeviceRegistration);
   app.post("/api/sync/offline/conflict", handleConflictResolution);
+  app.get("/api/sync/offline/conflicts", handleListConflicts);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PREFERENCE_GROUPS } from "@/lib/preferenceCatalog";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -17,6 +18,10 @@ import {
 import { Search, BookmarkPlus, Trash2, Loader2, ChevronLeft, ChevronRight, MapPin, BadgeCheck, SlidersHorizontal } from "lucide-react";
 
 type SearchForm = {
+  orderBy: "newest" | "closest" | "most_active" | "likes";
+  countries: string;
+  preferenceTags: string[];
+  activeRecently: boolean;
   query: string;
   location: string;
   ageMin: string;
@@ -38,6 +43,10 @@ type SearchForm = {
 };
 
 const EMPTY_FORM: SearchForm = {
+  orderBy: "newest",
+  countries: "",
+  preferenceTags: [],
+  activeRecently: false,
   query: "",
   location: "",
   ageMin: "18",
@@ -72,6 +81,9 @@ function formToFilters(form: SearchForm, offset = 0): SearchFilters {
     return values.length ? values : undefined;
   };
   const filters: SearchFilters = {
+    countries: list(form.countries),
+    preferences: form.preferenceTags.length ? form.preferenceTags : undefined,
+    activeRecently: form.activeRecently || undefined,
     query: form.query.trim() || undefined,
     location: form.location.trim() || undefined,
     ageMin: number(form.ageMin),
@@ -90,7 +102,7 @@ function formToFilters(form: SearchForm, offset = 0): SearchFilters {
     drinking: form.drinking ? form.drinking === "yes" : undefined,
     gender: form.gender ? [form.gender] : undefined,
     verified: form.verified || undefined,
-    orderBy: "newest",
+    orderBy: form.orderBy,
     limit: PAGE_SIZE,
     offset,
   };
@@ -100,6 +112,10 @@ function formToFilters(form: SearchForm, offset = 0): SearchFilters {
 function filtersToForm(filters: SearchFilters): SearchForm {
   return {
     ...EMPTY_FORM,
+    orderBy: filters.orderBy || "newest",
+    countries: (filters.countries ?? filters.androidDiscovery?.countries ?? []).join(", "),
+    preferenceTags: filters.preferences ?? filters.androidDiscovery?.preferences ?? [],
+    activeRecently: filters.activeRecently ?? filters.androidDiscovery?.activeRecently ?? false,
     query: filters.query || "",
     location: filters.location || "",
     ageMin: filters.ageMin === undefined ? "" : String(filters.ageMin),
@@ -127,6 +143,7 @@ export default function AdvancedSearchPage() {
   const tm = useTranslations("matches");
   const tl = useTranslations("labels");
   const tpd = useTranslations("profileDetail");
+  const tMarket = useTranslations("marketplace");
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [form, setForm] = useState<SearchForm>(EMPTY_FORM);
@@ -227,7 +244,7 @@ export default function AdvancedSearchPage() {
     setError("");
     setNotice("");
     try {
-      await deleteSavedSearchFilter(saved.name);
+      await deleteSavedSearchFilter(saved.id);
       setSavedSearches((current) => current.filter((item) => item.id !== saved.id));
       setNotice(tc("done"));
     } catch {
@@ -264,6 +281,15 @@ export default function AdvancedSearchPage() {
                 <input className={fieldClass} value={form.location} onChange={(event) => setForm((value) => ({ ...value, location: event.target.value }))} maxLength={80} />
               </label>
               <label className={labelClass}>
+                {tMarket("sortBy")}
+                <select className={fieldClass} value={form.orderBy} onChange={(event) => setForm((value) => ({ ...value, orderBy: event.target.value as SearchForm["orderBy"] }))}>
+                  <option value="newest">{tMarket("sort.newest")}</option>
+                  <option value="closest">{t("distance")}</option>
+                  <option value="most_active">{t("recentlyActive")}</option>
+                  <option value="likes">{tMarket("sort.popular")}</option>
+                </select>
+              </label>
+              <label className={labelClass}>
                 {t("interests")}
                 <input className={fieldClass} value={form.interests} onChange={(event) => setForm((value) => ({ ...value, interests: event.target.value }))} maxLength={240} aria-describedby="advanced-search-interests-hint" />
                 <span id="advanced-search-interests-hint" className="mt-1 block text-[10px] font-normal text-primary-muted">{t("identityCaption")}</span>
@@ -294,6 +320,31 @@ export default function AdvancedSearchPage() {
                 <input type="checkbox" checked={form.verified} onChange={(event) => setForm((value) => ({ ...value, verified: event.target.checked }))} className="h-4 w-4 accent-primary" />
                 {t("verifiedOnly")}
               </label>
+              <label className={labelClass}>
+                {t("country")}
+                <input className={fieldClass} value={form.countries} maxLength={240}
+                  onChange={(event) => setForm((value) => ({ ...value, countries: event.target.value }))} />
+                <span className="mt-1 block text-[10px] font-normal text-primary-muted">{t("searchCountry")}</span>
+              </label>
+              <label className="flex min-h-11 items-center gap-2 self-end rounded-xl border border-primary/10 bg-white px-3 py-2 text-xs font-semibold text-primary">
+                <input type="checkbox" checked={form.activeRecently} onChange={(event) => setForm((value) => ({ ...value, activeRecently: event.target.checked }))} className="h-4 w-4 accent-primary" />
+                {t("recentlyActive")}
+              </label>
+              <details className="sm:col-span-2 lg:col-span-3 rounded-xl border border-primary/10 px-3 py-2">
+                <summary className="cursor-pointer text-xs font-semibold text-primary">{t("preferences")} {form.preferenceTags.length > 0 && `(${form.preferenceTags.length})`}</summary>
+                {PREFERENCE_GROUPS.map((group) => <div key={group.id} className="mt-3">
+                  <p className="text-xs font-medium text-primary-muted">{group.labelKey ? t(group.labelKey) : group.label}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">{group.tags.map((tag) => {
+                    const selected = form.preferenceTags.includes(tag.value);
+                    return <button key={tag.value} type="button" aria-pressed={selected}
+                      disabled={!selected && form.preferenceTags.length >= 40}
+                      className={`rounded-full border px-3 py-1 text-xs ${selected ? "border-primary bg-primary text-accent-foreground" : "border-primary/15 text-primary"} disabled:opacity-50`}
+                      onClick={() => setForm((value) => ({ ...value, preferenceTags: selected ? value.preferenceTags.filter((item) => item !== tag.value) : [...value.preferenceTags, tag.value].slice(0, 40) }))}>
+                      {tag.labelKey ? t(tag.labelKey) : tag.label}
+                    </button>;
+                  })}</div>
+                </div>)}
+              </details>
               <details className="group sm:col-span-2 lg:col-span-3">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl border border-primary/10 px-3 text-xs font-semibold text-primary marker:hidden hover:bg-primary/[0.025]">
                   <span>{t("theNuance")}</span><ChevronRight size={15} className="transition-transform group-open:rotate-90" aria-hidden="true" />
@@ -401,7 +452,7 @@ export default function AdvancedSearchPage() {
                 <li key={saved.id} className="flex items-center gap-1 rounded-xl border border-primary/8 p-1">
                   <button type="button" onClick={() => void applySavedSearch(saved)} className="min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-primary transition hover:bg-primary/5">
                     <span className="block truncate">{saved.name}</span>
-                    <span className="mt-0.5 block truncate text-[10px] font-normal text-primary-muted">{saved.filters.location || saved.filters.interests?.join(", ") || t("theEssentials")}</span>
+                    <span className="mt-0.5 block text-[10px] font-normal text-primary-muted">{saved.filters.location || saved.filters.countries?.join(", ") || saved.filters.androidDiscovery?.countries?.join(", ") || saved.filters.interests?.join(", ") || t("theEssentials")}</span>
                   </button>
                   <button type="button" onClick={() => void removeSavedSearch(saved)} disabled={busySavedId !== ""} aria-label={`${tc("delete")} ${saved.name}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-primary/45 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50">
                     {busySavedId === saved.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}

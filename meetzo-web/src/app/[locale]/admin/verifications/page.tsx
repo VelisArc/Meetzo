@@ -5,6 +5,7 @@ import { Check, Clock, Eye, ShieldCheck, X } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { UserDrawer } from "@/components/admin/UserDrawer";
+import { VerificationPhoto } from "@/components/VerificationPhoto";
 import { getAdminUsers, updateAdminUser } from "@/lib/adminApi";
 import type { UserProfile } from "@/types/profile";
 import {
@@ -85,7 +86,8 @@ export default function VerificationsPage() {
           pending.map((profile) => (
             <div key={profile.uid} className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 transition-colors last:border-0 hover:bg-slate-50 sm:flex-row sm:items-center">
               <div className="flex shrink-0 items-center gap-2.5">
-                <Avatar size="lg" src={profile.verifiedPhotoUrl || profile.photos?.[0]} name={profile.fullName} ring />
+                {profile.verifiedPhotoUrl ? <VerificationPhoto src={profile.verifiedPhotoUrl} className="h-12 w-12 rounded-full object-cover" /> :
+                  <Avatar size="lg" src={profile.photos?.[0]} name={profile.fullName} ring />}
                 <div className="sm:hidden">
                   <p className="text-[13px] font-semibold text-primary">{profile.fullName || "Unnamed"}</p>
                   <p className="text-[12px] text-primary-muted">{profile.email || profile.uid}</p>

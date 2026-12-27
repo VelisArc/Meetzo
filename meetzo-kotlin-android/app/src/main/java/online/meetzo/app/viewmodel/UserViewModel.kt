@@ -32,6 +32,10 @@ class UserViewModel @Inject constructor(
     val isLoading: LiveData<Boolean> = repository.isLoading
     val errorMessage: LiveData<String?> = repository.errorMessage
 
+    suspend fun getSavedDiscoverySearches() = repository.getSavedDiscoverySearches()
+    suspend fun saveDiscoverySearch(name: String, filters: DiscoverFilterState) = repository.saveDiscoverySearch(name, filters)
+    suspend fun deleteDiscoverySearch(id: String) = repository.deleteDiscoverySearch(id)
+
     private val _filterState = MutableLiveData(DiscoverFilterState())
     val filterState: LiveData<DiscoverFilterState> = _filterState
 
@@ -45,6 +49,9 @@ class UserViewModel @Inject constructor(
                 mapOf(
                     "v" to FILTERS_SCHEMA_VERSION,
                     "distance" to clean.distance.toString(),
+                    "ageMin" to clean.ageMin?.toString().orEmpty(),
+                    "ageMax" to clean.ageMax?.toString().orEmpty(),
+                    "gender" to clean.gender,
                     "anywhere" to clean.anywhere.toString(),
                     "locationTarget" to clean.locationTarget,
                     "country" to clean.country,
@@ -68,6 +75,9 @@ class UserViewModel @Inject constructor(
             val isV2 = map["v"] == FILTERS_SCHEMA_VERSION
             _filterState.value = DiscoverFilterState(
                 distance = map["distance"]?.toIntOrNull() ?: 50,
+                ageMin = map["ageMin"]?.toIntOrNull()?.takeIf { it in 18..60 },
+                ageMax = map["ageMax"]?.toIntOrNull()?.takeIf { it in 18..60 },
+                gender = map["gender"]?.takeIf { it in setOf("everyone", "woman", "man", "non_binary") }.orEmpty(),
                 anywhere = if (isV2) (map["anywhere"]?.toBooleanStrictOrNull() ?: true) else true,
                 locationTarget = if (isV2) (map["locationTarget"] ?: "country") else "country",
                 country = if (isV2) map["country"].orEmpty() else "",

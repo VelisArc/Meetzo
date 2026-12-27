@@ -4,6 +4,7 @@ import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import type { R2BucketAdapter } from "../server/env.js";
+import { isCanonicalStorageKey } from "../shared/storageKeys.js";
 
 const MIME_BY_EXT: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -37,12 +38,10 @@ interface R2ListOptions {
 }
 
 function safeKey(key: string): string {
-  if (!key || key.includes("\0") || key.includes("..") || path.isAbsolute(key)) {
+  if (!isCanonicalStorageKey(key) || path.isAbsolute(key)) {
     throw new Error("invalid R2 key");
   }
-  const normalized = key.replace(/\\/g, "/").replace(/^\/+/, "");
-  if (!normalized) throw new Error("invalid R2 key");
-  return normalized;
+  return key;
 }
 
 function singleByteRange(header: string, size: number, maxRangeBytes?: number): { start: number; end: number } | null {
@@ -102,6 +101,17 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
     return resolved;
   }
 
+  /** Reject filesystem aliases, including case variants on Windows and links.
+   * Metadata is keyed by the exact object key, so aliases must never be read. */
+  private async hasCanonicalPhysicalPath(key: string): Promise<boolean> {
+    const expected = path.join(await fsp.realpath(this.root), ...key.split("/"));
+    try { return (await fsp.realpath(this.filePath(key))) === expected; }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      throw error;
+    }
+  }
+
   private metaPath(key: string): string {
     const digest = crypto.createHash("sha256").update(key).digest("hex");
     return path.join(this.metaRoot, `${digest}.json`);
@@ -110,14 +120,24 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
   private async readMeta(key: string): Promise<StoredMeta> {
     try {
       return JSON.parse(await fsp.readFile(this.metaPath(key), "utf8")) as StoredMeta;
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       return {};
     }
   }
 
   private async writeMeta(key: string, meta: StoredMeta): Promise<void> {
     await fsp.mkdir(this.metaRoot, { recursive: true });
-    await fsp.writeFile(this.metaPath(key), JSON.stringify(meta), "utf8");
+    const dest = this.metaPath(key);
+    const tmp = `${dest}.${crypto.randomUUID()}.tmp`;
+    try {
+      await fsp.writeFile(tmp, JSON.stringify(meta), { encoding: "utf8", mode: 0o600 });
+      await fsp.rename(tmp, dest);
+    } finally {
+      await fsp.unlink(tmp).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+    }
   }
 
   private async etag(file: string, stat: fs.Stats): Promise<string> {
@@ -146,20 +166,36 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
     const normalized = safeKey(key);
     const file = this.filePath(normalized);
     await fsp.mkdir(path.dirname(file), { recursive: true });
+    const parentKey = normalized.split("/").slice(0, -1).join("/");
+    if (parentKey && !(await this.hasCanonicalPhysicalPath(parentKey))) throw new Error("Noncanonical R2 directory");
+    try {
+      await fsp.lstat(file);
+      if (!(await this.hasCanonicalPhysicalPath(normalized))) throw new Error("Noncanonical R2 object");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
     const buffer = await toBuffer(value);
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-    await fsp.writeFile(tmp, buffer);
-    await fsp.rename(tmp, file);
+    const tmp = `${file}.${crypto.randomUUID()}.tmp`;
 
     const opts = (options || {}) as {
       httpMetadata?: { contentType?: string };
       customMetadata?: Record<string, string>;
     };
-    await this.writeMeta(normalized, {
-      contentType: opts.httpMetadata?.contentType || mimeForKey(normalized),
-      customMetadata: opts.customMetadata,
-      uploadedAt: new Date().toISOString(),
-    });
+    try {
+      await fsp.writeFile(tmp, buffer, { mode: 0o600 });
+      // Publish access metadata before the object so a failed metadata write
+      // cannot expose a private upload through the public media route.
+      await this.writeMeta(normalized, {
+        contentType: opts.httpMetadata?.contentType || mimeForKey(normalized),
+        customMetadata: opts.customMetadata,
+        uploadedAt: new Date().toISOString(),
+      });
+      await fsp.rename(tmp, file);
+    } finally {
+      await fsp.unlink(tmp).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+    }
     const stat = await fsp.stat(file);
     return this.objectMeta(normalized, stat);
   }
@@ -169,9 +205,11 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
     const file = this.filePath(normalized);
     let stat: fs.Stats;
     try {
+      if (!(await this.hasCanonicalPhysicalPath(normalized))) return null;
       stat = await fsp.stat(file);
       if (!stat.isFile()) return null;
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       return null;
     }
     const meta = await this.objectMeta(normalized, stat);
@@ -196,21 +234,29 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
   async head(key: string): Promise<any | null> {
     const normalized = safeKey(key);
     try {
+      if (!(await this.hasCanonicalPhysicalPath(normalized))) return null;
       const stat = await fsp.stat(this.filePath(normalized));
       if (!stat.isFile()) return null;
       return this.objectMeta(normalized, stat);
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       return null;
     }
   }
 
   async delete(keys: string | string[]): Promise<void> {
     const list = Array.isArray(keys) ? keys : [keys];
+    const unlinkIfPresent = async (file: string) => {
+      try { await fsp.unlink(file); }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+    };
     await Promise.all(
       list.map(async (key) => {
         const normalized = safeKey(key);
-        await fsp.unlink(this.filePath(normalized)).catch(() => undefined);
-        await fsp.unlink(this.metaPath(normalized)).catch(() => undefined);
+        if (await this.hasCanonicalPhysicalPath(normalized)) await unlinkIfPresent(this.filePath(normalized));
+        await unlinkIfPresent(this.metaPath(normalized));
       }),
     );
   }
@@ -228,8 +274,11 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
         if (rel === "" && entry.name === ".meta") continue;
         const childRel = rel ? `${rel}/${entry.name}` : entry.name;
         if (entry.isDirectory()) {
-          await walk(path.join(dir, entry.name), childRel);
+          if (!prefix || prefix.startsWith(childRel + "/") || childRel.startsWith(prefix)) {
+            await walk(path.join(dir, entry.name), childRel);
+          }
         } else if (entry.isFile()) {
+          if (/\.[a-f0-9-]{36}\.tmp$/.test(entry.name)) continue;
           if (!prefix || childRel.startsWith(prefix)) keys.push(childRel);
         }
       }
@@ -245,7 +294,8 @@ export class R2BucketAdapterImpl implements R2BucketAdapter {
         try {
           const stat = await fsp.stat(this.filePath(key));
           return this.objectMeta(key, stat);
-        } catch {
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
           return null;
         }
       }),

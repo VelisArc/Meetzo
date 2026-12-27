@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
                 val chatViewModel: ChatViewModel = hiltViewModel()
                 val userViewModel: UserViewModel = hiltViewModel()
                 val notificationsViewModel: NotificationsViewModel = hiltViewModel()
+                val settingsViewModel: online.meetzo.app.viewmodel.SettingsViewModel = hiltViewModel()
                 val authState by authViewModel.authState.observeAsState()
                 val userData by authViewModel.userData.observeAsState()
                 val incomingCall by chatViewModel.incomingCall.observeAsState()
@@ -150,6 +151,22 @@ class MainActivity : ComponentActivity() {
                 var profileCheckError by remember { mutableStateOf<String?>(null) }
                 var profileCheckLoading by remember { mutableStateOf(false) }
                 val profileUid = userData?.uid
+                LaunchedEffect(authState, profileUid) {
+                    if (authState is AuthState.Authenticated && !profileUid.isNullOrBlank()) {
+                        ThemeState.selectAccessibilityAccount(applicationContext, profileUid)
+                        settingsViewModel.getAccessibilityPreferences().onSuccess { prefs ->
+                            if (authViewModel.userData.value?.uid == profileUid) {
+                                ThemeState.updateAccessibility(
+                                    highContrast = prefs.highContrast,
+                                    reducedMotion = prefs.reducedMotion,
+                                    textScale = prefs.fontScale
+                                )
+                            }
+                        }
+                    } else {
+                        ThemeState.selectAccessibilityAccount(applicationContext, null)
+                    }
+                }
                 val profile = checkedProfile?.takeIf { it.first == profileUid }?.second
                 val deepLink = pendingDeepLink.value
                 val notificationPermissionPrefs = remember {
@@ -222,14 +239,6 @@ class MainActivity : ComponentActivity() {
                         when (event) {
                             is ChatSocketManager.ChatSocketEvent.NotificationEvent -> {
                                 notificationsViewModel.loadUnreadCount()
-                                if (event.event == "notification_created") {
-                                    MeetzoFirebaseMessagingService.showLocalNotification(
-                                        context = this@MainActivity,
-                                        title = "Meetzo",
-                                        body = "You have a new notification",
-                                        url = "/notifications"
-                                    )
-                                }
                             }
                             is ChatSocketManager.ChatSocketEvent.NewMessage -> {
                                 val msg = event.message

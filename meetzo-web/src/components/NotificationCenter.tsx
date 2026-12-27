@@ -50,6 +50,17 @@ type Channel = "inApp" | "push" | "email";
 type Preferences = { inApp: Record<Category, boolean>; push: Record<Category, boolean>; email: Record<Category, boolean>; digestFrequency: "off" | "daily" | "weekly"; digestHour: number; digestTimezone: string; updatedAt: string | null };
 type ListResponse = { items?: Notification[]; nextCursor?: string | null; unreadCount?: number };
 
+async function notificationRevision(): Promise<string | null> {
+  try {
+    const response = await apiFetch("/api/sync?clientId=web-notification-view&entityTypes=notification&cursor=latest");
+    if (!response.ok) return null;
+    const data = await response.json() as { nextCursor?: string };
+    return typeof data.nextCursor === "string" ? data.nextCursor : null;
+  } catch {
+    return null;
+  }
+}
+
 const DEFAULT_ENABLED = Object.fromEntries(CATEGORIES.map((category) => [category, true])) as Record<Category, boolean>;
 const DEFAULT_DISABLED = Object.fromEntries(CATEGORIES.map((category) => [category, false])) as Record<Category, boolean>;
 const DEFAULT_PREFERENCES: Preferences = {
@@ -140,7 +151,7 @@ export default function NotificationCenter() {
       const response = await apiFetch("/api/notifications?" + params.toString());
       const data = await response.json().catch(() => ({})) as ListResponse & { error?: string };
       if (!response.ok) throw new Error(data.error || "load_failed");
-      if (requestId !== listRequestId.current) return;
+      if (requestId !== listRequestId.current) return false;
       const nextItems = Array.isArray(data.items) ? data.items : [];
       if (reset) setSelectedIds(new Set());
       setItems((current) => {
@@ -154,10 +165,12 @@ export default function NotificationCenter() {
       });
       setCursor(data.nextCursor || null);
       setUnreadCount(Number(data.unreadCount || 0));
+      return true;
     } catch {
-      if (requestId !== listRequestId.current) return;
+      if (requestId !== listRequestId.current) return false;
       setLoadFailed(true);
       setError(t("loadFailed"));
+      return false;
     } finally {
       if (requestId === listRequestId.current) {
         setInitialLoading(false);
@@ -192,7 +205,35 @@ export default function NotificationCenter() {
       router.replace("/auth");
       return;
     }
-    void loadPage(true);
+    let active = true;
+    let checking = false;
+    let revision: string | null = null;
+    const refreshIfChanged = async (initial = false) => {
+      if (checking || !active || (!initial && document.visibilityState !== "visible")) return;
+      checking = true;
+      try {
+        // Read the revision before loading the list so changes during the
+        // request remain visible on the next check.
+        const next = await notificationRevision();
+        if (!active) return;
+        if (initial || next === null || next !== revision) {
+          if (await loadPage(true) && active) revision = next;
+        }
+      } finally {
+        checking = false;
+      }
+    };
+    void refreshIfChanged(true);
+    const onFocus = () => { void refreshIfChanged(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    const timer = window.setInterval(onFocus, 60_000);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      window.clearInterval(timer);
+    };
   }, [authLoading, user, router, loadPage]);
 
   useEffect(() => {

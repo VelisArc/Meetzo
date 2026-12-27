@@ -23,6 +23,10 @@ class NotificationsRepository @Inject constructor() : BaseRepository() {
     private val _claimableRewards = MutableLiveData(0)
     val claimableRewards: LiveData<Int> = _claimableRewards
 
+    suspend fun notificationRevision(): String? =
+        safeApiCall("Failed to check notification changes") { api.getNotificationRevision() }
+            .dataOrNull?.nextCursor
+
     suspend fun loadNotifications(
         category: String? = null,
         unreadOnly: Boolean? = null,

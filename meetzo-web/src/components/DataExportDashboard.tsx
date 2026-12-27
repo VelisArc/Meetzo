@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { downloadDsarExport } from "@/lib/dsarExport";
 import { AlertCircle, CheckCircle2, Clock, Download, FileDown, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/database";
 import { getExportStatusColor, useDataExportManifest, useRequestDataExport } from "@/hooks/useDataExport";
@@ -100,6 +101,8 @@ export function DataExportDashboard() {
     id: string;
     request_type: string;
     status: string;
+    download_ready?: number;
+    response_format?: string;
     jurisdiction?: string | null;
     sla_deadline: string;
     created_at: string;
@@ -166,6 +169,14 @@ export function DataExportDashboard() {
     }
   };
 
+  const handleDsarDownload = async (id: string, format: string) => {
+    setDsarBusy(true);
+    setActionError(null);
+    try { await downloadDsarExport(id, format); }
+    catch (error) { setActionError(error instanceof Error ? error.message : t("downloadFailed")); }
+    finally { setDsarBusy(false); }
+  };
+
   const { data, isLoading, error } = useDataExportManifest();
   const requestExport = useRequestDataExport();
 
@@ -183,7 +194,7 @@ export function DataExportDashboard() {
     setActionError(null);
     setDownloadingId(exportId);
     try {
-      const response = await apiFetch(`/api/me/data-export/${encodeURIComponent(exportId)}/download`);
+      const response = await apiFetch(`/api/me/data-export/${encodeURIComponent(exportId)}/download?complete=true`);
       if (!response.ok) {
         const result = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(result.error || t("downloadFailed"));
@@ -394,6 +405,10 @@ export function DataExportDashboard() {
                   <span className="mx-1.5 text-slate-400">·</span>
                   <span className="text-slate-500">SLA {new Date(req.sla_deadline).toLocaleDateString()}</span>
                 </div>
+                {req.download_ready === 1 && (
+                  <button type="button" disabled={dsarBusy} onClick={() => void handleDsarDownload(req.id, req.response_format || "json")}
+                    className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700">{t("download")}</button>
+                )}
                 {!["completed", "rejected", "withdrawn"].includes(req.status) && (
                   <button
                     type="button"

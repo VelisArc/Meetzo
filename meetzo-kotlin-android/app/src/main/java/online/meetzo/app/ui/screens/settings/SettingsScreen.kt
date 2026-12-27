@@ -631,9 +631,9 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (deleteStep == 1) {
-                        Text("Submitting this request hides your profile immediately and starts a 7-day grace period. Signing in within 7 days requires reactivating your account; otherwise all data is permanently deleted after 7 days. We'll send a verification code to your email.")
+                        Text("Submitting hides your profile immediately. You can reactivate within 30 days. From day 30 until day 180, contact support to reactivate. After 180 days your account data is permanently deleted. We'll email a verification code.")
                     } else {
-                        Text("Enter the 6-digit verification code sent to your email to schedule account deletion (7-day grace period).")
+                        Text("Enter the 6-digit verification code sent to your email to schedule account deletion (180-day timeline).")
                         OutlinedTextField(
                             value = deleteOtp,
                             onValueChange = { deleteOtp = it.filter(Char::isDigit).take(6) },

@@ -24,7 +24,7 @@ import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { getAdminRole } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
-import { dispatchPush } from "./pushDispatch.js";
+import { dispatchOrQueuePushNotification } from "./pushDispatch.js";
 import { sendTransactionalEmail } from "./mailer.js";
 import { emitWebhookEvent } from "./webhookDeliveries.js";
 
@@ -525,7 +525,7 @@ async function sendPushNotification(notification: Notification): Promise<{ succe
   for (const [key, value] of Object.entries(notification.data || {})) {
     extraData[key] = typeof value === "string" ? value : JSON.stringify(value);
   }
-  const result = await dispatchPush({
+  const result = await dispatchOrQueuePushNotification({
     toUid: notification.uid,
     kind: notification.templateKey,
     title: notification.title,
@@ -533,6 +533,7 @@ async function sendPushNotification(notification: Notification): Promise<{ succe
     url: notification.actionUrl,
     extraData,
   });
+  if (result.queued) return { success: true, providerId: "meetzo-push-queued" };
   const delivered = result.deliveredFcmCount + result.deliveredWebCount;
   if (delivered > 0) return { success: true, providerId: "meetzo-push" };
   return {

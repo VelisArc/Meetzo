@@ -1,4 +1,39 @@
 {
+  "privacyRequests": {
+    "title": "طلبات الخصوصية",
+    "access": "طلب الوصول",
+    "portability": "طلب نقل البيانات",
+    "refresh": "تحديث الطلبات",
+    "submitted": "تم إرسال طلب الخصوصية.",
+    "save": "حفظ",
+    "withdraw": "سحب",
+    "confirm": "هل تريد سحب طلب الخصوصية؟"
+  },
+  "savedDiscovery": {
+    "title": "عمليات البحث المحفوظة",
+    "name": "اسم البحث",
+    "save": "حفظ الفلاتر الحالية",
+    "empty": "لا توجد عمليات بحث محفوظة بعد",
+    "unsupported": "بعض الفلاتر غير متاحة على هذا الجهاز.",
+    "deleteTitle": "حذف البحث المحفوظ؟"
+  },
+  "accountActivity": {
+    "title": "سجل النشاط",
+    "all": "الكل",
+    "loadMore": "تحميل المزيد",
+    "retry": "إعادة المحاولة",
+    "empty": "لا يوجد نشاط مسجّل بعد.",
+    "loadFailed": "تعذّر تحميل سجل النشاط.",
+    "period": "30 يوما",
+    "login": "تسجيل الدخول",
+    "logout": "تسجيل الخروج",
+    "profile_update": "تحديث الملف",
+    "swipe": "تمرير الملف الشخصي",
+    "match": "تطابق جديد",
+    "message": "إرسال رسالة",
+    "purchase": "عملية شراء",
+    "account_deletion": "حذف الحساب"
+  },
   "coupleRanking": {
     "back": "Couple Space",
     "rules": "يجب أن يوافق الشريكان. يبدأ تطابق Couple Space بـ10 نقاط. اكسب نقطة عن كل يوم يرسل فيه كلاكما رسالة هناك؛ واخسر 10 لكل تطابق جديد أو اتصال صداقة مقبول خارج الزوج، ونقطة لكل يوم يتحدث فيه أحدكما في مكان آخر. تُحتسب أنشطة Meetzo فقط. لا تظهر الروابط والبلدان إلا بموافقة الطرفين.",
@@ -1480,7 +1515,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "اطلب حذف الحساب من الإعدادات. يختفي ملفك فورًا. يمكنك إعادة تفعيله خلال 30 يومًا. بعد ذلك، تواصل مع الدعم قبل اليوم 180. عند اليوم 180 تُحذف بيانات الحساب نهائيًا، مع الاحتفاظ بالسجلات القانونية والفواتير الضرورية فقط."
       },
       {
         "id": "whatGetsDeleted",
@@ -1495,7 +1530,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "يُنفَّذ الحذف في اللحظة التي تؤكد فيها عليه: تُزال في الطلب نفسه بيانات ملفك الشخصي وملفات الوسائط والصفوف التي تصفك، ولا يمكن التراجع عن هذا الإجراء. تُحفظ النسخ الاحتياطية الليلية لقاعدة البيانات ومجلد الصور على الخادم نفسه لمدة 14 يوماً، لذلك يختفي الحساب المحذوف من آخر نسخة احتياطية خلال تلك المهلة. أما سجل تسجيل الدخول الذي يحتفظ به مزوّد الهوية فهو منفصل عن قاعدة بياناتنا، ويتم مسحه عند تنظيف الحسابات المهجورة على الخادم."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",

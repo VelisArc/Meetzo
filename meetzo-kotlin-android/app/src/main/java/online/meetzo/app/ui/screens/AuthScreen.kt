@@ -327,6 +327,11 @@ fun AuthScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                 )
                             }
+                            if (bannerError?.contains("contact customer support", ignoreCase = true) == true) {
+                                TextButton(onClick = {
+                                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://meetzo.online/en/support"))) }
+                                }) { Text("Contact customer support") }
+                            }
                         } else if (!statusMessage.isNullOrBlank()) {
                             Surface(
                                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -689,18 +694,22 @@ fun AuthScreen(
     pendingDeletionChallenge?.let { pending ->
         AlertDialog(
             onDismissRequest = { viewModel.clearPendingDeletionChallenge() },
-            title = { Text("Account Scheduled for Deletion") },
+            title = { Text(if (pending.supportToken != null) "Request account reactivation" else "Account Scheduled for Deletion") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     pending.email?.takeIf { it.isNotBlank() }?.let { mail ->
                         Text(mail, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
+                    if (pending.supportToken != null) {
+                        Text("The self-service window has ended. Send a request to support before the scheduled deletion date.", fontSize = 13.sp)
+                        pending.deletionScheduledAt?.let { Text(it.take(10), fontSize = 12.sp) }
+                    } else {
                     Text(
-                        "You requested account deletion. Your profile is hidden and locked during the 7-day grace window.",
+                        "Your profile is hidden. You can reactivate within 30 days. After that, contact support before day 180.",
                         fontSize = 13.sp
                     )
                     Text(
-                        "${pending.daysRemaining} day(s) remaining before permanent erasure" +
+                        "${pending.daysRemaining} day(s) remaining for self-reactivation" +
                             (pending.deletionScheduledAt?.take(10)?.let { " ($it)." } ?: "."),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -711,6 +720,7 @@ fun AuthScreen(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    }
                     if (!errorMessage.isNullOrBlank()) {
                         Text(
                             text = errorMessage.orEmpty(),
@@ -722,9 +732,9 @@ fun AuthScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { viewModel.reactivateAccount() },
+                    onClick = { if (pending.supportToken != null) viewModel.requestReactivationSupport() else viewModel.reactivateAccount() },
                     enabled = !isLoading
-                ) { Text("Activate Account & Cancel Deletion") }
+                ) { Text(if (pending.supportToken != null) "Send support request" else "Activate Account & Cancel Deletion") }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.clearPendingDeletionChallenge() }) { Text("Cancel") }

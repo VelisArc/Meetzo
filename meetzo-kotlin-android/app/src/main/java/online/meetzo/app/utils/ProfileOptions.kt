@@ -143,6 +143,40 @@ object ProfileOptions {
         "pisces" to "Pisces"
     )
 
+    /** Values use the same column prefixes accepted by discovery and advanced search. */
+    val discoveryPreferenceGroups: List<Triple<String, String, List<Pair<String, String>>>>
+        get() = listOf(
+            Triple("kids", "Family plans", kids),
+            Triple("drinking", "Drinking", drinking),
+            Triple("smoking", "Smoking", smoking),
+            Triple("exercise", "Exercise", exercise),
+            Triple("diet", "Diet", diet),
+            Triple("chronotype", "Daily rhythm", chronotypes),
+            Triple("religion", "Religion", religions),
+            Triple("politics", "Politics", politics),
+            Triple("ethnicity", "Ethnicity", ethnicities),
+            Triple("languages", "Languages", languages),
+            Triple("zodiac", "Zodiac", zodiacs)
+        )
+
+    fun optionLabelKey(value: String): String = when (value) {
+        "yes_occasionally" -> "occasionally"
+        "yes_regularly" -> "yes_regularly"
+        "everyday" -> "everyDay"
+        "unsure" -> "notSure"
+        "have_kids" -> "haveKids"
+        "want_kids" -> "wantKids"
+        "dont_want_kids" -> "dontWantKids"
+        "not_sure" -> "notSureYet"
+        "not_political" -> "notPolitical"
+        "hispanic_latino" -> "hispanicLatino"
+        "middle_eastern" -> "middleEastern"
+        "native_american" -> "nativeAmerican"
+        "pacific_islander" -> "pacificIslander"
+        "prefer_not_to_say" -> "preferNotToSay"
+        else -> value
+    }
+
     val popularInterests = listOf(
         "Travel", "Music", "Coffee", "Fitness", "Cooking", "Photography",
         "Movies", "Reading", "Art", "Gaming", "Hiking", "Yoga",
@@ -218,8 +252,12 @@ object ProfileOptions {
     }
 }
 
+@kotlinx.serialization.Serializable
 data class DiscoverFilterState(
     val distance: Int = 50,
+    val ageMin: Int? = null,
+    val ageMax: Int? = null,
+    val gender: String = "",
     val anywhere: Boolean = true,
     val locationTarget: String = "country", // "country" | "location"
     val country: String = "",
@@ -240,7 +278,7 @@ data class DiscoverFilterState(
 
     fun normalized(): DiscoverFilterState {
         val targetCountries = effectiveCountries()
-        return when {
+        val normalizedLocation = when {
             anywhere && targetCountries.isNotEmpty() -> copy(
                 anywhere = false,
                 locationTarget = "country",
@@ -273,10 +311,19 @@ data class DiscoverFilterState(
                 country = if (targetCountries.size == 1) targetCountries.first() else ""
             )
         }
+        val lower = ageMin?.coerceIn(18, 60)
+        val upper = ageMax?.coerceIn(18, 60)
+        return normalizedLocation.copy(
+            ageMin = if (lower != null && upper != null) minOf(lower, upper) else lower,
+            ageMax = if (lower != null && upper != null) maxOf(lower, upper) else upper,
+            gender = gender.takeIf { it in setOf("everyone", "woman", "man", "non_binary") }.orEmpty()
+        )
     }
 
     fun countActive(): Int {
         var count = 0
+        if (ageMin != null || ageMax != null) count++
+        if (gender.isNotBlank()) count++
         val targetCountries = effectiveCountries()
         val radiusActive = !anywhere && locationTarget == "location"
         val countryActive = (!anywhere && locationTarget == "country" && targetCountries.isNotEmpty()) ||

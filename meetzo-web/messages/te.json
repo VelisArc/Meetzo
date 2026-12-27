@@ -902,15 +902,16 @@
     "twoFactorDesc": "ఈ ఖాతా ప్రమాణీకరణ యాప్‌తో రక్షించబడింది.",
     "twoFactorCodeLabel": "ప్రమాణీకరణ లేదా బ్యాకప్ కోడ్",
     "twoFactorPlaceholder": "123456 లేదా XXXXX-XXXXX",
-    "accountPermanentlyDeleted": "7 రోజుల గడువు ముగిసినందున ఈ ఖాతా డేటా శాశ్వతంగా తొలగించబడింది.",
+    "accountPermanentlyDeleted": "The account deletion deadline has passed.",
     "pendingDeletionTitle": "ఖాతా తొలగింపు షెడ్యూల్ చేయబడింది",
-    "pendingDeletionDesc": "మీరు ఖాతా తొలగింపును అభ్యర్థించారు. 7 రోజుల పాటు ప్రొఫైల్ యాక్సెస్ నిలిపివేయబడింది. తొలగింపును రద్దు చేయడానికి ఇప్పుడు యాక్టివేట్ చేయండి.",
-    "pendingDeletionDays": "శాశ్వత తొలగింపుకు {days} రోజు(లు) మిగిలి ఉన్నాయి ({date}).",
+    "pendingDeletionDesc": "సెట్టింగ్స్‌లో తొలగింపు అభ్యర్థించండి. ప్రొఫైల్ వెంటనే దాచబడుతుంది. 30 రోజుల్లో మీరే మళ్లీ యాక్టివేట్ చేయవచ్చు. ఆ తర్వాత 180వ రోజుకు ముందు సపోర్ట్‌ను సంప్రదించండి. 180వ రోజున అవసరమైన చట్టపరమైన, బిల్లింగ్ రికార్డులు తప్ప డేటా శాశ్వతంగా తొలగించబడుతుంది.",
+    "pendingDeletionDays": "{days} day(s) left to reactivate yourself. Permanent deletion: {date}.",
     "activateAccountBtn": "ఖాతా యాక్టివేట్ చేసి తొలగింపు రద్దు చేయండి",
     "reactivationFailed": "ఖాతాను మళ్లీ యాక్టివేట్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
     "cancelBackToLogin": "రద్దు చేసి సైన్ ఇన్‌కు తిరిగి వెళ్లండి"
   },
   "filters": {
+    "androidSearchUnsupported": "ఈ శోధనలో Androidకు మాత్రమే ఉన్న ఫిల్టర్‌లు ఉన్నాయి.",
     "preferences": "ప్రాధాన్యతలు",
     "curate": "క్యూరేట్",
     "findYourMatch": "మీ మ్యాచ్‌ను కనుగొనండి",
@@ -1608,7 +1609,7 @@
       {
         "id": "howToDelete",
         "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "content": "సెట్టింగ్స్‌లో తొలగింపు అభ్యర్థించండి. ప్రొఫైల్ వెంటనే దాచబడుతుంది. 30 రోజుల్లో మీరే మళ్లీ యాక్టివేట్ చేయవచ్చు. ఆ తర్వాత 180వ రోజుకు ముందు సపోర్ట్‌ను సంప్రదించండి. 180వ రోజున అవసరమైన చట్టపరమైన, బిల్లింగ్ రికార్డులు తప్ప డేటా శాశ్వతంగా తొలగించబడుతుంది."
       },
       {
         "id": "whatGetsDeleted",
@@ -1623,7 +1624,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "మీరు ఖరారు చేసిన వెంటనే తొలగింపు నడుస్తుంది: ప్రొఫైల్, మీడియా ఫైల్‌లు, మిమ్మల్ని వివరించే వరుసలు ఆ ఒక్క అభ్యర్థనలోనే తొలగించబడతాయి, దీనిని రద్దు చేయలేరు. డేటాబేస్ మరియు ఫోటోల డైరెక్టరీ బ్యాకప్‌లు ప్రతి రాత్రి నడిచి అదే సర్వర్‌పై 14 రోజుల పాటు నిల్వ ఉంచబడతాయి, కాబట్టి తొలగించిన ఖాతా ఆ కాలపరిమితి లోపల చివరి బ్యాకప్ నుండి కూడా పోతుంది. గుర్తింపు ప్రొవైడర్ వద్ద ఉన్న సైన్-ఇన్ రికార్డు మా డేటాబేస్ నుండి వేరుగా ఉంటుంది; సర్వర్‌పై యజమాని లేని ఖాతాలను శుభ్రం చేసినప్పుడు అది కూడా తొలగించబడుతుంది."
+        "content": "Account data is deleted after 180 days. Backup copies expire according to the backup retention schedule."
       },
       {
         "id": "contact",
@@ -3445,6 +3446,7 @@
     "reactionsTitle": "స్పందనలు & ప్రత్యుత్తరాలు"
   },
   "webhookConsole": {
+    "rotationOverlap": "ప్రస్తుత సంతకాన్ని ఒక గంట పాటు కొనసాగించండి. ఆ సమయంలో కొత్త సంతకం X-Meetzo-Next-Signature-V1లో పంపబడుతుంది.",
     "eyebrow": "ఇంటిగ్రేషన్లు",
     "title": "వెబ్‌హుక్‌లు",
     "intro": "Meetzo ఈవెంట్ సబ్‌స్క్రిప్షన్‌లు, డెలివరీ చరిత్రను నిర్వహించండి.",
@@ -3669,6 +3671,9 @@
         "login": "సైన్-ఇన్",
         "logout": "సైన్-అవుట్",
         "profile_updated": "ప్రొఫైల్ నవీకరించబడింది",
+        "swipe": "ప్రొఫైల్ స్వైప్",
+        "purchase": "కొనుగోలు",
+        "account_deletion": "ఖాతా తొలగింపు",
         "password_changed": "పాస్‌వర్డ్ మార్చబడింది",
         "email_verified": "ఇమెయిల్ ధృవీకరించబడింది",
         "photo_added": "ఫోటో జోడించబడింది",

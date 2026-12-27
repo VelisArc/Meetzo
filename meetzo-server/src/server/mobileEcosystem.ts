@@ -13,6 +13,7 @@ import { nowIso } from "../shared/common.js";
 import { handleAccountExport } from "./accountExport.js";
 import { requireAdminAccess } from "./adminAccess.js";
 import { loadNotificationPreferences } from "./notifications.js";
+import { EXPORT_LIFETIME_MS, isExportExpired } from "./dataExportLifecycle.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -259,14 +260,36 @@ export function registerMobileEcosystemRoutes(app: Hono<{ Variables: AppVariable
     const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.trunc(rawLimit))) : 50;
     const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.min(1_000_000, Math.trunc(rawOffset))) : 0;
     const action = (c.req.query("action") || "").trim().slice(0, 64);
+    const cursor = c.req.query("cursor");
+    let boundary: { createdAt: string; id: string } | null = null;
+    if (cursor) {
+      try {
+        if (cursor.length > 512) throw new Error("Invalid cursor");
+        const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { createdAt?: unknown; id?: unknown };
+        if (typeof parsed.createdAt !== "string" || parsed.createdAt.length > 40 || !parsed.createdAt ||
+          typeof parsed.id !== "string" || parsed.id.length > 128 || !parsed.id) throw new Error("Invalid cursor");
+        boundary = { createdAt: parsed.createdAt, id: parsed.id };
+      } catch {
+        return err("Invalid activity cursor", 400, c.req.header("origin"));
+      }
+    }
     const db = getDB();
-    const rows = await db.prepare(`SELECT id,type AS action,NULL AS entity_type,NULL AS entity_id,
+    const rows = await db.prepare(`SELECT id,type AS action,details AS detail,platform,NULL AS entity_type,NULL AS entity_id,
         ip_address,user_agent,created_at FROM account_activity
-      WHERE uid=? AND (?='' OR type=?) ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`)
-      .bind(auth.uid, action, action, limit + 1, offset).all<Record<string, unknown>>();
+      WHERE uid=? AND (?='' OR type=?)
+        AND (? IS NULL OR created_at < ? OR (created_at = ? AND id < ?))
+      ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`)
+      .bind(auth.uid, action, action, boundary?.createdAt ?? null, boundary?.createdAt ?? null,
+        boundary?.createdAt ?? null, boundary?.id ?? null, limit + 1, boundary ? 0 : offset).all<Record<string, unknown>>();
     const found = rows.results || [];
     const activities = found.slice(0, limit).map((row) => ({ ...row, metadata: {} }));
-    return json({ activities, hasMore: found.length > limit, limit, offset });
+    const last = found[Math.min(limit, found.length) - 1];
+    const hasMore = found.length > limit;
+    const nextCursor = hasMore && last
+      ? Buffer.from(JSON.stringify({ createdAt: last.created_at, id: last.id })).toString("base64url") : null;
+    const response = json({ activities, hasMore, nextCursor, limit, offset }, 200, c.req.header("origin"));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   });
 
   app.get("/api/me/rate-limits", async (c) => {
@@ -406,22 +429,26 @@ export function registerMobileEcosystemRoutes(app: Hono<{ Variables: AppVariable
     if (!auth) return err("Unauthorized", 401);
     const rows = await getDB().prepare(`SELECT id,status,format,size_bytes,file_key,completed_at,expires_at,created_at,updated_at
       FROM data_export_requests WHERE uid=? ORDER BY created_at DESC LIMIT 25`).bind(auth.uid).all<Record<string, unknown>>();
-    const exports = rows.results || [];
+    const exports = (rows.results || []).map((item) => item.status === "completed" &&
+      isExportExpired(item.expires_at, item.created_at)
+      ? { ...item, status: "expired", file_key: null } : item);
     const activeCount = exports.filter((item) => item.status === "pending" || item.status === "processing").length;
-    return json({ exports, activeCount, canRequest: activeCount === 0 });
+    const response = json({ exports, activeCount, canRequest: activeCount === 0 });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   });
 
   app.post("/api/me/data-export", async (c) => {
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
-    if (!(await checkRateLimit(getDB(), `data-export:${auth.uid}`, 5, 24 * 60 * 60_000, true)).allowed) return err("Please wait before requesting another export.", 429);
     const body = await c.req.json().catch(() => ({})) as { format?: unknown };
     const format = body.format === "csv" ? "csv" : body.format === undefined || body.format === "json" ? "json" : "";
     if (!format) return err("Choose JSON or CSV format.", 400);
+    if (!(await checkRateLimit(getDB(), `data-export:${auth.uid}`, 5, 24 * 60 * 60_000, true)).allowed) return err("Please wait before requesting another export.", 429);
 
     const id = crypto.randomUUID();
     const stamp = nowIso();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
+    const expiresAt = new Date(Date.now() + EXPORT_LIFETIME_MS).toISOString();
     const fileKey = `/api/me/data-export/${id}/download`;
     await getDB().prepare(`INSERT INTO data_export_requests(id,uid,status,format,size_bytes,file_key,completed_at,expires_at,created_at,updated_at)
       VALUES(?,?,'completed',?,NULL,?,?,?,?,?)`)
@@ -433,12 +460,21 @@ export function registerMobileEcosystemRoutes(app: Hono<{ Variables: AppVariable
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     const exportId = c.req.param("exportId");
-    const request = await getDB().prepare(`SELECT format,status,expires_at FROM data_export_requests
-      WHERE id=? AND uid=?`).bind(exportId, auth.uid).first<{ format: string; status: string; expires_at: string }>();
-    if (!request || request.status !== "completed" || Date.parse(request.expires_at) <= Date.now()) return err("Export not found or expired.", 404);
+    const request = await getDB().prepare(`SELECT format,status,expires_at,created_at FROM data_export_requests
+      WHERE id=? AND uid=?`).bind(exportId, auth.uid).first<{ format: string; status: string; expires_at: string | null; created_at: string }>();
+    if (!request || request.status !== "completed" || isExportExpired(request.expires_at, request.created_at)) return err("Export not found or expired.", 404);
 
-    const exportResponse = await handleAccountExport(c);
+    const complete = c.req.query("complete") === "true";
+    const exportResponse = await handleAccountExport(c, complete ? {
+      complete: true,
+      format: request.format === "csv" ? "csv" : "json",
+    } : undefined);
     if (!exportResponse.ok) return exportResponse;
+    if (complete) {
+      const headers = new Headers(exportResponse.headers);
+      headers.set("Content-Disposition", `attachment; filename="meetzo-data-${exportId}.${request.format === "csv" ? "csv" : "json"}"`);
+      return new Response(exportResponse.body, { status: 200, headers });
+    }
     const body = await exportResponse.text();
     let output = body;
     let contentType = "application/json; charset=utf-8";

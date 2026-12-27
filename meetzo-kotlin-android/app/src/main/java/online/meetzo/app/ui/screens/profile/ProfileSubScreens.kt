@@ -36,6 +36,8 @@ fun ProfileCoachScreen(
     val coachViewModel: ProfileCoachViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
 
+    var coachInsights by remember { mutableStateOf<List<MemberCoachInsightDto>>(emptyList()) }
+    var insightError by remember { mutableStateOf<String?>(null) }
     var enhancement by remember { mutableStateOf<ProfileEnhancementResponse?>(null) }
     var insights by remember { mutableStateOf<List<AiRecommendationDto>>(emptyList()) }
     var smartMatches by remember { mutableStateOf<List<ProfileUserData>>(emptyList()) }
@@ -46,6 +48,9 @@ fun ProfileCoachScreen(
         scope.launch {
             loading = true
             loadError = null
+            coachViewModel.getMemberCoachInsights()
+                .onSuccess { coachInsights = it; insightError = null }
+                .onFailure { insightError = it.message ?: "Could not load coach suggestions" }
             val eRes = coachViewModel.getProfileEnhancement().onSuccess { enhancement = it }
             val iRes = coachViewModel.getInsights().onSuccess { insights = it }
             val mRes = coachViewModel.getSmartMatches().onSuccess { smartMatches = it }
@@ -119,6 +124,38 @@ fun ProfileCoachScreen(
                                     Text(sug.suggestion, fontSize = 13.sp)
                                 }
                             }
+                        }
+                    }
+                }
+
+                if (coachInsights.isNotEmpty()) {
+                    item { Text("Profile suggestions", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+                    items(coachInsights, key = { it.id }) { insight ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(insight.title, fontWeight = FontWeight.SemiBold)
+                                Text(insight.content, fontSize = 13.sp)
+                                if (insight.isRead == 0) {
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            coachViewModel.markMemberCoachInsightRead(insight.id)
+                                                .onSuccess {
+                                                    coachInsights = coachInsights.map { if (it.id == insight.id) it.copy(isRead = 1) else it }
+                                                    insightError = null
+                                                }
+                                                .onFailure { insightError = it.message ?: "Could not mark suggestion read" }
+                                        }
+                                    }) { Text("Mark as read") }
+                                }
+                            }
+                        }
+                    }
+                }
+                insightError?.let { message ->
+                    item {
+                        Column {
+                            Text(message, color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = ::reloadCoach) { Text("Try again") }
                         }
                     }
                 }

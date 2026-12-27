@@ -58,6 +58,9 @@ interface AuthApiService {
     @Headers("Content-Type: application/json")
     suspend fun reactivateAccount(@Body request: ReactivateAccountRequest): Response<AuthResponse>
 
+    @POST("api/account/reactivation-support")
+    suspend fun requestReactivationSupport(@Body request: ReactivationSupportRequest): Response<OkResponse>
+
     @POST("api/auth/signout")
     @Headers("Content-Type: application/json")
     suspend fun signOut(): Response<OkResponse>
@@ -189,11 +192,15 @@ data class ReactivateAccountRequest(
 @Serializable
 data class PendingDeletionChallenge(
     val reactivationToken: String,
+    val supportToken: String? = null,
     val deletionRequestedAt: String? = null,
     val deletionScheduledAt: String? = null,
     val daysRemaining: Int = 7,
     val email: String? = null
 )
+
+@Serializable
+data class ReactivationSupportRequest(val supportToken: String)
 
 @Serializable
 data class AuthResponse(
