@@ -1,0 +1,14 @@
+[Unit]
+Description=Publish Meetzo primary data to the restricted secondary receiver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+EnvironmentFile=/etc/meetzo-replica.env
+ExecStart=/usr/bin/python3 /opt/meetzo/replica/replicate.py
+TimeoutStartSec=10min
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
