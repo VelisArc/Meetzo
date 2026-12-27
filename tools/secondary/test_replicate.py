@@ -7,13 +7,36 @@ import subprocess
 import sys
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 from contextlib import closing
 from pathlib import Path
 
 from replicate import snapshot_database
+from verify import verify
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_verifier_rejects_stale_and_corrupt_snapshots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db = root / "meetzo.db"
+            with closing(sqlite3.connect(db)) as conn:
+                conn.execute("CREATE TABLE test (id INTEGER)")
+            manifest = {"completed_at": datetime.now(timezone.utc).isoformat(),
+                        "database_sha256": hashlib.sha256(db.read_bytes()).hexdigest()}
+            path = root / "manifest.json"
+            path.write_text(json.dumps(manifest))
+            verify(root, 300)
+            manifest["completed_at"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "age"):
+                verify(root, 300)
+            manifest["completed_at"] = datetime.now(timezone.utc).isoformat()
+            manifest["database_sha256"] = "invalid"
+            path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                verify(root, 300)
+
     def test_online_backup_includes_committed_wal_without_changing_source(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "primary.db"

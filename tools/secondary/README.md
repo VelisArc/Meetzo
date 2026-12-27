@@ -26,6 +26,9 @@ The default paths assume the standard Meetzo installation. `PRIMARY_DB`,
 Python 3.11+, rsync, and OpenSSH are required. A failed transfer exits nonzero.
 Monitor the timer and the age of `incoming/manifest.json` on the secondary.
 The manifest covers the database checksum and records the last successful run.
+Run `python3 verify.py /srv/meetzo-replica/incoming --max-age 300` on the
+secondary to check freshness, the checksum and SQLite integrity. A transfer
+overlapping verification can require a retry.
 
 ## Recovery
 

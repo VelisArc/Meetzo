@@ -45,13 +45,14 @@ def main() -> None:
         # Only the dedicated receiver's photos directory can be pruned.
         subprocess.run(base + ["--delete-delay", "--max-delete=1000", "--", str(photos) + "/", remote + "photos/"], check=True)
         # rsync writes to a temporary file and renames it after transfer.
-        subprocess.run(base + ["--", str(snapshot), remote + "meetzo.db"], check=True)
+        # Timestamp and size alone can match two distinct snapshots.
+        subprocess.run(base + ["--checksum", "--", str(snapshot), remote + "meetzo.db"], check=True)
         with snapshot.open("rb") as data:
             digest = hashlib.file_digest(data, "sha256").hexdigest()
         manifest = staging / "manifest.json"
         manifest.write_text(json.dumps({"completed_at": datetime.now(timezone.utc).isoformat(),
                                          "database_sha256": digest}) + "\n", encoding="utf-8")
-        subprocess.run(base + ["--", str(manifest), remote + "manifest.json"], check=True)
+        subprocess.run(base + ["--checksum", "--", str(manifest), remote + "manifest.json"], check=True)
     print("Replica snapshot published successfully", flush=True)
 
 
