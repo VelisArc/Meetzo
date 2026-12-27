@@ -34,6 +34,13 @@ Install `verify.py` at `/opt/meetzo/ops/verify.py` and enable the included
 Run `python3 drill.py <server-directory> <snapshot>` to test a staged build
 against a disposable copy on loopback with background workers disabled.
 
+For a time-limited deployment, install the window-end service and timer on
+each host after replacing `@WINDOW_END@` with a UTC systemd calendar timestamp.
+Schedule the primary's replication timer disable shortly before the secondary's
+shutdown. The secondary must use EC2's default stop-on-OS-shutdown behavior.
+Stopping EC2 leaves EBS storage charges in place. Review billing and either
+extend the window or remove unused resources through an authorized process.
+
 ## Recovery
 
 Verify the manifest checksum and `PRAGMA integrity_check` on a copy of the

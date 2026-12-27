@@ -1,0 +1,6 @@
+[Unit]
+Description=Stop the Meetzo secondary at the end of its scheduled window
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl poweroff

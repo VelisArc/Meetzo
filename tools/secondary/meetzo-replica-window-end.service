@@ -1,0 +1,6 @@
+[Unit]
+Description=End the scheduled Meetzo replication window
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl disable --now meetzo-replica.timer
