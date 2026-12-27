@@ -122,7 +122,9 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv("MEETZO_LOW_MEMORY_RELEASE") == "1") {
-                proguardFiles 'proguard-low-memory.pro'
+                // R8 can exhaust memory on constrained release builders.
+                minifyEnabled false
+                shrinkResources false
             }
             if (System.getenv("MEETZO_KEYSTORE_FILE")) {
                 signingConfig signingConfigs.release
