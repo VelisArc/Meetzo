@@ -121,6 +121,9 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv("MEETZO_LOW_MEMORY_RELEASE") == "1") {
+                proguardFiles 'proguard-low-memory.pro'
+            }
             if (System.getenv("MEETZO_KEYSTORE_FILE")) {
                 signingConfig signingConfigs.release
             }
