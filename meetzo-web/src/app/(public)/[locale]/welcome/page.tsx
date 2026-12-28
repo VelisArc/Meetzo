@@ -192,7 +192,7 @@ export default function WelcomePage() {
               {t("heroLead")}
             </p>
 
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">{!loggedIn && (<a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="order-2 inline-flex items-center justify-center gap-2 border border-black/[0.14] px-7 py-3.5 text-[14px] font-medium text-primary transition-colors hover:border-black/40 hover:bg-surface-muted">Google Play <ArrowUpRight size={16} aria-hidden="true" /></a>)}
               <Link
                 href={loggedIn ? "/" : "/auth?mode=signup"}
                 className="group inline-flex items-center justify-center gap-2 bg-primary px-7 py-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-primary/90"
