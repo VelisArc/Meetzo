@@ -1,0 +1,73 @@
+name: Pull request validation
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number }}
+  # Let a cold Android build finish; the latest pending PR revision runs next.
+  cancel-in-progress: false
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meetzo-web/package-lock.json
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+        working-directory: meetzo-web
+      - run: npm run typecheck
+        working-directory: meetzo-web
+      - run: npm run build:static
+        working-directory: meetzo-web
+        env:
+          NEXT_PUBLIC_SITE_URL: https://meetzo.online
+          NEXT_PUBLIC_APP_URL: https://meetzo.online
+          NEXT_PUBLIC_API_URL: https://api.meetzo.online
+          NEXT_PUBLIC_SOCKET_URL: wss://api.meetzo.online/chat
+      - run: test "$(find meetzo-web/out -name '*.html' | wc -l)" -gt 200
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meetzo-server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: meetzo-server
+      - run: npm run typecheck && npm run build
+        working-directory: meetzo-server
+      # These exercises use disposable SQLite databases and stub external APIs.
+      - run: npm run test:auth-logout && npm run test:auth-otp-media && npm run test:account-security && npm run test:match-rank
+        working-directory: meetzo-server
+      - run: node --experimental-strip-types tools/test-quality-hardening.mjs
+      - run: node tools/auth-contract.cjs && node tools/chat-contract.cjs && node tools/deps-check.cjs
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # v4 no longer requests Google's retired "tools" package.
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - run: bash gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
+        working-directory: meetzo-kotlin-android

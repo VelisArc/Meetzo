@@ -211,16 +211,17 @@ export async function recomputeProfileStats(
   // tie was broken by row order, and the ranker then treated them as a real
   // hierarchy. A mid-rank percentile puts every tie in the same quintile,
   // which is the only defensible answer when the data says they are equal.
-  const evidenced = list.filter((s) => s.inboundLikes + s.inboundPasses >= MIN_INBOUND_FOR_BAND);
-  for (const s of evidenced) {
-    let less = 0;
-    let equal = 0;
-    for (const other of evidenced) {
-      if (other.desirability < s.desirability) less++;
-      else if (other.desirability === s.desirability) equal++;
-    }
-    const percentile = (less + equal / 2) / evidenced.length;
-    s.band = Math.min(4, Math.max(0, Math.floor(percentile * 5)));
+  const evidenced = list.filter((s) => s.inboundLikes + s.inboundPasses >= MIN_INBOUND_FOR_BAND)
+    .sort((a, b) => a.desirability - b.desirability);
+  // Equal scores occupy one contiguous group. Calculate the same mid-rank
+  // percentile once per group instead of comparing every profile to all others.
+  for (let first = 0; first < evidenced.length;) {
+    let after = first + 1;
+    while (after < evidenced.length && evidenced[after].desirability === evidenced[first].desirability) after++;
+    const percentile = (first + (after - first) / 2) / evidenced.length;
+    const band = Math.min(4, Math.max(0, Math.floor(percentile * 5)));
+    for (let i = first; i < after; i++) evidenced[i].band = band;
+    first = after;
   }
 
   const meanDesirability = evidenced.length
@@ -261,8 +262,10 @@ export async function recomputeProfileStats(
   return { profiles: list.length, swipes, tookMs: Date.now() - startedAt };
 }
 
-/** Reads the whole table once per request; the ranker needs every candidate's row. */
-export async function loadProfileStats(db: D1DatabaseAdapter): Promise<Map<string, ProfileStats>> {
+/** Read only the relevant candidate rows on live discovery requests. */
+export async function loadProfileStats(db: D1DatabaseAdapter, uids?: readonly string[]): Promise<Map<string, ProfileStats>> {
+  const selected = uids ? [...new Set(uids.filter(Boolean))] : null;
+  if (selected?.length === 0) return new Map();
   const rows = await db.prepare(`
     select uid, inbound_likes, inbound_passes, outbound_likes, outbound_passes,
            super_likes_received, matches, replies_sent, profile_views,
@@ -270,7 +273,8 @@ export async function loadProfileStats(db: D1DatabaseAdapter): Promise<Map<strin
            like_rate, accept_rate, retention_rate, desirability, band, popularity_prior,
            last_activity_at
     from profile_stats
-  `).all<Record<string, unknown>>();
+    ${selected ? `where uid in (${selected.map(() => "?").join(",")})` : ""}
+  `).bind(...(selected ?? [])).all<Record<string, unknown>>();
 
   const map = new Map<string, ProfileStats>();
   for (const r of rows.results || []) {

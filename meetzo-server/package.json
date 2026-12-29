@@ -46,6 +46,7 @@
     "test:storage-lifecycle": "tsx scripts/test-storage-lifecycle.ts",
     "test:account-export": "tsx scripts/test-account-export.ts",
     "test:account-security": "tsx scripts/test-account-security.ts",
+    "test:auth-logout": "tsx scripts/test-auth-logout.ts",
     "test:reactivation-support": "tsx scripts/test-reactivation-support.ts",
     "test:coach-access": "tsx scripts/test-coach-access.ts",
     "test:webhook-retry": "tsx scripts/test-webhook-retry.ts",

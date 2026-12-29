@@ -6,9 +6,6 @@ import android.util.Base64
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.util.*
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -24,7 +21,6 @@ class SecureStorage private constructor(private val context: Context) {
         const val TAG = "SecureStorage"
         private const val PREFS_NAME = "meetzo_secure_prefs"
         private const val FALLBACK_PREFS_NAME = "meetzo_fallback_prefs"
-        private const val MASTER_KEY_ALIAS = "meetzo_master_key"
         
         @Volatile
         private var INSTANCE: SecureStorage? = null
@@ -41,8 +37,13 @@ class SecureStorage private constructor(private val context: Context) {
     }
     
     // EncryptedSharedPreferences for general secure storage
-    private val encryptedPrefs: SharedPreferences by lazy {
+    private val transientDeviceId = UUID.randomUUID().toString()
+    private val encryptedPrefs: SharedPreferences? by lazy {
+        // Old releases stored the AES key and tokens together in ordinary
+        // preferences. Erase that fallback rather than restoring an unsafe session.
         try {
+            check(context.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().clear().commit()) { "Unable to remove insecure legacy data" }
             val masterKey = MasterKey.Builder(context)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
                 .build()
@@ -54,26 +55,29 @@ class SecureStorage private constructor(private val context: Context) {
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
         } catch (e: Exception) {
-            Log.w(TAG, "EncryptedSharedPreferences failed, falling back to separate prefs: ${e.message}")
-            context.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+            runCatching { clearLegacyTokens() }
+            Log.e(TAG, "Secure storage unavailable; sign-in will require working Android Keystore")
+            null
         }
     }
     
+    private fun requireEncryptedPrefs(): SharedPreferences =
+        encryptedPrefs ?: throw SecurityException("Secure storage unavailable. Please restart the app and try again.")
+
     // Additional AES-GCM encryption for tokens (double encryption)
-    private val tokenEncryptionKey: SecretKeySpec by lazy {
-        val keyBytes = getOrCreateTokenEncryptionKey()
-        SecretKeySpec(keyBytes, "AES")
-    }
-    
+    private fun tokenEncryptionKey(): SecretKeySpec = SecretKeySpec(getOrCreateTokenEncryptionKey(), "AES")
+
+    @Synchronized
     private fun getOrCreateTokenEncryptionKey(): ByteArray {
-        val keyString = encryptedPrefs.getString("token_encryption_key", null)
+        val prefs = requireEncryptedPrefs()
+        val keyString = prefs.getString("token_encryption_key", null)
         return if (keyString != null) {
             Base64.decode(keyString, Base64.NO_WRAP)
         } else {
             val key = ByteArray(32)
             java.security.SecureRandom().nextBytes(key)
             val encoded = Base64.encodeToString(key, Base64.NO_WRAP)
-            encryptedPrefs.edit().putString("token_encryption_key", encoded).apply()
+            check(prefs.edit().putString("token_encryption_key", encoded).commit()) { "Could not store token encryption key" }
             key
         }
     }
@@ -104,7 +108,7 @@ class SecureStorage private constructor(private val context: Context) {
             val iv = ByteArray(12)
             java.security.SecureRandom().nextBytes(iv)
             val spec = GCMParameterSpec(128, iv)
-            cipher.init(Cipher.ENCRYPT_MODE, tokenEncryptionKey, spec)
+            cipher.init(Cipher.ENCRYPT_MODE, tokenEncryptionKey(), spec)
             val cipherText = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
             // Prepend IV to ciphertext
             val result = ByteArray(iv.size + cipherText.size)
@@ -127,7 +131,7 @@ class SecureStorage private constructor(private val context: Context) {
             val cipherText = data.copyOfRange(12, data.size)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             val spec = GCMParameterSpec(128, iv)
-            cipher.init(Cipher.DECRYPT_MODE, tokenEncryptionKey, spec)
+            cipher.init(Cipher.DECRYPT_MODE, tokenEncryptionKey(), spec)
             val plainText = cipher.doFinal(cipherText)
             String(plainText, Charsets.UTF_8)
         } catch (e: Exception) {
@@ -139,22 +143,23 @@ class SecureStorage private constructor(private val context: Context) {
     // ==================== Token Management ====================
     
     fun getAccessToken(): String? {
-        val encrypted = encryptedPrefs.getString(KEY_ACCESS_TOKEN, null)
+        val prefs = encryptedPrefs ?: return null
+        val encrypted = runCatching { prefs.getString(KEY_ACCESS_TOKEN, null) }.getOrElse { return null }
         return if (encrypted != null) {
             try {
                 decrypt(encrypted)
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to decrypt access token, clearing only access token: ${e.message}")
-                encryptedPrefs.edit().remove(KEY_ACCESS_TOKEN).apply()
+                prefs.edit().remove(KEY_ACCESS_TOKEN).apply()
                 null
             }
         } else {
-            migrateLegacyTokens()
+            runCatching { migrateLegacyTokens() }.getOrNull()
         }
     }
     
     fun getRefreshToken(): String? {
-        val encrypted = encryptedPrefs.getString(KEY_REFRESH_TOKEN, null)
+        val encrypted = runCatching { encryptedPrefs?.getString(KEY_REFRESH_TOKEN, null) }.getOrElse { return null }
         return if (encrypted != null) {
             try {
                 decrypt(encrypted)
@@ -169,34 +174,35 @@ class SecureStorage private constructor(private val context: Context) {
     }
     
     fun setTokens(accessToken: String?, refreshToken: String?) {
-        val editor = encryptedPrefs.edit()
+        val editor = requireEncryptedPrefs().edit()
         accessToken?.let { editor.putString(KEY_ACCESS_TOKEN, encrypt(it)) }
         refreshToken?.let { editor.putString(KEY_REFRESH_TOKEN, encrypt(it)) }
-        editor.apply()
+        check(editor.commit()) { "Could not save session tokens" }
     }
     
     fun setAccessToken(token: String) {
-        encryptedPrefs.edit().putString(KEY_ACCESS_TOKEN, encrypt(token)).apply()
+        check(requireEncryptedPrefs().edit().putString(KEY_ACCESS_TOKEN, encrypt(token)).commit()) { "Could not save access token" }
     }
     
     fun setRefreshToken(token: String) {
-        encryptedPrefs.edit().putString(KEY_REFRESH_TOKEN, encrypt(token)).apply()
+        check(requireEncryptedPrefs().edit().putString(KEY_REFRESH_TOKEN, encrypt(token)).commit()) { "Could not save refresh token" }
     }
     
     fun getTokenExpiry(): Long {
-        return encryptedPrefs.getLong(KEY_TOKEN_EXPIRY, 0)
+        return encryptedPrefs?.getLong(KEY_TOKEN_EXPIRY, 0) ?: 0
     }
     
     fun setTokenExpiry(expiry: Long) {
-        encryptedPrefs.edit().putLong(KEY_TOKEN_EXPIRY, expiry).apply()
+        encryptedPrefs?.edit()?.putLong(KEY_TOKEN_EXPIRY, expiry)?.apply()
     }
     
     fun clearTokens() {
-        encryptedPrefs.edit()
-            .remove(KEY_ACCESS_TOKEN)
-            .remove(KEY_REFRESH_TOKEN)
-            .remove(KEY_TOKEN_EXPIRY)
-            .apply()
+        encryptedPrefs?.edit()
+            ?.remove(KEY_ACCESS_TOKEN)
+            ?.remove(KEY_REFRESH_TOKEN)
+            ?.remove(KEY_TOKEN_EXPIRY)
+            ?.apply()
+        runCatching { clearLegacyTokens() }
     }
     
     fun hasValidSession(): Boolean {
@@ -208,79 +214,85 @@ class SecureStorage private constructor(private val context: Context) {
     // ==================== Device ID ====================
     
     fun getDeviceId(): String {
-        val id = encryptedPrefs.getString(KEY_DEVICE_ID, null)
+        val prefs = encryptedPrefs ?: return transientDeviceId
+        val id = prefs.getString(KEY_DEVICE_ID, null)
         if (id != null && id.length in 8..128) return id
         
-        val newId = UUID.randomUUID().toString()
-        encryptedPrefs.edit().putString(KEY_DEVICE_ID, newId).apply()
+        val newId = transientDeviceId
+        prefs.edit().putString(KEY_DEVICE_ID, newId).apply()
         return newId
     }
     
     // ==================== User ID ====================
     
     fun getUserId(): String? {
-        return encryptedPrefs.getString(KEY_USER_ID, null)
+        return encryptedPrefs?.getString(KEY_USER_ID, null)
     }
     
     fun setUserId(userId: String?) {
-        userId?.let { encryptedPrefs.edit().putString(KEY_USER_ID, it).apply() }
-            ?: encryptedPrefs.edit().remove(KEY_USER_ID).apply()
+        userId?.let { encryptedPrefs?.edit()?.putString(KEY_USER_ID, it)?.apply() }
+            ?: encryptedPrefs?.edit()?.remove(KEY_USER_ID)?.apply()
     }
 
     fun setUserProfileSummary(email: String?, name: String?) {
-        val editor = encryptedPrefs.edit()
+        val editor = encryptedPrefs?.edit() ?: return
         if (email.isNullOrBlank()) editor.remove(KEY_USER_EMAIL) else editor.putString(KEY_USER_EMAIL, email)
         if (name.isNullOrBlank()) editor.remove(KEY_USER_NAME) else editor.putString(KEY_USER_NAME, name)
         editor.apply()
     }
 
-    fun getUserEmail(): String? = encryptedPrefs.getString(KEY_USER_EMAIL, null)
+    fun getUserEmail(): String? = encryptedPrefs?.getString(KEY_USER_EMAIL, null)
 
-    fun getUserName(): String? = encryptedPrefs.getString(KEY_USER_NAME, null)
+    fun getUserName(): String? = encryptedPrefs?.getString(KEY_USER_NAME, null)
     
     // ==================== Biometric ====================
     
     fun isBiometricEnabled(): Boolean {
-        return encryptedPrefs.getBoolean(KEY_BIOMETRIC_ENABLED, false)
+        return encryptedPrefs?.getBoolean(KEY_BIOMETRIC_ENABLED, false) ?: false
     }
     
     fun setBiometricEnabled(enabled: Boolean) {
-        encryptedPrefs.edit().putBoolean(KEY_BIOMETRIC_ENABLED, enabled).apply()
+        encryptedPrefs?.edit()?.putBoolean(KEY_BIOMETRIC_ENABLED, enabled)?.apply()
     }
     
     // ==================== App Lock ====================
     
     fun isAppLockEnabled(): Boolean {
-        return encryptedPrefs.getBoolean(KEY_APP_LOCK_ENABLED, false)
+        return encryptedPrefs?.getBoolean(KEY_APP_LOCK_ENABLED, false) ?: true
     }
     
     fun setAppLockEnabled(enabled: Boolean) {
-        encryptedPrefs.edit().putBoolean(KEY_APP_LOCK_ENABLED, enabled).apply()
+        encryptedPrefs?.edit()?.putBoolean(KEY_APP_LOCK_ENABLED, enabled)?.apply()
     }
     
     // ==================== Last Sync ====================
     
     fun getLastSync(): Long {
-        return encryptedPrefs.getLong(KEY_LAST_SYNC, 0)
+        return encryptedPrefs?.getLong(KEY_LAST_SYNC, 0) ?: 0
     }
     
     fun setLastSync(timestamp: Long) {
-        encryptedPrefs.edit().putLong(KEY_LAST_SYNC, timestamp).apply()
+        encryptedPrefs?.edit()?.putLong(KEY_LAST_SYNC, timestamp)?.apply()
     }
     
     // ==================== FCM Token ====================
     
     fun getFcmToken(): String? {
-        return encryptedPrefs.getString(KEY_FCM_TOKEN, null)
+        return encryptedPrefs?.getString(KEY_FCM_TOKEN, null)
     }
     
     fun setFcmToken(token: String?) {
-        token?.let { encryptedPrefs.edit().putString(KEY_FCM_TOKEN, it).apply() }
-            ?: encryptedPrefs.edit().remove(KEY_FCM_TOKEN).apply()
+        token?.let { encryptedPrefs?.edit()?.putString(KEY_FCM_TOKEN, it)?.apply() }
+            ?: encryptedPrefs?.edit()?.remove(KEY_FCM_TOKEN)?.apply()
     }
     
     // ==================== Legacy Migration ====================
     
+    private fun clearLegacyTokens() {
+        context.getSharedPreferences("meetzo_prefs", Context.MODE_PRIVATE).edit()
+            .remove(LEGACY_ACCESS_TOKEN).remove(LEGACY_REFRESH_TOKEN).commit()
+    }
+
     private fun migrateLegacyTokens(): String? {
         val legacyPrefs = context.getSharedPreferences("meetzo_prefs", Context.MODE_PRIVATE)
         
@@ -301,28 +313,9 @@ class SecureStorage private constructor(private val context: Context) {
     // ==================== Clear All ====================
     
     fun clearAll() {
-        encryptedPrefs.edit().clear().apply()
-        context.getSharedPreferences("meetzo_prefs", Context.MODE_PRIVATE).edit().clear().apply()
+        encryptedPrefs?.edit()?.clear()?.apply()
+        context.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("meetzo_prefs", Context.MODE_PRIVATE).edit().clear().commit()
     }
     
-    // ==================== Export/Import for Backup ====================
-    
-    fun exportBackup(): String {
-        val map = mutableMapOf<String, String>()
-        encryptedPrefs.all.forEach { (key, value) ->
-            if (value is String) {
-                map[key] = value
-            }
-        }
-        return Json.encodeToString(map)
-    }
-    
-    fun importBackup(json: String) {
-        val map = Json.decodeFromString<Map<String, String>>(json)
-        val editor = encryptedPrefs.edit()
-        map.forEach { (key, value) ->
-            editor.putString(key, value)
-        }
-        editor.apply()
-    }
 }

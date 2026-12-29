@@ -166,14 +166,17 @@ jobs:
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ secrets.VM_USER }}
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          DEPLOY_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]]
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
           printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -T 15 -H "$VM_HOST" >> ~/.ssh/known_hosts
           ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=20 "${VM_USER}@${VM_HOST}" \
-            "REF=origin/main bash /opt/meetzo/repo/tools/deploy-api.sh"
+            "REF=$DEPLOY_SHA bash /opt/meetzo/repo/tools/deploy-api.sh && test \$(git -C /opt/meetzo/repo rev-parse HEAD) = $DEPLOY_SHA"
 
       - name: Verify public API readiness
         run: |

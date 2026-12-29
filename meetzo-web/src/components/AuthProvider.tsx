@@ -8,7 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { type UserProfile } from "@/types/profile";
 import type { Match } from "@/types";
 
-import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, decodeLegacyMessageContent, consumePendingReferral, reportClientError } from "@/lib/database";
+import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, decodeLegacyMessageContent, consumePendingReferral, reportClientError, setProfileCacheSession } from "@/lib/database";
 import { setSessionPassword, restoreLegacyChatKey } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications, resetPushRegistration, unregisterForPushNotifications } from "@/lib/push";
@@ -17,6 +17,22 @@ import { startChatOutboxDelivery } from "@/lib/chatOutboxDelivery";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { getApiUrl } from "@/lib/api";
+import { hasPendingLogout, markPendingLogout, clearPendingLogout } from "@/lib/pendingLogout";
+
+/** Do not resume a cookie session after an offline logout. */
+async function finishPendingLogout(signal?: AbortSignal): Promise<boolean> {
+  if (!hasPendingLogout()) return true;
+  try {
+    const response = await fetch(getApiUrl("/api/auth/signout"), {
+      method: "POST",
+      credentials: "include",
+      signal: signal ?? AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return false;
+    clearPendingLogout();
+    return true;
+  } catch { return false; }
+}
 
 interface InAppNotification {
   matchId: string;
@@ -97,6 +113,7 @@ function tokenExpiringSoon(token: string): boolean {
 }
 
 function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<boolean>, locale: string, setProfile: (p: UserProfile) => void, setMatches: (m: Match[]) => void, setNeedsOnboarding: (b: boolean) => void, setAuthenticated: (b: boolean) => void): Promise<void> {
+  setProfileCacheSession(uid);
   return (async () => {
     try {
       const existing = await getProfile(uid);
@@ -180,6 +197,7 @@ const matchesPollRef = { current: null as ReturnType<typeof setInterval> | null 
  *  session can never keep polling /api/matches with a dead bearer, and so a
  *  re-login doesn't stack duplicate listeners. */
 function clearMeetzoRealtime(): void {
+  setProfileCacheSession(null);
   if (matchesPollRef.current) {
     clearInterval(matchesPollRef.current);
     matchesPollRef.current = null;
@@ -460,6 +478,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Session management
   useEffect(() => {
     isMountedRef.current = true;
+    setProfileCacheSession(null);
     const authController = new AbortController();
     const authTimeout = window.setTimeout(() => {
       authController.abort();
@@ -468,6 +487,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const initAuth = async () => {
       try {
+        if (!(await finishPendingLogout(authController.signal))) return;
         const res = await fetch(getApiUrl("/api/auth/me"), {
           credentials: "include",
           signal: authController.signal,
@@ -505,6 +525,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Auth methods
   const signInWithEmail = async (email: string) => {
+    if (!(await finishPendingLogout())) throw new Error("Please reconnect to complete sign-out before signing in.");
     const res = await fetch(getApiUrl("/api/auth/email/send"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -517,6 +538,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const verifyEmailOTP = async (email: string, code: string, password?: string, fullName?: string) => {
+    if (!(await finishPendingLogout())) throw new Error("Please reconnect to complete sign-out before signing in.");
     const cleanName = (fullName || "").trim();
     const res = await fetch(getApiUrl("/api/auth/email/verify"), {
       method: "POST",
@@ -566,6 +588,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithPassword = async (email: string, password: string): Promise<PasswordSignInResult> => {
+    if (!(await finishPendingLogout())) throw new Error("Please reconnect to complete sign-out before signing in.");
     // Kept in memory only while attempting to restore an old chat key backup.
     // It is never stored or sent to the Meetzo API.
     setSessionPassword(password);
@@ -609,6 +632,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const verifyTwoFactorLogin = async (challenge: string, code: string) => {
+    if (!(await finishPendingLogout())) throw new Error("Please reconnect to complete sign-out before signing in.");
     const res = await fetch(getApiUrl("/api/auth/2fa/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -637,6 +661,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const reactivateAccount = async (reactivationToken: string) => {
+    if (!(await finishPendingLogout())) throw new Error("Please reconnect to complete sign-out before signing in.");
     const res = await fetch(getApiUrl("/api/account/reactivate"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -651,6 +676,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const resetPasswordWithOtp = async (email: string, code: string, password: string) => {
+    if (!(await finishPendingLogout())) throw new Error("Please reconnect to complete sign-out before signing in.");
     setSessionPassword(password);
     const res = await fetch(getApiUrl("/api/auth/password/reset"), {
       method: "POST",
@@ -671,25 +697,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
+    if (!(await finishPendingLogout())) return;
     const authUrl = `${getApiUrl("/api/auth/google")}`;
     window.location.href = authUrl;
   };
 
   const signOutUser = async () => {
+    markPendingLogout();
     clearMeetzoRealtime();
     if (user?.uid) {
-      await unregisterForPushNotifications(user.uid);
+      await unregisterForPushNotifications(user.uid).catch(() => {});
     }
     // Do not let an unreachable API keep the person signed in after they asked
     // to leave; local state is cleared either way.
-    try {
-      await fetch(getApiUrl("/api/auth/signout"), {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch {
-      /* offline */
-    }
+    await finishPendingLogout();
     resetPushRegistration();
     // The password is only useful while the session that supplied it is alive.
     setSessionPassword(null);
@@ -740,10 +761,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // shell where every request answers 401.
   useEffect(() => {
     const onAuthExpired = () => {
-      void fetch(getApiUrl("/api/auth/signout"), {
-        method: "POST",
-        credentials: "include",
-      }).catch(() => {});
+      markPendingLogout();
+      clearMeetzoRealtime();
+      void finishPendingLogout();
       setSessionPassword(null);
       reset();
       setUser(null);

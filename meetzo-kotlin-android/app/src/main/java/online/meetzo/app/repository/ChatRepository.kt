@@ -2,6 +2,8 @@ package online.meetzo.app.repository
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -100,19 +102,30 @@ class ChatRepository @Inject constructor() : BaseRepository() {
             }
         }
 
-        // 2. Fetch fresh history from WebSocket
-        val history = socketManager.requestHistory(matchId, limit)
-        if (history.isNotEmpty()) {
-            runCatching {
-                db.messageDao().insertMessages(history.map { it.toEntity() })
-            }
+        // 2. Fetch fresh history from WebSocket. A valid empty reply means
+        // the server has no visible history; a failed request must preserve the cache.
+        try {
             val ownerUid = currentUid?.takeIf { it.isNotBlank() } ?: socketManager.authenticatedUid.orEmpty()
+            val history = socketManager.requestHistory(matchId, limit) ?: return live.value.orEmpty()
+            if (ownerUid.isBlank() || socketManager.authenticatedUid != ownerUid) return emptyList()
+            // Room holds a bounded recent snapshot, not an archive. Replace it atomically
+            // so deleted/expired/hidden messages cannot reappear from an old row.
+            try {
+                db.withTransaction {
+                    db.messageDao().deleteMessagesForMatch(matchId)
+                    db.messageDao().insertMessages(history.map { it.toEntity() })
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("ChatRepository", "Unable to update cached history", e)
+            }
             val pending = runCatching {
-                if (ownerUid.isBlank()) emptyList()
-                else db.outboxDao().getForMatch(matchId, ownerUid)
+                db.outboxDao().getForMatch(matchId, ownerUid)
                     .filter { out -> history.none { it.id == out.clientMessageId } }
                     .map { it.toChatMessage() }
             }.getOrDefault(emptyList())
+            if (socketManager.authenticatedUid != ownerUid) return emptyList()
             val merged = history.map { srv ->
                 val existing = live.value.orEmpty().firstOrNull { it.id == srv.id }
                 val isRead = srv.read || (existing?.read == true)
@@ -122,11 +135,12 @@ class ChatRepository @Inject constructor() : BaseRepository() {
                     else -> srv.status
                 }
                 srv.copy(read = isRead, status = status)
-            }
-            live.postValue(merged + pending)
+            } + pending
+            live.postValue(merged)
+            return merged
+        } finally {
+            _isLoading.postValue(false)
         }
-        _isLoading.postValue(false)
-        return live.value.orEmpty()
     }
 
     fun appendIncomingMessage(message: ChatMessage) {

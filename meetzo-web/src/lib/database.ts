@@ -1,4 +1,5 @@
 import { useAppStore } from "./store";
+import { ProfileSessionCache, purgeLegacyProfiles } from "@/lib/profileSessionCache";
 import { track } from "./track";
 import {
   decryptLegacyMessage,
@@ -237,50 +238,19 @@ export async function getCallIceServers(): Promise<RTCIceServer[]> {
 // Profile CRUD — via Cloudflare Worker API
 // ---------------------------------------------------------------------------
 
-// Last-known profile per uid, mirrored into localStorage. A cold start on a
-// slow or flaky network renders instantly from this cache instead of falling
-// into the "Connection Error" screen; fresh data still arrives via the
-// network fetch (getProfile + background refresh) and the listener registry.
-const PROFILE_CACHE_PREFIX = "meetzo.profile.";
-
-class PersistentProfileCache extends Map<string, UserProfile> {
-  override set(uid: string, profile: UserProfile): this {
-    try {
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(PROFILE_CACHE_PREFIX + uid, JSON.stringify(profile));
-      }
-    } catch {
-      // Storage full/blocked — keep the in-memory cache only.
-    }
-    return super.set(uid, profile);
+// Only the signed-in owner's profile can be cached, in memory and for a
+// short TTL. Other people's profiles must respect current server authorization.
+const profileCache = new ProfileSessionCache<UserProfile>();
+export function setProfileCacheSession(uid: string | null): void {
+  const changed = profileCache.setOwner(uid);
+  if (changed || uid === null) {
+    profileListeners.clear();
+    matchesListeners.clear();
   }
-
-  override get(uid: string): UserProfile | undefined {
-    const hit = super.get(uid);
-    if (hit) return hit;
-    try {
-      if (typeof window !== "undefined") {
-        const raw = window.localStorage.getItem(PROFILE_CACHE_PREFIX + uid);
-        if (raw) {
-          const profile = JSON.parse(raw) as UserProfile;
-          if (profile && profile.uid === uid) {
-            super.set(uid, profile);
-            return profile;
-          }
-        }
-      }
-    } catch {
-      // Corrupt entry — ignore and fall through to the network.
-    }
-    return undefined;
-  }
-
-  override has(uid: string): boolean {
-    return super.has(uid) || this.get(uid) !== undefined;
-  }
+  try {
+    if (typeof window !== "undefined") purgeLegacyProfiles(window.localStorage);
+  } catch { /* storage unavailable */ }
 }
-
-const profileCache = new PersistentProfileCache();
 type ProfileListener = (profile: UserProfile | null) => void;
 type MatchesListener = (matches: Match[]) => void;
 const profileListeners = new Map<string, Set<ProfileListener>>();
@@ -303,6 +273,8 @@ export function _seedProfileCache(profile: UserProfile) {
 }
 
 export async function createProfile(profile: UserProfile): Promise<void> {
+  if (!profileCache.owns(profile.uid)) throw new Error("Account changed");
+  const session = profileCache.snapshot();
   const seeded = { ...profile, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   profileCache.set(profile.uid, seeded);
   notifyProfileListeners(profile.uid, seeded);
@@ -311,13 +283,15 @@ export async function createProfile(profile: UserProfile): Promise<void> {
     if (profile.photos?.some((p) => typeof p === "string" && p.startsWith("data:"))) {
       body = { ...profile, photos: await migrateBase64Photos(profile.uid, profile.photos) };
     }
+    if (!profileCache.isCurrent(session)) throw new Error("Account changed");
     const res = await apiFetch("/api/profile", {
       method: "POST",
       body: JSON.stringify(body),
     });
     if (res.ok) {
       const data = (await res.json()) as UserProfile;
-      profileCache.set(profile.uid, data);
+      if (!profileCache.isCurrent(session) || data.uid !== profile.uid) return;
+      profileCache.set(profile.uid, data, session);
       notifyProfileListeners(profile.uid, data);
     }
   } catch {
@@ -327,49 +301,61 @@ export async function createProfile(profile: UserProfile): Promise<void> {
 
 export async function getProfile(uid: string, forceFresh = false): Promise<UserProfile | null> {
   if (!uid) return null;
+  const session = profileCache.snapshot();
   const cached = profileCache.get(uid);
-  if (cached && !forceFresh) {
-    return cached;
-  }
+  if (cached && !forceFresh) return cached;
+  let res: Response;
   try {
-    const res = await apiFetch(`/api/profile?uid=${encodeURIComponent(uid)}`);
-    if (res.ok) {
-      const data = (await res.json()) as UserProfile;
-      if (data && data.uid === uid) {
-        profileCache.set(uid, data);
-        notifyProfileListeners(uid, data);
-        return data;
-      }
-    }
-    if (res.status === 404) return null;
-    throw new Error(`Server returned ${res.status}`);
+    res = await apiFetch(`/api/profile?uid=${encodeURIComponent(uid)}`);
   } catch (err) {
-    if (profileCache.has(uid)) {
-      return profileCache.get(uid)!;
-    }
+    if (profileCache.isCurrent(session) && cached && profileCache.has(uid)) return cached;
     throw err;
   }
+  if (!profileCache.isCurrent(session)) return null;
+  if (res.status === 401 || res.status === 403 || res.status === 404) {
+    profileCache.delete(uid);
+    return null;
+  }
+  if (res.ok) {
+    const data = (await res.json()) as UserProfile;
+    if (!profileCache.isCurrent(session)) return null;
+    if (data?.uid === uid) {
+      profileCache.set(uid, data, session);
+      notifyProfileListeners(uid, data);
+      return data;
+    }
+    return null;
+  }
+  // Only tolerate an actual transient API failure, never an authorization error.
+  if (res.status >= 500 && cached && profileCache.has(uid)) return cached;
+  throw new Error(`Server returned ${res.status}`);
 }
 
 export async function updateProfile(uid: string, updates: Partial<UserProfile>): Promise<void> {
-  const current = profileCache.get(uid) || ({} as UserProfile);
-  const updated = { ...current, ...updates, updatedAt: new Date().toISOString() };
-  // Keep the optimistic local copy so the UI never regresses, then attempt
-  // the database write. Throws on failure so callers can react (keep local
-  // backup, show an error) instead of silently losing the save.
-  profileCache.set(uid, updated);
-  notifyProfileListeners(uid, updated);
+  if (!profileCache.owns(uid)) throw new Error("Account changed");
+  const session = profileCache.snapshot();
+  const storeProfile = useAppStore.getState().profile;
+  const current = profileCache.get(uid) ?? (storeProfile?.uid === uid ? storeProfile : null);
+  // A TTL miss must not replace a complete profile with a partial object.
+  // Only publish optimistic updates against a known complete local profile.
+  if (current) {
+    const updated = { ...current, ...updates, updatedAt: new Date().toISOString() };
+    profileCache.set(uid, updated, session);
+    notifyProfileListeners(uid, updated);
+  }
   let body = updates;
   if (updates.photos?.some((p) => typeof p === "string" && p.startsWith("data:"))) {
     body = { ...updates, photos: await migrateBase64Photos(uid, updates.photos) };
   }
+  if (!profileCache.isCurrent(session)) throw new Error("Account changed");
   const res = await apiFetch("/api/profile", {
     method: "POST",
     body: JSON.stringify(body),
   });
   if (res.ok) {
     const data = (await res.json()) as UserProfile;
-    profileCache.set(uid, data);
+    if (!profileCache.isCurrent(session) || data.uid !== uid) throw new Error("Account changed");
+    profileCache.set(uid, data, session);
     notifyProfileListeners(uid, data);
     return;
   }

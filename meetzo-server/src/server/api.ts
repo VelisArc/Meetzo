@@ -17,6 +17,7 @@ import { isLegacyVerificationOnly, isProfilePhotoReferenced, ownedProfilePhotoKe
 import { isCanonicalStorageKey, isPrivateStorageNamespace } from "../shared/storageKeys.js";
 import { loadPublicPromptAnswers } from "./profilePromptAnswers.js";
 import { config } from "../config.js";
+import { getMediaStorageMetrics } from "./storageMetrics.js";
 import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, cityFromProfileLocation, isPremiumActive, FREE_DAILY_LIKES, FREE_MONTHLY_MATCHES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
 import {
@@ -1853,7 +1854,7 @@ async function buildRankedPool(
   try {
     [viewer, stats, liked, poolSwipes] = await Promise.all([
       loadViewerProfile(uid),
-      loadProfileStats(db),
+      loadProfileStats(db, [uid, ...candidateUids]),
       loadLikedMeSets(uid),
       loadPoolSwipeCount(),
     ]);
@@ -4604,34 +4605,13 @@ export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
     ),
   ]);
 
-  let r2Objects = 0;
-  let r2Bytes = 0;
-  try {
-    // Photos are stored as `<photosDir>/<uid>/<file>` and
-    // `<photosDir>/chat/<uid>/<file>`, so a top-level scan counted the user
-    // *directories* (0 files, directory sizes) and the console always reported
-    // an empty media bucket.
-    const walk = (dir: string): void => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === ".meta") continue;
-        const child = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          walk(child);
-        } else if (entry.isFile()) {
-          r2Objects += 1;
-          r2Bytes += fs.statSync(child).size;
-          if (r2Objects >= 100_000) return;
-        }
-      }
-    };
-    walk(config.photosDir);
-  } catch {
-    // photos directory may not exist yet
-  }
+  const storageMetrics = await getMediaStorageMetrics(config.photosDir);
+  const r2Objects = storageMetrics.objects;
+  const r2Bytes = storageMetrics.bytes;
   let d1Bytes: number | null = null;
   let d1Tables: number | null = null;
   try {
-    d1Bytes = fs.statSync(config.dbPath).size;
+    d1Bytes = (await fs.promises.stat(config.dbPath)).size;
     const t = await db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table'").first<{ c: number }>();
     d1Tables = Number(t?.c ?? 0);
   } catch {
@@ -4686,6 +4666,8 @@ export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
     storage: {
       r2Objects,
       r2Bytes,
+      storageScanComplete: storageMetrics.complete,
+      storageMeasuredAt: storageMetrics.measuredAt,
       d1Bytes,
       d1Tables,
     },

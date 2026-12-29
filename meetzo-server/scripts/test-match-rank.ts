@@ -320,6 +320,9 @@ const manySwipes = 30 * 40; // enough signal that alpha = 1 for a 40-profile poo
 
   const summary = await recomputeProfileStats(db);
   const stats = await loadProfileStats(db);
+  const scoped = await loadProfileStats(db, ["c", "c", "e", "unknown"]);
+  check("candidate-scoped stats preserve rows and exclude others", scoped.size === 2 && scoped.get("c")?.uid === "c" && scoped.get("e")?.uid === "e");
+  check("empty candidate set requires no stats", (await loadProfileStats(db, [])).size === 0);
 
   check("every profile gets a row", summary.profiles === 5 && stats.size === 5, `${summary.profiles}/${stats.size}`);
   check("a like recorded in both tables counts once", stats.get("c")?.inboundLikes === 1, `got ${stats.get("c")?.inboundLikes}`);

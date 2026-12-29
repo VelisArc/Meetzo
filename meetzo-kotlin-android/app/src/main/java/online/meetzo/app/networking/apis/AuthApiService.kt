@@ -63,7 +63,7 @@ interface AuthApiService {
 
     @POST("api/auth/signout")
     @Headers("Content-Type: application/json")
-    suspend fun signOut(): Response<OkResponse>
+    suspend fun signOut(@retrofit2.http.Header("x-refresh-token") refreshToken: String? = null): Response<OkResponse>
 
     @POST("api/auth/token")
     @Headers("Content-Type: application/json")

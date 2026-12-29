@@ -1246,17 +1246,24 @@ export async function handleAuthSignout(c: AppContext): Promise<Response> {
   const token = authHeader.startsWith("Bearer ")
     ? authHeader.slice("Bearer ".length).trim()
     : (getCookie(c, "access_token") || "");
-  if (token) {
-    const payload = await verifyAccessToken(token);
-    if (payload?.sid) {
+
+  const access = token ? await verifyAccessToken(token) : null;
+  const refreshToken = c.req.header("x-refresh-token") || getCookie(c, "refresh_token");
+  // An expired access token is normal on logout. The valid refresh token
+  // identifies the same device session so that it can still be revoked.
+  const session = access?.sid ? access : refreshToken ? await verifyRefreshToken(refreshToken) : null;
+  if (session?.sid) {
+    try {
       const revoked = await getDB()
         .prepare("UPDATE user_sessions SET revoked_at = ? WHERE id = ? AND uid = ? AND revoked_at IS NULL")
-        .bind(nowIso(), payload.sid, payload.uid)
-        .run()
-        .catch(() => null);
+        .bind(nowIso(), session.sid, session.uid)
+        .run();
       if (Number(revoked?.meta?.changes ?? 0) > 0) {
-        await recordAccountActivity(payload.uid, "logout").catch(() => {});
+        await recordAccountActivity(session.uid, "logout").catch(() => {});
       }
+    } catch {
+      // Do not claim successful revocation; keep the cookies for a retry.
+      return c.json({ error: "Could not revoke the session. Please retry." }, 503, corsHeaders(origin));
     }
   }
   deleteCookie(c, "access_token", { path: "/" });
