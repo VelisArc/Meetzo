@@ -64,12 +64,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      # GitHub-hosted runners already provide the Android command-line SDK.
-      # Do not request the retired "tools" package via setup-android.
-      - name: Verify and install required Android SDK packages
-        run: |
-          set -euo pipefail
-          command -v sdkmanager
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      # v4 no longer requests Google's retired "tools" package.
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - run: bash gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
         working-directory: meetzo-kotlin-android
