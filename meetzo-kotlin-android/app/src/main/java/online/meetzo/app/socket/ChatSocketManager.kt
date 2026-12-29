@@ -93,7 +93,7 @@ class ChatSocketManager private constructor() {
     private val maxReconnectDelayMs = 30_000L
 
     private val messageResolvers = ConcurrentHashMap<String, CompletableDeferred<Result<String>>>()
-    private val historyResolvers = ConcurrentHashMap<String, CompletableDeferred<List<ChatMessage>>>()
+    private val historyResolvers = ConcurrentHashMap<String, CompletableDeferred<List<ChatMessage>?>>()
 
     data class SocketAction(
         val event: String,
@@ -519,7 +519,7 @@ class ChatSocketManager private constructor() {
             resolver.complete(Result.failure(Exception(reason)))
         }
         messageResolvers.clear()
-        historyResolvers.values.forEach { resolver -> resolver.complete(emptyList()) }
+        historyResolvers.values.forEach { resolver -> resolver.complete(null) }
         historyResolvers.clear()
     }
 
@@ -542,23 +542,25 @@ class ChatSocketManager private constructor() {
         toSend.forEach { sendDirect(it.event, it.payload) }
     }
 
-    suspend fun requestHistory(matchId: String, limit: Int = 100): List<ChatMessage> = withContext(Dispatchers.IO) {
+    /** Null = transport failure; an empty list is authoritative server history. */
+    suspend fun requestHistory(matchId: String, limit: Int = 100): List<ChatMessage>? = withContext(Dispatchers.IO) {
+        if (!_isAuthenticated.value || webSocket == null) return@withContext null
         val requestId = UUID.randomUUID().toString()
-        val deferred = CompletableDeferred<List<ChatMessage>>()
+        val deferred = CompletableDeferred<List<ChatMessage>?>()
         historyResolvers[requestId] = deferred
-        sendRaw(
-            "request_history",
-            JSONObject().apply {
-                put("request_id", requestId)
-                put("matchId", matchId)
-                put("limit", limit)
-            }
-        )
         try {
-            withTimeout(10_000) { deferred.await() }
-        } catch (_: Exception) {
+            val sent = sendDirect(
+                "request_history",
+                JSONObject().apply {
+                    put("request_id", requestId)
+                    put("matchId", matchId)
+                    put("limit", limit)
+                }
+            )
+            if (!sent) return@withContext null
+            withTimeoutOrNull(10_000) { deferred.await() }
+        } finally {
             historyResolvers.remove(requestId)
-            emptyList()
         }
     }
 

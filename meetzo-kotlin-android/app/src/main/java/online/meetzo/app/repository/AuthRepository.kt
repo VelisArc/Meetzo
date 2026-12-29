@@ -314,11 +314,15 @@ class AuthRepository @Inject constructor() : BaseRepository() {
         _twoFactorChallenge.postValue(null)
         val token = authResponse.accessToken
         val user = authResponse.user?.toUserData()
-        if (token.isNullOrBlank() && user == null) {
+        if (token.isNullOrBlank() || user?.uid.isNullOrBlank()) {
             return Result.failure(Exception(authResponse.error ?: "Authentication did not return a valid session"))
         }
-        token?.let { secureStorage.setAccessToken(it) }
-        authResponse.refreshToken?.let { secureStorage.setRefreshToken(it) }
+        try {
+            secureStorage.clearTokens()
+            secureStorage.setTokens(token, authResponse.refreshToken)
+        } catch (e: Exception) {
+            return Result.failure(SecurityException("Secure session storage unavailable. Please restart the app and try again.", e))
+        }
         user?.uid?.let {
             secureStorage.setUserId(it)
             secureStorage.setUserProfileSummary(user.email, user.name)
@@ -331,7 +335,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     }
 
     suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching { authApi.signOut() }
+        runCatching { authApi.signOut(secureStorage.getRefreshToken()) }
         ChatSocketManager.getInstance().disconnect()
         clearSession()
         Result.success(Unit)

@@ -106,7 +106,7 @@ Required highlights (see `meetzo-web/.env.example` for the full contract):
 ---
 
 ## 🏷️ Versioning
-* Current Version: **v2.35.7**
+* Current Version: **v2.36.17**
 * One number across the root and project `package.json` files, each web/server client's `src/lib/version.ts`, and `meetzo-kotlin-android/app/build.gradle` (`versionName`). They had drifted before, so `/api/health`, the Play listing and the settings sheet each reported a different release. `node tools/deps-check.cjs` fails CI on any disagreement; `tools/deploy-api.sh` additionally compares the deployed API's `/api/health` against `APP_VERSION` on the host.
 * Refer to [`CHANGELOG.md`](./CHANGELOG.md) for full revision history. Historical entries may still mention `meetzo-mobile`; that project is retired.
 
@@ -136,6 +136,6 @@ A passing SSR-only web build is not enough: the static export is what ships.
 
 ## 🚀 CI & Auto-Deploy
 
-* **CI Checks (`.github/workflows/web-ci.yml`):** Runs dependency/contract audits (`tools/deps-check.cjs`, `auth-contract.cjs`, `chat-contract.cjs`, `env-drift.cjs`), web lint + static export checks, Android debug compilation and JVM unit tests, unsigned release-bundle packaging, server behaviour suites, boot/schema probes, and backup/restore drills. Android CI uses no Firebase or release-signing credentials and does not publish store artifacts.
+* **CI Checks (`.github/workflows/pr-validation.yml`):** Validates pull requests targeting main with web typecheck and static export, server typecheck/build and selected disposable-database regression tests, auth/chat/dependency contracts, Android debug compilation and JVM tests. No deployment credentials or publishing steps. Full ecosystem checks remain available through `npm run verify`.
 * **Auto-Deploy (`.github/workflows/deploy.yml`):** On every push to `main` (or manual `workflow_dispatch`), `deploy-web` builds and deploys `meetzo-web/out` to **Cloudflare Pages** (`meetzo-web`), and `deploy-server` type-checks/builds `meetzo-server` then SSHs into the **Oracle VM** to run `tools/deploy-api.sh` and verify `https://api.meetzo.online/readyz`.
 * **Android Builds:** Native Android APKs/AABs are built locally with Gradle (`cd meetzo-kotlin-android && .\gradlew :app:assembleDebug` or `:app:bundleRelease`).
