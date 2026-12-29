@@ -11,11 +11,14 @@ export class ProfileSessionCache<T> {
     this.now = now;
   }
 
-  setOwner(uid: string | null): void {
-    if (uid === this.owner) return;
+  setOwner(uid: string | null): boolean {
+    if (uid === this.owner) return false;
     this.owner = uid;
     this.clear();
+    return true;
   }
+
+  owns(uid: string): boolean { return this.owner !== null && uid === this.owner; }
 
   snapshot(): number { return this.epoch; }
   isCurrent(snapshot: number): boolean { return snapshot === this.epoch; }

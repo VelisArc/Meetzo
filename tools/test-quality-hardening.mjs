@@ -3,13 +3,17 @@ import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ProfileSessionCache, purgeLegacyProfiles } from "../meetzo-web/src/lib/profileSessionCache.ts";
+import { hasPendingLogout, markPendingLogout, clearPendingLogout } from "../meetzo-web/src/lib/pendingLogout.ts";
 import { scanMediaStorage, getMediaStorageMetrics } from "../meetzo-server/src/server/storageMetrics.ts";
 
 let clock = 100;
 const cache = new ProfileSessionCache(30, () => clock);
 cache.set("alice", { private: "secret" });
 assert.equal(cache.get("alice"), undefined, "anonymous sessions cannot seed owner cache");
-cache.setOwner("alice");
+assert.equal(cache.setOwner("alice"), true);
+assert.equal(cache.setOwner("alice"), false, "same account preserves the generation");
+assert.equal(cache.owns("alice"), true);
+assert.equal(cache.owns("bob"), false);
 const a = cache.snapshot();
 cache.set("bob", { private: "other" });
 assert.equal(cache.get("bob"), undefined, "other profiles cannot enter owner cache");
@@ -36,6 +40,30 @@ purgeLegacyProfiles({
   removeItem: (key) => { old.delete(key); },
 });
 assert.deepEqual([...old], [["theme", "dark"]]);
+
+// A failed network logout must survive reload, and storage denial still
+// leaves the current tab signed out rather than silently restoring cookies.
+const logoutStorage = new Map();
+globalThis.window = { localStorage: {
+  getItem: key => logoutStorage.get(key) ?? null,
+  setItem: (key, value) => logoutStorage.set(key, value),
+  removeItem: key => logoutStorage.delete(key),
+} };
+assert.equal(hasPendingLogout(), false);
+markPendingLogout();
+assert.equal(hasPendingLogout(), true);
+assert.equal(logoutStorage.get("meetzo.logout.pending"), "1");
+clearPendingLogout();
+assert.equal(hasPendingLogout(), false);
+logoutStorage.set("meetzo.logout.pending", "1");
+assert.equal(hasPendingLogout(), true);
+clearPendingLogout();
+globalThis.window = { get localStorage() { throw new Error("storage blocked"); } };
+markPendingLogout();
+assert.equal(hasPendingLogout(), true);
+clearPendingLogout();
+assert.equal(hasPendingLogout(), false);
+delete globalThis.window;
 
 const root = await mkdtemp(join(tmpdir(), "meetzo-storage-test-"));
 try {

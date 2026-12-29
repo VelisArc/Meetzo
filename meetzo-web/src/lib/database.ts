@@ -242,8 +242,8 @@ export async function getCallIceServers(): Promise<RTCIceServer[]> {
 // short TTL. Other people's profiles must respect current server authorization.
 const profileCache = new ProfileSessionCache<UserProfile>();
 export function setProfileCacheSession(uid: string | null): void {
-  profileCache.setOwner(uid);
-  if (uid === null) {
+  const changed = profileCache.setOwner(uid);
+  if (changed || uid === null) {
     profileListeners.clear();
     matchesListeners.clear();
   }
@@ -273,6 +273,7 @@ export function _seedProfileCache(profile: UserProfile) {
 }
 
 export async function createProfile(profile: UserProfile): Promise<void> {
+  if (!profileCache.owns(profile.uid)) throw new Error("Account changed");
   const session = profileCache.snapshot();
   const seeded = { ...profile, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   profileCache.set(profile.uid, seeded);
@@ -331,14 +332,17 @@ export async function getProfile(uid: string, forceFresh = false): Promise<UserP
 }
 
 export async function updateProfile(uid: string, updates: Partial<UserProfile>): Promise<void> {
+  if (!profileCache.owns(uid)) throw new Error("Account changed");
   const session = profileCache.snapshot();
-  const current = profileCache.get(uid) || ({} as UserProfile);
-  const updated = { ...current, ...updates, updatedAt: new Date().toISOString() };
-  // Keep the optimistic local copy so the UI never regresses, then attempt
-  // the database write. Throws on failure so callers can react (keep local
-  // backup, show an error) instead of silently losing the save.
-  profileCache.set(uid, updated);
-  notifyProfileListeners(uid, updated);
+  const storeProfile = useAppStore.getState().profile;
+  const current = profileCache.get(uid) ?? (storeProfile?.uid === uid ? storeProfile : null);
+  // A TTL miss must not replace a complete profile with a partial object.
+  // Only publish optimistic updates against a known complete local profile.
+  if (current) {
+    const updated = { ...current, ...updates, updatedAt: new Date().toISOString() };
+    profileCache.set(uid, updated, session);
+    notifyProfileListeners(uid, updated);
+  }
   let body = updates;
   if (updates.photos?.some((p) => typeof p === "string" && p.startsWith("data:"))) {
     body = { ...updates, photos: await migrateBase64Photos(uid, updates.photos) };
