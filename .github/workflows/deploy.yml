@@ -33,6 +33,13 @@ jobs:
         with:
           fetch-depth: 2
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Reject tracked credentials before deployment
+        run: node tools/secret-guard.mjs && node tools/test-secret-guard.mjs && node --experimental-strip-types tools/test-push-key.mjs
+
       - name: Determine deploy targets
         id: filter
         run: |

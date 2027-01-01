@@ -267,7 +267,7 @@ npm run ops:scan-bots        # list accounts that look automated
 npm run ops:cleanup-bots     # delete MEETZO_CLEANUP_UIDS (dry run without --confirm)
 npm run ops:cleanup-storage  # drop R2 photos no profile references
 npm run ops:cleanup-auth     # purge Firebase Auth users for a clean release
-npm run ops:vapid            # mint a new Web Push key pair
+npm run ops:vapid -- /absolute/private/path/.env.vapid.local  # new setup or coordinated rotation only
 ```
 
 ## Step 5: Configure Telegram chat bot
@@ -601,3 +601,10 @@ Not release-ready:
 - Google sign-in on a Meetzo-Exclusive build: the Android app is registered, but
   the provider is not enabled and no signing-certificate SHA keys are added
 - Any Cloudflare Workers deployment — retired; `meetzo-server` is the backend
+
+
+### Credential incident response
+
+Treat a previously committed private VAPID key or signing credential as exposed even if the file is deleted at HEAD. Rotate VAPID credentials as a pair: install the new private key in the API environment and matching public key for the web build together, then verify notifications using a fresh browser subscription. Browser clients replace subscriptions with a mismatched known application server key. Never publish the private key.
+
+For a leaked Android keystore and password, first determine whether it is a Play upload key or the actual app-signing key. Use the Play Console upload-key reset or signing-key upgrade procedure as appropriate; do not replace the production signing identity blindly. Changing the password alone does not protect previously downloaded keystores. Removing files in a new commit does not erase their history or third-party copies.

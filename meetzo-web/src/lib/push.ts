@@ -1,4 +1,5 @@
 import { registerPushDevice, unregisterPushDevice } from "@/lib/database";
+import { decodeVapidPublicKey, isDifferentApplicationKey } from "./pushKey";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY || "";
 const lastSyncedByUid = new Map<string, string>();
@@ -20,17 +21,6 @@ export async function unregisterForPushNotifications(uid: string): Promise<void>
   lastSyncedByUid.delete(uid);
 }
 
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
 export async function registerForPushNotifications(uid: string): Promise<void> {
   if (typeof window === "undefined" || !VAPID_PUBLIC_KEY) return;
   try {
@@ -45,11 +35,21 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       if (permission !== "granted") return;
     }
 
+    const applicationServerKey = decodeVapidPublicKey(VAPID_PUBLIC_KEY);
+    // Validate the new P-256 point before removing a working subscription.
+    await crypto.subtle.importKey("raw", applicationServerKey as unknown as BufferSource,
+      { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
     let subscription = await registration.pushManager.getSubscription();
+    let replaced: string | null = null;
+    if (subscription && isDifferentApplicationKey(subscription.options.applicationServerKey, applicationServerKey)) {
+      replaced = JSON.stringify(subscription.toJSON());
+      if (!(await subscription.unsubscribe())) return;
+      subscription = null;
+    }
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as unknown as BufferSource,
+        applicationServerKey: applicationServerKey as unknown as BufferSource,
       });
     }
 
@@ -58,6 +58,7 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       await registerPushDevice("web", json, "web");
       lastSyncedByUid.set(uid, json);
     }
+    if (replaced && replaced !== json) await unregisterPushDevice("web", replaced).catch(() => {});
   } catch {
     // Notifications are best-effort — never block the app on failure.
   }

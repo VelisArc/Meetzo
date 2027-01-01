@@ -28,7 +28,7 @@
     "audit:redirects": "node tools/redirect-audit.cjs",
     "audit:env": "node tools/env-drift.cjs",
     "lint": "npm run web:lint",
-    "audit": "node tools/api-parity.cjs && npm run audit:route-conflicts && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/auth-contract.cjs && node tools/chat-contract.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/redirect-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/jsx-literals.cjs --strict && node tools/untranslated-copy.cjs --baseline=tools/untranslated-copy-baseline.json",
+    "audit": "node tools/secret-guard.mjs && node tools/test-secret-guard.mjs && node tools/api-parity.cjs && npm run audit:route-conflicts && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/auth-contract.cjs && node tools/chat-contract.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/redirect-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/jsx-literals.cjs --strict && node tools/untranslated-copy.cjs --baseline=tools/untranslated-copy-baseline.json",
       "test:quota": "npm run server:build && node tools/quota-harness.mjs",
       "test:copy-audit-baseline": "node tools/test-untranslated-copy-baseline.cjs",
     "test:api-parity": "node tools/test-api-parity.cjs",

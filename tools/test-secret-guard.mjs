@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { inspectPath, inspectText } from "./secret-guard.mjs";
+const dummy = "q".repeat(43);
+assert.equal(inspectPath("app/.env.production.local"), "tracked-environment-file");
+assert.equal(inspectPath("app/.env.example"), null);
+assert.equal(inspectPath("app/release.jks"), "tracked-credential-file");
+assert.equal(inspectPath("app/release.p12"), "tracked-credential-file");
+assert.ok(inspectText("config.ts",'WEB_PUSH_PRIVATE_KEY = "'+dummy+'"').length);
+assert.ok(inspectText("app/build.gradle",'storePassword "'+dummy+'"').length);
+assert.ok(inspectText("app/build.gradle",'keyPassword = "'+dummy+'"').length);
+assert.ok(inspectText("app/.env.example","MEETZO_KEYSTORE_PASSWORD="+dummy).length);
+assert.equal(inspectText("app/.env.example","WEB_PUSH_PRIVATE_KEY=").length,0);
+assert.equal(inspectText("public.ts",'NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY="'+dummy+'"').length,0);
+assert.equal(inspectText("meetzo-kotlin-android/app/build.gradle",'storePassword "'+["and","roid"].join("")+'"').length,0);
+assert.ok(inspectText("app/build.gradle",'storePassword "'+["and","roid"].join("")+'"').length);
+assert.equal(inspectText("app.ts",'WEB_PUSH_PRIVATE_KEY = process.env.WEB_PUSH_PRIVATE_KEY || ""').length,0);
+assert.ok(inspectText("private.txt","-----BEGIN "+"PRIVATE KEY-----").length);
+console.log("Secret guard regression checks passed");

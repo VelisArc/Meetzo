@@ -57,3 +57,18 @@ tmp/
 /*.txt
 /*/*.txt
 /*.bak
+
+# Credential-bearing local configuration and signing stores
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.p12
+*.pfx
+*.pkcs12
+*.key
+key.properties
+keystore.properties
+credentials.json
+service-account*.json
+google-services.json
