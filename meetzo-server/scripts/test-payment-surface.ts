@@ -262,10 +262,19 @@ function couponDb() {
     // No admin_coupons table at all - the migration has not run yet. The
     // static catalogue is the only answer available, so it answers.
     const bare = new D1DatabaseAdapter(":memory:");
-    const result = await validateCouponFromDb(bare as never, "WELCOME2026", "subscription", 10000);
-    assert.equal(result.valid, true);
-    assert.equal(result.discountPercent, 20);
-    bare.close();
+    const originalNow = Date.now;
+    try {
+      Date.now = () => Date.parse("2026-12-31T23:59:58.000Z");
+      const result = await validateCouponFromDb(bare as never, "WELCOME2026", "subscription", 10000);
+      assert.equal(result.valid, true);
+      assert.equal(result.discountPercent, 20);
+      Date.now = () => Date.parse("2027-01-01T00:00:00.000Z");
+      const expired = await validateCouponFromDb(bare as never, "WELCOME2026", "subscription", 10000);
+      assert.equal(expired.valid, false, "expired welcome coupon must stay expired");
+    } finally {
+      Date.now = originalNow;
+      bare.close();
+    }
   });
 
   db.close();
